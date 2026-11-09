@@ -1,0 +1,180 @@
+using UnityEngine;
+
+namespace BoneBreaker.Enemy
+{
+    /// <summary>
+    /// 코드가 시키는 대로 애니메이션만 재생하는 View 컴포넌트.
+    /// 상태 판단은 하지 않는다. 전이(Transition) 없이 CrossFadeInFixedTime으로만 전환한다.
+    /// 애니메이션 이벤트와 코루틴은 쓰지 않는다.
+    /// </summary>
+    [RequireComponent(typeof(Animator))]
+    public class EnemyAnimator : MonoBehaviour
+    {
+        [Header("References")]
+        [SerializeField] private Animator _animator;
+
+        [Header("Animator State / Parameter Names (컨트롤러와 일치해야 함)")]
+        [Tooltip("Idle/Walk/Run 블렌드 트리 상태")]
+        [SerializeField] private string _locomotionStateName = "Locomotion";
+        [SerializeField] private string _attackStateName = "Attack";
+        [SerializeField] private string _hitStateName = "Hit";
+        [SerializeField] private string _deathStateName = "Death";
+        [SerializeField] private string _spawnStateName = "Spawn";
+        [Tooltip("Locomotion 블렌드 트리를 구동하는 Float 파라미터")]
+        [SerializeField] private string _speedParamName = "Speed";
+
+        [Header("Attack Clip")]
+        [Tooltip("공격 클립 이름. 컨트롤러에서 이 이름으로 길이를 찾는다.")]
+        [SerializeField] private string _attackClipName = "Melee_1H_Attack_Stab";
+        [Tooltip("클립을 못 찾았을 때 쓰는 공격 클립 길이(초)")]
+        [SerializeField] private float _fallbackAttackClipLength = 1f;
+
+        [Header("Hit Clip (재생 중 이동/대기 전환 잠금 길이로 사용)")]
+        [SerializeField] private string _hitClipName = "Hit_B";
+        [SerializeField] private float _fallbackHitClipLength = 0.9f;
+
+        [Header("Spawn Clip (재생 중 이동/대기 전환 잠금 길이로 사용)")]
+        [SerializeField] private string _spawnClipName = "Skeletons_Spawn_Ground";
+        [SerializeField] private float _fallbackSpawnClipLength = 3.6f;
+
+        [Header("Blend (seconds)")]
+        [SerializeField] private float _crossFadeSeconds = 0.1f;
+
+        // Awake에서 한 번만 해시로 캐싱한다
+        private int _stateLocomotion;
+        private int _stateAttack;
+        private int _stateHit;
+        private int _stateDeath;
+        private int _stateSpawn;
+        private int _paramSpeed;
+
+        private float _attackClipLength;
+        private float _hitClipLength;
+        private float _spawnClipLength;
+        private float _lockedUntil;
+        private bool _isDead;
+        private int _currentState;
+
+        private void Awake()
+        {
+            if (_animator == null)
+            {
+                _animator = GetComponent<Animator>();
+            }
+
+            _stateLocomotion = Animator.StringToHash(_locomotionStateName);
+            _stateAttack = Animator.StringToHash(_attackStateName);
+            _stateHit = Animator.StringToHash(_hitStateName);
+            _stateDeath = Animator.StringToHash(_deathStateName);
+            _stateSpawn = Animator.StringToHash(_spawnStateName);
+            _paramSpeed = Animator.StringToHash(_speedParamName);
+            _currentState = _stateLocomotion;
+
+            _attackClipLength = FindClipLength(_attackClipName, _fallbackAttackClipLength);
+            _hitClipLength = FindClipLength(_hitClipName, _fallbackHitClipLength);
+            _spawnClipLength = FindClipLength(_spawnClipName, _fallbackSpawnClipLength);
+        }
+
+        public void PlayAttack(float totalSeconds)
+        {
+            if (_isDead)
+            {
+                return;
+            }
+
+            float seconds = Mathf.Max(totalSeconds, 0.01f);
+            _animator.speed = _attackClipLength / seconds;
+            Play(_stateAttack);
+            _lockedUntil = Time.time + seconds;
+        }
+
+        public void PlayHit()
+        {
+            if (_isDead)
+            {
+                return;
+            }
+
+            _animator.speed = 1f;
+            Play(_stateHit);
+            _lockedUntil = Time.time + _hitClipLength;
+        }
+
+        public void PlayDeath()
+        {
+            if (_isDead)
+            {
+                return;
+            }
+
+            _isDead = true;
+            _animator.speed = 1f;
+            Play(_stateDeath);
+        }
+
+        public void PlaySpawn()
+        {
+            _isDead = false;
+            _animator.speed = 1f;
+            Play(_stateSpawn);
+            _lockedUntil = Time.time + _spawnClipLength;
+        }
+
+        /// <summary>
+        /// Locomotion 블렌드 트리의 Speed 값을 갱신한다.
+        /// 공격/피격/스폰 재생 중이거나 사망 후에는 무시하고, 잠금이 풀리면 Locomotion으로 복귀한다.
+        /// </summary>
+        public void SetMoveSpeed(float v)
+        {
+            if (_isDead)
+            {
+                return;
+            }
+
+            _animator.SetFloat(_paramSpeed, v);
+
+            if (Time.time < _lockedUntil || _currentState == _stateLocomotion)
+            {
+                return;
+            }
+
+            _animator.speed = 1f;
+            Play(_stateLocomotion);
+        }
+
+        /// <summary>풀에서 재사용하기 전에 호출한다.</summary>
+        public void ResetForReuse()
+        {
+            _isDead = false;
+            _lockedUntil = 0f;
+            _currentState = _stateLocomotion;
+            _animator.Rebind();
+            _animator.Update(0f);
+            _animator.speed = 1f;
+        }
+
+        private void Play(int stateHash)
+        {
+            _currentState = stateHash;
+            _animator.CrossFadeInFixedTime(stateHash, _crossFadeSeconds);
+        }
+
+        private float FindClipLength(string clipName, float fallback)
+        {
+            if (_animator != null && _animator.runtimeAnimatorController != null)
+            {
+                AnimationClip[] clips = _animator.runtimeAnimatorController.animationClips;
+                for (int i = 0; i < clips.Length; i++)
+                {
+                    if (clips[i].name == clipName)
+                    {
+                        return clips[i].length;
+                    }
+                }
+            }
+
+            Debug.LogWarning($"[EnemyAnimator] 클립 '{clipName}'을 찾지 못해 기본 길이 {fallback}초를 사용합니다.", this);
+            return fallback;
+        }
+    }
+}
