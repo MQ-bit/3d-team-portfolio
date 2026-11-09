@@ -127,7 +127,7 @@ Thumbs.db
 
 # 개별 AI 에이전트 셋팅
 AGENTS.md
-CLAUDE.md
+CLAUDE.local.md
 .codex/
 .claude/
 
