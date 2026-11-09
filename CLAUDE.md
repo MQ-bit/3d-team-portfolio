@@ -12,7 +12,7 @@ Unity 3D 팀 프로젝트다. 이 파일은 **팀 공용 규칙 파일**이고, 
 
 ## 공용 설정 (팀 합의 없이 수정 금지)
 
-- Layer·Tag, `Assets/InputSystem_Actions.inputactions`
+- Layer·Tag
 - 씬은 직접 고치기보다 프리팹으로 나눠 작업한다.
 - `.meta` 파일은 에셋과 함께 커밋하고, 임의로 삭제·재생성하지 않는다.
 
