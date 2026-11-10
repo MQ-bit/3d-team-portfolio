@@ -6,7 +6,7 @@ namespace BoneBreaker
 {
     /// <summary>
     /// 플레이어·동료·적·부서지는 소품이 함께 쓰는 체력 (HJ03). 다른 코드는 이 클래스가 아니라 IHealth에 의존한다.
-    /// 위치는 팀 합의 전까지 Enemy 폴더에 두고, Common으로 옮겨도 코드가 바뀌지 않도록 네임스페이스는 BoneBreaker로 둔다.
+    /// 담당은 김호준(HJ03). Common 폴더에 있지만 수정은 담당자와 상의한다.
     ///
     /// 설정
     /// - 플레이어·동료: Team = Player, Kind = Character. 시작할 때 Init(직업 MaxHp), 레벨업은 SetMaxHp.
