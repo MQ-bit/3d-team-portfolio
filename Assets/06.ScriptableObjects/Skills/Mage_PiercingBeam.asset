@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36fde78f45f643a4802081aaaa8098fb, type: 3}
+  m_Name: Mage_PiercingBeam
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillData
+  _displayName: "\uAD00\uD1B5 \uAD11\uC120"
+  _icon: {fileID: 0}
+  _classType: 2
+  _slot: 5
+  _maxRank: 3
+  _maxReductionPerCast: 0
+  _stats:
+  - Key: TickDamage
+    Values:
+    - 6
+  - Key: FirstTargetDamage
+    Values:
+    - 6
+  - Key: TickInterval
+    Values:
+    - 0.25
+  - Key: MaxTicks
+    Values:
+    - 8
+  - Key: Duration
+    Values:
+    - 2
+  - Key: Range
+    Values:
+    - 10
+  - Key: Width
+    Values:
+    - 0.9
+  - Key: Windup
+    Values:
+    - 0.25
+  - Key: TurnSpeed
+    Values:
+    - 150
+  - Key: MoveSpeedMul
+    Values:
+    - 0.4
+  - Key: Cooldown
+    Values:
+    - 22
+    - 19.8
+    - 17.6
+  _effectPrefab: {fileID: 0}
