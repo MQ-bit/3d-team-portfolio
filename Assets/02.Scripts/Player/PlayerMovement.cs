@@ -194,7 +194,8 @@ public class PlayerMovement : MonoBehaviour
         // 남은 시간이 한 스텝보다 짧으면 그만큼만 움직여서 정해진 거리에 맞춘다
         float step = Mathf.Min(Time.fixedDeltaTime, _leapRemaining);
         Vector3 velocity = _leapVelocity * (step / Time.fixedDeltaTime);
-        velocity.y = _body.linearVelocity.y;
+        // 빠른 도약이 바닥 이음새나 턱에 걸려 위로 튀지 않도록 위쪽 속도는 막는다 (낙하는 중력에 맡긴다)
+        velocity.y = Mathf.Min(_body.linearVelocity.y, 0f);
         _body.linearVelocity = velocity;
         _leapRemaining -= step;
     }
