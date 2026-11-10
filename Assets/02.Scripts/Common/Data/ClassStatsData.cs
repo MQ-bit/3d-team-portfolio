@@ -1,0 +1,53 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace BoneBreaker
+{
+    /// <summary>
+    /// 직업 하나의 수치. 체력·이동속도·스킬 6개(평타·강공격·회피·Q·E·R)·패시브·특성 16개를 묶는다.
+    /// 동료는 같은 에셋을 쓰고 피해에 CompanionDamageRatio를 곱한다.
+    /// 기본값은 광전사 기준이고, 쌍석궁 160 / 5.5, 메이지 140 / 5.0은 에셋에서 바꾼다.
+    /// </summary>
+    [CreateAssetMenu(menuName = "BoneBreaker/Class Stats", fileName = "ClassStats_")]
+    public class ClassStatsData : ScriptableObject
+    {
+        [SerializeField] private ClassType _classType;
+        [SerializeField] private float _maxHp = 250f;
+        [SerializeField] private float _moveSpeed = 5f;
+        [SerializeField] private SkillData _basic;
+        [SerializeField] private SkillData _heavy;
+        [SerializeField] private SkillData _dodge;
+        [SerializeField] private SkillData _q;
+        [SerializeField] private SkillData _e;
+        [SerializeField] private SkillData _r;
+        [SerializeField] private PassiveData _passive;
+        [Tooltip("동료가 쓰는 스킬 슬롯 (가안: 광전사 R, 쌍석궁 E, 메이지 Q)")]
+        [SerializeField] private SkillSlot _companionSkillSlot = SkillSlot.R;
+        [SerializeField, Range(0f, 1f)] private float _companionDamageRatio = 0.8f;
+        [Tooltip("직업당 16개")]
+        [SerializeField] private TraitData[] _traits;
+
+        public ClassType ClassType => _classType;
+        public float MaxHp => _maxHp;
+        public float MoveSpeed => _moveSpeed;
+        public PassiveData Passive => _passive;
+        public SkillSlot CompanionSkillSlot => _companionSkillSlot;
+        public float CompanionDamageRatio => _companionDamageRatio;
+        public IReadOnlyList<TraitData> Traits => _traits ?? System.Array.Empty<TraitData>();
+
+        /// <summary>슬롯에 해당하는 스킬. 패시브·None은 null.</summary>
+        public SkillData GetSkill(SkillSlot slot)
+        {
+            switch (slot)
+            {
+                case SkillSlot.Basic: return _basic;
+                case SkillSlot.Heavy: return _heavy;
+                case SkillSlot.Dodge: return _dodge;
+                case SkillSlot.Q: return _q;
+                case SkillSlot.E: return _e;
+                case SkillSlot.R: return _r;
+                default: return null;
+            }
+        }
+    }
+}

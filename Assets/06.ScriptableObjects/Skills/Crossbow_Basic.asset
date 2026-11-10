@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36fde78f45f643a4802081aaaa8098fb, type: 3}
+  m_Name: Crossbow_Basic
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillData
+  _displayName: "\uC30D\uC11D\uAD81 \uC5F0\uC0AC"
+  _icon: {fileID: 0}
+  _classType: 1
+  _slot: 0
+  _maxRank: 1
+  _maxReductionPerCast: 0
+  _stats:
+  - Key: Damage
+    Values:
+    - 10
+  - Key: Interval
+    Values:
+    - 0.4
+  - Key: Range
+    Values:
+    - 9
+  - Key: MoveSpeedMul
+    Values:
+    - 0.9
+  _effectPrefab: {fileID: 0}
