@@ -5,6 +5,7 @@ using UnityEngine.InputSystem;
 
 /// 플레이어 몸의 이동 전부: 입력 이동, 속도 배율, 도약이동(Leap), 순간이동(Teleport).
 /// 입력은 Update에서 읽고 속도는 FixedUpdate에서 Rigidbody에 적용한다. 거리·시간 같은 수치는 부르는 쪽(스킬 데이터)이 정한다.
+[DefaultExecutionOrder(-200)]
 [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
 public class PlayerMovement : MonoBehaviour
 {
@@ -27,8 +28,11 @@ public class PlayerMovement : MonoBehaviour
 
     // ---------------------------------------------------------------- 상태와 이벤트
 
-    /// <summary>지금 입력이 가리키는 수평 방향 (입력이 없으면 0). 회피 방향 계산에 쓴다.</summary>
+    /// <summary>지금 입력이 가리키는 수평 방향 (입력이 없으면 0). 바라보는 방향(PlayerAim)과 회피 방향 계산에 쓴다.</summary>
     public Vector3 MoveDirection { get; private set; }
+
+    /// <summary>이동 입력이 있는가: 이 프레임의 입력 벡터가 0이 아니다 (요구사항의 "이동 방향" 정의).</summary>
+    public bool HasMoveInput => MoveDirection.sqrMagnitude > 0.0001f;
 
     public bool IsLeaping { get; private set; }
 

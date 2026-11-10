@@ -34,7 +34,9 @@ public class CrossbowBolt : MonoBehaviour
         _combat = combat;
         _attacker = attacker;
         _owner = attacker.transform;
-        _direction = direction;
+        direction.y = 0f;
+        _direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.ProjectOnPlane(attacker.transform.forward, Vector3.up).normalized;
+        transform.rotation = Quaternion.LookRotation(_direction);
         _speed = speed;
         _remaining = range;
         _damage = damage;

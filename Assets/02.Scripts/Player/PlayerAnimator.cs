@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 /// 애니메이터 파라미터를 채운다. 상태 전환과 재생 속도는 Animator Controller에서 정한다.
 /// 파라미터: IsMoving(bool), ComboIndex(int), Attack(trigger), Heavy(trigger)
 /// </summary>
-[RequireComponent(typeof(Rigidbody), typeof(PlayerMovement))]
+[RequireComponent(typeof(Rigidbody), typeof(PlayerMovement), typeof(PlayerAim))]
 public class PlayerAnimator : MonoBehaviour
 {
     private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
@@ -22,10 +22,11 @@ public class PlayerAnimator : MonoBehaviour
 
     private Rigidbody _body;
     private PlayerMovement _movement;
+    private PlayerAim _aim;
     private float _nextDodgeTime;
     private int _fullBodyLayer;
 
-    // 컨트롤러의 회피 상태 4개(Dodge 태그). 몸은 조준 쪽을 본 채 이동 방향에 맞는 클립을 재생한다.
+    // 컨트롤러의 회피 상태 4개(Dodge 태그). 회피 방향이 몸 정면 기준 어느 쪽인지에 맞는 클립을 재생한다.
     private static readonly int DodgeTagHash = Animator.StringToHash("Dodge");
     private static readonly int[] DodgeStates =
     {
@@ -42,6 +43,7 @@ public class PlayerAnimator : MonoBehaviour
     {
         _body = GetComponent<Rigidbody>();
         _movement = GetComponent<PlayerMovement>();
+        _aim = GetComponent<PlayerAim>();
         _fullBodyLayer = _animator.GetLayerIndex("FullBody");
     }
 
@@ -56,13 +58,14 @@ public class PlayerAnimator : MonoBehaviour
             TryDodge();
     }
 
-    // 입력이 없으면 조준 반대 방향(몸이 조준 쪽을 보므로 뒤쪽)으로 회피한다. shortcut: 무적(IDamageModifier)은 아직 없다.
+    // 입력이 없으면 조준 반대 방향으로 회피한다. 이제 몸은 조준이 아니라 이동 방향을 보므로 조준 방향은 PlayerAim에서 가져온다.
+    // shortcut: 무적(IDamageModifier)은 아직 없다.
     private void TryDodge()
     {
         if (_dodge == null || _fullBodyLayer < 0 || IsDodging || Time.time < _nextDodgeTime)
             return;
 
-        Vector3 direction = _movement.MoveDirection.sqrMagnitude > 0.01f ? _movement.MoveDirection : -transform.forward;
+        Vector3 direction = _movement.HasMoveInput ? _movement.MoveDirection : -_aim.AttackDirection;
         float distance = _movement.Leap(direction, _dodge.Get("Distance", 1), _dodge.Get("Duration", 1));
         if (distance <= 0f)
             return;

@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// 쌍석궁 공격(MG10): 좌클릭을 누르는 동안 평타 간격마다 좌우 석궁이 번갈아 볼트를 쏜다. 수치는 직업 데이터(ClassStatsData)의 평타 스킬에서 읽는다.
-/// 볼트는 모션 시작 0.08초 뒤에 몸 기준 고정 위치에서 조준점을 향해 나간다. 회피로 준비 동작이 끊기면 그 볼트는 생기지 않는다(이미 나간 볼트는 이어진다).
+/// 회전 완료 후 모션을 시작하고 0.08초 뒤에 입력 순간 고정한 방향으로 쏜다. 회피로 준비 동작이 끊기면 볼트는 생기지 않는다.
 /// shortcut: 우클릭 강공격(다발 사격)은 아직 없고, 피해에 패시브·특성·레벨 배율은 적용하지 않는다.
 /// </summary>
 [RequireComponent(typeof(PlayerAnimator), typeof(PlayerMovement), typeof(PlayerAim))]
@@ -22,9 +22,6 @@ public class RogueAttack : MonoBehaviour
 
     // shortcut: 볼트 비행 속도는 기획서에 없어서 가안(20m/s)이다. 정해지면 스킬 데이터(ProjectileSpeed)로 옮긴다.
     private const float BoltSpeed = 20f;
-
-    // 조준점이 발사 위치에서 이보다 가까우면 조준점 대신 조준 방향으로 쏜다 (방향이 뒤집히는 것을 막는다)
-    private const float MinConvergeDistance = 1f;
 
     private const int Right = 0;
     private const int Left = 1;
@@ -58,6 +55,7 @@ public class RogueAttack : MonoBehaviour
     private bool _hasPendingBolt;
     private float _boltTime;
     private int _boltSide;
+    private Vector3 _shotDirection;
 
     private void Awake()
     {
@@ -79,6 +77,13 @@ public class RogueAttack : MonoBehaviour
 
     private void Update()
     {
+        if (_aim.IsStopped || _animator.IsDodging || _movement.IsLeaping)
+        {
+            _hasPendingBolt = false;
+            _aim.CancelFacing();
+            if (_isSlowed) SetSlowed(false);
+            return;
+        }
         if (_hasPendingBolt && Time.time >= _boltTime)
         {
             _hasPendingBolt = false;
@@ -87,8 +92,11 @@ public class RogueAttack : MonoBehaviour
         }
 
         Mouse mouse = Mouse.current;
-        if (mouse != null && mouse.leftButton.isPressed && Time.time >= _actionEndTime && !_animator.IsDodging)
-            StartBasic();
+        if (mouse != null && mouse.leftButton.isPressed && Time.time >= _actionEndTime && !_aim.IsTurning)
+        {
+            _shotDirection = _aim.AttackDirection;
+            _aim.Face(_shotDirection, StartBasic);
+        }
 
         // 행동이 끝나는 순간에만 감속을 푼다
         if (_isSlowed && Time.time >= _actionEndTime)
@@ -98,6 +106,7 @@ public class RogueAttack : MonoBehaviour
     private void OnDisable()
     {
         _hasPendingBolt = false;
+        _aim.CancelFacing();
         if (_isSlowed)
             SetSlowed(false);
     }
@@ -121,6 +130,7 @@ public class RogueAttack : MonoBehaviour
 
         _shotIndex = 1 - _shotIndex;
         _actionEndTime = Time.time + _interval;
+        _aim.Hold(_interval);
         SetSlowed(true);
     }
 
@@ -128,10 +138,8 @@ public class RogueAttack : MonoBehaviour
     {
         Vector3 origin = transform.TransformPoint(side == Right ? _rightMuzzle : _leftMuzzle);
 
-        // 마우스 조준점을 향해 모이게 쏜다 (좌우 위치에서 평행하게 쏘면 정면 적을 놓친다). 조준점이 너무 가까우면 조준 방향.
-        Vector3 toAim = _aim.AimPoint - origin;
-        toAim.y = 0f;
-        Vector3 direction = toAim.magnitude >= MinConvergeDistance ? toAim.normalized : _aim.AimDirection;
+        // 회전 대기나 준비 동작 중 입력이 바뀌어도 이번 발의 방향은 바뀌지 않는다.
+        Vector3 direction = _shotDirection;
 
         CrossbowBolt bolt = Instantiate(_boltPrefab, origin, Quaternion.LookRotation(direction));
         if (_muzzleFlashPrefab != null)
