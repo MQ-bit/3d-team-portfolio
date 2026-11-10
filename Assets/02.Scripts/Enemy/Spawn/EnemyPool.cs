@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Pool;
+
+namespace BoneBreaker.Enemy
+{
+    /// <summary>
+    /// 종류별 적을 미리 만들어 두고 꺼내고 돌려받는다 (씬에 하나).
+    /// 대기 중인 적은 비활성 부모 아래에 두어, 위치를 먼저 옮긴 뒤 활성 부모로 옮기는 순간 켜지게 한다.
+    /// 그래야 NavMeshAgent가 엉뚱한 위치(풀 오브젝트 위치)에서 켜지지 않는다.
+    /// </summary>
+    public class EnemyPool : MonoBehaviour
+    {
+        [Serializable]
+        private struct PoolEntry
+        {
+            public EnemyType Type;
+            public EnemyController Prefab;
+            [Min(0)] public int Size;
+
+            public PoolEntry(EnemyType type, int size)
+            {
+                Type = type;
+                Prefab = null;
+                Size = size;
+            }
+        }
+
+        [Tooltip("종류별 프리팹과 최대 동시 수 (설계서 7장: Minion 30, Brute 3, Rogue 3). 최대 수만큼 미리 만든다.")]
+        [SerializeField]
+        private PoolEntry[] _entries =
+        {
+            new PoolEntry(EnemyType.Minion, 30),
+            new PoolEntry(EnemyType.Brute, 3),
+            new PoolEntry(EnemyType.Rogue, 3),
+        };
+
+        private readonly Dictionary<EnemyType, ObjectPool<EnemyController>> _pools = new Dictionary<EnemyType, ObjectPool<EnemyController>>();
+        private readonly Dictionary<EnemyType, int> _limits = new Dictionary<EnemyType, int>();
+        // 인스턴스가 어느 풀에서 나왔는지. 프리팹의 EnemyData 종류가 아니라 이것으로 반환·집계한다
+        private readonly Dictionary<EnemyController, EnemyType> _origin = new Dictionary<EnemyController, EnemyType>();
+        private readonly List<EnemyController> _active = new List<EnemyController>();
+        private Transform _inactiveRoot;
+
+        /// <summary>지금 씬에 나와 있는 적 전부. 다른 코드는 읽기만 한다.</summary>
+        public IReadOnlyList<EnemyController> Active => _active;
+
+        private void Awake()
+        {
+            var root = new GameObject("Inactive");
+            root.SetActive(false);
+            _inactiveRoot = root.transform;
+            _inactiveRoot.SetParent(transform, false);
+
+            foreach (PoolEntry entry in _entries)
+            {
+                if (entry.Prefab == null || entry.Size <= 0)
+                    continue;
+
+                if (_pools.ContainsKey(entry.Type))
+                {
+                    Debug.LogWarning($"[EnemyPool] {entry.Type} 항목이 중복되어 첫 번째만 씁니다.", this);
+                    continue;
+                }
+
+                EnemyController prefab = entry.Prefab;
+                EnemyType type = entry.Type;
+                if (prefab.Data != null && prefab.Data.EnemyType != type)
+                    Debug.LogWarning($"[EnemyPool] {type} 칸의 프리팹 '{prefab.name}'은 EnemyData가 {prefab.Data.EnemyType}입니다. 설정을 확인하세요.", this);
+
+                var pool = new ObjectPool<EnemyController>(
+                    createFunc: () => Create(prefab, type),
+                    actionOnRelease: enemy => enemy.transform.SetParent(_inactiveRoot, false),
+                    actionOnDestroy: enemy =>
+                    {
+                        _origin.Remove(enemy);
+                        Destroy(enemy.gameObject);
+                    },
+                    collectionCheck: true,
+                    defaultCapacity: entry.Size,
+                    maxSize: entry.Size);
+
+                _pools.Add(entry.Type, pool);
+                _limits.Add(entry.Type, entry.Size);
+                Prewarm(pool, entry.Size);
+            }
+        }
+
+        /// <summary>꺼낼 수 없으면(프리팹 없음, 최대 수 도달) null.</summary>
+        public EnemyController Spawn(EnemyType type, Vector3 position, Quaternion rotation, float hpScale = 1f)
+        {
+            if (!_pools.TryGetValue(type, out ObjectPool<EnemyController> pool))
+                return null;
+            if (ActiveCount(type) >= _limits[type])
+                return null;
+
+            EnemyController enemy = pool.Get();
+            enemy.transform.SetPositionAndRotation(position, rotation);
+            enemy.transform.SetParent(transform, true);    // 이 순간 활성화된다 (Awake/OnEnable)
+            _active.Add(enemy);
+            enemy.OnSpawned(position, hpScale);
+            return enemy;
+        }
+
+        public void Despawn(EnemyController enemy)
+        {
+            if (enemy == null || !_active.Remove(enemy))
+                return;
+
+            enemy.OnDespawned();
+            _pools[_origin[enemy]].Release(enemy);
+        }
+
+        [ContextMenu("Despawn All")]
+        public void DespawnAll()
+        {
+            for (int i = _active.Count - 1; i >= 0; i--)
+            {
+                Despawn(_active[i]);
+            }
+        }
+
+        public int ActiveCount(EnemyType type)
+        {
+            int count = 0;
+            for (int i = 0; i < _active.Count; i++)
+            {
+                if (_origin[_active[i]] == type)
+                    count++;
+            }
+
+            return count;
+        }
+
+        private EnemyController Create(EnemyController prefab, EnemyType type)
+        {
+            EnemyController enemy = Instantiate(prefab, _inactiveRoot);
+            _origin.Add(enemy, type);
+            return enemy;
+        }
+
+        // 초반 끊김을 막기 위해 미리 만든다. 비활성 부모 아래에 생기므로 Awake는 처음 꺼낼 때 돈다.
+        private static void Prewarm(ObjectPool<EnemyController> pool, int count)
+        {
+            var created = new List<EnemyController>(count);
+            for (int i = 0; i < count; i++)
+            {
+                created.Add(pool.Get());
+            }
+
+            foreach (EnemyController enemy in created)
+            {
+                pool.Release(enemy);
+            }
+        }
+    }
+}
