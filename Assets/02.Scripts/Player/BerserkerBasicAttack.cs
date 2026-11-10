@@ -12,16 +12,17 @@ using UnityEngine.InputSystem;
 public class BerserkerBasicAttack : MonoBehaviour
 {
     // shortcut: 수치를 코드 상수로 둔다. MG17에서 ClassStatsData를 읽도록 바꾼다.
-    // 각 타의 시작 간격(초). 쌍검 모션의 원래 길이를 그대로 쓴다: Slice 1.17, Stab 1.60, Chop 1.27
+    // 각 타의 시작 간격(초). 양손 도끼 모션 길이를 재생 속도로 나눈 값이다:
+    // 1타 1H Slice_Diagonal 1.00(x1.0), 2타 Chop 1.63을 1.4배속한 1.16, 3타 Spin 2.40을 1.5배속한 1.60
     // (기획서의 0.35/0.40/0.55초는 모션 길이를 고려하지 않은 값이라 따르지 않는다)
-    private static readonly float[] ComboIntervals = { 1.17f, 1.60f, 1.27f };
+    private static readonly float[] ComboIntervals = { 1.00f, 1.16f, 1.60f };
+
+    // 각 타의 판정 시점: 손이 가장 빠르게 움직이는 지점의 시작 간격 대비 비율 (모션 속도 분석 값)
+    private static readonly float[] HitTimeRatios = { 0.45f, 0.45f, 0.50f };
 
     private const float Range = 2.6f;
     private const float AngleDegrees = 110f;
     private const float AttackMoveSpeedScale = 0.75f;
-
-    // 각 타 시작 후 시작 간격의 이 비율 지점에서 판정한다
-    private const float HitTimeRatio = 0.45f;
 
     // 직전 타가 끝난 뒤 이 시간 안에 다시 누르지 않으면 콤보가 처음(1타)으로 돌아간다
     private const float ComboResetSeconds = 0.8f;
@@ -71,7 +72,7 @@ public class BerserkerBasicAttack : MonoBehaviour
         float interval = ComboIntervals[_comboIndex];
         _animator.PlayAttack(_comboIndex);
 
-        _hitTime = Time.time + interval * HitTimeRatio;
+        _hitTime = Time.time + interval * HitTimeRatios[_comboIndex];
         _isHitPending = true;
         _nextAttackTime = Time.time + interval;
         _comboIndex = (_comboIndex + 1) % ComboIntervals.Length;
