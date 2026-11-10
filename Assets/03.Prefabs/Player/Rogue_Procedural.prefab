@@ -157,6 +157,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RogueAttack
   _classStats: {fileID: 11400000, guid: cc02fd8007cac1e4cb612cd534fd1d1f, type: 2}
+  _boltPrefab: {fileID: 5026150180478751092, guid: ed2384452cd6e2448a0ea7dc9ce3f296, type: 3}
+  _muzzleFlashPrefab: {fileID: 5320577930240959170, guid: 85925435ea79add408040111bbc9e30b, type: 3}
+  _rightMuzzle: {x: 0.7, y: 0.85, z: 1.1}
+  _leftMuzzle: {x: -0.5, y: 0.82, z: 1.2}
 --- !u!114 &287737606040266860
 MonoBehaviour:
   m_ObjectHideFlags: 0
