@@ -60,7 +60,15 @@ public class BerserkerBasicAttack : MonoBehaviour
         if (mouse != null && mouse.leftButton.isPressed && Time.time >= _nextAttackTime)
             StartAttack();
 
-        _movement.MoveSpeedScale = Time.time < _nextAttackTime ? AttackMoveSpeedScale : 1f;
+        if (Time.time < _nextAttackTime)
+            _movement.SetSpeedScale(this, AttackMoveSpeedScale);
+        else
+            _movement.ClearSpeedScale(this);
+    }
+
+    private void OnDisable()
+    {
+        _movement.ClearSpeedScale(this);
     }
 
     private void StartAttack()
