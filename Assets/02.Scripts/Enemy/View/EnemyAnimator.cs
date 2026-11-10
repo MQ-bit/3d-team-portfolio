@@ -33,7 +33,7 @@ namespace BoneBreaker.Enemy
         [SerializeField] private string _hitClipName = "Hit_B";
         [SerializeField] private float _fallbackHitClipLength = 0.9f;
 
-        [Header("Spawn Clip (재생 중 이동/대기 전환 잠금 길이로 사용)")]
+        [Header("Spawn Clip (SpawnState 시간에 맞춰 재생 속도를 조절한다)")]
         [SerializeField] private string _spawnClipName = "Skeletons_Spawn_Ground";
         [SerializeField] private float _fallbackSpawnClipLength = 3.6f;
 
@@ -112,12 +112,14 @@ namespace BoneBreaker.Enemy
             Play(_stateDeath);
         }
 
-        public void PlaySpawn()
+        /// <summary>등장 클립을 SpawnState 시간(totalSeconds)에 맞춰 재생한다.</summary>
+        public void PlaySpawn(float totalSeconds)
         {
+            float seconds = Mathf.Max(totalSeconds, 0.01f);
             _isDead = false;
-            _animator.speed = 1f;
+            _animator.speed = _spawnClipLength / seconds;
             Play(_stateSpawn);
-            _lockedUntil = Time.time + _spawnClipLength;
+            _lockedUntil = Time.time + seconds;
         }
 
         /// <summary>
