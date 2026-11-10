@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7b19c4daf3c47ebb7ce585729cc4830, type: 3}
+  m_Name: GameConfig
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.GameConfig
+  _classes:
+  - {fileID: 11400000, guid: 4d9fe63fc85d38a4db2805c5600a817c, type: 2}
+  - {fileID: 11400000, guid: cc02fd8007cac1e4cb612cd534fd1d1f, type: 2}
+  - {fileID: 11400000, guid: 2e792de5c9d24b740a1d3d504bf99ef3, type: 2}
+  _enemies:
+  - {fileID: 11400000, guid: 2d71c76e3349ab44cac1128470663030, type: 2}
+  - {fileID: 11400000, guid: 183e107e3ac87e743ac68fbe29eaaacb, type: 2}
+  - {fileID: 11400000, guid: 21f89d44c77cc694192e21fd3a44c205, type: 2}
+  _levelTable: {fileID: 11400000, guid: 87a11002daf1a424ca870d9da1d5bad9, type: 2}
+  _combatRules: {fileID: 11400000, guid: 97540363dcf5a424a973e80883cabbce, type: 2}
+  _companion: {fileID: 11400000, guid: 56c7d740442b30d4e8e147e7bf2e4dd8, type: 2}
+  _spawnTable: {fileID: 11400000, guid: 4df1b939fb449df46ae7526cdef782d2, type: 2}
+  _gameFeel: {fileID: 11400000, guid: 1358170e4971bd2458bc34ff00a0c329, type: 2}

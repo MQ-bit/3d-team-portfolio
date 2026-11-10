@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36fde78f45f643a4802081aaaa8098fb, type: 3}
+  m_Name: Berserker_JudgmentStorm
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillData
+  _displayName: "\uC2EC\uD310\uC758 \uD3ED\uD48D"
+  _icon: {fileID: 0}
+  _classType: 0
+  _slot: 5
+  _maxRank: 3
+  _maxReductionPerCast: 0
+  _stats:
+  - Key: Damage
+    Values:
+    - 48
+  - Key: Radius
+    Values:
+    - 4
+  - Key: PullRadius
+    Values:
+    - 4
+  - Key: PullTime
+    Values:
+    - 0.5
+  - Key: ExplodeTime
+    Values:
+    - 0.6
+  - Key: StaggerTime
+    Values:
+    - 0.65
+  - Key: DamageTakenMul
+    Values:
+    - 0.75
+  - Key: Cooldown
+    Values:
+    - 20
+    - 18
+    - 16
+  _effectPrefab: {fileID: 0}
