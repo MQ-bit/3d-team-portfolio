@@ -14,6 +14,8 @@ public class QuarterViewCamera : MonoBehaviour
 
     private Vector3 _focus;
 
+    public void SetTarget(Transform target) => _target = target;
+
     private void Start()
     {
         if (_target != null)
