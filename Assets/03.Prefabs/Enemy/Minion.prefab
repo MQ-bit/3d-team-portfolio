@@ -11,11 +11,11 @@ GameObject:
   - component: {fileID: 2506304476201025860}
   - component: {fileID: 6668360649231182842}
   - component: {fileID: 8124663206820921438}
-  - component: {fileID: 6920436142863639041}
   - component: {fileID: 3369416534639895190}
   - component: {fileID: 1970858552987595781}
   - component: {fileID: 5419687566378753922}
   - component: {fileID: 3404034352019733323}
+  - component: {fileID: 2768474977947768139}
   m_Layer: 0
   m_Name: Minion
   m_TagString: Untagged
@@ -89,22 +89,6 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
---- !u!114 &6920436142863639041
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5737067674865004008}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b92e76009ced5e641be66be10818fb5a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.EnemyAnimatorTester
-  _anim: {fileID: 8782700878956435736}
-  _moveSpeed: 0
-  _attackSeconds: 1
-  _spawnSeconds: 0.8
 --- !u!195 &3369416534639895190
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -169,6 +153,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.EnemyController
   _data: {fileID: 11400000, guid: 2d71c76e3349ab44cac1128470663030, type: 2}
   _anim: {fileID: 8782700878956435736}
+--- !u!114 &2768474977947768139
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5737067674865004008}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49fca0d0d663afe45b3eb24febad910b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.MinionBehaviour
   _spawnSeconds: 0.8
 --- !u!1001 &212124922144586099
 PrefabInstance:

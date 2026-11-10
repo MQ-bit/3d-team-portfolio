@@ -31,7 +31,7 @@ namespace BoneBreaker.Enemy
         {
             _elapsed += deltaTime;
             if (_elapsed >= _duration)
-                _controller.ChangeState(_controller.IdleState);
+                _controller.ChangeState(_controller.ChaseState);
         }
 
         public void Exit()
