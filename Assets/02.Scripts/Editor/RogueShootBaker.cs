@@ -102,8 +102,8 @@ public static class RogueShootBaker
             for (int i = 0; i < 4; i++)
                 animator.Update(0.05f);
 
-            var kickStart = (float[])typeof(RogueMotionBake).GetField("_kickStart", Private).GetValue(comp);
-            var kickLength = (float[])typeof(RogueMotionBake).GetField("_kickLength", Private).GetValue(comp);
+            float[] kickStart = (float[])typeof(RogueMotionBake).GetField("_kickStart", Private).GetValue(comp);
+            float[] kickLength = (float[])typeof(RogueMotionBake).GetField("_kickLength", Private).GetValue(comp);
             float kickSeconds = (float)typeof(RogueMotionBake).GetField("_kickSeconds", Private).GetValue(comp);
             kickStart[0] = kickStart[1] = -100f;
             kickLength[0] = kickLength[1] = kickSeconds;
