@@ -12,6 +12,10 @@ GameObject:
   - component: {fileID: 6668360649231182842}
   - component: {fileID: 8124663206820921438}
   - component: {fileID: 6920436142863639041}
+  - component: {fileID: 3369416534639895190}
+  - component: {fileID: 1970858552987595781}
+  - component: {fileID: 5419687566378753922}
+  - component: {fileID: 3404034352019733323}
   m_Layer: 0
   m_Name: Minion
   m_TagString: Untagged
@@ -100,6 +104,72 @@ MonoBehaviour:
   _anim: {fileID: 8782700878956435736}
   _moveSpeed: 0
   _attackSeconds: 1
+  _spawnSeconds: 0.8
+--- !u!195 &3369416534639895190
+NavMeshAgent:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5737067674865004008}
+  m_Enabled: 1
+  m_AgentTypeID: 0
+  m_Radius: 0.4
+  m_Speed: 3.5
+  m_Acceleration: 20
+  avoidancePriority: 50
+  m_AngularSpeed: 720
+  m_StoppingDistance: 1.2
+  m_AutoTraverseOffMeshLink: 1
+  m_AutoBraking: 1
+  m_AutoRepath: 1
+  m_Height: 2
+  m_BaseOffset: 0
+  m_WalkableMask: 4294967295
+  m_ObstacleAvoidanceType: 1
+--- !u!114 &1970858552987595781
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5737067674865004008}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d96c998ee089a994689240588a5018c3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Health
+  _team: 1
+  _kind: 0
+  _maxHp: 100
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+--- !u!114 &5419687566378753922
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5737067674865004008}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4904354c632347e408e25d2d4e296dcd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.EnemyMotor
+--- !u!114 &3404034352019733323
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5737067674865004008}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 137d1cd1bdb388c418a11a74e115e86d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.EnemyController
+  _data: {fileID: 11400000, guid: 2d71c76e3349ab44cac1128470663030, type: 2}
+  _anim: {fileID: 8782700878956435736}
+  _spawnSeconds: 0.8
 --- !u!1001 &212124922144586099
 PrefabInstance:
   m_ObjectHideFlags: 0
