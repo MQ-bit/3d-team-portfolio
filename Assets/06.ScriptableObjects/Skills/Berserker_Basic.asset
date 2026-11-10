@@ -26,9 +26,9 @@ MonoBehaviour:
     - 20
   - Key: Interval
     Values:
-    - 0.35
-    - 0.4
-    - 0.55
+    - 1
+    - 1.16
+    - 1.6
   - Key: Range
     Values:
     - 2.6
@@ -38,4 +38,7 @@ MonoBehaviour:
   - Key: MoveSpeedMul
     Values:
     - 0.75
+  - Key: ComboResetTime
+    Values:
+    - 0.8
   _effectPrefab: {fileID: 0}
