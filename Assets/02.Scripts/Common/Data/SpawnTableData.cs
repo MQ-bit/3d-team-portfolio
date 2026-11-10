@@ -18,7 +18,8 @@ namespace BoneBreaker
     [CreateAssetMenu(menuName = "BoneBreaker/Spawn Table", fileName = "SpawnTable")]
     public class SpawnTableData : ScriptableObject
     {
-        [SerializeField] private SpawnSegment[] _segments =
+        [SerializeField]
+        private SpawnSegment[] _segments =
         {
             new SpawnSegment { StartProgress = 0f, MinionCount = 10, Specials = new EnemyType[0] },
             new SpawnSegment { StartProgress = 0.2f, MinionCount = 13, Specials = new[] { EnemyType.Brute } },
