@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 1824336442878109639}
   - component: {fileID: 4685940298919039886}
   - component: {fileID: 546494432981190763}
+  - component: {fileID: 2531159378936578190}
   m_Layer: 0
   m_Name: Berserker
   m_TagString: Untagged
@@ -50,7 +51,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 999f75f4e59e25849b3b0f2820919568, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerMotor
-  _moveSpeed: 5
+  _classStats: {fileID: 11400000, guid: 4d9fe63fc85d38a4db2805c5600a817c, type: 2}
 --- !u!114 &7151008000598986199
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -139,6 +140,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dc4ef34c98910d448b0d577776c2eff4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BerserkerBasicAttack
+  _classStats: {fileID: 11400000, guid: 4d9fe63fc85d38a4db2805c5600a817c, type: 2}
+--- !u!114 &2531159378936578190
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92c7c9dea09a463fb398a0daf842b9af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CombatEvents
 --- !u!1001 &6689723064365756060
 PrefabInstance:
   m_ObjectHideFlags: 0

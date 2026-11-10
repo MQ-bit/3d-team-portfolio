@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BoneBreaker;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -13,8 +14,8 @@ public class PlayerMovement : MonoBehaviour
     // 바닥에 닿아 있는 캡슐이 바닥을 벽으로 착각하지 않도록 쓸어 볼 때만 살짝 띄운다
     private const float FloorClearance = 0.1f;
 
-    // shortcut: 수치를 인스펙터 값으로 둔다. MG17에서 ClassStatsData를 읽도록 바꾼다.
-    [SerializeField] private float _moveSpeed = 5f;
+    // 기본 이동 속도는 직업 데이터에서 읽는다
+    [SerializeField] private ClassStatsData _classStats;
 
     private readonly List<(Object owner, float scale)> _speedScales = new();
 
@@ -57,7 +58,7 @@ public class PlayerMovement : MonoBehaviour
         }
 
         // 수평 속도만 입력으로 정하고, 낙하 속도(y)는 중력에 맡긴다
-        Vector3 velocity = MoveDirection * (_moveSpeed * CurrentSpeedScale());
+        Vector3 velocity = MoveDirection * (_classStats.MoveSpeed * CurrentSpeedScale());
         velocity.y = _body.linearVelocity.y;
         _body.linearVelocity = velocity;
     }
