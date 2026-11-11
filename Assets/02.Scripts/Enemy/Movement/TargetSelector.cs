@@ -1,0 +1,110 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace BoneBreaker.Enemy
+{
+    /// <summary>
+    /// 노릴 대상을 고른다: Party.Members 중 살아 있는 가장 가까운 대상 (HJ08).
+    /// 매 프레임 고르지 않고 0.5초마다, 새 후보가 2m 이상 더 가까울 때만 바꿔서 대상이 흔들리지 않게 한다.
+    /// EnemyController가 하나씩 갖는다.
+    /// </summary>
+    public sealed class TargetSelector
+    {
+        private const float RetargetInterval = 0.5f;
+        // 여러 적이 같은 프레임에 몰려 계산하지 않도록 간격을 조금씩 흩뜨린다
+        private const float RetargetJitter = 0.1f;
+        private const float SwitchMargin = 2f;
+
+        private float _timer;
+
+        // PartyMember는 struct라 null 대신 HasCurrent로 있는지 나타낸다
+        public PartyMember Current { get; private set; }
+        public bool HasCurrent { get; private set; }
+
+        public void Tick(Vector3 self, float deltaTime)
+        {
+            // 대상이 쓰러지거나 사라지면 기다리지 않고 바로 다시 고른다
+            if (HasCurrent && !IsValid(Current))
+            {
+                Clear();
+            }
+
+            _timer -= deltaTime;
+            if (_timer > 0f)
+                return;
+            _timer = RetargetInterval + Random.Range(0f, RetargetJitter);
+
+            if (!TryFindNearest(self, out PartyMember best, out float bestSqr))
+            {
+                Drop();     // Clear()를 쓰면 타이머가 0이 되어 대상이 없을 때 매 프레임 스캔한다
+                return;
+            }
+
+            if (!HasCurrent)
+            {
+                Current = best;
+                HasCurrent = true;
+                return;
+            }
+
+            float currentDistance = HorizontalDistance(Current.Object.transform.position, self);
+            if (Mathf.Sqrt(bestSqr) + SwitchMargin < currentDistance)
+                Current = best;
+        }
+
+        /// <summary>풀 반환 때 부른다. 다음 Tick에서 바로 다시 고른다.</summary>
+        public void Clear()
+        {
+            Drop();
+            _timer = 0f;
+        }
+
+        // 타이머는 건드리지 않고 대상만 비운다
+        private void Drop()
+        {
+            Current = default;
+            HasCurrent = false;
+        }
+
+        private static bool TryFindNearest(Vector3 self, out PartyMember best, out float bestSqr)
+        {
+            best = default;
+            bestSqr = float.MaxValue;
+            bool found = false;
+
+            // foreach 대신 인덱스로 돌아 열거자 할당을 피한다
+            IReadOnlyList<PartyMember> members = Party.Members;
+            for (int i = 0; i < members.Count; i++)
+            {
+                PartyMember member = members[i];
+                if (!IsValid(member))
+                    continue;
+
+                Vector3 offset = member.Object.transform.position - self;
+                offset.y = 0f;
+                float sqr = offset.sqrMagnitude;
+                if (sqr < bestSqr)
+                {
+                    best = member;
+                    bestSqr = sqr;
+                    found = true;
+                }
+            }
+
+            return found;
+        }
+
+        // 쓰러진 동료도 목록에 남아 있으므로 체력으로 거른다
+        private static bool IsValid(PartyMember member)
+        {
+            return member.Object != null && member.Health != null && member.Health.IsAlive;
+        }
+
+        private static float HorizontalDistance(Vector3 a, Vector3 b)
+        {
+            Vector3 offset = a - b;
+            offset.y = 0f;
+            return offset.magnitude;
+        }
+    }
+}

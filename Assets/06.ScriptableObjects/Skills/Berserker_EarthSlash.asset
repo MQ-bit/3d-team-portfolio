@@ -36,17 +36,20 @@ MonoBehaviour:
     - 120
   - Key: Windup
     Values:
-    - 0.3
+    - 0.73
   - Key: Active
     Values:
     - 0.3
   - Key: Recovery
     Values:
-    - 0.25
+    - 0.6
   - Key: Cooldown
     Values:
     - 2.5
   - Key: StaggerTime
     Values:
     - 0.2
+  - Key: MoveSpeedMul
+    Values:
+    - 0
   _effectPrefab: {fileID: 0}

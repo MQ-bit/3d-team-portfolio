@@ -131,3 +131,7 @@ CLAUDE.local.md
 .codex/
 .claude/
 
+
+# 유료 에셋 (Very Animation): 라이선스 때문에 레포에 올리지 않는다. 각자 설치한다.
+/Assets/08.Assets/VeryAnimation/
+/Assets/08.Assets/VeryAnimation.meta
