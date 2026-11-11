@@ -23,6 +23,12 @@ public class PlayerMovement : MonoBehaviour
     // 기본 이동 속도는 직업 데이터에서 읽는다
     [SerializeField] private ClassStatsData _classStats;
 
+    [Tooltip("이동 입력을 시작하거나 방향을 바꿀 때 속도가 따라가는 가속도 (m/s²). 클수록 반응이 빠르다")]
+    [SerializeField, Min(1f)] private float _acceleration = 45f;
+
+    [Tooltip("이동 입력을 뗐을 때 멈추는 감속도 (m/s²). 클수록 빨리 멈춘다")]
+    [SerializeField, Min(1f)] private float _deceleration = 60f;
+
     private readonly List<(Object owner, float scale)> _speedScales = new();
 
     private Rigidbody _body;
@@ -71,8 +77,12 @@ public class PlayerMovement : MonoBehaviour
         bool standing = !HasMoveInput && IsOnWalkableGround();
         _body.useGravity = !standing;
 
-        // 수평 속도만 입력으로 정하고, 낙하 속도(y)는 중력에 맡긴다
-        Vector3 velocity = MoveDirection * (_classStats.MoveSpeed * CurrentSpeedScale());
+        // 수평 속도는 목표 속도를 향해 가속·감속하며 따라간다 (입력이 바뀌어도 속도가 뚝 바뀌지 않는다). 낙하 속도(y)는 중력에 맡긴다
+        Vector3 target = MoveDirection * (_classStats.MoveSpeed * CurrentSpeedScale());
+        Vector3 current = _body.linearVelocity;
+        current.y = 0f;
+        float rate = HasMoveInput ? _acceleration : _deceleration;
+        var velocity = Vector3.MoveTowards(current, target, rate * Time.fixedDeltaTime);
         velocity.y = standing ? 0f : _body.linearVelocity.y;
         _body.linearVelocity = velocity;
     }
