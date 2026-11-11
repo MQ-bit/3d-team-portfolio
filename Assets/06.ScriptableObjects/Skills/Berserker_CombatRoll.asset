@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Berserker_CombatRoll
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillData
   _displayName: "\uC804\uD22C \uAD6C\uB974\uAE30"
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: 0a7870000b40ceb48b96154f10b03812, type: 3}
   _classType: 0
   _slot: 2
   _maxRank: 1
