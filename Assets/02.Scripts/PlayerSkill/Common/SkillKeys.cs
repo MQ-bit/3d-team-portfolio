@@ -29,4 +29,26 @@ public static class SkillKeys
     public const string PullTime = "PullTime";
     public const string ExplodeTime = "ExplodeTime";
     public const string DamageTakenMul = "DamageTakenMul";
+
+    // 쌍석궁
+    public const string FirstHitDamage = "FirstHitDamage";
+    public const string BounceDamage = "BounceDamage";
+    public const string Bounces = "Bounces";
+    public const string BounceRadius = "BounceRadius";
+
+    // 메이지
+    public const string MinDamage = "MinDamage";
+    public const string MaxDamage = "MaxDamage";
+    public const string MinRadius = "MinRadius";
+    public const string MaxRadius = "MaxRadius";
+    public const string MinDistance = "MinDistance";
+    public const string MaxDistance = "MaxDistance";
+    public const string Follow = "Follow";
+    public const string FollowSpeed = "FollowSpeed";
+    public const string Width = "Width";
+    public const string TurnSpeed = "TurnSpeed";
+
+    // 연출 수치 (기획서에 값이 없어 SO에 없으면 스킬 코드의 기본값을 쓴다)
+    public const string ProjectileSpeed = "ProjectileSpeed";
+    public const string MoveSpeed = "MoveSpeed";
 }
