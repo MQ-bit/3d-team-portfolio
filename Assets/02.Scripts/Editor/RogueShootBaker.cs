@@ -7,7 +7,7 @@ using UnityEngine;
 
 /// <summary>
 /// Rogue 쌍석궁 사격 모션 굽기. 소스 프리팹(Rogue_Procedural: 컨트롤러 + RogueMotionBake 컴포넌트)을 시나리오별로 재생하면서
-/// 본 회전을 프레임마다 기록해 클립으로 만들고, 컴포넌트 없이 같은 모션이 나오는 컨트롤러(Rogue_Baked)를 구성한다.
+/// 본 회전을 프레임마다 기록해 클립으로 만들고, 컴포넌트 없이 같은 모션이 나오는 컨트롤러(Rogue)를 구성한다.
 /// 모션을 더 고치려면 Rogue_Procedural의 RogueMotionBake 수치를 바꾼 뒤 이 메뉴를 다시 실행한다.
 /// </summary>
 public static class RogueShootBaker
@@ -15,14 +15,14 @@ public static class RogueShootBaker
     private const string SourcePrefabPath = "Assets/03.Prefabs/Player/Rogue_Procedural.prefab";
     private const string SourceControllerPath = "Assets/04.Art/Rogue/Rogue_Dual.controller";
     private const string OutputDir = "Assets/04.Art/Rogue/Baked";
-    private const string OutputControllerPath = "Assets/04.Art/Rogue/Rogue_Baked.controller";
+    private const string OutputControllerPath = "Assets/04.Art/Rogue/Rogue.controller";
 
     private const float Fps = 60f;
     private const float StepSeconds = 1f / Fps;
 
-    // 평타 모션 한 주기와 강공격 길이: 컨트롤러에서 정한 값(0.25 × 1.6초, 0.725 × 1.6초 ÷ 2배속)과 같다
+    // 평타 모션 한 주기(0.25 × 1.6초)와 우클릭 부채꼴 사격 길이(기획서: 준비 0.18초 + 복귀 0.22초, 판정은 0.18초 시점)
     private const float ShootSeconds = 0.4f;
-    private const float HeavySeconds = 0.58f;
+    private const float HeavySeconds = 0.4f;
 
     private static readonly string[] ArmChain = { "upperarm", "lowerarm", "wrist", "hand", "handslot" };
     private static readonly BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -43,10 +43,11 @@ public static class RogueShootBaker
         AnimationClip heavy = BakeClip(prefab, "Rogue_Heavy", Scenario.Heavy, ArmPaths(prefab), HeavySeconds, false, false);
         AnimationClip torsoR = MakeAdditive(BakeClip(prefab, "Rogue_TorsoR", Scenario.ShootRight, TorsoPaths(prefab), ShootSeconds, false, true));
         AnimationClip torsoL = MakeAdditive(BakeClip(prefab, "Rogue_TorsoL", Scenario.ShootLeft, TorsoPaths(prefab), ShootSeconds, false, true));
+        AnimationClip torsoHeavy = MakeAdditive(BakeClip(prefab, "Rogue_TorsoHeavy", Scenario.Heavy, TorsoPaths(prefab), HeavySeconds, false, true));
 
         AvatarMask armMask = BuildMask("ArmsRogue", true);
         AvatarMask torsoMask = BuildMask("TorsoRogue", false);
-        BuildController(armMask, torsoMask, hold, shootR, shootL, heavy, torsoR, torsoL);
+        BuildController(armMask, torsoMask, hold, shootR, shootL, heavy, torsoR, torsoL, torsoHeavy);
         AssetDatabase.SaveAssets();
         Debug.Log("Rogue shoot baked: " + OutputControllerPath);
     }
@@ -126,8 +127,8 @@ public static class RogueShootBaker
                     animator.Update(0.0001f);
                     break;
                 case Scenario.Heavy:
-                    animator.SetTrigger("Heavy");
-                    animator.Update(0.0001f);
+                    // 밑바탕 애니메이션은 대기 자세 그대로 두고, 부채꼴 동작은 컴포넌트가 만든다 (소스 컨트롤러의 Heavy 클립은 쓰지 않는다)
+                    comp.StartFan(0f);
                     break;
             }
 
@@ -241,7 +242,7 @@ public static class RogueShootBaker
     }
 
     private static void BuildController(AvatarMask armMask, AvatarMask torsoMask, AnimationClip hold, AnimationClip shootR, AnimationClip shootL,
-                                        AnimationClip heavy, AnimationClip torsoR, AnimationClip torsoL)
+                                        AnimationClip heavy, AnimationClip torsoR, AnimationClip torsoL, AnimationClip torsoHeavy)
     {
         // 기본 레이어(Idle/Run)와 FullBody(회피)는 소스 컨트롤러 것을 그대로 쓴다.
         // 컨트롤러 에셋은 지우지 않고 유지한다(지우면 GUID가 바뀌어 프리팹 참조가 끊긴다). 사격 레이어만 다시 만든다.
@@ -278,6 +279,14 @@ public static class RogueShootBaker
         torso.defaultState = idle;
         AddShootState(torso, idle, "TorsoR", torsoR, 0);
         AddShootState(torso, idle, "TorsoL", torsoL, 1);
+
+        AnimatorState torsoHeavyState = torso.AddState("TorsoHeavy");
+        torsoHeavyState.motion = torsoHeavy;
+        AddReturn(torsoHeavyState, idle);
+        AnimatorStateTransition torsoHeavyAny = torso.AddAnyStateTransition(torsoHeavyState);
+        torsoHeavyAny.duration = 0f;
+        torsoHeavyAny.canTransitionToSelf = false;
+        torsoHeavyAny.AddCondition(AnimatorConditionMode.If, 0, "Heavy");
 
         // FullBody(회피)는 맨 위에 둔다
         List<AnimatorControllerLayer> ordered = controller.layers.ToList();

@@ -1,4 +1,5 @@
 using System;
+using BoneBreaker;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -15,6 +16,19 @@ public class PlayerAim : MonoBehaviour
 {
     // 커서가 발밑 0.2m 안이면 조준 입력이 없는 것으로 본다 (방향 떨림 방지)
     private const float MinAimDistanceSqr = 0.04f;
+
+    // 조준 각도의 한계(도): 걸어 설 수 있는 경사(45도)까지 따라가고 더 가파른 면은 이 각도로 자른다
+    private const float MaxAimPitch = 45f;
+
+    // 이 값 이상 위를 보는 면만 바닥으로 본다 (0.5면 약 60도까지의 경사)
+    private const float MinGroundNormalY = 0.5f;
+
+    // 법선의 위쪽 성분이 이 값 이상이면 평평한 면(약 8도 이하)으로 본다
+    private const float FlatNormalY = 0.99f;
+
+    private const float GroundRayLength = 200f;
+    private const int MaxHits = 8;
+    private static readonly RaycastHit[] Hits = new RaycastHit[MaxHits];
 
     // 콜백이 없는 방향 요청의 기본 유지 시간. 회전 대기 중에는 시간 초과로 공격을 버리지 않는다.
     private const float RequestTimeout = 0.5f;
@@ -44,14 +58,24 @@ public class PlayerAim : MonoBehaviour
     /// <summary>마지막으로 유효했던 커서 방향(수평 단위 벡터).</summary>
     public Vector3 AimDirection { get; private set; }
 
+    /// <summary>
+    /// 커서 방향으로 경사면과 평행하게 겨눌 때의 각도(도). 오르막 쪽이면 +, 내리막이면 −.
+    /// 커서가 경사면 위면 그 면의 기울기, 평평한 면 위면 지금 서 있는 땅의 기울기를 쓴다. 평지에서는 0이다.
+    /// 공격·볼트가 지형을 따라 날고 상체가 그쪽으로 기울 때 쓴다.
+    /// </summary>
+    public float AimPitch { get; private set; }
+
     /// <summary>지금 커서가 조준 입력으로 유효한가 (마우스가 없거나 발밑이면 false).</summary>
     public bool HasAimInput { get; private set; }
 
     /// <summary>캐릭터 모델이 향하는 정면(수평 단위 벡터).</summary>
     public Vector3 FacingDirection => Flat(_body.rotation * Vector3.forward);
 
-    /// <summary>공격·스킬 기본 방향: 이동 입력이 있으면 그 방향, 없으면 현재 바라보는 방향.</summary>
-    public Vector3 AttackDirection => _movement.HasMoveInput ? Flat(_movement.MoveDirection) : FacingDirection;
+    /// <summary>
+    /// 공격·스킬 방향: 마우스 커서가 유효하면 커서 방향(360도 어느 쪽이든), 없으면(마우스 없음·커서가 발밑) 지금 바라보는 방향.
+    /// 이동 입력(WASD)은 쓰지 않는다: 쓰면 공격이 입력 키가 가리키는 몇 방향으로만 나간다.
+    /// </summary>
+    public Vector3 AttackDirection => HasAimInput ? AimDirection : FacingDirection;
 
     private void Awake()
     {
@@ -162,6 +186,25 @@ public class PlayerAim : MonoBehaviour
         return v.sqrMagnitude > 0.0001f ? v.normalized : Vector3.zero;
     }
 
+    /// <summary>
+    /// 수평 방향 flat을 AimPitch만큼 위(아래)로 기울인 3D 방향. 경사에서 볼트·시선이 지형을 따라가게 할 때 쓴다.
+    /// </summary>
+    public Vector3 WithPitch(Vector3 flat, float pitchDegrees)
+    {
+        flat = Flat(flat);
+        if (flat == Vector3.zero)
+            return flat;
+
+        // 위로 올리는 회전: 수평 방향의 오른쪽 축을 중심으로 -pitch (양의 회전은 아래쪽)
+        return Quaternion.AngleAxis(-pitchDegrees, Vector3.Cross(Vector3.up, flat)) * flat;
+    }
+
+    /// <summary>position 근처의 걷는 땅 높이. 몸보다 높은 경사면도 찾도록 위 1.5m에서 아래로 쏜다.</summary>
+    public bool TryGroundHeight(Vector3 position, out float y)
+    {
+        return TryGroundBelow(position, out y, out _, 1.5f, 2.5f);
+    }
+
     private void UpdateAim()
     {
         Mouse mouse = Mouse.current;
@@ -169,19 +212,99 @@ public class PlayerAim : MonoBehaviour
         if (_camera == null || mouse == null)
             return;
 
-        // 발 높이의 수평면과 커서 레이가 만나는 곳을 조준점으로 쓴다
-        var floor = new Plane(Vector3.up, transform.position);
-        Ray ray = _camera.ScreenPointToRay(mouse.position.ReadValue());
-        if (!floor.Raycast(ray, out float distance))
-            return;
+        ResolveAim(_camera.ScreenPointToRay(mouse.position.ReadValue()));
+    }
 
-        AimPoint = ray.GetPoint(distance);
+    // 커서 레이로 조준점과 경사 각도를 구한다 (시험할 수 있게 입력과 분리했다)
+    private void ResolveAim(Ray ray)
+    {
+        HasAimInput = false;
+
+        // 실제 바닥(경사 포함)에 닿는 곳을 조준점으로 쓴다. 닿는 곳이 없거나 벽 옆면이면 발 높이의 수평면으로 대신한다.
+        bool hitGround = TryGroundHit(ray, out Vector3 point, out Vector3 normal);
+        if (!hitGround)
+        {
+            var floor = new Plane(Vector3.up, transform.position);
+            if (!floor.Raycast(ray, out float distance))
+                return;
+
+            point = ray.GetPoint(distance);
+        }
+
+        AimPoint = point;
         Vector3 toAim = AimPoint - transform.position;
         toAim.y = 0f;
-        if (toAim.sqrMagnitude > MinAimDistanceSqr)
+        if (toAim.sqrMagnitude <= MinAimDistanceSqr)
+            return;
+
+        AimDirection = toAim.normalized;
+        HasAimInput = true;
+
+        // 경사 각도: 커서가 경사면 위면 그 면과, 평평한 면(바닥·상자 윗면)이면 지금 서 있는 땅과 평행하게 겨눈다.
+        // 높이 차가 아니라 면의 기울기로 구하므로 커서가 가까워도 각도가 튀지 않고, 높은 상자 윗면은 오르막으로 치지 않는다.
+        Vector3 surface = hitGround && normal.y < FlatNormalY ? normal : FeetNormal();
+        Vector3 along = Vector3.ProjectOnPlane(AimDirection, surface).normalized;
+        AimPitch = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(along.y, -1f, 1f)) * Mathf.Rad2Deg, -MaxAimPitch, MaxAimPitch);
+    }
+
+    // 발 밑 땅의 법선. 땅이 없으면 위쪽(평지)으로 본다.
+    private Vector3 FeetNormal()
+    {
+        return TryGroundBelow(transform.position, out _, out Vector3 normal) ? normal : Vector3.up;
+    }
+
+    // 레이가 처음 닿는 걷는 면(법선이 위쪽에 가까운 면)을 찾는다. 자기 자신, 움직이는 물체, 피해를 받는 대상(적)은 건너뛴다.
+    private bool TryGroundHit(Ray ray, out Vector3 point, out Vector3 normal)
+    {
+        point = default;
+        normal = Vector3.up;
+        int count = Physics.RaycastNonAlloc(ray, Hits, GroundRayLength, ~0, QueryTriggerInteraction.Ignore);
+        float nearest = float.MaxValue;
+        bool found = false;
+        for (int i = 0; i < count; i++)
         {
-            AimDirection = toAim.normalized;
-            HasAimInput = true;
+            Collider collider = Hits[i].collider;
+            if (Hits[i].distance >= nearest || collider.transform.IsChildOf(transform) || collider.attachedRigidbody != null
+                || collider.GetComponentInParent<IDamageable>() != null)
+            {
+                continue;
+            }
+
+            // 벽 옆면 같은 가파른 면은 바닥이 아니다 (그 면에 닿은 레이가 조준을 위로 끌어올리지 않게)
+            if (Hits[i].normal.y < MinGroundNormalY)
+                continue;
+
+            nearest = Hits[i].distance;
+            point = Hits[i].point;
+            normal = Hits[i].normal;
+            found = true;
         }
+
+        return found;
+    }
+
+    private bool TryGroundBelow(Vector3 position, out float y, out Vector3 normal, float up = 0.5f, float length = 1.5f)
+    {
+        y = 0f;
+        normal = Vector3.up;
+        int count = Physics.RaycastNonAlloc(position + Vector3.up * up, Vector3.down, Hits, length, ~0, QueryTriggerInteraction.Ignore);
+        float nearest = float.MaxValue;
+        bool found = false;
+        for (int i = 0; i < count; i++)
+        {
+            Collider collider = Hits[i].collider;
+            if (Hits[i].distance >= nearest || collider.transform.IsChildOf(transform) || collider.attachedRigidbody != null
+                || collider.GetComponentInParent<IDamageable>() != null)
+            {
+                continue;
+            }
+
+            nearest = Hits[i].distance;
+            y = Hits[i].point.y;
+            normal = Hits[i].normal;
+            found = true;
+        }
+
+        return found;
     }
 }

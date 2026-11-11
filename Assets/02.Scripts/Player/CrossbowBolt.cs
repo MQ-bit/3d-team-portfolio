@@ -27,14 +27,19 @@ public class CrossbowBolt : MonoBehaviour
     private int _attackId;
     private int _castId;
     private bool _active;
+    private bool _dealsDamage;
 
-    /// <summary>발사한다. direction은 수평 단위 벡터, range는 이 지점에서 날아갈 최대 거리다.</summary>
-    public void Launch(ICombatEvents combat, GameObject attacker, Vector3 direction, float speed, float range, float damage, int attackId, int castId)
+    /// <summary>
+    /// 발사한다. direction은 3D 방향(경사를 따라 위아래로 기울 수 있다), range는 이 지점에서 날아갈 최대 거리다(경로를 따라 잰다).
+    /// dealsDamage가 false면 피해를 주지 않는 연출용 볼트다 (다발 사격: 여러 발은 연출이고 판정은 부채꼴 한 번). 벽에는 똑같이 막히고 충돌 이펙트도 나온다.
+    /// </summary>
+    public void Launch(ICombatEvents combat, GameObject attacker, Vector3 direction, float speed, float range, float damage, int attackId, int castId,
+                       bool dealsDamage = true)
     {
+        _dealsDamage = dealsDamage;
         _combat = combat;
         _attacker = attacker;
         _owner = attacker.transform;
-        direction.y = 0f;
         _direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.ProjectOnPlane(attacker.transform.forward, Vector3.up).normalized;
         transform.rotation = Quaternion.LookRotation(_direction);
         _speed = speed;
@@ -59,7 +64,7 @@ public class CrossbowBolt : MonoBehaviour
         if (TryFindHit(step, out RaycastHit hit, out IDamageable target))
         {
             transform.position = hit.point;
-            if (target != null)
+            if (target != null && _dealsDamage)
             {
                 var info = new DamageInfo(_damage, _attacker, Team.Player, hit.point, DamageKind.Basic, SkillSlot.Basic, _attackId, _castId);
                 _combat.Deal(target, in info);
