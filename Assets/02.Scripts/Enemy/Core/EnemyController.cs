@@ -23,7 +23,6 @@ namespace BoneBreaker.Enemy
         private EnemyBehaviour _behaviour;
         private IStatusReceiver _status;
         private readonly List<Collider> _colliders = new List<Collider>();
-        private EnemyPool _pool;
 
         public EnemyType Type => _data.EnemyType;
         public EnemyData Data => _data;
@@ -32,6 +31,8 @@ namespace BoneBreaker.Enemy
         public EnemyAnimator Anim => _anim;
         public EnemyBehaviour Behaviour => _behaviour;
         public IEnemyState CurrentState => _fsm.Current;
+        /// <summary>DeadState가 사망 연출을 끝내면 올린다. 풀(EnemyPool)이 구독해 이 적을 회수한다. 구독자가 없으면 그냥 끈다.</summary>
+        public event Action<EnemyController> ReturnRequested;
         public IEnemyState SpawnState => _behaviour.SpawnState;
         public IEnemyState ChaseState => _behaviour.ChaseState;
         public IEnemyState DeadState => _behaviour.DeadState;
@@ -87,12 +88,6 @@ namespace BoneBreaker.Enemy
             _fsm.Tick(deltaTime);
         }
 
-        /// <summary>EnemyPool이 인스턴스를 만들 때 한 번 부른다. 사망 연출 뒤 이 풀로 돌아간다.</summary>
-        public void BindPool(EnemyPool pool)
-        {
-            _pool = pool;
-        }
-
         /// <summary>EnemyPool이 활성화 직후 부른다.</summary>
         public void OnSpawned(Vector3 position, float hpScale)
         {
@@ -127,9 +122,9 @@ namespace BoneBreaker.Enemy
         /// <summary>DeadState가 사망 연출이 끝나면 부른다.</summary>
         public void ReturnToPool()
         {
-            if (_pool != null)
+            if (ReturnRequested != null)
             {
-                _pool.Despawn(this);
+                ReturnRequested(this);
                 return;
             }
 
@@ -149,8 +144,9 @@ namespace BoneBreaker.Enemy
         // Health가 목숨당 한 번만 부른다. 처치 수는 풀 반환이 아니라 이 시점에 센다
         private void OnDied()
         {
-            GameEvents.RaiseEnemyKilled(_data.EnemyType);
+            // 상태를 먼저 바꾼다. 처치 이벤트 구독자(다른 팀원 코드)가 예외를 던져도 이 적의 사망 처리는 끝난다
             _fsm.Change(DeadState);
+            GameEvents.RaiseEnemyKilled(_data.EnemyType);
         }
 
         // 공통 IStatusReceiver에 ClearAll이 없어 종류마다 지운다 (sourceSkill null = 그 종류 전체).
