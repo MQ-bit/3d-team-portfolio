@@ -3,15 +3,11 @@ using UnityEngine;
 namespace BoneBreaker.Enemy
 {
     /// <summary>
-    /// 대상에게 걸어간다. 공격 거리(EnemyData.AttackRange) 안에 들어오면 멈춰서 대상을 바라본다.
-    /// 거리 경계에서 멈춤·걷기를 반복하지 않도록, 다시 쫓는 거리는 공격 거리보다 조금 멀게 둔다.
-    /// HJ06에서 멈춘 자리 대신 AttackState로 넘어가고, HJ07에서 슬롯이 없으면 SlotWaitState로 넘어간다.
+    /// 대상에게 걸어가다가 공격 거리(EnemyData.AttackRange) 안에 들어오면 AttackState로 넘어간다.
+    /// 대상이 없으면 제자리에서 기다린다. HJ07에서 슬롯이 없으면 SlotWaitState로 넘어간다.
     /// </summary>
     public sealed class ChaseState : IEnemyState
     {
-        private const float ResumeMargin = 0.5f;
-        private const float TurnSpeed = 540f;
-
         private readonly EnemyController _controller;
         private bool _isHolding;
 
@@ -50,19 +46,20 @@ namespace BoneBreaker.Enemy
             {
                 Vector3 targetPosition = _controller.Target.Object.transform.position;
                 float distance = HorizontalDistance(targetPosition, _controller.transform.position);
-                float range = _controller.Data.AttackRange;
+                if (distance <= _controller.Data.AttackRange)
+                {
+                    // 방향은 AttackState의 예비 동작 동안 맞춘다. 어떤 공격 상태로 갈지는 종류별 Behaviour가 정한다
+                    // null이면 상태 머신이 비어 멈춰 버리므로, 그때는 전환하지 않고 계속 쫓는다
+                    IEnemyState attack = _controller.Behaviour.PickAttackState();
+                    if (attack != null)
+                    {
+                        _controller.ChangeState(attack);
+                        return;
+                    }
+                }
 
-                if (distance <= range || (_isHolding && distance <= range + ResumeMargin))
-                {
-                    // TODO(HJ06): 여기서 AttackState로 넘어간다
-                    Hold(motor);
-                    motor.FaceTowards(targetPosition, TurnSpeed);
-                }
-                else
-                {
-                    _isHolding = false;
-                    motor.MoveTo(targetPosition);
-                }
+                _isHolding = false;
+                motor.MoveTo(targetPosition);
             }
 
             _controller.Anim.SetMoveSpeed(motor.CurrentSpeed);

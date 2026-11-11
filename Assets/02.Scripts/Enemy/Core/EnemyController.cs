@@ -6,7 +6,7 @@ namespace BoneBreaker.Enemy
 {
     /// <summary>
     /// 적 한 마리의 상태 전환, 대상 선택, 풀 생명주기(OnSpawned/OnDespawned). 이동·판정·연출은 다른 컴포넌트가 한다.
-    /// 상태 인스턴스는 종류별 EnemyBehaviour가 만든다. 현재: Spawn → Chase, 체력 0 → Dead → 풀 반환. Attack·Stagger는 HJ06~HJ09에서 추가한다.
+    /// 상태 인스턴스는 종류별 EnemyBehaviour가 만든다. 현재: Spawn → Chase ↔ Attack, 체력 0 → Dead → 풀 반환. Stagger는 HJ09에서 추가한다.
     /// </summary>
     [RequireComponent(typeof(Health), typeof(EnemyMotor))]
     public class EnemyController : MonoBehaviour
@@ -35,6 +35,7 @@ namespace BoneBreaker.Enemy
         public event Action<EnemyController> ReturnRequested;
         public IEnemyState SpawnState => _behaviour.SpawnState;
         public IEnemyState ChaseState => _behaviour.ChaseState;
+        public IEnemyState AttackState => _behaviour.AttackState;
         public IEnemyState DeadState => _behaviour.DeadState;
         public bool HasTarget => _targets.HasCurrent;
         /// <summary>HasTarget이 false면 default(Object가 null)다.</summary>
@@ -53,13 +54,15 @@ namespace BoneBreaker.Enemy
                     _colliders.Add(target);
             }
 
-            if (_data == null)
-                Debug.LogError($"[EnemyController] {name}: EnemyData가 비어 있습니다.", this);
             if (_anim == null)
                 Debug.LogError($"[EnemyController] {name}: EnemyAnimator가 비어 있습니다.", this);
+            // 상태들이 만들 때 EnemyData를 읽으므로 둘 다 있어야 Build할 수 있다
+            if (_data == null)
+                Debug.LogError($"[EnemyController] {name}: EnemyData가 비어 있습니다.", this);
             if (_behaviour == null)
-            {
                 Debug.LogError($"[EnemyController] {name}: EnemyBehaviour(MinionBehaviour 등)가 없습니다.", this);
+            if (_data == null || _behaviour == null)
+            {
                 enabled = false;
                 return;
             }
