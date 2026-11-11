@@ -54,14 +54,17 @@ namespace BoneBreaker.Enemy
                     _colliders.Add(target);
             }
 
+            // 인스펙터에서 안 넣었으면 모델(자식)에서 찾아본다
             if (_anim == null)
-                Debug.LogError($"[EnemyController] {name}: EnemyAnimator가 비어 있습니다.", this);
-            // 상태들이 만들 때 EnemyData를 읽으므로 둘 다 있어야 Build할 수 있다
+                _anim = GetComponentInChildren<EnemyAnimator>(true);
+            if (_anim == null)
+                Debug.LogError($"[EnemyController] {name}: EnemyAnimator가 없습니다.", this);
+            // 상태들이 만들 때 EnemyData를, 실행 중에 EnemyAnimator를 쓰므로 셋 다 있어야 한다
             if (_data == null)
                 Debug.LogError($"[EnemyController] {name}: EnemyData가 비어 있습니다.", this);
             if (_behaviour == null)
                 Debug.LogError($"[EnemyController] {name}: EnemyBehaviour(MinionBehaviour 등)가 없습니다.", this);
-            if (_data == null || _behaviour == null)
+            if (_data == null || _behaviour == null || _anim == null)
             {
                 enabled = false;
                 return;
@@ -94,7 +97,7 @@ namespace BoneBreaker.Enemy
         /// <summary>EnemyPool이 활성화 직후 부른다.</summary>
         public void OnSpawned(Vector3 position, float hpScale)
         {
-            if (_behaviour == null || _data == null)
+            if (_behaviour == null || _data == null || _anim == null)
                 return;
 
             // Awake 순서에 흔들리지 않도록 모든 Awake가 끝난 뒤 매번 넣는다
@@ -111,6 +114,10 @@ namespace BoneBreaker.Enemy
         /// <summary>EnemyPool이 비활성화 직전에 부른다.</summary>
         public void OnDespawned()
         {
+            // Awake에서 설정이 빠져 꺼진 적은 상태가 없다 (OnSpawned와 같은 검사)
+            if (_behaviour == null || _data == null || _anim == null)
+                return;
+
             _fsm.Clear();
             _targets.Clear();
             _behaviour.ResetForReuse();

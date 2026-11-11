@@ -27,7 +27,7 @@ namespace BoneBreaker.Enemy
             _controller.Motor.Stop();
             // 시체가 공격 판정·밀치기에 걸리지 않게 한다. OnSpawned에서 다시 켠다
             _controller.SetCollidersEnabled(false);
-            _controller.Anim.PlayDeath();
+            _controller.Anim.PlayDeath(_duration);
         }
 
         public void Tick(float deltaTime)

@@ -115,9 +115,11 @@ namespace BoneBreaker.Enemy
         [ContextMenu("Despawn All")]
         public void DespawnAll()
         {
-            for (int i = _active.Count - 1; i >= 0; i--)
+            // 반환 도중 이벤트가 목록을 더 줄여도 안전하도록 복사본으로 돈다 (드문 호출이라 할당은 괜찮다)
+            EnemyController[] snapshot = _active.ToArray();
+            foreach (EnemyController enemy in snapshot)
             {
-                Despawn(_active[i]);
+                Despawn(enemy);
             }
         }
 

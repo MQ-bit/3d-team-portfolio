@@ -47,10 +47,15 @@ namespace BoneBreaker.Enemy
         /// <summary>스폰·재사용 때 쓴다. transform.position을 직접 바꾸면 에이전트가 이전 위치로 되돌린다.</summary>
         public void Warp(Vector3 position)
         {
+            // 이전 생의 상태가 남긴 속도 배율을 지운다
+            StateSpeedMultiplier = 1f;
             _agent.Warp(position);
             ForgetDestination();
             if (!_agent.isOnNavMesh)
+            {
+                Debug.LogWarning($"[EnemyMotor] {name}: {position} 근처에 NavMesh가 없어 Warp에 실패했습니다. 스폰 위치를 확인하세요.", this);
                 return;
+            }
 
             _agent.ResetPath();
             _agent.isStopped = false;

@@ -15,6 +15,15 @@ namespace BoneBreaker.Enemy
         private static readonly Collider[] Overlaps = new Collider[MaxOverlapCount];
         private static readonly HashSet<IDamageable> HitThisAttack = new HashSet<IDamageable>();
 
+        private static bool _warnedBufferFull;
+
+        // Domain Reload를 꺼도 Play마다 경고가 다시 나오게 한다
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _warnedBufferFull = false;
+        }
+
         /// <summary>
         /// 한 번에 끝나는 부채꼴 공격 (기본 공격). AttackId를 새로 만들고 중복 제거 목록도 안에서 관리한다.
         /// origin에서 forward 기준 angle도, range m 부채꼴 안의 대상에게 피해를 준다. 받아들여진 대상 수를 돌려준다.
@@ -44,8 +53,11 @@ namespace BoneBreaker.Enemy
             float halfAngle = angle * 0.5f;
 
             int count = Physics.OverlapSphereNonAlloc(origin, range, Overlaps, targetMask, QueryTriggerInteraction.Ignore);
-            if (count >= Overlaps.Length)
+            if (count >= Overlaps.Length && !_warnedBufferFull)
+            {
+                _warnedBufferFull = true;
                 Debug.LogWarning($"[EnemyHitbox] 판정 버퍼({Overlaps.Length}칸)가 가득 찼습니다. 대상이 누락될 수 있습니다. 레이어 마스크를 좁히세요.");
+            }
 
             int hits = 0;
             for (int i = 0; i < count; i++)

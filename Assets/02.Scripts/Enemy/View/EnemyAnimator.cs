@@ -37,6 +37,11 @@ namespace BoneBreaker.Enemy
         [SerializeField] private string _spawnClipName = "Skeletons_Spawn_Ground";
         [SerializeField] private float _fallbackSpawnClipLength = 3.6f;
 
+        [Header("Death Clip (비워 두면 재생 속도를 맞추지 않는다)")]
+        [Tooltip("사망 클립 이름. 적으면 DeadState 시간(Behaviour의 Death Seconds)에 맞춰 재생 속도를 조절한다.")]
+        [SerializeField] private string _deathClipName = "";
+        [SerializeField] private float _fallbackDeathClipLength = 1f;
+
         [Header("Blend (seconds)")]
         [SerializeField] private float _crossFadeSeconds = 0.1f;
 
@@ -51,6 +56,7 @@ namespace BoneBreaker.Enemy
         private float _attackClipLength;
         private float _hitClipLength;
         private float _spawnClipLength;
+        private float _deathClipLength;
         private float _lockedUntil;
         private bool _isDead;
         private int _currentState;
@@ -70,9 +76,17 @@ namespace BoneBreaker.Enemy
             _paramSpeed = Animator.StringToHash(_speedParamName);
             _currentState = _stateLocomotion;
 
-            _attackClipLength = FindClipLength(_attackClipName, _fallbackAttackClipLength);
-            _hitClipLength = FindClipLength(_hitClipName, _fallbackHitClipLength);
-            _spawnClipLength = FindClipLength(_spawnClipName, _fallbackSpawnClipLength);
+            // animationClips는 부를 때마다 배열을 새로 만든다. 한 번만 가져와 나눠 쓴다
+            AnimationClip[] clips = _animator != null && _animator.runtimeAnimatorController != null
+                ? _animator.runtimeAnimatorController.animationClips
+                : null;
+            _attackClipLength = FindClipLength(clips, _attackClipName, _fallbackAttackClipLength);
+            _hitClipLength = FindClipLength(clips, _hitClipName, _fallbackHitClipLength);
+            _spawnClipLength = FindClipLength(clips, _spawnClipName, _fallbackSpawnClipLength);
+            // 사망 클립은 이름을 적었을 때만 시간에 맞춘다 (비어 있으면 0 = 맞추지 않음)
+            _deathClipLength = string.IsNullOrEmpty(_deathClipName)
+                ? 0f
+                : FindClipLength(clips, _deathClipName, _fallbackDeathClipLength);
         }
 
         public void PlayAttack(float totalSeconds)
@@ -100,7 +114,8 @@ namespace BoneBreaker.Enemy
             _lockedUntil = Time.time + _hitClipLength;
         }
 
-        public void PlayDeath()
+        /// <summary>totalSeconds는 DeadState 시간. 사망 클립 이름을 적어 둔 경우에만 그 시간에 맞춰 재생한다.</summary>
+        public void PlayDeath(float totalSeconds = 0f)
         {
             if (_isDead)
             {
@@ -108,7 +123,7 @@ namespace BoneBreaker.Enemy
             }
 
             _isDead = true;
-            _animator.speed = 1f;
+            _animator.speed = _deathClipLength > 0f && totalSeconds > 0f ? _deathClipLength / totalSeconds : 1f;
             Play(_stateDeath);
         }
 
@@ -161,11 +176,10 @@ namespace BoneBreaker.Enemy
             _animator.CrossFadeInFixedTime(stateHash, _crossFadeSeconds);
         }
 
-        private float FindClipLength(string clipName, float fallback)
+        private float FindClipLength(AnimationClip[] clips, string clipName, float fallback)
         {
-            if (_animator != null && _animator.runtimeAnimatorController != null)
+            if (clips != null)
             {
-                AnimationClip[] clips = _animator.runtimeAnimatorController.animationClips;
                 for (int i = 0; i < clips.Length; i++)
                 {
                     if (clips[i].name == clipName)
