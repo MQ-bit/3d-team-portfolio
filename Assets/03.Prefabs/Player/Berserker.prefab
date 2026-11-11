@@ -176,6 +176,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 458ac0c1d556e0541b7dd2950d6ffab8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SkillCooldowns
+  _ignoreCooldownInEditor: 1
 --- !u!114 &1416189087087643448
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -330,6 +331,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LeapSlamSkill
   _data: {fileID: 11400000, guid: e4e20088b57088a41bbd7086a43b58a1, type: 2}
+  _landingAnticipation: {fileID: 7310891071656319581, guid: d5b9ab4de840cd74c8eb6ceff16a2b0e, type: 3}
   _landingShockwave: {fileID: 5351077697360272060, guid: 110a425eca026424382786e43fec83b2, type: 3}
   _landingRocks: {fileID: 853955894185240966, guid: 10eba7320a5d35a42853dc4e79d506b3, type: 3}
 --- !u!114 &7447046665315378499
