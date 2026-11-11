@@ -13563,8 +13563,101 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 2731619382034262831, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2004374099}
+    - targetCorrespondingSourceObject: {fileID: 2731619382034262831, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2004374098}
+    - targetCorrespondingSourceObject: {fileID: 2731619382034262831, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2004374097}
+    - targetCorrespondingSourceObject: {fileID: 2731619382034262831, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2004374096}
+    - targetCorrespondingSourceObject: {fileID: 2731619382034262831, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2004374095}
   m_SourcePrefab: {fileID: 100100000, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
+--- !u!1 &2004374094 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2731619382034262831, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
+  m_PrefabInstance: {fileID: 2004374093}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2004374095
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2004374094}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e6816fd259c4480409f7821bb8398b36, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StrafeSkill
+  _data: {fileID: 11400000, guid: 3ff1a64783d342448b778aa19142560e, type: 2}
+  _strafePrefab: {fileID: 6329106773880987829, guid: 39c4c2b17fc025b43879da5599de446a, type: 3}
+  _boltPrefab: {fileID: 7549836315358109853, guid: 0aa3ac8885e0ee044aad21418a5bdcd8, type: 3}
+  _hitPrefab: {fileID: 3020006027622898058, guid: 0db9a576ef69ac6488a752a08d822701, type: 3}
+--- !u!114 &2004374096
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2004374094}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bdaaf313c396bc747a159e69854d1596, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RainOfVengeanceSkill
+  _data: {fileID: 11400000, guid: 2a1eac87e7698e6489e005ad7a5342dd, type: 2}
+  _rainPrefab: {fileID: 4395154316441125088, guid: 38a3770ccd6782e42b33dbc7d9bf4575, type: 3}
+--- !u!114 &2004374097
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2004374094}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b1745a0ccda4684cb7a8daf721be94e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HungeringBoltSkill
+  _data: {fileID: 11400000, guid: ab3116db68f771146a021816f20697b2, type: 2}
+  _boltPrefab: {fileID: 4542924622618583518, guid: fe8df60d79046b24cb9cba71f7077241, type: 3}
+  _hitPrefab: {fileID: 3020006027622898058, guid: 0db9a576ef69ac6488a752a08d822701, type: 3}
+--- !u!114 &2004374098
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2004374094}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c14aec9f3f3cf54fa0da31dc76e3ce5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSkill
+  _skillQ: {fileID: 0}
+  _skillE: {fileID: 0}
+  _skillR: {fileID: 0}
+--- !u!114 &2004374099
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2004374094}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 458ac0c1d556e0541b7dd2950d6ffab8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SkillCooldowns
+  _ignoreCooldownInEditor: 1
 --- !u!1001 &2019958821
 PrefabInstance:
   m_ObjectHideFlags: 0

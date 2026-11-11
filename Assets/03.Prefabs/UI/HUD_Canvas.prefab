@@ -343,6 +343,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UI_SkillBar
   _classStats: {fileID: 11400000, guid: 4d9fe63fc85d38a4db2805c5600a817c, type: 2}
+  _classes:
+  - {fileID: 11400000, guid: 4d9fe63fc85d38a4db2805c5600a817c, type: 2}
+  - {fileID: 11400000, guid: cc02fd8007cac1e4cb612cd534fd1d1f, type: 2}
+  - {fileID: 11400000, guid: 2e792de5c9d24b740a1d3d504bf99ef3, type: 2}
   _cooldowns: {fileID: 0}
   _slots:
   - {fileID: 1695939018433145505}
@@ -2960,6 +2964,7 @@ GameObject:
   m_Component:
   - component: {fileID: 675905571832579665}
   - component: {fileID: 137523125303840047}
+  - component: {fileID: 4187027721528923175}
   m_Layer: 5
   m_Name: Party
   m_TagString: Untagged
@@ -3014,6 +3019,35 @@ MonoBehaviour:
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
+--- !u!114 &4187027721528923175
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5207276811638975380}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 070f5d75e29c24b488ffbb93d447e757, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UI_Party
+  _members:
+  - ClassType: 0
+    Name: "\uAD11\uC804\uC0AC"
+    Portrait: {fileID: 21300000, guid: 227e88d15e1ce664482207b2090427ea, type: 3}
+  - ClassType: 1
+    Name: "\uC11D\uAD81"
+    Portrait: {fileID: 21300000, guid: 2100aeeef1bf9f849984477261f61604, type: 3}
+  - ClassType: 2
+    Name: "\uB9C8\uBC95\uC0AC"
+    Portrait: {fileID: 21300000, guid: 24e0442a1c7fba64c82300489779d018, type: 3}
+  _slots:
+  - Root: {fileID: 5450786728107747789}
+    Portrait: {fileID: 2715540729135651609}
+    Name: {fileID: 5104581229588593757}
+  - Root: {fileID: 7020681661654270818}
+    Portrait: {fileID: 8097227248317286825}
+    Name: {fileID: 7221344132930117637}
 --- !u!1 &5273948068976286439
 GameObject:
   m_ObjectHideFlags: 0
