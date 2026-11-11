@@ -5117,7 +5117,7 @@ ParticleSystem:
       serializedVersion: 2
       minMaxState: 0
       minColor: {r: 1, g: 1, b: 1, a: 1}
-      maxColor: {r: 0.85, g: 0.92, b: 1, a: 1}
+      maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 1}
@@ -5932,14 +5932,14 @@ ParticleSystem:
     curve:
       serializedVersion: 2
       minMaxState: 1
-      scalar: 14
+      scalar: 13
       minScalar: 1
       maxCurve:
         serializedVersion: 2
         m_Curve:
         - serializedVersion: 3
           time: 0
-          value: 0.021428572
+          value: 0.023076924
           inSlope: 0
           outSlope: 2.6
           tangentMode: 0
@@ -6260,8 +6260,8 @@ ParticleSystem:
       maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
-        key0: {r: 0.85, g: 0.92, b: 1, a: 0.45}
-        key1: {r: 0.85, g: 0.92, b: 1, a: 0.3825}
+        key0: {r: 1, g: 1, b: 1, a: 0.45}
+        key1: {r: 1, g: 1, b: 1, a: 0.3825}
         key2: {r: 0, g: 0, b: 0, a: 0.1575}
         key3: {r: 0, g: 0, b: 0, a: 0}
         key4: {r: 0, g: 0, b: 0, a: 0}
@@ -9734,7 +9734,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 861d34ae99d0f9543a31db4f30ed6562, type: 2}
+  - {fileID: 2100000, guid: b413e47efd8fe1b44a55428db6047e01, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -9829,7 +9829,7 @@ ParticleSystem:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4333220614765683384}
   serializedVersion: 8
-  lengthInSec: 0.69000006
+  lengthInSec: 0.71000004
   simulationSpeed: 1
   stopAction: 0
   cullingMode: 0
@@ -9904,8 +9904,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.6
-      minScalar: 0.6
+      scalar: 0.62
+      minScalar: 0.62
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -10011,7 +10011,7 @@ ParticleSystem:
       serializedVersion: 2
       minMaxState: 0
       minColor: {r: 1, g: 1, b: 1, a: 1}
-      maxColor: {r: 1, g: 0.95, b: 0.78, a: 1}
+      maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 1}
@@ -10826,14 +10826,14 @@ ParticleSystem:
     curve:
       serializedVersion: 2
       minMaxState: 1
-      scalar: 18
+      scalar: 17
       minScalar: 1
       maxCurve:
         serializedVersion: 2
         m_Curve:
         - serializedVersion: 3
           time: 0
-          value: 0.016666668
+          value: 0.01764706
           inSlope: 0
           outSlope: 2.6
           tangentMode: 0
@@ -11154,9 +11154,9 @@ ParticleSystem:
       maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
-        key0: {r: 1, g: 0.95, b: 0.78, a: 0.65}
-        key1: {r: 1, g: 0.95, b: 0.78, a: 0.5525}
-        key2: {r: 0, g: 0, b: 0, a: 0.22749999}
+        key0: {r: 1, g: 1, b: 1, a: 0.7}
+        key1: {r: 1, g: 1, b: 1, a: 0.595}
+        key2: {r: 0, g: 0, b: 0, a: 0.24499999}
         key3: {r: 0, g: 0, b: 0, a: 0}
         key4: {r: 0, g: 0, b: 0, a: 0}
         key5: {r: 0, g: 0, b: 0, a: 0}
@@ -14628,7 +14628,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 861d34ae99d0f9543a31db4f30ed6562, type: 2}
+  - {fileID: 2100000, guid: b413e47efd8fe1b44a55428db6047e01, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -14709,7 +14709,7 @@ Transform:
   m_GameObject: {fileID: 5351077697360272060}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.05, z: 0}
+  m_LocalPosition: {x: 0, y: 0.06, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -14803,8 +14803,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.65
-      minScalar: 0.65
+      scalar: 0.7
+      minScalar: 0.7
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -14910,7 +14910,7 @@ ParticleSystem:
       serializedVersion: 2
       minMaxState: 0
       minColor: {r: 1, g: 1, b: 1, a: 1}
-      maxColor: {r: 0.85, g: 0.92, b: 1, a: 1}
+      maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 1}
@@ -16053,9 +16053,9 @@ ParticleSystem:
       maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
-        key0: {r: 0.85, g: 0.92, b: 1, a: 0.9}
-        key1: {r: 0.85, g: 0.92, b: 1, a: 0.765}
-        key2: {r: 0, g: 0, b: 0, a: 0.315}
+        key0: {r: 1, g: 1, b: 1, a: 1}
+        key1: {r: 1, g: 1, b: 1, a: 0.85}
+        key2: {r: 0, g: 0, b: 0, a: 0.35}
         key3: {r: 0, g: 0, b: 0, a: 0}
         key4: {r: 0, g: 0, b: 0, a: 0}
         key5: {r: 0, g: 0, b: 0, a: 0}
@@ -19527,7 +19527,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 861d34ae99d0f9543a31db4f30ed6562, type: 2}
+  - {fileID: 2100000, guid: b413e47efd8fe1b44a55428db6047e01, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -24525,7 +24525,7 @@ ParticleSystem:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8892732665357233081}
   serializedVersion: 8
-  lengthInSec: 0.2
+  lengthInSec: 0.18
   simulationSpeed: 1
   stopAction: 0
   cullingMode: 0
@@ -24600,8 +24600,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.2
-      minScalar: 0.2
+      scalar: 0.18
+      minScalar: 0.18
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -25522,25 +25522,25 @@ ParticleSystem:
     curve:
       serializedVersion: 2
       minMaxState: 1
-      scalar: 3.5
+      scalar: 3.2
       minScalar: 1
       maxCurve:
         serializedVersion: 2
         m_Curve:
         - serializedVersion: 3
           time: 0
-          value: 0.42857143
-          inSlope: 1.5238094
-          outSlope: 1.5238094
+          value: 0.46875
+          inSlope: 1.4166666
+          outSlope: 1.4166666
           tangentMode: 3
           weightedMode: 0
           inWeight: 0
           outWeight: 0.33333334
         - serializedVersion: 3
           time: 0.3
-          value: 0.8857143
-          inSlope: 0.8435374
-          outSlope: 0.8435374
+          value: 0.89375
+          inSlope: 0.7842262
+          outSlope: 0.7842262
           tangentMode: 3
           weightedMode: 0
           inWeight: 0.33333334
@@ -25548,8 +25548,8 @@ ParticleSystem:
         - serializedVersion: 3
           time: 1
           value: 1
-          inSlope: 0.1632653
-          outSlope: 0.1632653
+          inSlope: 0.1517857
+          outSlope: 0.1517857
           tangentMode: 3
           weightedMode: 0
           inWeight: 0.33333334
@@ -25859,8 +25859,8 @@ ParticleSystem:
       maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
-        key0: {r: 1, g: 0.82, b: 0.5, a: 1}
-        key1: {r: 1, g: 0.82, b: 0.5, a: 0.8}
+        key0: {r: 1, g: 0.82, b: 0.5, a: 0.7}
+        key1: {r: 1, g: 0.82, b: 0.5, a: 0.56}
         key2: {r: 0, g: 0, b: 0, a: 0}
         key3: {r: 0, g: 0, b: 0, a: 0}
         key4: {r: 0, g: 0, b: 0, a: 0}
