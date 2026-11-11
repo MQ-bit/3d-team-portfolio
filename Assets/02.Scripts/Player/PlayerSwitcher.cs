@@ -2,13 +2,14 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// 테스트 전용: 씬에 배치된 플레이어 둘 중 Tab 키로 광전사와 쌍석궁을 번갈아 조작하게 한다. 플레이 시작 때 스스로 붙으므로 씬에 넣지 않는다.
+/// 테스트 전용: Tab 키로 씬에 있는 광전사·쌍석궁·메이지를 차례로 조작한다. 플레이 시작 때 스스로 붙으므로 씬에 넣지 않는다.
 /// 조작하지 않는 쪽은 입력을 읽는 컴포넌트만 꺼서 그 자리에 세워 둔다. 직업 선택(정식 기능)이 생기면 지운다.
 /// </summary>
 public class PlayerSwitcher : MonoBehaviour
 {
     private const string BerserkerName = "Berserker";
     private const string RogueName = "Rogue";
+    private const string MageName = "Mage";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Create()
@@ -26,7 +27,17 @@ public class PlayerSwitcher : MonoBehaviour
             return;
 
         if (keyboard.tabKey.wasPressedThisFrame)
-            Control(_current == BerserkerName ? RogueName : BerserkerName);
+        {
+            string[] names = { BerserkerName, RogueName, MageName };
+            int current = System.Array.IndexOf(names, _current);
+            for (int step = 1; step <= names.Length; step++)
+            {
+                string candidate = names[(current + step + names.Length) % names.Length];
+                Control(candidate);
+                if (_current == candidate)
+                    break;
+            }
+        }
     }
 
     // name으로 시작하는 플레이어만 입력을 켜고 나머지는 끈다. 씬에 그 이름이 없으면 아무것도 하지 않는다.
@@ -62,6 +73,10 @@ public class PlayerSwitcher : MonoBehaviour
             berserker.enabled = enabled;
         if (player.TryGetComponent(out RogueAttack rogue))
             rogue.enabled = enabled;
+        if (player.TryGetComponent(out BoneBreaker.MageAttack mage))
+            mage.enabled = enabled;
+        if (player.TryGetComponent(out BoneBreaker.MageTeleport teleport))
+            teleport.enabled = enabled;
 
         if (enabled)
             return;

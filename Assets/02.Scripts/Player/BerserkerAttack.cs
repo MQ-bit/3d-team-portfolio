@@ -7,7 +7,8 @@ using UnityEngine.InputSystem;
 /// 광전사 공격: 좌클릭 연속 베기(MG07)와 우클릭 대지 베기(MG13). 수치는 직업 데이터(ClassStatsData)의 평타·강공격 스킬에서 읽는다.
 /// 행동은 한 번에 하나이고, 우클릭이 좌클릭보다 우선이다(우클릭이 진행 중인 평타를 끊는다).
 /// </summary>
-[RequireComponent(typeof(PlayerAnimator), typeof(PlayerMovement), typeof(CombatEvents))]
+[RequireComponent(typeof(PlayerAnimator), typeof(PlayerMovement), typeof(PlayerAim))]
+[RequireComponent(typeof(CombatEvents))]
 public class BerserkerAttack : MonoBehaviour
 {
     // 평타 스킬 데이터의 Values 순서가 콤보 번호다 (1타, 2타, 3타)
@@ -36,7 +37,9 @@ public class BerserkerAttack : MonoBehaviour
     private SkillData _heavy;
     private PlayerAnimator _animator;
     private PlayerMovement _movement;
+    private PlayerAim _aim;
     private ICombatEvents _combatEvents;
+    private bool _heavyRequested;   // 우클릭이 방향을 돌고 있는 중에는 좌클릭 요청이 그것을 덮어쓰지 않게 한다
     private float _basicMoveScale;
     private float _heavyMoveScale;
     private float _comboResetSeconds;
@@ -57,6 +60,7 @@ public class BerserkerAttack : MonoBehaviour
     {
         _animator = GetComponent<PlayerAnimator>();
         _movement = GetComponent<PlayerMovement>();
+        _aim = GetComponent<PlayerAim>();
         _combatEvents = GetComponent<ICombatEvents>();
         _basic = _classStats.GetSkill(SkillSlot.Basic);
         _heavy = _classStats.GetSkill(SkillSlot.Heavy);
@@ -72,6 +76,15 @@ public class BerserkerAttack : MonoBehaviour
 
     private void Update()
     {
+        if (_aim.IsStopped || _animator.IsDodging || _movement.IsLeaping)
+        {
+            _pendingHit = PendingHit.None;
+            _heavyRequested = false;
+            _aim.CancelFacing();
+            if (_isSlowed) SetSlowed(false, 1f);
+            return;
+        }
+        if (!_aim.IsTurning) _heavyRequested = false;
         if (_pendingHit != PendingHit.None && Time.time >= _hitTime)
         {
             PendingHit hit = _pendingHit;
@@ -82,14 +95,21 @@ public class BerserkerAttack : MonoBehaviour
                 StrikeHeavy();
         }
 
+        // 공격은 입력이 오면 먼저 공격 방향으로 돌고, 회전이 끝난 뒤에 시작한다 (PlayerAim.Face의 콜백)
+        // 스킬 시전 중에는 평타·강공격 입력을 받지 않는다
         Mouse mouse = Mouse.current;
-        if (mouse != null)
+        if (mouse != null && !_animator.IsCastingSkill)
         {
             bool isHeavyBusy = _isHeavy && Time.time < _actionEndTime;
             if (mouse.rightButton.wasPressedThisFrame && !isHeavyBusy && Time.time >= _nextHeavyTime)
-                StartHeavy();
-            else if (mouse.leftButton.isPressed && Time.time >= _actionEndTime)
-                StartBasic();
+            {
+                _heavyRequested = true;
+                _aim.Face(_aim.AttackDirection, StartHeavy);
+            }
+            else if (!_heavyRequested && !_aim.IsTurning && mouse.leftButton.isPressed && Time.time >= _actionEndTime)
+            {
+                _aim.Face(_aim.AttackDirection, StartBasic);
+            }
         }
 
         // 행동이 끝나는 순간에만 감속을 푼다
@@ -99,6 +119,9 @@ public class BerserkerAttack : MonoBehaviour
 
     private void OnDisable()
     {
+        _aim.CancelFacing();
+        _pendingHit = PendingHit.None;
+        _heavyRequested = false;
         if (_isSlowed)
             SetSlowed(false, 1f);
     }
@@ -114,6 +137,9 @@ public class BerserkerAttack : MonoBehaviour
 
     private void StartBasic()
     {
+        if (_animator.IsCastingSkill)   // 방향을 도는 사이에 스킬이 시작됐으면 버린다
+            return;
+
         // 타이머를 따로 돌리지 않는다: 다음 타를 시작하는 순간에만 직전 행동이 끝난 시각과 비교한다
         if (Time.time - _actionEndTime > _comboResetSeconds)
             _comboIndex = 0;
@@ -128,11 +154,16 @@ public class BerserkerAttack : MonoBehaviour
         _actionEndTime = Time.time + interval;
         _comboIndex = (_comboIndex + 1) % ComboCount;
         SetSlowed(true, _basicMoveScale);
+        _aim.Hold(interval);   // 베는 동안 그 방향을 유지하고, 끝나면 이동 방향으로 돌아간다
     }
 
     private void StartHeavy()
     {
         // 진행 중인 평타는 끊고 콤보를 처음으로 돌린다
+        _heavyRequested = false;
+        if (_animator.IsCastingSkill)   // 방향을 도는 사이에 스킬이 시작됐으면 버린다
+            return;
+
         _comboIndex = 0;
         _isHeavy = true;
         _animator.PlayHeavy();
@@ -142,6 +173,7 @@ public class BerserkerAttack : MonoBehaviour
         _actionEndTime = _hitTime + _heavyRecovery;
         _nextHeavyTime = Time.time + _heavyCooldown;   // 쿨타임은 시전을 시작한 순간부터 센다
         SetSlowed(true, _heavyMoveScale);
+        _aim.Hold(_heavyWindup + _heavyRecovery);
     }
 
     private void StrikeBasic()

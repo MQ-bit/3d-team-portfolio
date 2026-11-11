@@ -21,10 +21,10 @@ MonoBehaviour:
   _stats:
   - Key: Distance
     Values:
-    - 3.5
+    - 5
   - Key: Duration
     Values:
-    - 0.4
+    - 0.2
   - Key: InvincibleStart
     Values:
     - 0.05

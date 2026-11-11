@@ -34,4 +34,25 @@ MonoBehaviour:
   - Key: MoveSpeedMul
     Values:
     - 0.85
+  - Key: ProjectileSpeed
+    Values:
+    - 14
+  - Key: MuzzleHeight
+    Values:
+    - 1
+  - Key: MuzzleSpacing
+    Values:
+    - 0.45
+  - Key: MuzzleForward
+    Values:
+    - 0.65
+  - Key: GroundClearance
+    Values:
+    - 0.25
+  - Key: DespawnAllowance
+    Values:
+    - 0
+  - Key: Windup
+    Values:
+    - 0.27
   _effectPrefab: {fileID: 0}
