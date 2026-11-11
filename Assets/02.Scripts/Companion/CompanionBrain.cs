@@ -1,0 +1,1387 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace BoneBreaker
+{
+    public enum CompanionState
+    {
+        Active = 0,     // Utility가 행동을 고름
+        CatchUp = 1,    // 너무 멀어져 플레이어에게 달려감
+        Disabled = 2,   // 넘어짐·붙잡힘
+        Downed = 3,     // 체력 0
+    }
+
+    public enum CompanionAction
+    {
+        Follow = 0,
+        Attack = 1,
+        MoveHold = 2,
+        Guard = 3,
+        Retreat = 4,
+        Dodge = 5,
+    }
+
+    /// <summary>
+    /// 동료 AI 프로토타입 (기획 정리 3·4장, 결정 Q1~Q8).
+    /// 큰 상태는 FSM(CompanionState)이 맡고, Active 안에서는 0.2초마다 행동 후보에 점수를 매겨 가장 높은 것을 고른다(Utility).
+    /// 핑은 후보 점수에 보너스(또는 감점)를 얹을 뿐이다. 판단 결과는 말풍선으로 플레이어에게 알린다.
+    /// </summary>
+    [RequireComponent(typeof(NavMeshAgent), typeof(Health))]
+    public class CompanionBrain : MonoBehaviour, IPingTarget
+    {
+        private const float ThinkInterval = 0.2f;
+        private const float Inertia = 0.1f;
+        private const float RetreatInertia = 0.25f;
+        private const float MinCommitSeconds = 0.5f;
+        private const float DetectRange = 9f;
+        private const float FollowDistance = 3f;
+        private const float CatchUpDistance = 12f;
+        private const float AlertCooldown = 10f;
+        private const float TiredAlertRange = 8f;      // 이 안에 적이 있을 때만 "버거워!"
+        private const float AvoidBuffer = 1.5f;        // 회피 핑 반경 바깥으로 이만큼 더 떨어져 있으려 한다
+        private const float RetreatStep = 4f;          // 물러날 지점을 고를 때 내다보는 거리
+        private const float RetreatRepickSeconds = 0.25f;
+
+        private static readonly List<CompanionBrain> Registered = new List<CompanionBrain>();
+        private static readonly HashSet<ICompanionThreat> AnnouncedThreats = new HashSet<ICompanionThreat>();
+        private static string _lastReply;
+        private static float _lastReplyTime;
+
+        [SerializeField] private ClassType _class = ClassType.Crossbow;
+        [Tooltip("핑이 없을 때 경고에 반응하는 시각. 판정 시각(돌진 시작·착지) 기준 초 (음수 = 판정 전). 대부분 늦어서 맞고 멀리 있으면 가끔 피한다 (Q6)")]
+        [SerializeField] private Vector2 _lateReaction = new Vector2(-0.15f, 0.2f);
+
+        private readonly List<string> _debugScores = new List<string>();
+        private readonly Dictionary<DangerZone, float> _noticedZones = new Dictionary<DangerZone, float>();
+        private readonly Dictionary<string, float> _alertTimes = new Dictionary<string, float>();
+
+        private CompanionProfile _profile;
+        private NavMeshAgent _agent;
+        private Health _health;
+        private IStatusReceiver _status;
+        private Renderer _renderer;
+        private LineRenderer _tracer;
+
+        private CompanionState _state;
+        private CompanionAction _action;
+        private ICompanionThreat _attackTarget;
+        private Vector3 _holdPoint;
+        private float _holdLeash;
+        private Transform _guardTarget;
+        private DangerZone _dodgeZone;
+        private bool _dodgeAlerted;
+        private Vector3 _retreatPoint;
+        private bool _retreatUrgent;
+        private float _retreatRepickTime;
+        private readonly List<(Vector3 center, float safeRadius)> _fleeFrom = new List<(Vector3, float)>();
+        private float _thinkTimer;
+        private float _committedAt;
+        private float _nextAttackTime;
+        private float _tracerHideAt;
+        private Vector3 _lastDestination = Vector3.positiveInfinity;
+        private float _nextRepathTime;
+        private Vector3 _firingSpot;
+        private float _firingSpotTime;
+        private Ping _pendingResume;
+        private bool _isStayer;
+        private bool _inDanger;
+
+        public static IReadOnlyList<CompanionBrain> All => Registered;
+
+        public CompanionProfile Profile => _profile;
+        public CompanionState State => _state;
+        public CompanionAction Action => _action;
+        public ICompanionThreat AttackTarget => _attackTarget;
+        public IReadOnlyList<string> DebugScores => _debugScores;
+        public IHealth Health => _health;
+        public Vector3 FiringSpot => _firingSpot;
+
+        public bool IsAvailable => _health != null && _health.IsAlive && _state != CompanionState.Disabled;
+
+        public PingTargetKind PingKind => PingTargetKind.Ally;
+        public string PingName => _profile != null ? _profile.DisplayName : name;
+        public bool IsPingAlive => _health != null && _health.IsAlive;
+        public Transform PingTransform => transform;
+
+        public void Setup(ClassType classType)
+        {
+            _class = classType;
+            ApplyProfile();
+        }
+
+        // ---------------------------------------------------------------- Unity 생명주기
+
+        private void Awake()
+        {
+            _agent = GetComponent<NavMeshAgent>();
+            _health = GetComponent<Health>();
+            _status = GetComponent<IStatusReceiver>();
+            _renderer = GetComponentInChildren<Renderer>();
+            CreateTracer();
+            ApplyProfile();
+        }
+
+        private void OnEnable()
+        {
+            Registered.Add(this);
+            PingBoard.Issued += OnPingIssued;
+            PingBoard.Ended += OnPingEnded;
+            Party.Register(new PartyMember(gameObject, _class, false, _health, _status));
+        }
+
+        private void OnDisable()
+        {
+            Registered.Remove(this);
+            PingBoard.Issued -= OnPingIssued;
+            PingBoard.Ended -= OnPingEnded;
+            Party.Unregister(gameObject);
+        }
+
+        private void ApplyProfile()
+        {
+            _profile = CompanionProfile.For(_class);
+            if (_health != null)
+                _health.Init(_profile.MaxHp);
+
+            if (_agent != null)
+            {
+                _agent.speed = _profile.MoveSpeed;
+                _agent.angularSpeed = 720f;
+                _agent.acceleration = 24f;
+                _agent.stoppingDistance = 0.3f;
+            }
+
+            if (_renderer != null)
+                _renderer.material.color = _profile.Tint;
+
+            name = "Companion_" + _profile.DisplayName;
+            if (isActiveAndEnabled)
+                Party.Register(new PartyMember(gameObject, _class, false, _health, _status));
+        }
+
+        private void Update()
+        {
+            if (_tracer.enabled && Time.time >= _tracerHideAt)
+                _tracer.enabled = false;
+
+            if (!UpdateState())
+                return;
+
+            UpdateDanger();
+            UpdateAlerts();
+
+            _thinkTimer -= Time.deltaTime;
+            if (_thinkTimer <= 0f)
+                Think(false);
+
+            Execute();
+        }
+
+        // ---------------------------------------------------------------- FSM (큰 상태)
+
+        /// <returns>Active 또는 CatchUp이면 true (행동을 계속한다)</returns>
+        private bool UpdateState()
+        {
+            if (!_health.IsAlive)
+            {
+                if (_state != CompanionState.Downed)
+                {
+                    _state = CompanionState.Downed;
+                    StopMoving();
+                    if (_renderer != null)
+                        _renderer.material.color = Color.gray;
+                }
+
+                return false;
+            }
+
+            if (_status != null && (_status.Has(StatusType.Knockdown) || _status.Has(StatusType.Grabbed)))
+            {
+                if (_state != CompanionState.Disabled)
+                {
+                    _state = CompanionState.Disabled;
+                    StopMoving();
+                    Alert("help", "도와줘!");
+                }
+
+                return false;
+            }
+
+            if (_state == CompanionState.Disabled || _state == CompanionState.Downed)
+            {
+                _state = CompanionState.Active;
+                Think(true);
+            }
+
+            float playerDistance = PlayerDistance();
+            if (_state == CompanionState.Active && playerDistance > CatchUpDistance)
+                _state = CompanionState.CatchUp;
+            else if (_state == CompanionState.CatchUp && playerDistance < FollowDistance + 1f)
+                _state = CompanionState.Active;
+
+            return true;
+        }
+
+        // ---------------------------------------------------------------- 경고 읽기 (Q6)
+
+        private void UpdateDanger()
+        {
+            _dodgeZone = null;
+            float now = Time.time;
+            foreach (DangerZone zone in CombatRegistry.Zones)
+            {
+                if (now > zone.HitTime || !zone.Contains(transform.position, 0.6f))
+                    continue;
+
+                // 회피 핑이 그 몬스터에 붙어 있으면 즉시(경고 중에 찍어도 그때부터 바로), 아니면 판정 직전·직후에야 알아챈다
+                bool alerted = IsAlerted(zone.Source) || CautionStrength(now) > 0f;
+                if (!_noticedZones.TryGetValue(zone, out float reactAt))
+                {
+                    reactAt = alerted ? now : zone.HitTime + Random.Range(_lateReaction.x, _lateReaction.y);
+                    _noticedZones[zone] = reactAt;
+                }
+                else if (alerted && reactAt > now)
+                {
+                    reactAt = now;
+                    _noticedZones[zone] = reactAt;
+                }
+
+                if (now >= reactAt)
+                {
+                    _dodgeZone = zone;
+                    _dodgeAlerted = alerted;
+                    break;
+                }
+            }
+
+            if (_noticedZones.Count > 8)
+                _noticedZones.Clear();
+        }
+
+        private static bool IsAlerted(GameObject source)
+        {
+            foreach (Ping ping in PingBoard.Active)
+            {
+                if (ping.Rule.Alert && ping.HasTarget && ping.Target.PingTransform.gameObject == source)
+                    return true;
+            }
+
+            return false;
+        }
+
+        // ---------------------------------------------------------------- 상황 알림
+
+        private void UpdateAlerts()
+        {
+            // 적이 없으면 체력이 낮아도 조용히 있는다
+            if (_health.Ratio < _profile.RetreatHpRatio && CombatRegistry.CountNear(transform.position, TiredAlertRange) > 0)
+                Alert("tired", "버거워!");
+
+            foreach (ICompanionThreat threat in CombatRegistry.Threats)
+            {
+                if (!threat.IsSpecial || AnnouncedThreats.Contains(threat) || !CombatRegistry.IsAlive(threat))
+                    continue;
+
+                if (CombatRegistry.FlatSqr(threat.PingTransform.position - transform.position) > 14f * 14f)
+                    continue;
+
+                AnnouncedThreats.Add(threat);
+                string line = threat.PingKind == PingTargetKind.Brute ? "Brute 온다!" : "Rogue다!";
+                Alert("see" + threat.GetHashCode(), line);
+            }
+        }
+
+        private void Alert(string key, string line)
+        {
+            float now = Time.unscaledTime;
+            if (_alertTimes.TryGetValue(key, out float last) && now - last < AlertCooldown)
+                return;
+
+            _alertTimes[key] = now;
+            SpeechBubbles.Say(transform, line, BubbleKind.Alert, 0f, 1.6f);
+        }
+
+        // ---------------------------------------------------------------- Utility 판단
+
+        private struct Candidate
+        {
+            public CompanionAction Action;
+            public float Score;
+            public ICompanionThreat Threat;
+            public Vector3 Point;
+            public float Leash;
+            public Transform GuardTarget;
+            public string Label;
+        }
+
+        private readonly List<Candidate> _candidates = new List<Candidate>();
+
+        private void Think(bool force)
+        {
+            _thinkTimer = ThinkInterval;
+            if (_state == CompanionState.CatchUp)
+            {
+                SetAction(CompanionAction.Follow, null);
+                return;
+            }
+
+            if (_dodgeZone != null)
+            {
+                SetAction(CompanionAction.Dodge, null);
+                return;
+            }
+
+            float now = Time.time;
+            Vector3 me = transform.position;
+            float hp = _health.Ratio;
+            int enemiesNearMe = CombatRegistry.CountNear(me, 3f);
+            Transform player = Party.HasPlayer ? Party.Player.Object.transform : null;
+            Vector3 playerPos = player != null ? player.position : me;
+            ICompanionThreat playerTarget = CombatRegistry.PlayerTarget();
+            _isStayer = ShouldStayWithPlayer(playerPos);
+
+            _candidates.Clear();
+
+            // 따라가기
+            float followScore = 0.15f + 0.6f * Mathf.Clamp01((PlayerDistance() - FollowDistance) / 9f)
+                + (CombatRegistry.CountNear(me, 8f) == 0 ? 0.25f : 0f);
+            _candidates.Add(new Candidate { Action = CompanionAction.Follow, Score = followScore, Label = "따라가기" });
+
+            // 물러나기 (생존 우선, Q1): 기준 체력 아래에서 적에게 둘러싸이면 핑 보너스를 1/5로 줄이고 물러나기가 이긴다
+            // "조심해" 핑을 받으면 물러나는 체력 기준이 20%p 올라가고, 적에게 붙으면 미리 거리를 벌린다
+            float caution = CautionStrength(now);
+            float retreatHp = _profile.RetreatHpRatio + (caution > 0f ? 0.2f : 0f);
+            _inDanger = hp < retreatHp && enemiesNearMe >= 2;
+            float retreat = _inDanger ? 1.2f : 0.35f * (1f - hp) * Mathf.Min(1f, enemiesNearMe / 4f);
+            retreat += caution * 0.6f * Mathf.Clamp01(enemiesNearMe / 2f);
+            // 회피 핑: 반경 안이면 거의 무조건 빠지고, 반경 바깥 AvoidBuffer 안에서도 미리 거리를 벌린다.
+            // 경계에서 들어갔다 나왔다 떨지 않도록, 새로 물러나기 시작하는 건 버퍼의 안쪽 절반부터, 이미 물러나는 중이면 버퍼 끝까지 계속한다
+            bool retreating = _action == CompanionAction.Retreat;
+            float startBand = retreating ? AvoidBuffer : AvoidBuffer * 0.5f;
+            foreach (Ping ping in PingBoard.Active)
+            {
+                if (ping.Rule.AvoidRadius <= 0f || !RespondsTo(ping))
+                    continue;
+
+                float gap = Mathf.Sqrt(CombatRegistry.FlatSqr(me - ping.Position)) - ping.Rule.AvoidRadius;
+                if (gap < startBand)
+                    retreat += PingStrength(ping, now) * Mathf.Lerp(1.3f, 0.6f, Mathf.Clamp01(gap / AvoidBuffer));
+            }
+
+            _candidates.Add(new Candidate { Action = CompanionAction.Retreat, Score = retreat, Label = "물러나기" });
+
+            // 공격 후보
+            foreach (ICompanionThreat threat in CombatRegistry.Threats)
+            {
+                if (!CombatRegistry.IsAlive(threat))
+                    continue;
+
+                Vector3 pos = threat.PingTransform.position;
+                float dist = Mathf.Sqrt(CombatRegistry.FlatSqr(pos - me));
+                bool pinged = IsPingedThreat(threat);
+                if (dist > DetectRange && CombatRegistry.FlatSqr(pos - playerPos) > DetectRange * DetectRange && !pinged)
+                    continue;
+
+                float score = 0.5f * (1f - Mathf.Clamp01(dist / 10f));
+                if (threat.IsSpecial)
+                    score += 0.15f;
+                if (threat.GrabbedTarget != null)
+                    score += 0.6f;
+                if (threat.CurrentTarget == gameObject && dist < 4f)
+                    score += 0.15f;
+                if (threat == playerTarget && (threat.IsSpecial || threat.Health.Ratio < 0.35f))
+                    score += 0.2f;   // 가끔 알아서 연계 (Q7)
+
+                score = ApplyPingsToAttack(threat, pos, score, playerTarget, now);
+
+                // "조심해"의 대가: 조심하는 동안은 덜 덤빈다 (최대 35% 감소)
+                score *= 1f - 0.35f * Mathf.Min(1f, caution);
+                _candidates.Add(new Candidate
+                {
+                    Action = CompanionAction.Attack,
+                    Score = score,
+                    Threat = threat,
+                    Label = "공격 " + threat.PingName,
+                });
+            }
+
+            // 핑이 만드는 자리 지키기·보호 후보
+            foreach (Ping ping in PingBoard.Active)
+            {
+                if (!RespondsTo(ping))
+                    continue;
+
+                float strength = PingStrength(ping, now);
+                PingRule rule = ping.Rule;
+                if (rule.Anchor != PingAnchor.None && rule.AnchorBonus > 0f)
+                {
+                    Vector3 anchor = AnchorPoint(ping, playerPos);
+                    float risk = _profile.EntersCrowd ? CombatRegistry.Risk(anchor, _health.Current) * _profile.RiskScale : 0f;
+                    float score = rule.AnchorBonus * strength * (1f - 0.8f * Mathf.Min(1f, risk));
+                    if (_isStayer)
+                        score *= 0.5f;
+
+                    if (_inDanger)
+                        score *= 0.2f;
+
+                    _candidates.Add(new Candidate
+                    {
+                        Action = CompanionAction.MoveHold,
+                        Score = score,
+                        Point = anchor,
+                        Leash = rule.Leash,
+                        Label = "자리 " + PingNames.Of(ping.Type),
+                    });
+                }
+
+                if (rule.GuardBonus > 0f && ping.HasTarget)
+                {
+                    _candidates.Add(new Candidate
+                    {
+                        Action = CompanionAction.Guard,
+                        Score = 0.2f + rule.GuardBonus * strength,
+                        GuardTarget = ping.Target.PingTransform,
+                        Label = "보호 " + ping.TargetName,
+                    });
+                }
+            }
+
+            // 핑이 없어도: 붙잡히거나 넘어진 아군은 지킨다, 플레이어가 위험하면 한 명은 곁에 남는다 (Q5)
+            foreach (PartyMember member in Party.Members)
+            {
+                if (member.Object == gameObject || member.Health == null || !member.Health.IsAlive || member.Status == null)
+                    continue;
+
+                if (member.Status.Has(StatusType.Grabbed) || member.Status.Has(StatusType.Knockdown))
+                {
+                    _candidates.Add(new Candidate
+                    {
+                        Action = CompanionAction.Guard,
+                        Score = 0.6f,
+                        GuardTarget = member.Object.transform,
+                        Label = "보호 (구출 대기)",
+                    });
+                }
+            }
+
+            if (_isStayer && player != null)
+            {
+                _candidates.Add(new Candidate
+                {
+                    Action = CompanionAction.Guard,
+                    Score = 0.95f,
+                    GuardTarget = player,
+                    Label = "곁에 남기",
+                });
+            }
+
+            Choose(force, now);
+        }
+
+        private float ApplyPingsToAttack(ICompanionThreat threat, Vector3 pos, float score, ICompanionThreat playerTarget, float now)
+        {
+            float bonus = 0f;
+            float suppress = 1f;
+            bool focused = false;
+            foreach (Ping ping in PingBoard.Active)
+            {
+                if (!RespondsTo(ping))
+                    continue;
+
+                PingRule rule = ping.Rule;
+                float strength = PingStrength(ping, now);
+                bool isTarget = ping.HasTarget && ping.Target == threat;
+
+                if (rule.ExcludeTarget && isTarget)
+                    return score * 0.05f;
+
+                // 회피 구역 안의 적: 근접은 들어가야 하므로 크게 감점, 원거리는 밖에서 쏠 수 있어 조금만
+                if (rule.AvoidRadius > 0f && InsideAvoid(ping, pos, 0f))
+                    score *= 1f - (_profile.IsRanged ? 0.3f : 0.9f) * strength;
+
+                bool hit = false;
+                switch (rule.Focus)
+                {
+                    case PingFocus.Single:
+                        hit = isTarget;
+                        break;
+                    case PingFocus.Area:
+                        hit = CombatRegistry.FlatSqr(pos - ping.Position) <= rule.AreaRadius * rule.AreaRadius;
+                        break;
+                    case PingFocus.PlayerTarget:
+                        hit = threat == playerTarget;
+                        break;
+                    case PingFocus.AllyTarget:
+                        var ally = ping.Target as CompanionBrain;
+                        hit = ally != null && ally.AttackTarget == threat;
+                        break;
+                }
+
+                if (hit)
+                {
+                    focused = true;
+                    // 근접은 적진이면 끌어당기는 힘이 줄고(광전사는 k=0.4라 대부분 들어감), 원거리는 사격 위치로 바꿔 그대로 따른다
+                    float risk = _profile.EntersCrowd ? CombatRegistry.Risk(pos, _health.Current) * _profile.RiskScale : 0f;
+                    bonus += rule.FocusBonus * strength * (1f - 0.8f * Mathf.Min(1f, risk));
+                }
+
+                if (rule.SuppressOthers < 1f)
+                    suppress = Mathf.Min(suppress, Mathf.Lerp(1f, rule.SuppressOthers, strength));
+            }
+
+            if (!focused)
+                score *= suppress;
+
+            if (_isStayer)
+                bonus *= 0.5f;
+
+            if (_inDanger)
+            {
+                bonus *= 0.2f;
+                score *= 0.6f;
+            }
+
+            return score + Mathf.Min(bonus, 1f);
+        }
+
+        private void Choose(bool force, float now)
+        {
+            int bestIndex = -1;
+            float bestScore = float.MinValue;
+            for (int i = 0; i < _candidates.Count; i++)
+            {
+                Candidate c = _candidates[i];
+                float score = c.Score;
+                if (!force && IsCurrent(c))
+                    score += c.Action == CompanionAction.Retreat ? RetreatInertia : Inertia;   // 물러나기는 한번 시작하면 조금 더 끝까지
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestIndex = i;
+                }
+            }
+
+            _debugScores.Clear();
+            var sorted = new List<Candidate>(_candidates);
+            sorted.Sort((a, b) => b.Score.CompareTo(a.Score));
+            for (int i = 0; i < sorted.Count && i < 5; i++)
+                _debugScores.Add($"{sorted[i].Label} {sorted[i].Score:F2}");
+
+            if (bestIndex < 0)
+                return;
+
+            Candidate best = _candidates[bestIndex];
+            bool changing = !IsCurrent(best);
+            // 피하는 행동으로 바꿀 때는 최소 유지 시간을 기다리지 않는다
+            if (changing && !force && now - _committedAt < MinCommitSeconds && _action != CompanionAction.Dodge && best.Action != CompanionAction.Retreat)
+                return;
+
+            SetAction(best.Action, best.Threat);
+            _holdPoint = best.Point;
+            _holdLeash = best.Leash;
+            _guardTarget = best.GuardTarget;
+
+            // 보류했던 핑을 다시 따르기 시작하면 알린다
+            if (_pendingResume != null && best.Action != CompanionAction.Retreat)
+            {
+                if (IsActive(_pendingResume))
+                    SpeechBubbles.Say(transform, "다시 간다!", BubbleKind.Accept);
+
+                _pendingResume = null;
+            }
+        }
+
+        private bool IsCurrent(Candidate c)
+        {
+            if (c.Action != _action)
+                return false;
+
+            switch (c.Action)
+            {
+                case CompanionAction.Attack: return c.Threat == _attackTarget;
+                case CompanionAction.Guard: return c.GuardTarget == _guardTarget;
+                default: return true;
+            }
+        }
+
+        private void SetAction(CompanionAction action, ICompanionThreat threat)
+        {
+            if (action != _action || threat != _attackTarget)
+                _committedAt = Time.time;
+
+            if (action == CompanionAction.Retreat && _action != CompanionAction.Retreat)
+                _retreatRepickTime = 0f;   // 물러나기 시작하면 바로 지점을 고른다
+
+            _action = action;
+            _attackTarget = threat;
+        }
+
+        // ---------------------------------------------------------------- 핑 해석 도우미
+
+        /// <summary>이 핑에 반응하나. '동료 지켜' 같은 핑은 찍힌 동료 자신은 반응하지 않는다.</summary>
+        public bool RespondsTo(Ping ping)
+        {
+            bool isMe = ping.HasTarget && ping.Target == (IPingTarget)this;
+            if (ping.Rule.SelfOnly)
+                return isMe;
+
+            return !(ping.Rule.OthersOnly && isMe);
+        }
+
+        /// <summary>나에게 찍힌 "조심해" 핑의 힘 (없으면 0).</summary>
+        private float CautionStrength(float now)
+        {
+            float strength = 0f;
+            foreach (Ping ping in PingBoard.Active)
+            {
+                if (ping.Rule.Caution && RespondsTo(ping))
+                    strength = Mathf.Max(strength, PingStrength(ping, now));
+            }
+
+            return strength;
+        }
+
+        /// <summary>조심하는 중인지 (머리 위 표시용).</summary>
+        public bool IsCautious => CautionStrength(Time.time) > 0f;
+
+        /// <summary>나에게 반응하는 '경고 즉시 반응' 핑(회피 → 특수 몬스터)의 힘. 경계하느라 공격이 느려지는 대가에 쓴다.</summary>
+        private float AlertStrength(float now)
+        {
+            float strength = 0f;
+            foreach (Ping ping in PingBoard.Active)
+            {
+                if (ping.Rule.Alert && RespondsTo(ping))
+                    strength = Mathf.Max(strength, ping.Strength(now));
+            }
+
+            return strength;
+        }
+
+        /// <summary>"조심해"를 받은 원거리 동료는 1.5m 더 떨어져서 싸운다 (대가가 눈에 보이게).</summary>
+        private float CautionBackoff()
+        {
+            return _profile.IsRanged ? 1.5f * Mathf.Min(1f, CautionStrength(Time.time)) : 0f;
+        }
+
+        private float EngageDistance()
+        {
+            return _profile.EngageDistance + CautionBackoff();
+        }
+
+        private float PingStrength(Ping ping, float now)
+        {
+            return ping.Strength(now) * _profile.PingMultiplier(ping.Type);
+        }
+
+        private bool IsPingedThreat(ICompanionThreat threat)
+        {
+            foreach (Ping ping in PingBoard.Active)
+            {
+                if (ping.HasTarget && ping.Target == threat)
+                    return true;
+
+                if (ping.Rule.Focus == PingFocus.Area && CombatRegistry.FlatSqr(threat.PingTransform.position - ping.Position) <= ping.Rule.AreaRadius * ping.Rule.AreaRadius)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static bool InsideAvoid(Ping ping, Vector3 position, float margin)
+        {
+            float r = ping.Rule.AvoidRadius + margin;
+            return CombatRegistry.FlatSqr(position - ping.Position) <= r * r;
+        }
+
+        private Vector3 AnchorPoint(Ping ping, Vector3 playerPos)
+        {
+            Vector3 target = ping.Position;
+            switch (ping.Rule.Anchor)
+            {
+                case PingAnchor.Between:
+                    {
+                        Vector3 toPing = target - playerPos;
+                        toPing.y = 0f;
+                        return playerPos + Vector3.ClampMagnitude(toPing * 0.4f, 5f);
+                    }
+                case PingAnchor.Behind:
+                    {
+                        Transform t = ping.Target.PingTransform;
+                        return t.position - t.forward * 2.2f + t.right * (_profile.IsRanged ? 1.5f : 0f);
+                    }
+                case PingAnchor.Front:
+                    {
+                        Vector3 toPlayer = playerPos - target;
+                        toPlayer.y = 0f;
+                        float distance = _profile.IsRanged ? EngageDistance() : 1.8f;
+                        return target + (toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : Vector3.forward) * distance;
+                    }
+                default:
+                    return target;
+            }
+        }
+
+        private bool ShouldStayWithPlayer(Vector3 playerPos)
+        {
+            Ping action = PingBoard.ActionPing();
+            if (action == null || !Party.HasPlayer || CombatRegistry.CountNear(playerPos, 3f) < 3)
+                return false;
+
+            if (CombatRegistry.FlatSqr(action.Position - playerPos) < 36f)
+                return false;
+
+            // 가장 플레이어에 가까운 동료 한 명만 남는다
+            CompanionBrain closest = null;
+            float best = float.MaxValue;
+            foreach (CompanionBrain companion in Registered)
+            {
+                if (!companion.IsAvailable || !companion.RespondsTo(action))
+                    continue;
+
+                float sqr = CombatRegistry.FlatSqr(companion.transform.position - playerPos);
+                if (sqr < best)
+                {
+                    best = sqr;
+                    closest = companion;
+                }
+            }
+
+            return closest == this && CountAvailable() > 1;
+        }
+
+        private static int CountAvailable()
+        {
+            int count = 0;
+            foreach (CompanionBrain companion in Registered)
+            {
+                if (companion.IsAvailable)
+                    count++;
+            }
+
+            return count;
+        }
+
+        private static bool IsActive(Ping ping)
+        {
+            foreach (Ping active in PingBoard.Active)
+            {
+                if (active == ping)
+                    return true;
+            }
+
+            return false;
+        }
+
+        // ---------------------------------------------------------------- 대답 말풍선 (기획 정리 4.3)
+
+        private void OnPingIssued(Ping ping)
+        {
+            if (!RespondsTo(ping) || _state == CompanionState.Downed)
+                return;
+
+            if (_state != CompanionState.Disabled)
+                Think(true);
+
+            int order = 0;
+            foreach (CompanionBrain companion in Registered)
+            {
+                if (companion == this)
+                    break;
+
+                if (companion.RespondsTo(ping) && companion._state != CompanionState.Downed)
+                    order++;
+            }
+
+            float delay = 0.3f + order * 0.3f;
+            BubbleKind kind = BubbleKind.Accept;
+            string line;
+
+            if (_state == CompanionState.Disabled)
+            {
+                kind = BubbleKind.Unable;
+                line = _status != null && _status.Has(StatusType.Grabbed) ? "붙잡혔어!" : "지금 못 가!";
+            }
+            else if (_action == CompanionAction.Retreat || _action == CompanionAction.Dodge)
+            {
+                kind = BubbleKind.Hold;
+                line = "잠깐, 빠질게!";
+                _pendingResume = ping;
+            }
+            else if (_isStayer)
+            {
+                kind = BubbleKind.Adapted;
+                line = _profile.StayLine;
+            }
+            else if (IsCrowdedTarget(ping))
+            {
+                kind = BubbleKind.Adapted;
+                line = _profile.AdaptedLine;
+            }
+            else
+            {
+                line = ping.Rule.Replies[Mathf.Clamp((int)_class, 0, ping.Rule.Replies.Length - 1)];
+            }
+
+            // 두 번째 동료가 같은 말을 하면 짧게
+            float now = Time.unscaledTime;
+            if (order > 0 && line == _lastReply && now - _lastReplyTime < 1f)
+                line = "나도!";
+
+            _lastReply = line;
+            _lastReplyTime = now;
+            SpeechBubbles.Say(transform, line, kind, delay, 1.4f);
+        }
+
+        /// <summary>공격 핑의 목적지가 적진인가 (원거리는 방식을 바꿔 따르고, 광전사는 뚫고 간다).</summary>
+        private bool IsCrowdedTarget(Ping ping)
+        {
+            if (ping.Type != PingType.Engage && ping.Type != PingType.Guard)
+                return false;
+
+            float risk = CombatRegistry.Risk(ping.Position, _health.Current) * _profile.RiskScale;
+            return _profile.EntersCrowd ? CombatRegistry.CountNear(ping.Position, 4f) >= 4 : risk >= 0.6f;
+        }
+
+        private void OnPingEnded(Ping ping, bool completed)
+        {
+            if (!completed || !IsAvailable || !RespondsTo(ping))
+                return;
+
+            // 반응한 동료 중 첫 번째만 말한다
+            foreach (CompanionBrain companion in Registered)
+            {
+                if (companion.IsAvailable && companion.RespondsTo(ping))
+                {
+                    if (companion != this)
+                        return;
+
+                    break;
+                }
+            }
+
+            string line;
+            switch (ping.Rule.End)
+            {
+                case PingEnd.TargetDead: line = ping.TargetName + " 처리!"; break;
+                case PingEnd.ClusterThin:
+                case PingEnd.AreaClear: line = "정리 끝!"; break;
+                case PingEnd.TargetSafe: line = "이제 괜찮아!"; break;
+                default: line = "도착!"; break;
+            }
+
+            SpeechBubbles.Say(transform, line, BubbleKind.Done, 0.2f, 1.2f);
+        }
+
+        // ---------------------------------------------------------------- 실행 (이동과 공격)
+
+        private void Execute()
+        {
+            Vector3 me = transform.position;
+            Transform player = Party.HasPlayer ? Party.Player.Object.transform : null;
+            Vector3 playerPos = player != null ? player.position : me;
+
+            switch (_state == CompanionState.CatchUp ? CompanionAction.Follow : _action)
+            {
+                case CompanionAction.Follow:
+                    MoveTo(FollowPoint(playerPos));
+                    TryAttack(NearestThreat(me, _profile.AttackRange));
+                    break;
+
+                case CompanionAction.Attack:
+                    ExecuteAttack(me);
+                    break;
+
+                case CompanionAction.MoveHold:
+                    {
+                        ICompanionThreat target = NearestThreatTo(_holdPoint, _holdLeash + 1f);
+                        bool inside = CombatRegistry.FlatSqr(me - _holdPoint) <= _holdLeash * _holdLeash;
+                        if (target != null && inside)
+                        {
+                            _attackTarget = target;
+                            ExecuteAttack(me);
+                        }
+                        else
+                        {
+                            MoveTo(_holdPoint);
+                            TryAttack(NearestThreat(me, _profile.AttackRange));
+                        }
+
+                        break;
+                    }
+
+                case CompanionAction.Guard:
+                    {
+                        if (_guardTarget == null)
+                        {
+                            Think(true);
+                            break;
+                        }
+
+                        ICompanionThreat target = NearestThreatTo(_guardTarget.position, 4f);
+                        if (target != null)
+                        {
+                            _attackTarget = target;
+                            ExecuteAttack(me);
+                        }
+                        else
+                        {
+                            Vector3 offset = (me - _guardTarget.position);
+                            offset.y = 0f;
+                            MoveTo(_guardTarget.position + (offset.sqrMagnitude > 0.01f ? offset.normalized : Vector3.back) * 2f);
+                        }
+
+                        break;
+                    }
+
+                case CompanionAction.Retreat:
+                    {
+                        if (Time.time >= _retreatRepickTime)
+                        {
+                            _retreatPoint = PickRetreatPoint(me, playerPos, out _retreatUrgent);
+                            _retreatRepickTime = Time.time + RetreatRepickSeconds;
+                        }
+
+                        MoveTo(_retreatPoint, _retreatUrgent);
+                        if (_profile.IsRanged)
+                            TryAttack(NearestThreat(me, _profile.AttackRange, true));
+                        break;
+                    }
+
+                case CompanionAction.Dodge:
+                    if (_dodgeZone == null)
+                    {
+                        Think(true);
+                        break;
+                    }
+
+                    // 회피 핑이 있으면 급하게(빠르게) 피하고, 스스로 알아챈 경우는 평소 속도로 피한다
+                    MoveTo(PickDodgePoint(me), _dodgeAlerted);
+                    break;
+            }
+        }
+
+        private void ExecuteAttack(Vector3 me)
+        {
+            if (!CombatRegistry.IsAlive(_attackTarget))
+            {
+                Think(true);
+                return;
+            }
+
+            Vector3 targetPos = _attackTarget.PingTransform.position;
+            if (_profile.IsRanged)
+            {
+                // 사격 위치: 대상 주변 교전 거리 원 위 8곳 중 위험이 낮고 다른 동료와 겹치지 않는 곳 (기획 정리 4.5)
+                if (Time.time >= _firingSpotTime || CombatRegistry.FlatSqr(_firingSpot - targetPos) > (EngageDistance() + 2f) * (EngageDistance() + 2f))
+                {
+                    _firingSpot = PickFiringSpot(targetPos, me);
+                    _firingSpotTime = Time.time + 1f;
+                }
+
+                float dist = Mathf.Sqrt(CombatRegistry.FlatSqr(targetPos - me));
+                if (dist < 3f + CautionBackoff())
+                {
+                    Vector3 back = me - targetPos;
+                    back.y = 0f;
+                    MoveTo(me + back.normalized * 3f);
+                }
+                else
+                {
+                    MoveTo(_firingSpot);
+                }
+
+                TryAttack(_attackTarget);
+            }
+            else
+            {
+                MoveTo(targetPos);
+                TryAttack(_attackTarget);
+            }
+        }
+
+        private Vector3 PickFiringSpot(Vector3 targetPos, Vector3 me)
+        {
+            Vector3 best = targetPos + (me - targetPos).normalized * EngageDistance();
+            float bestCost = float.MaxValue;
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * Mathf.PI / 4f;
+                Vector3 spot = targetPos + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * EngageDistance();
+                if (!NavMesh.SamplePosition(spot, out NavMeshHit hit, 1f, NavMesh.AllAreas))
+                    continue;
+
+                float cost = CombatRegistry.Risk(hit.position, _health.Current) * 2f + Vector3.Distance(hit.position, me) * 0.05f;
+                foreach (CompanionBrain other in Registered)
+                {
+                    if (other != this && other._action == CompanionAction.Attack && other._profile.IsRanged
+                        && CombatRegistry.FlatSqr(other._firingSpot - hit.position) < 4f)
+                    {
+                        cost += 1f;
+                    }
+                }
+
+                foreach (Ping ping in PingBoard.Active)
+                {
+                    if (ping.Rule.AvoidRadius > 0f && InsideAvoid(ping, hit.position, 0.5f))
+                        cost += 3f;
+                }
+
+                if (cost < bestCost)
+                {
+                    bestCost = cost;
+                    best = hit.position;
+                }
+            }
+
+            return best;
+        }
+
+        private void TryAttack(ICompanionThreat target)
+        {
+            if (!CombatRegistry.IsAlive(target) || Time.time < _nextAttackTime)
+                return;
+
+            Vector3 me = transform.position;
+            Vector3 pos = target.PingTransform.position;
+            float dist = Mathf.Sqrt(CombatRegistry.FlatSqr(pos - me));
+            if (dist > _profile.AttackRange)
+                return;
+
+            if (_profile.IsRanged && Blocked(me, pos))
+                return;
+
+            // 핑의 대가: "조심해"는 공격 간격 최대 1.4배, 특수 몬스터 경고 대비(회피 → Brute·Rogue)는 최대 1.25배
+            float burden = 0.4f * Mathf.Min(1f, CautionStrength(Time.time)) + 0.25f * AlertStrength(Time.time);
+            _nextAttackTime = Time.time + _profile.AttackInterval * (1f + burden);
+            Vector3 face = pos - me;
+            face.y = 0f;
+            if (face.sqrMagnitude > 0.01f)
+                transform.rotation = Quaternion.LookRotation(face);
+
+            int castId = AttackIds.Next();
+            Deal(target, pos, castId);
+            if (_profile.SplashRadius > 0f)
+            {
+                foreach (ICompanionThreat other in CombatRegistry.Threats)
+                {
+                    if (other != target && CombatRegistry.IsAlive(other)
+                        && CombatRegistry.FlatSqr(other.PingTransform.position - pos) <= _profile.SplashRadius * _profile.SplashRadius)
+                    {
+                        Deal(other, other.PingTransform.position, castId);
+                    }
+                }
+            }
+
+            ShowTracer(me + Vector3.up * 1.2f, pos + Vector3.up * 1f);
+        }
+
+        private void Deal(ICompanionThreat target, Vector3 point, int castId)
+        {
+            var info = new DamageInfo(_profile.AttackDamage, gameObject, Team.Player, point,
+                DamageKind.Basic, SkillSlot.Basic, AttackIds.Next(), castId);
+            target.Health.TakeDamage(in info);
+        }
+
+        private static bool Blocked(Vector3 from, Vector3 to)
+        {
+            if (!Physics.Linecast(from + Vector3.up * 1.2f, to + Vector3.up * 1f, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore))
+                return false;
+
+            return hit.collider.GetComponentInParent<IPingTarget>() == null && hit.collider.GetComponentInParent<IDamageable>() == null
+                && (!Party.HasPlayer || !hit.collider.transform.IsChildOf(Party.Player.Object.transform));
+        }
+
+        /// <summary>
+        /// 회피 구역 안으로는 목적지를 잡지 않는다. 구역이 여러 개면 한 구역 밖으로 밀어낸 곳이 다른 구역 안일 수 있어서,
+        /// 모든 구역 밖이 될 때까지 몇 번 반복하고, 그래도 안 되면 주변을 둘러봐 모든 구역 밖인 가장 가까운 곳을 고른다.
+        /// </summary>
+        private Vector3 OutsideAvoidZones(Vector3 destination)
+        {
+            for (int pass = 0; pass < 4; pass++)
+            {
+                bool moved = false;
+                foreach (Ping ping in PingBoard.Active)
+                {
+                    if (!BlocksDestination(ping, destination))
+                        continue;
+
+                    Vector3 offset = destination - ping.Position;
+                    offset.y = 0f;
+                    if (offset.sqrMagnitude < 0.01f)
+                        offset = transform.position - ping.Position;
+
+                    destination = ping.Position + offset.normalized * (ping.Rule.AvoidRadius + 0.6f);
+                    moved = true;
+                }
+
+                if (!moved)
+                    return destination;
+            }
+
+            // 구역 사이에 끼었음: 12방향 × 3거리 중 모든 구역 밖이고 원래 목적지에 가장 가까운 곳
+            Vector3 best = transform.position;
+            float bestSqr = float.MaxValue;
+            for (int ring = 1; ring <= 3; ring++)
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    float angle = i * Mathf.PI / 6f;
+                    Vector3 candidate = destination + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (ring * 2f);
+                    bool blocked = false;
+                    foreach (Ping ping in PingBoard.Active)
+                    {
+                        if (BlocksDestination(ping, candidate))
+                        {
+                            blocked = true;
+                            break;
+                        }
+                    }
+
+                    float sqr = CombatRegistry.FlatSqr(candidate - destination);
+                    if (!blocked && sqr < bestSqr)
+                    {
+                        bestSqr = sqr;
+                        best = candidate;
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        private bool BlocksDestination(Ping ping, Vector3 destination)
+        {
+            if (ping.Rule.AvoidRadius <= 0f || !RespondsTo(ping) || !InsideAvoid(ping, destination, 0.3f))
+                return false;
+
+            // 광전사는 공격하러 회피 구역(공격 금지 대상이 아닌)에 들어갈 수 있다
+            return ping.Rule.ExcludeTarget || !_profile.EntersCrowd || _action != CompanionAction.Attack;
+        }
+
+        private void MoveTo(Vector3 destination, bool urgent = false)
+        {
+            destination = OutsideAvoidZones(destination);
+
+            if (!_agent.isOnNavMesh)
+                return;
+
+            _agent.isStopped = false;
+            _agent.speed = _profile.MoveSpeed * (urgent ? 1.3f : 1f) * (_status != null ? _status.MoveSpeedMultiplier : 1f);
+            if (!urgent && Time.time < _nextRepathTime && CombatRegistry.FlatSqr(destination - _lastDestination) < 0.25f)
+                return;
+
+            _nextRepathTime = Time.time + 0.25f;
+            _lastDestination = destination;
+            if (NavMesh.SamplePosition(destination, out NavMeshHit hit, 2f, NavMesh.AllAreas))
+                _agent.SetDestination(hit.position);
+        }
+
+        private void StopMoving()
+        {
+            if (_agent != null && _agent.isOnNavMesh)
+            {
+                _agent.isStopped = true;
+                _agent.ResetPath();
+            }
+
+            _lastDestination = Vector3.positiveInfinity;
+        }
+
+        private Vector3 FollowPoint(Vector3 playerPos)
+        {
+            int index = Registered.IndexOf(this);
+            Transform player = Party.HasPlayer ? Party.Player.Object.transform : transform;
+            Vector3 side = player.right * (index % 2 == 0 ? -1.6f : 1.6f);
+            Vector3 back = _profile.IsRanged ? -player.forward * 2f : player.forward * 0.5f;
+            Vector3 desired = playerPos + side + back;
+            return CombatRegistry.FlatSqr(transform.position - desired) < 1f ? transform.position : desired;
+        }
+
+        private float PlayerDistance()
+        {
+            if (!Party.HasPlayer)
+                return 0f;
+
+            return Mathf.Sqrt(CombatRegistry.FlatSqr(Party.Player.Object.transform.position - transform.position));
+        }
+
+        /// <summary>
+        /// 물러날 지점: 12방향으로 RetreatStep만큼 NavMesh 직선 이동을 시험해, 벽에 막히면 막힌 곳까지만 인정한다.
+        /// 피할 중심(회피 핑, 위급하면 주변 적 무리)에서 안전 거리까지 가장 많이 멀어지는 방향을 고른다.
+        /// 정면이 벽이면 벽을 따라 옆으로 빠지는 방향이 자연스럽게 뽑힌다.
+        /// </summary>
+        private Vector3 PickRetreatPoint(Vector3 me, Vector3 playerPos, out bool urgent)
+        {
+            urgent = false;
+            bool fleeingPlayer = false;
+            _fleeFrom.Clear();
+            foreach (Ping ping in PingBoard.Active)
+            {
+                if (ping.Rule.AvoidRadius <= 0f || !RespondsTo(ping))
+                    continue;
+
+                _fleeFrom.Add((ping.Position, ping.Rule.AvoidRadius + AvoidBuffer));
+                if (InsideAvoid(ping, me, 0f))
+                    urgent = true;
+
+                if (ping.Kind == PingTargetKind.Self)
+                    fleeingPlayer = true;
+            }
+
+            if (_fleeFrom.Count == 0 || _inDanger)
+                _fleeFrom.Add((ThreatCentroid(me, 6f), 6f));
+
+            Vector3 best = me;
+            float bestScore = float.MinValue;
+            for (int i = 0; i < 12; i++)
+            {
+                float angle = i * Mathf.PI / 6f;
+                Vector3 want = me + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * RetreatStep;
+                Vector3 reach = NavMesh.Raycast(me, want, out NavMeshHit hit, NavMesh.AllAreas) ? hit.position : want;
+                if (CombatRegistry.FlatSqr(reach - me) < 0.8f * 0.8f)
+                    continue;   // 바로 앞이 벽
+
+                // 안전 거리까지 얼마나 멀어지나 (안전 거리 너머는 세지 않는다)
+                float score = 0f;
+                foreach ((Vector3 center, float safeRadius) in _fleeFrom)
+                {
+                    float before = Mathf.Min(Mathf.Sqrt(CombatRegistry.FlatSqr(me - center)), safeRadius);
+                    float after = Mathf.Min(Mathf.Sqrt(CombatRegistry.FlatSqr(reach - center)), safeRadius);
+                    score += after - before;
+                }
+
+                if (!fleeingPlayer)
+                    score += 0.15f * (Mathf.Sqrt(CombatRegistry.FlatSqr(me - playerPos)) - Mathf.Sqrt(CombatRegistry.FlatSqr(reach - playerPos)));
+
+                score -= CombatRegistry.Risk(reach, _health.Current) * 1.5f;   // 다른 무리 쪽으로 도망치지 않게
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = reach;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>경고 영역 밖으로 나가는 지점. 가까운 쪽이 벽으로 막혀 있으면 반대쪽으로 나간다.</summary>
+        private Vector3 PickDodgePoint(Vector3 me)
+        {
+            Vector3 escape = _dodgeZone.EscapeDirection(me);
+            float distance = _dodgeZone.IsCircle ? _dodgeZone.Radius + 1.5f : _dodgeZone.HalfWidth + 1.8f;
+            Vector3 near = me + escape * distance;
+            if (!NavMesh.Raycast(me, near, out NavMeshHit hit, NavMesh.AllAreas) || _dodgeZone.IsCircle)
+                return near;
+
+            Vector3 far = me - escape * (distance + 1.4f);   // 반대쪽은 영역을 가로질러야 해서 조금 더 간다
+            return _dodgeZone.Contains(hit.position, 0.3f) && !NavMesh.Raycast(me, far, out _, NavMesh.AllAreas) ? far : hit.position;
+        }
+
+        private ICompanionThreat NearestThreat(Vector3 position, float radius, bool skipAvoided = false)
+        {
+            if (!skipAvoided)
+                return NearestThreatTo(position, radius);
+
+            // 회피 핑으로 '공격 금지'된 대상(회피 → Brute)은 빼고 고른다
+            ICompanionThreat best = null;
+            float bestSqr = radius * radius;
+            foreach (ICompanionThreat threat in CombatRegistry.Threats)
+            {
+                if (!CombatRegistry.IsAlive(threat) || IsExcluded(threat))
+                    continue;
+
+                float sqr = CombatRegistry.FlatSqr(threat.PingTransform.position - position);
+                if (sqr <= bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = threat;
+                }
+            }
+
+            return best;
+        }
+
+        private bool IsExcluded(ICompanionThreat threat)
+        {
+            foreach (Ping ping in PingBoard.Active)
+            {
+                if (ping.Rule.ExcludeTarget && RespondsTo(ping) && ping.HasTarget && ping.Target == threat)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static ICompanionThreat NearestThreatTo(Vector3 position, float radius)
+        {
+            ICompanionThreat best = null;
+            float bestSqr = radius * radius;
+            foreach (ICompanionThreat threat in CombatRegistry.Threats)
+            {
+                if (!CombatRegistry.IsAlive(threat))
+                    continue;
+
+                float sqr = CombatRegistry.FlatSqr(threat.PingTransform.position - position);
+                if (sqr <= bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = threat;
+                }
+            }
+
+            return best;
+        }
+
+        private static Vector3 ThreatCentroid(Vector3 position, float radius)
+        {
+            Vector3 sum = Vector3.zero;
+            int count = 0;
+            foreach (ICompanionThreat threat in CombatRegistry.Threats)
+            {
+                if (!CombatRegistry.IsAlive(threat) || CombatRegistry.FlatSqr(threat.PingTransform.position - position) > radius * radius)
+                    continue;
+
+                sum += threat.PingTransform.position;
+                count++;
+            }
+
+            return count > 0 ? sum / count : position + Vector3.forward;
+        }
+
+        private void CreateTracer()
+        {
+            var go = new GameObject("Tracer");
+            go.transform.SetParent(transform, false);
+            _tracer = go.AddComponent<LineRenderer>();
+            var shader = Shader.Find("Sprites/Default");
+            if (shader == null)
+                shader = Shader.Find("Universal Render Pipeline/Unlit");
+
+            _tracer.sharedMaterial = new Material(shader);
+            _tracer.positionCount = 2;
+            _tracer.widthMultiplier = 0.06f;
+            _tracer.useWorldSpace = true;
+            _tracer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _tracer.enabled = false;
+        }
+
+        private void ShowTracer(Vector3 from, Vector3 to)
+        {
+            Color color = _profile.Tint;
+            _tracer.startColor = color;
+            _tracer.endColor = color;
+            _tracer.SetPosition(0, from);
+            _tracer.SetPosition(1, to);
+            _tracer.enabled = true;
+            _tracerHideAt = Time.time + 0.08f;
+        }
+
+        public static void ResetStatics()
+        {
+            AnnouncedThreats.Clear();
+            _lastReply = null;
+        }
+    }
+}
