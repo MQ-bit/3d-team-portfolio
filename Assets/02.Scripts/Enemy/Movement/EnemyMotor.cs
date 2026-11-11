@@ -13,10 +13,13 @@ namespace BoneBreaker.Enemy
         // 25마리가 매 프레임 경로를 계산하지 않도록, 목적지가 충분히 바뀌고 시간이 지났을 때만 다시 계산한다
         private const float RepathDistance = 0.5f;
         private const float RepathInterval = 0.25f;
+        // 도착으로 볼 남은 거리 여유 (정지 거리 + 이만큼)
+        private const float ArriveTolerance = 0.15f;
 
         private NavMeshAgent _agent;
         private IStatusReceiver _status;
         private float _baseSpeed;
+        private float _defaultStoppingDistance;
         private Vector3 _lastDestination;
         private bool _hasDestination;
         private float _nextRepathTime;
@@ -25,11 +28,23 @@ namespace BoneBreaker.Enemy
         /// <summary>상태별 속도 배율 (추격 1, 대기 중 천천히 걷기 등). 상태가 Enter에서 정한다.</summary>
         public float StateSpeedMultiplier { get; set; } = 1f;
 
+        /// <summary>마지막으로 경로를 계산한 목적지. 목적지가 없으면(Stop 뒤) null.</summary>
+        public Vector3? Destination => _hasDestination ? _lastDestination : (Vector3?)null;
+
+        /// <summary>
+        /// 마지막 MoveTo 목적지에 (정지 거리 안까지) 도착했는지. Stop 뒤나 아직 목적지가 없으면 false.
+        /// 목적지가 NavMesh 밖이면 갈 수 있는 가장 가까운 곳에 닿았을 때 true가 된다.
+        /// </summary>
+        public bool IsAtDestination =>
+            _hasDestination && _agent.isOnNavMesh && !_agent.pathPending
+            && _agent.remainingDistance <= _agent.stoppingDistance + ArriveTolerance;
+
         private void Awake()
         {
             _agent = GetComponent<NavMeshAgent>();
             _status = GetComponent<IStatusReceiver>();     // JU12 전에는 없다
             _baseSpeed = _agent.speed;
+            _defaultStoppingDistance = _agent.stoppingDistance;
         }
 
         private void Update()
@@ -67,14 +82,28 @@ namespace BoneBreaker.Enemy
         /// </summary>
         public void MoveTo(Vector3 destination)
         {
+            MoveTo(destination, _defaultStoppingDistance);
+        }
+
+        /// <summary>
+        /// 정지 거리를 정해 걸어간다. 대상 자체로 갈 때는 기본값(프리팹, 대상 앞에서 멈춤)을,
+        /// 공격 슬롯처럼 그 지점에 서야 할 때는 작은 값을 준다.
+        /// </summary>
+        public void MoveTo(Vector3 destination, float stoppingDistance)
+        {
             if (!_agent.isOnNavMesh)
                 return;
+
+            _agent.stoppingDistance = stoppingDistance;
 
             _agent.isStopped = false;
             if (_hasDestination)
             {
                 bool movedEnough = (destination - _lastDestination).sqrMagnitude >= RepathDistance * RepathDistance;
-                if (!movedEnough || Time.time < _nextRepathTime)
+                // 도착해 멈춘 뒤 목적지가 조금씩(0.5m 미만) 밀려나도 다시 걷게 한다. 안 그러면 슬롯 근처에서 굳는다
+                bool driftedAfterArrive = !_agent.hasPath && !_agent.pathPending
+                    && HorizontalSqrDistance(destination, transform.position) > Square(stoppingDistance + ArriveTolerance);
+                if ((!movedEnough && !driftedAfterArrive) || Time.time < _nextRepathTime)
                     return;
             }
 
@@ -115,6 +144,18 @@ namespace BoneBreaker.Enemy
 
             var goal = Quaternion.LookRotation(direction);
             transform.rotation = Quaternion.RotateTowards(transform.rotation, goal, turnSpeed * Time.deltaTime);
+        }
+
+        private static float HorizontalSqrDistance(Vector3 a, Vector3 b)
+        {
+            Vector3 offset = a - b;
+            offset.y = 0f;
+            return offset.sqrMagnitude;
+        }
+
+        private static float Square(float value)
+        {
+            return value * value;
         }
 
         private void ForgetDestination()

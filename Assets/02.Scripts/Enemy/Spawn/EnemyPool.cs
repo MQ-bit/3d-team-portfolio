@@ -135,6 +135,13 @@ namespace BoneBreaker.Enemy
             return count;
         }
 
+        // 플레이 중 씬 뷰에 공격 슬롯(초록 빈 자리, 빨강 사용 중)과 대기 원(노랑)을 그린다
+        private void OnDrawGizmos()
+        {
+            if (Application.isPlaying)
+                AttackSlotManager.DrawGizmos(SlotWaitState.WaitRadiusMin, SlotWaitState.WaitRadiusMax);
+        }
+
         private EnemyController Create(EnemyController prefab, EnemyType type)
         {
             EnemyController enemy = Instantiate(prefab, _inactiveRoot);

@@ -1,15 +1,46 @@
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace BoneBreaker.Enemy
 {
     /// <summary>
-    /// 대상에게 걸어가다가 공격 거리(EnemyData.AttackRange) 안에 들어오면 AttackState로 넘어간다.
-    /// 대상이 없으면 제자리에서 기다린다. HJ07에서 슬롯이 없으면 SlotWaitState로 넘어간다.
+    /// 대상에게 걸어가다가 공격 거리(EnemyData.AttackRange) 안에 들어오면 공격 상태로 넘어간다.
+    /// 공격 슬롯을 쓰는 종류(Minion)는 대상 가까이(EngageDistance) 오면 슬롯을 받아 그 자리로 가서 공격하고,
+    /// 슬롯이 다 찼으면 SlotWaitState로 넘어간다. 대상이 없으면 제자리에서 기다린다.
     /// </summary>
     public sealed class ChaseState : IEnemyState
     {
+        // 대상에게 이만큼 다가오면 슬롯을 요청한다 (대기 원 바깥쪽 3.5m보다 조금 더)
+        private const float EngageDistance = SlotWaitState.WaitRadiusMax + 1.5f;
+        // 슬롯 자리에 서야 하므로 정지 거리를 작게 준다
+        private const float SlotStoppingDistance = 0.1f;
+        // 슬롯 자리에서 이 거리 안이면 도착으로 본다 (막힘 판정·다시 고르기 기준)
+        private const float SlotArriveDistance = 0.25f;
+        // 공격 거리 안이고 슬롯에서 이 거리 안이면 때린다. 대상이 걸으면 슬롯도 움직여 0.25m 안에 들기 어렵기 때문.
+        // 슬롯 원 바깥에서 다가오므로 대상에게 붙지 않는다 (공격 거리 1.5와 겹치는 띠: 대상에서 1.3~1.5m)
+        private const float SlotAttackDistance = 0.8f;
+        // 슬롯이 지금 자리에서 이 각도보다 많이 돌아가 있으면 대상을 가로지르지 않고 둘레를 돌아서 간다
+        private const float OrbitStepDegrees = 45f;
+        // 둘레를 돌 때 대상과 두는 최소 거리 (슬롯 반지름 + 여유)
+        private const float OrbitRadius = AttackSlotManager.SlotRadius + 0.4f;
+        // 대상과 이 거리 안에서만 둘레를 돈다. 멀리서는 슬롯으로 곧장 가도 대상을 지나치지 않는다
+        private const float OrbitStartDistance = OrbitRadius + 1.5f;
+        // 슬롯을 가진 채 대상과 이만큼 멀어지면(대상이 달아남·순간이동) 슬롯을 돌려준다. 가까이 있는 다른 적이 쓰게
+        private const float SlotReleaseDistance = EngageDistance + 2f;
+        private const float NavMeshCheckRadius = 0.3f;
+        // 슬롯까지 거리가 이 시간 동안 ProgressStep만큼도 줄지 않으면(무리에 막혀 비집는 중) 막힌 것으로 본다.
+        // 속도로 보면 무리 사이를 아주 천천히 비집는 경우를 못 잡는다
+        private const float BlockedSeconds = 0.5f;
+        private const float ProgressStep = 0.3f;
+        // 공격 거리 밖에서 이만큼 막혀 있으면 슬롯을 내놓고 기다린다 (다른 적이 그 자리를 받는다)
+        private const float GiveUpSlotSeconds = 2f;
+
         private readonly EnemyController _controller;
         private bool _isHolding;
+        private float _blockedTime;
+        private float _bestSlotDistance;
+        // 슬롯이 가장자리라 닿을 수 없을 때, 이번 추격 동안은 대상 쪽으로 곧장 간다
+        private bool _approachDirectly;
 
         public ChaseState(EnemyController controller)
         {
@@ -22,6 +53,8 @@ namespace BoneBreaker.Enemy
         public void Enter()
         {
             _isHolding = false;
+            ResetProgress();
+            _approachDirectly = false;
             _controller.Motor.StateSpeedMultiplier = 1f;
             _controller.Motor.Resume();
         }
@@ -42,24 +75,15 @@ namespace BoneBreaker.Enemy
                 // 노릴 대상이 없으면(플레이어 사망·등록 전) 제자리에서 기다린다
                 Hold(motor);
             }
+            else if (_controller.UsesAttackSlot)
+            {
+                if (TickWithSlot(motor, deltaTime))
+                    return;
+            }
             else
             {
-                Vector3 targetPosition = _controller.Target.Object.transform.position;
-                float distance = HorizontalDistance(targetPosition, _controller.transform.position);
-                if (distance <= _controller.Data.AttackRange)
-                {
-                    // 방향은 AttackState의 예비 동작 동안 맞춘다. 어떤 공격 상태로 갈지는 종류별 Behaviour가 정한다
-                    // null이면 상태 머신이 비어 멈춰 버리므로, 그때는 전환하지 않고 계속 쫓는다
-                    IEnemyState attack = _controller.Behaviour.PickAttackState();
-                    if (attack != null)
-                    {
-                        _controller.ChangeState(attack);
-                        return;
-                    }
-                }
-
-                _isHolding = false;
-                motor.MoveTo(targetPosition);
+                if (TickDirect(motor))
+                    return;
             }
 
             _controller.Anim.SetMoveSpeed(motor.CurrentSpeed);
@@ -69,6 +93,158 @@ namespace BoneBreaker.Enemy
         {
             // 다음 상태가 이동을 직접 정한다. 남은 경로로 미끄러지지 않게 세운다
             _controller.Motor.Stop();
+        }
+
+        // 슬롯 없이 대상에게 곧장 간다 (Brute·Rogue 등). 상태가 바뀌었으면 true
+        private bool TickDirect(EnemyMotor motor)
+        {
+            Vector3 targetPosition = _controller.Target.Object.transform.position;
+            float distance = HorizontalDistance(targetPosition, _controller.transform.position);
+            if (distance <= _controller.Data.AttackRange && TryEnterAttack())
+                return true;
+
+            _isHolding = false;
+            motor.MoveTo(targetPosition);
+            return false;
+        }
+
+        // 가까워지면 슬롯을 받아 그 자리로 간다. 상태가 바뀌었으면 true
+        private bool TickWithSlot(EnemyMotor motor, float deltaTime)
+        {
+            Vector3 targetPosition = _controller.Target.Object.transform.position;
+            Vector3 self = _controller.transform.position;
+            float distance = HorizontalDistance(targetPosition, self);
+
+            if (!_controller.HasSlot && distance <= EngageDistance && !_controller.TryAcquireSlot())
+            {
+                _controller.ChangeState(_controller.Behaviour.SlotWaitState);
+                return true;
+            }
+
+            _isHolding = false;
+            if (_controller.HasSlot && distance > SlotReleaseDistance)
+                _controller.ReleaseSlot();
+
+            if (!_controller.HasSlot)
+            {
+                // 아직 멀다. 대상 쪽으로 간다
+                motor.MoveTo(targetPosition);
+                return false;
+            }
+
+            Vector3 slotPosition = _controller.SlotPosition;
+            float slotDistance = HorizontalDistance(slotPosition, self);
+            bool nearSlot = slotDistance <= SlotArriveDistance;
+            bool closeToSlot = slotDistance <= SlotAttackDistance;
+            bool inRange = distance <= _controller.Data.AttackRange;
+            TrackProgress(slotDistance, nearSlot, deltaTime);
+
+            Vector3 nextPoint = GetPathToSlot(targetPosition, self, slotPosition);
+            // 둘레를 도는 중간 지점이 아니라 슬롯 자체로 가던 중에 끝까지 갔는지
+            bool reachedSlotPathEnd = motor.IsAtDestination && motor.Destination.HasValue
+                && HorizontalDistance(motor.Destination.Value, slotPosition) < 0.5f;
+
+            // 슬롯 자리에 닿았거나, 갈 수 있는 끝까지 갔거나, 무리에 막혀 못 가더라도 공격 거리 안이면 그 자리에서 때린다
+            if (inRange && (closeToSlot || reachedSlotPathEnd || _blockedTime >= BlockedSeconds) && TryEnterAttack())
+                return true;
+
+            // 대상 근처에서 기다리는 무리에 막혀 슬롯까지 못 간다. 붙들고 있으면 그 자리가 계속 비므로 내놓는다.
+            // (대상이 달아나 거리가 안 줄어드는 경우는 막힌 게 아니므로 EngageDistance 안에서만 본다)
+            if (!inRange && distance <= EngageDistance && _blockedTime >= GiveUpSlotSeconds)
+            {
+                _controller.ReleaseSlot();
+                _controller.ChangeState(_controller.Behaviour.SlotWaitState);
+                return true;
+            }
+
+            if (_approachDirectly)
+            {
+                motor.MoveTo(targetPosition);
+                return false;
+            }
+
+            // 갈 수 있는 끝까지 갔는데 공격 거리 밖이면 슬롯이 걸어갈 수 없는 곳으로 밀려난 것이다 (대상이 벽에 붙음 등).
+            // 돌려주고 다른 슬롯을 받는다. 없으면 기다린다
+            if (!nearSlot && reachedSlotPathEnd)
+            {
+                _controller.ReleaseSlot();
+                if (!_controller.TryAcquireSlot())
+                {
+                    _controller.ChangeState(_controller.Behaviour.SlotWaitState);
+                    return true;
+                }
+
+                ResetProgress();
+                Vector3 previous = slotPosition;
+                slotPosition = _controller.SlotPosition;
+                nextPoint = GetPathToSlot(targetPosition, self, slotPosition);
+                // 같은 자리를 다시 받았으면(가장자리라 NavMesh 검사는 통과) 대상 쪽으로 곧장 다가가 거리를 맞춘다
+                if (HorizontalDistance(previous, slotPosition) < 0.01f)
+                {
+                    _approachDirectly = true;
+                    motor.MoveTo(targetPosition);
+                    return false;
+                }
+            }
+
+            motor.MoveTo(nextPoint, SlotStoppingDistance);
+            return false;
+        }
+
+        // 대상은 NavMesh 장애물이 아니라서 반대편 슬롯으로 곧장 가면 대상을 밀며 지나간다.
+        // 슬롯이 45°보다 많이 돌아가 있으면 대상 둘레를 45°씩 돌아가는 중간 지점을 준다
+        private static Vector3 GetPathToSlot(Vector3 target, Vector3 self, Vector3 slot)
+        {
+            Vector3 fromTarget = self - target;
+            fromTarget.y = 0f;
+            Vector3 slotFromTarget = slot - target;
+            slotFromTarget.y = 0f;
+            float selfDistance = fromTarget.magnitude;
+            if (selfDistance < 0.01f || selfDistance > OrbitStartDistance)
+                return slot;
+
+            float selfAngle = Mathf.Atan2(fromTarget.z, fromTarget.x) * Mathf.Rad2Deg;
+            float slotAngle = Mathf.Atan2(slotFromTarget.z, slotFromTarget.x) * Mathf.Rad2Deg;
+            float delta = Mathf.DeltaAngle(selfAngle, slotAngle);
+            if (Mathf.Abs(delta) <= OrbitStepDegrees)
+                return slot;
+
+            float stepAngle = (selfAngle + Mathf.Sign(delta) * OrbitStepDegrees) * Mathf.Deg2Rad;
+            float radius = Mathf.Max(selfDistance, OrbitRadius);
+            var waypoint = new Vector3(target.x + Mathf.Cos(stepAngle) * radius, slot.y, target.z + Mathf.Sin(stepAngle) * radius);
+            // 돌아갈 지점이 벽·바닥 밖이면 돌지 않고 슬롯으로 곧장 간다 (막히면 막힘 처리가 슬롯을 내놓는다)
+            return NavMesh.SamplePosition(waypoint, out _, NavMeshCheckRadius, NavMesh.AllAreas) ? waypoint : slot;
+        }
+
+        // 슬롯까지 거리가 ProgressStep 넘게 줄 때마다 막힘 시간을 0으로 돌린다
+        private void TrackProgress(float slotDistance, bool nearSlot, float deltaTime)
+        {
+            if (nearSlot || slotDistance < _bestSlotDistance - ProgressStep)
+            {
+                _bestSlotDistance = slotDistance;
+                _blockedTime = 0f;
+                return;
+            }
+
+            _blockedTime += deltaTime;
+        }
+
+        private void ResetProgress()
+        {
+            _blockedTime = 0f;
+            _bestSlotDistance = float.MaxValue;
+        }
+
+        private bool TryEnterAttack()
+        {
+            // 방향은 AttackState의 예비 동작 동안 맞춘다. 어떤 공격 상태로 갈지는 종류별 Behaviour가 정한다
+            // null이면 상태 머신이 비어 멈춰 버리므로, 그때는 전환하지 않고 계속 쫓는다
+            IEnemyState attack = _controller.Behaviour.PickAttackState();
+            if (attack == null)
+                return false;
+
+            _controller.ChangeState(attack);
+            return true;
         }
 
         private void Hold(EnemyMotor motor)

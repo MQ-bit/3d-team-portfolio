@@ -24,6 +24,8 @@ namespace BoneBreaker.Enemy
         public IEnemyState SpawnState { get; private set; }
         public IEnemyState ChaseState { get; private set; }
         public IEnemyState AttackState { get; private set; }
+        /// <summary>공격 슬롯이 다 찼을 때 기다리는 상태. 슬롯을 쓰는 종류(EnemyData.UsesAttackSlot)만 쓴다.</summary>
+        public IEnemyState SlotWaitState { get; private set; }
         public IEnemyState DeadState { get; private set; }
 
         public void Build(EnemyController controller)
@@ -31,6 +33,7 @@ namespace BoneBreaker.Enemy
             SpawnState = new SpawnState(controller, _spawnSeconds);
             ChaseState = CreateChaseState(controller);
             AttackState = new AttackState(controller, _attackAngle, _attackTargetMask);
+            SlotWaitState = new SlotWaitState(controller);
             DeadState = new DeadState(controller, _deathSeconds);
             BuildSpecialStates(controller);
         }
@@ -49,8 +52,8 @@ namespace BoneBreaker.Enemy
         }
 
         /// <summary>
-        /// ChaseState가 공격 거리에 들어왔을 때 묻는다. 기본은 바로 공격(AttackState).
-        /// Minion은 HJ07에서 이 메서드를 override해 슬롯이 없으면 SlotWaitState를 돌려준다.
+        /// ChaseState가 공격할 수 있을 때(공격 거리 안, 슬롯을 쓰면 슬롯 자리 도착) 묻는다. 기본은 AttackState.
+        /// 종류별로 공격을 여러 가지 고를 때 override한다. 슬롯 확인은 ChaseState가 이미 했다.
         /// </summary>
         public virtual IEnemyState PickAttackState()
         {
