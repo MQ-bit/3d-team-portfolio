@@ -15,10 +15,13 @@ public class LeapSlamSkill : SkillBehaviour
     private const float FloorNormalY = 0.7f;
 
     [Header("착지 이펙트 (재생이 끝나면 스스로 사라진다)")]
+    [Tooltip("떨어지기 시작할 때(정점) 착지 지점에 재생하는 전조: 커지는 그림자, 떨리는 자갈, 밀려나는 먼지")]
+    [SerializeField] private GameObject _landingAnticipation;
     [SerializeField] private GameObject _landingShockwave;
     [SerializeField] private GameObject _landingRocks;
 
     private readonly List<IDamageable> _targets = new();
+    private GameObject _anticipation;
 
     // 모션은 선딜 → 도약 → 후딜 전체에 맞춘다
     protected override float GetMotionDuration(in SkillCastContext context)
@@ -46,11 +49,17 @@ public class LeapSlamSkill : SkillBehaviour
         for (float elapsed = 0f; elapsed < leapTime; elapsed += Time.fixedDeltaTime)
         {
             float t = elapsed / leapTime;
+            if (t >= apex && _anticipation == null)
+            {
+                _anticipation = SpawnEffect(_landingAnticipation, end);
+            }
+
             MoveTo(Vector3.Lerp(start, end, t) + Vector3.up * (height * ArcHeight(t, apex)));
             yield return new WaitForFixedUpdate();
         }
 
         MoveTo(end);
+        _anticipation = null;   // landed: let it finish on its own
         SpawnEffect(_landingShockwave, end);
         SpawnEffect(_landingRocks, end);
         Slam(context, end);
@@ -75,12 +84,19 @@ public class LeapSlamSkill : SkillBehaviour
         return 1f - fall * fall;
     }
 
-    private static void SpawnEffect(GameObject prefab, Vector3 position)
+    // 공중에서 회피 등으로 끊기면 착지하지 않으므로 전조 이펙트를 지운다
+    protected override void OnFinished()
     {
-        if (prefab != null)
+        if (_anticipation != null)
         {
-            Instantiate(prefab, position, Quaternion.identity);
+            Destroy(_anticipation);
+            _anticipation = null;
         }
+    }
+
+    private static GameObject SpawnEffect(GameObject prefab, Vector3 position)
+    {
+        return prefab != null ? Instantiate(prefab, position, Quaternion.identity) : null;
     }
 
     // 조준 지점을 사거리로 자르고, 앞에 벽이 있으면 그 앞에서 멈춘다 (적은 뛰어넘는다)
