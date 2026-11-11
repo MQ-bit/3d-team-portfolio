@@ -49,7 +49,8 @@ namespace BoneBreaker.Enemy
             _phase = Phase.Windup;
             _elapsed = 0f;
             _controller.Motor.Stop();
-            _controller.Anim.PlayAttack(_windup + _active + _recovery);
+            // 클립의 타격 지점이 판정 순간(Windup 끝)과 겹치도록 앞뒤를 따로 맞춘다
+            _controller.Anim.PlayAttack(_windup, _active + _recovery);
         }
 
         public void Tick(float deltaTime)
@@ -98,6 +99,9 @@ namespace BoneBreaker.Enemy
 
         private void Strike()
         {
+            // 판정이 대상을 죽이는 등 연쇄가 일어나기 전에 남은 모션 속도부터 바꾼다
+            _controller.Anim.PlayAttackFollowThrough();
+
             Transform self = _controller.transform;
             EnemyData data = _controller.Data;
             EnemyHitbox.HitCone(_controller.gameObject, self.position, self.forward, data.AttackRange, _angle,

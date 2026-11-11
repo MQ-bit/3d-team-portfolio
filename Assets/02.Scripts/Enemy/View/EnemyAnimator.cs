@@ -28,6 +28,8 @@ namespace BoneBreaker.Enemy
         [SerializeField] private string _attackClipName = "Melee_1H_Attack_Stab";
         [Tooltip("클립을 못 찾았을 때 쓰는 공격 클립 길이(초)")]
         [SerializeField] private float _fallbackAttackClipLength = 1f;
+        [Tooltip("공격 클립에서 무기가 대상에 닿는 지점(0~1). 판정 순간이 여기와 겹치도록 앞(예비)과 뒤(판정 후)의 재생 속도를 따로 맞춘다. Melee_1H_Attack_Stab은 0.3")]
+        [SerializeField, Range(0.05f, 0.95f)] private float _attackImpactNormalized = 0.3f;
 
         [Header("Hit Clip (재생 중 이동/대기 전환 잠금 길이로 사용)")]
         [SerializeField] private string _hitClipName = "Hit_B";
@@ -57,6 +59,7 @@ namespace BoneBreaker.Enemy
         private float _hitClipLength;
         private float _spawnClipLength;
         private float _deathClipLength;
+        private float _attackFollowSeconds;
         private float _lockedUntil;
         private bool _isDead;
         private int _currentState;
@@ -89,17 +92,40 @@ namespace BoneBreaker.Enemy
                 : FindClipLength(clips, _deathClipName, _fallbackDeathClipLength);
         }
 
-        public void PlayAttack(float totalSeconds)
+        /// <summary>
+        /// 공격을 재생한다. 클립의 타격 지점까지를 windupSeconds에, 나머지를 followSeconds에 맞춘다.
+        /// 판정 순간에 PlayAttackFollowThrough를 불러 뒤쪽 속도로 바꾼다.
+        /// </summary>
+        public void PlayAttack(float windupSeconds, float followSeconds)
         {
             if (_isDead)
             {
                 return;
             }
 
-            float seconds = Mathf.Max(totalSeconds, 0.01f);
-            _animator.speed = _attackClipLength / seconds;
+            float windup = Mathf.Max(windupSeconds, 0.01f);
+            _attackFollowSeconds = Mathf.Max(followSeconds, 0.01f);
+            _animator.speed = _attackClipLength * _attackImpactNormalized / windup;
             Play(_stateAttack);
-            _lockedUntil = Time.time + seconds;
+            _lockedUntil = Time.time + windup + _attackFollowSeconds;
+        }
+
+        /// <summary>시간 하나만 줄 때(테스터 등): 타격 지점 비율대로 나눠 재생한다.</summary>
+        public void PlayAttack(float totalSeconds)
+        {
+            float seconds = Mathf.Max(totalSeconds, 0.01f);
+            PlayAttack(seconds * _attackImpactNormalized, seconds * (1f - _attackImpactNormalized));
+        }
+
+        /// <summary>판정 순간 AttackState가 부른다. 클립의 남은 부분을 판정 뒤 시간(followSeconds)에 맞춘다.</summary>
+        public void PlayAttackFollowThrough()
+        {
+            if (_isDead || _currentState != _stateAttack)
+            {
+                return;
+            }
+
+            _animator.speed = _attackClipLength * (1f - _attackImpactNormalized) / _attackFollowSeconds;
         }
 
         public void PlayHit()
