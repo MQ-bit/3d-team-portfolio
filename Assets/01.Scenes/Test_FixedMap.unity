@@ -250,9 +250,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerSpawner
   _spawnPoint: {fileID: 6313363299164320478}
   _berserkerPrefab: {fileID: 2731619382034262831, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
-  _crossbowPrefab: {fileID: 0}
-  _magePrefab: {fileID: 0}
+  _crossbowPrefab: {fileID: 2731619382034262831, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
+  _magePrefab: {fileID: 8010647671318529109, guid: 78699664bdf2590418b7a98e8a531213, type: 3}
   _followCamera: {fileID: 876449408}
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
 --- !u!4 &1199516685
 Transform:
   m_ObjectHideFlags: 0
