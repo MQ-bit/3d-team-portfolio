@@ -145,8 +145,9 @@ public class RogueAttack : MonoBehaviour
             StrikeHeavy();
         }
 
+        // 스킬 시전 중에는 평타·강공격 입력을 받지 않는다
         Mouse mouse = Mouse.current;
-        if (mouse != null)
+        if (mouse != null && !_animator.IsCastingSkill)
         {
             // 쿨타임(2.5초)이 모션(0.4초)보다 길어서 쿨타임만 보면 시전 중 재입력도 막힌다
             if (mouse.rightButton.wasPressedThisFrame && Time.time >= _nextHeavyTime)
@@ -185,6 +186,9 @@ public class RogueAttack : MonoBehaviour
 
     private void StartBasic()
     {
+        if (_animator.IsCastingSkill)   // 방향을 도는 사이에 스킬이 시작됐으면 버린다
+            return;
+
         // 공속이 빨라 간격이 모션 한 주기보다 짧아지면 그만큼 빠르게 재생한다 (모션을 새로 굽지 않는다)
         float speed = ClipCycleSeconds / _interval;
         if (_hasAttackSpeed)
@@ -209,6 +213,8 @@ public class RogueAttack : MonoBehaviour
     private void StartHeavy()
     {
         _heavyRequested = false;
+        if (_animator.IsCastingSkill)   // 방향을 도는 사이에 스킬이 시작됐으면 버린다
+            return;
 
         // 우클릭이 아직 나가지 않은 평타 볼트를 끊는다 (이미 나간 볼트는 이어진다)
         _hasPendingBolt = false;

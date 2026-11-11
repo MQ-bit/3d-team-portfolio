@@ -96,8 +96,9 @@ public class BerserkerAttack : MonoBehaviour
         }
 
         // 공격은 입력이 오면 먼저 공격 방향으로 돌고, 회전이 끝난 뒤에 시작한다 (PlayerAim.Face의 콜백)
+        // 스킬 시전 중에는 평타·강공격 입력을 받지 않는다
         Mouse mouse = Mouse.current;
-        if (mouse != null)
+        if (mouse != null && !_animator.IsCastingSkill)
         {
             bool isHeavyBusy = _isHeavy && Time.time < _actionEndTime;
             if (mouse.rightButton.wasPressedThisFrame && !isHeavyBusy && Time.time >= _nextHeavyTime)
@@ -136,6 +137,9 @@ public class BerserkerAttack : MonoBehaviour
 
     private void StartBasic()
     {
+        if (_animator.IsCastingSkill)   // 방향을 도는 사이에 스킬이 시작됐으면 버린다
+            return;
+
         // 타이머를 따로 돌리지 않는다: 다음 타를 시작하는 순간에만 직전 행동이 끝난 시각과 비교한다
         if (Time.time - _actionEndTime > _comboResetSeconds)
             _comboIndex = 0;
@@ -157,6 +161,9 @@ public class BerserkerAttack : MonoBehaviour
     {
         // 진행 중인 평타는 끊고 콤보를 처음으로 돌린다
         _heavyRequested = false;
+        if (_animator.IsCastingSkill)   // 방향을 도는 사이에 스킬이 시작됐으면 버린다
+            return;
+
         _comboIndex = 0;
         _isHeavy = true;
         _animator.PlayHeavy();

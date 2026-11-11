@@ -288,10 +288,18 @@ public static class RogueShootBaker
         torsoHeavyAny.canTransitionToSelf = false;
         torsoHeavyAny.AddCondition(AnimatorConditionMode.If, 0, "Heavy");
 
-        // FullBody(회피)는 맨 위에 둔다
+        // 순서: 사격 레이어 < Skill(스킬, 베이커가 만들지 않는 레이어) < FullBody(회피, 맨 위)
+        // 사격 레이어를 다시 붙이면 Skill이 그 아래로 밀리므로 여기서 FullBody 바로 아래로 되돌린다.
         List<AnimatorControllerLayer> ordered = controller.layers.ToList();
         AnimatorControllerLayer full = ordered.First(l => l.name == "FullBody");
         ordered.Remove(full);
+        AnimatorControllerLayer skill = ordered.FirstOrDefault(l => l.name == "Skill");
+        if (skill != null)
+        {
+            ordered.Remove(skill);
+            ordered.Add(skill);
+        }
+
         ordered.Add(full);
         controller.layers = ordered.ToArray();
 
