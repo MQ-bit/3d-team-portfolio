@@ -5,6 +5,7 @@ using UnityEngine.InputSystem;
 
 /// 플레이어 몸의 이동 전부: 입력 이동, 속도 배율, 도약이동(Leap), 순간이동(Teleport).
 /// 입력은 Update에서 읽고 속도는 FixedUpdate에서 Rigidbody에 적용한다. 거리·시간 같은 수치는 부르는 쪽(스킬 데이터)이 정한다.
+[DefaultExecutionOrder(-200)]
 [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
 public class PlayerMovement : MonoBehaviour
 {
@@ -13,6 +14,11 @@ public class PlayerMovement : MonoBehaviour
 
     // 바닥에 닿아 있는 캡슐이 바닥을 벽으로 착각하지 않도록 쓸어 볼 때만 살짝 띄운다
     private const float FloorClearance = 0.1f;
+
+    // 바닥 판정: 발 아래 이 거리(m) 안이고, 면의 위쪽 성분이 이 값 이상(약 45도)이면 서 있는 것으로 본다
+    private const float GroundCheckDistance = 0.2f;
+    private const float MinWalkableNormalY = 0.7f;
+    private const float GroundCheckLift = 0.3f;
 
     // 기본 이동 속도는 직업 데이터에서 읽는다
     [SerializeField] private ClassStatsData _classStats;
@@ -27,8 +33,11 @@ public class PlayerMovement : MonoBehaviour
 
     // ---------------------------------------------------------------- 상태와 이벤트
 
-    /// <summary>지금 입력이 가리키는 수평 방향 (입력이 없으면 0). 회피 방향 계산에 쓴다.</summary>
+    /// <summary>지금 입력이 가리키는 수평 방향 (입력이 없으면 0). 바라보는 방향(PlayerAim)과 회피 방향 계산에 쓴다.</summary>
     public Vector3 MoveDirection { get; private set; }
+
+    /// <summary>이동 입력이 있는가: 이 프레임의 입력 벡터가 0이 아니다 (요구사항의 "이동 방향" 정의).</summary>
+    public bool HasMoveInput => MoveDirection.sqrMagnitude > 0.0001f;
 
     public bool IsLeaping { get; private set; }
 
@@ -53,13 +62,18 @@ public class PlayerMovement : MonoBehaviour
     {
         if (IsLeaping)
         {
+            _body.useGravity = true;
             StepLeap();
             return;
         }
 
+        // 입력이 없고 바닥에 서 있으면 중력을 끄고 멈춘다: 마찰 0인 캡슐은 경사에서 중력에 조금씩 밀려 내려온다
+        bool standing = !HasMoveInput && IsOnWalkableGround();
+        _body.useGravity = !standing;
+
         // 수평 속도만 입력으로 정하고, 낙하 속도(y)는 중력에 맡긴다
         Vector3 velocity = MoveDirection * (_classStats.MoveSpeed * CurrentSpeedScale());
-        velocity.y = _body.linearVelocity.y;
+        velocity.y = standing ? 0f : _body.linearVelocity.y;
         _body.linearVelocity = velocity;
     }
 
@@ -206,6 +220,17 @@ public class PlayerMovement : MonoBehaviour
         _leapRemaining = 0f;
         _body.linearVelocity = new Vector3(0f, _body.linearVelocity.y, 0f);
         LeapFinished?.Invoke();
+    }
+
+    // 발 아래 짧은 거리에 걸을 수 있는 면(약 45도 이하 경사의 정지한 면)이 있는가. 적·움직이는 물체 위는 바닥으로 보지 않는다.
+    private bool IsOnWalkableGround()
+    {
+        Vector3 center = transform.TransformPoint(_capsule.center);
+        float halfSegment = Mathf.Max(_capsule.height * 0.5f - _capsule.radius, 0f);
+        // 경사면 위에서는 구가 처음부터 경사면과 겹쳐 아무것도 못 맞히므로, 위에서 시작해 그만큼 더 쏜다
+        Vector3 start = center - Vector3.up * halfSegment + Vector3.up * GroundCheckLift;
+        return Physics.SphereCast(start, _capsule.radius * 0.9f, Vector3.down, out RaycastHit hit, GroundCheckLift + GroundCheckDistance, ~0, QueryTriggerInteraction.Ignore)
+               && hit.rigidbody == null && hit.normal.y >= MinWalkableNormalY;
     }
 
     /// <summary>direction(수평)으로 maxDistance만큼 움직일 때 벽에 막히기 전까지 갈 수 있는 거리. 막히지 않으면 maxDistance.</summary>

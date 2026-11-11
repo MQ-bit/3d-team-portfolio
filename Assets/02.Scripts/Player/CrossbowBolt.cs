@@ -1,0 +1,119 @@
+using BoneBreaker;
+using UnityEngine;
+
+/// <summary>
+/// 쌍석궁 볼트(MG10): 직선으로 날아가 처음 맞힌 적에게 피해를 주고 사라진다. 사거리를 다 날았거나 벽에 닿아도 사라진다.
+/// 같은 편(플레이어 팀)과 이미 죽은 대상은 통과한다. 피해는 발사한 캐릭터의 ICombatEvents.Deal로 준다.
+/// shortcut: 풀링 없이 만들고 지운다. 연사가 초당 2.5발이라 잡몹 20마리 규모에서는 충분하다.
+/// </summary>
+public class CrossbowBolt : MonoBehaviour
+{
+    // 볼트 굵기(충돌 판정 반경)
+    private const float Radius = 0.12f;
+
+    private const int MaxHits = 8;
+    private static readonly RaycastHit[] Hits = new RaycastHit[MaxHits];
+
+    // 적이나 벽에 닿은 자리에 만든다 (임시 파티클, 에셋이 오면 교체). 비어 있으면 연출만 빠진다.
+    [SerializeField] private GameObject _impactPrefab;
+
+    private ICombatEvents _combat;
+    private Transform _owner;
+    private GameObject _attacker;
+    private Vector3 _direction;
+    private float _speed;
+    private float _remaining;
+    private float _damage;
+    private int _attackId;
+    private int _castId;
+    private bool _active;
+    private bool _dealsDamage;
+
+    /// <summary>
+    /// 발사한다. direction은 3D 방향(경사를 따라 위아래로 기울 수 있다), range는 이 지점에서 날아갈 최대 거리다(경로를 따라 잰다).
+    /// dealsDamage가 false면 피해를 주지 않는 연출용 볼트다 (다발 사격: 여러 발은 연출이고 판정은 부채꼴 한 번). 벽에는 똑같이 막히고 충돌 이펙트도 나온다.
+    /// </summary>
+    public void Launch(ICombatEvents combat, GameObject attacker, Vector3 direction, float speed, float range, float damage, int attackId, int castId,
+                       bool dealsDamage = true)
+    {
+        _dealsDamage = dealsDamage;
+        _combat = combat;
+        _attacker = attacker;
+        _owner = attacker.transform;
+        _direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.ProjectOnPlane(attacker.transform.forward, Vector3.up).normalized;
+        transform.rotation = Quaternion.LookRotation(_direction);
+        _speed = speed;
+        _remaining = range;
+        _damage = damage;
+        _attackId = attackId;
+        _castId = castId;
+        _active = true;
+    }
+
+    private void Update()
+    {
+        Step(Time.deltaTime);
+    }
+
+    private void Step(float deltaTime)
+    {
+        if (!_active)
+            return;
+
+        float step = Mathf.Min(_speed * deltaTime, _remaining);
+        if (TryFindHit(step, out RaycastHit hit, out IDamageable target))
+        {
+            transform.position = hit.point;
+            if (target != null && _dealsDamage)
+            {
+                var info = new DamageInfo(_damage, _attacker, Team.Player, hit.point, DamageKind.Basic, SkillSlot.Basic, _attackId, _castId);
+                _combat.Deal(target, in info);
+            }
+
+            // 불꽃이 쏜 쪽으로 튀도록 맞은 면 바깥(볼트가 온 방향)을 바라보게 만든다
+            if (_impactPrefab != null)
+                Instantiate(_impactPrefab, hit.point, Quaternion.LookRotation(-_direction));
+
+            Finish();
+            return;
+        }
+
+        transform.position += _direction * step;
+        _remaining -= step;
+        if (_remaining <= 0f)
+            Finish();
+    }
+
+    // 이번 걸음 안에서 가장 가까운 막는 대상을 찾는다. 피해를 받는 대상이면 target도 돌려주고, 벽 같은 것이면 target은 null이다.
+    private bool TryFindHit(float distance, out RaycastHit best, out IDamageable bestTarget)
+    {
+        best = default;
+        bestTarget = null;
+        int count = Physics.SphereCastNonAlloc(transform.position, Radius, _direction, Hits, distance, ~0, QueryTriggerInteraction.Ignore);
+        float nearest = float.MaxValue;
+        bool found = false;
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = Hits[i];
+            if (hit.collider.transform.IsChildOf(_owner) || hit.distance >= nearest)
+                continue;
+
+            IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
+            if (target != null && (target.Team == Team.Player || !target.IsAlive))
+                continue;
+
+            nearest = hit.distance;
+            best = hit;
+            bestTarget = target;
+            found = true;
+        }
+
+        return found;
+    }
+
+    private void Finish()
+    {
+        _active = false;
+        Destroy(gameObject);
+    }
+}
