@@ -4,12 +4,19 @@ using BoneBreaker;
 using UnityEngine;
 
 /// <summary>
-/// 광전사 Q 도약 강타: 선딜 후 조준 지점(최대 Range)으로 LeapTime 동안 뛰어들어, 착지 지점 Radius 안의 적에게 피해와 경직을 준다.
+/// 광전사 Q 도약 강타: 선딜 후 조준 지점(최대 Range)으로 LeapTime 동안 최고 높이 LeapHeight로 뛰어올라
+/// (LeapApexRatio 시점에 정점, 오르기는 느리게·떨어지기는 빠르게),
+/// 착지 지점 Radius 안의 적에게 피해와 경직을 준다.
+/// 중력 켜고 끄기는 PlayerMovement가 매 물리 프레임 정하므로 건드리지 않고, 대신 공중에서는 매 스텝 속도를 0으로 맞춰 경로만 따르게 한다.
 /// </summary>
 public class LeapSlamSkill : SkillBehaviour
 {
     // 법선의 y가 이보다 크면(경사 약 45도 이하) 바닥으로 본다
     private const float FloorNormalY = 0.7f;
+
+    [Header("착지 이펙트 (재생이 끝나면 스스로 사라진다)")]
+    [SerializeField] private GameObject _landingShockwave;
+    [SerializeField] private GameObject _landingRocks;
 
     private readonly List<IDamageable> _targets = new();
 
@@ -34,16 +41,46 @@ public class LeapSlamSkill : SkillBehaviour
         }
 
         float leapTime = context.Value(SkillKeys.LeapTime);
+        float height = context.Value(SkillKeys.LeapHeight);
+        float apex = Mathf.Clamp(context.Value(SkillKeys.LeapApexRatio, 0.5f), 0.05f, 0.95f);
         for (float elapsed = 0f; elapsed < leapTime; elapsed += Time.fixedDeltaTime)
         {
-            MoveTo(Vector3.Lerp(start, end, elapsed / leapTime));
+            float t = elapsed / leapTime;
+            MoveTo(Vector3.Lerp(start, end, t) + Vector3.up * (height * ArcHeight(t, apex)));
             yield return new WaitForFixedUpdate();
         }
 
         MoveTo(end);
+        SpawnEffect(_landingShockwave, end);
+        SpawnEffect(_landingRocks, end);
         Slam(context, end);
 
         yield return new WaitForSeconds(context.Value(SkillKeys.Recovery));
+    }
+
+    /// <summary>
+    /// 0~1 높이 비율. apex(0~1) 시점에 정점에 닿는 두 개의 포물선을 이어 붙인다:
+    /// 오를 때는 점점 느려지며 정점에 닿고, 떨어질 때는 정점에서부터 가속해 내리꽂는다. 정점에서 속도가 0이라 이음매가 매끄럽다.
+    /// apex가 0.5보다 크면 오르는 시간이 길고 떨어지는 시간이 짧아진다.
+    /// </summary>
+    private static float ArcHeight(float t, float apex)
+    {
+        if (t < apex)
+        {
+            float rise = 1f - t / apex;
+            return 1f - rise * rise;
+        }
+
+        float fall = (t - apex) / (1f - apex);
+        return 1f - fall * fall;
+    }
+
+    private static void SpawnEffect(GameObject prefab, Vector3 position)
+    {
+        if (prefab != null)
+        {
+            Instantiate(prefab, position, Quaternion.identity);
+        }
     }
 
     // 조준 지점을 사거리로 자르고, 앞에 벽이 있으면 그 앞에서 멈춘다 (적은 뛰어넘는다)
@@ -80,6 +117,8 @@ public class LeapSlamSkill : SkillBehaviour
     {
         if (Body != null)
         {
+            // 공중에서 쌓인 중력 속도가 경로를 끌어내리거나 착지 후 튕기지 않게 한다
+            Body.linearVelocity = Vector3.zero;
             Body.MovePosition(position);
         }
         else

@@ -21,6 +21,8 @@ public static class SkillKeys
 
     // 광전사
     public const string LeapTime = "LeapTime";
+    public const string LeapHeight = "LeapHeight";
+    public const string LeapApexRatio = "LeapApexRatio";
     public const string LifestealRate = "LifestealRate";
     public const string LifestealCap = "LifestealCap";
     public const string PullRadius = "PullRadius";
