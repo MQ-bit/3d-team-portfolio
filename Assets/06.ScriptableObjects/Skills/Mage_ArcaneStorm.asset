@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Mage_ArcaneStorm
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillData
   _displayName: "\uB9C8\uB825 \uD3ED\uD48D"
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: 2148e8ea94003a24f9e518fb4d92eafe, type: 3}
   _classType: 2
   _slot: 4
   _maxRank: 5

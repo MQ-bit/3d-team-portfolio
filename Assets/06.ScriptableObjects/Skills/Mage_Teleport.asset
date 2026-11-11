@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Mage_Teleport
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillData
   _displayName: "\uC21C\uAC04\uC774\uB3D9"
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: 15f7c5cfba56fd54194b162af0db32fe, type: 3}
   _classType: 2
   _slot: 2
   _maxRank: 1

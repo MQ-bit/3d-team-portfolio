@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Crossbow_Strafe
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillData
   _displayName: "\uB09C\uC0AC"
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: 66b0bb3c70f845c47845c830da100d9d, type: 3}
   _classType: 1
   _slot: 5
   _maxRank: 3
