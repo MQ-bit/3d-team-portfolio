@@ -14,7 +14,6 @@ public abstract class SkillBehaviour : MonoBehaviour
 
     private Coroutine _running;
     private SkillCastContext _currentContext;
-    private float _moveSpeedScale = 1f;
 
     public SkillData Data => _data;
 
@@ -43,16 +42,6 @@ public abstract class SkillBehaviour : MonoBehaviour
     protected virtual void OnDisable()
     {
         Cancel();
-    }
-
-    // 평타(BerserkerBasicAttack)가 Update마다 MoveSpeedScale을 덮어쓰므로, 시전 중에는 LateUpdate에서 다시 적용한다.
-    // PlayerMovement는 다음 FixedUpdate에서 이 값을 읽는다.
-    protected virtual void LateUpdate()
-    {
-        if (IsCasting && Movement != null)
-        {
-            Movement.MoveSpeedScale = _moveSpeedScale;
-        }
     }
 
     /// <summary>시전. 쿨타임은 이미 시작된 상태로 호출된다.</summary>
@@ -99,13 +88,12 @@ public abstract class SkillBehaviour : MonoBehaviour
     {
     }
 
-    /// <summary>시전 중 이동속도 배율. 0이면 정지.</summary>
+    /// <summary>시전 중 이동속도 배율. 0이면 정지. owner를 this로 걸어 평타 등 다른 배율과 따로 쌓이고, Finish에서 풀린다.</summary>
     protected void SetMoveSpeedScale(float scale)
     {
-        _moveSpeedScale = scale;
         if (Movement != null)
         {
-            Movement.MoveSpeedScale = scale;
+            Movement.SetSpeedScale(this, scale);
         }
     }
 
@@ -119,7 +107,11 @@ public abstract class SkillBehaviour : MonoBehaviour
     private void Finish()
     {
         OnFinished();
-        SetMoveSpeedScale(1f);
+        if (Movement != null)
+        {
+            Movement.ClearSpeedScale(this);
+        }
+
         IsCasting = false;
         CombatEvents?.RaiseCastEnded(_currentContext);
     }
