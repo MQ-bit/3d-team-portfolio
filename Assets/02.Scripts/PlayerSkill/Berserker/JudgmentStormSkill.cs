@@ -18,11 +18,16 @@ public class JudgmentStormSkill : SkillBehaviour, IDamageModifier
         return IsCasting ? amount * _damageTakenMultiplier : amount;
     }
 
+    // 모션은 끌어당김부터 폭발까지(ExplodeTime)에 맞춘다
+    protected override float GetMotionDuration(in SkillCastContext context)
+    {
+        return context.Value(SkillKeys.ExplodeTime);
+    }
+
     protected override IEnumerator Run(SkillCastContext context)
     {
         _damageTakenMultiplier = context.Value(SkillKeys.DamageTakenMul, 1f);
         SetMoveSpeedScale(0f);
-        // TODO: 시전 애니메이션 재생 (컨트롤러에 스킬 상태 추가 후)
 
         Pull(context);
 

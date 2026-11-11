@@ -7,13 +7,20 @@ using UnityEngine;
 /// 발동 조건(해금·쿨타임) 확인과 쿨타임 시작은 PlayerSkill이 하고, 여기서는 시전 이후의 흐름을 Run 코루틴 하나로 구현한다.
 /// 수치는 코드에 두지 않고 context.Value(SkillKeys.X)로 읽는다 (랭크·특성이 반영된 값).
 /// 입력을 직접 읽지 않고 context(Caster, AimPoint)만 쓴다: 동료도 같은 스크립트로 시전할 수 있게 하기 위해서다.
+/// 모션은 Docs/SkillAnimation.md 규칙을 따른다: 시전 시작에 PlayerAnimator.PlaySkill로 재생하고(속도 = 클립 길이 / 시전 시간),
+/// 회피로 모션이 끊기면 시전도 Cancel한다. 쿨타임은 PlayerSkill이 시전 시작에 이미 시작했으므로 끊겨도 그대로 흐른다.
 /// </summary>
 public abstract class SkillBehaviour : MonoBehaviour
 {
+    // 클립을 시전 시간에 맞출 때 너무 느리거나 빠르게 재생되지 않도록 둔 범위
+    private const float MinMotionSpeed = 0.25f;
+    private const float MaxMotionSpeed = 4f;
+
     [SerializeField] private SkillData _data;
 
     private Coroutine _running;
     private SkillCastContext _currentContext;
+    private Animator _animatorComponent;
 
     public SkillData Data => _data;
 
@@ -30,6 +37,7 @@ public abstract class SkillBehaviour : MonoBehaviour
     protected Rigidbody Body { get; private set; }
     protected PlayerMovement Movement { get; private set; }
     protected IHealth Health { get; private set; }
+    protected PlayerAnimator Animator { get; private set; }
 
     protected virtual void Awake()
     {
@@ -37,11 +45,22 @@ public abstract class SkillBehaviour : MonoBehaviour
         Body = GetComponent<Rigidbody>();
         Movement = GetComponent<PlayerMovement>();
         Health = GetComponent<IHealth>();
+        Animator = GetComponent<PlayerAnimator>();
+        _animatorComponent = GetComponentInChildren<Animator>();
     }
 
     protected virtual void OnDisable()
     {
         Cancel();
+    }
+
+    // 회피는 PlayerAnimator가 모션만 끊으므로, 판정·이동처럼 스킬이 맡은 나머지는 여기서 멈춘다
+    protected virtual void Update()
+    {
+        if (IsCasting && Animator != null && Animator.IsDodging)
+        {
+            Cancel();
+        }
     }
 
     /// <summary>시전. 쿨타임은 이미 시작된 상태로 호출된다.</summary>
@@ -55,6 +74,7 @@ public abstract class SkillBehaviour : MonoBehaviour
         _currentContext = context;
         IsCasting = true;
         CombatEvents?.RaiseCastStarted(context);
+        PlayMotion(context);
         _running = StartCoroutine(RunAndFinish(context));
     }
 
@@ -77,11 +97,25 @@ public abstract class SkillBehaviour : MonoBehaviour
             _running = null;
         }
 
+        if (Animator != null)
+        {
+            Animator.CancelSkill();
+        }
+
         Finish();
     }
 
     /// <summary>선딜 → 효과 → 후딜 흐름. 끝나면 Finish가 자동으로 호출된다.</summary>
     protected abstract IEnumerator Run(SkillCastContext context);
+
+    /// <summary>
+    /// 모션을 맞출 시전 시간(초). 0 이하면 클립을 원래 속도로 재생한다.
+    /// 스킬마다 SkillData의 선딜·후딜·지속시간으로 계산한다.
+    /// </summary>
+    protected virtual float GetMotionDuration(in SkillCastContext context)
+    {
+        return 0f;
+    }
 
     /// <summary>정상 종료와 Cancel 모두에서 호출된다. 이동속도처럼 시전 중에 바꾼 값을 되돌린다.</summary>
     protected virtual void OnFinished()
@@ -95,6 +129,50 @@ public abstract class SkillBehaviour : MonoBehaviour
         {
             Movement.SetSpeedScale(this, scale);
         }
+    }
+
+    private void PlayMotion(in SkillCastContext context)
+    {
+        if (Animator == null)
+        {
+            return;
+        }
+
+        float speed = 1f;
+        float duration = GetMotionDuration(context);
+        float clipLength = GetSkillClipLength(context.Slot);
+        if (duration > 0f && clipLength > 0f)
+        {
+            speed = Mathf.Clamp(clipLength / duration, MinMotionSpeed, MaxMotionSpeed);
+        }
+
+        Animator.PlaySkill(context.Slot, speed);
+    }
+
+    // 직업별 Override 에셋에서 슬롯의 placeholder(Skill_Q_Placeholder 등)에 끼운 클립 길이를 읽는다
+    private float GetSkillClipLength(SkillSlot slot)
+    {
+        if (_animatorComponent == null || _animatorComponent.runtimeAnimatorController == null)
+        {
+            return 0f;
+        }
+
+        string placeholder = $"Skill_{slot}_Placeholder";
+        if (_animatorComponent.runtimeAnimatorController is AnimatorOverrideController overrides)
+        {
+            AnimationClip clip = overrides[placeholder];
+            return clip != null ? clip.length : 0f;
+        }
+
+        foreach (AnimationClip clip in _animatorComponent.runtimeAnimatorController.animationClips)
+        {
+            if (clip != null && clip.name == placeholder)
+            {
+                return clip.length;
+            }
+        }
+
+        return 0f;
     }
 
     private IEnumerator RunAndFinish(SkillCastContext context)

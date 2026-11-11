@@ -13,10 +13,15 @@ public class LeapSlamSkill : SkillBehaviour
 
     private readonly List<IDamageable> _targets = new();
 
+    // 모션은 선딜 → 도약 → 후딜 전체에 맞춘다
+    protected override float GetMotionDuration(in SkillCastContext context)
+    {
+        return context.Value(SkillKeys.Windup) + context.Value(SkillKeys.LeapTime) + context.Value(SkillKeys.Recovery);
+    }
+
     protected override IEnumerator Run(SkillCastContext context)
     {
         SetMoveSpeedScale(0f);
-        // TODO: 도약 애니메이션 재생 (컨트롤러에 스킬 상태 추가 후)
 
         yield return new WaitForSeconds(context.Value(SkillKeys.Windup));
 

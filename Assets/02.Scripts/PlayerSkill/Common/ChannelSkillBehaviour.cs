@@ -14,6 +14,12 @@ public abstract class ChannelSkillBehaviour : SkillBehaviour
 
     public override bool IsChanneling => IsCasting;
 
+    // 모션은 유지 시간 전체에 맞춘다
+    protected override float GetMotionDuration(in SkillCastContext context)
+    {
+        return context.Value(SkillKeys.Duration);
+    }
+
     protected sealed override IEnumerator Run(SkillCastContext context)
     {
         SetMoveSpeedScale(context.Value(SkillKeys.MoveSpeedMul, 1f));

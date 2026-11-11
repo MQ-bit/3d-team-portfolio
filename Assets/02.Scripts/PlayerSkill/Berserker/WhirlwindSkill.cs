@@ -14,7 +14,6 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     protected override void OnChannelStarted(in SkillCastContext context)
     {
         _healedThisCast = 0f;
-        // TODO: 회전 애니메이션 재생 (컨트롤러에 스킬 상태 추가 후)
     }
 
     protected override void OnTick(in SkillCastContext context, int tickIndex)

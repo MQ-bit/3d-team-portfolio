@@ -22,6 +22,7 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
     private PlayerAim _aim;
     private ISkillBook _skillBook;
     private ITraitRunner _traitRunner;
+    private PlayerAnimator _animator;
 
     private void Awake()
     {
@@ -29,6 +30,7 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
         _aim = GetComponent<PlayerAim>();
         _skillBook = GetComponent<ISkillBook>();
         _traitRunner = GetComponent<ITraitRunner>();
+        _animator = GetComponent<PlayerAnimator>();
         FillEmptySlots();
     }
 
@@ -76,7 +78,8 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
             return false;
         }
 
-        if (IsAnySkillCasting())
+        // 회피 중에는 PlaySkill이 모션을 무시하므로 시전 자체를 막는다 (쿨타임도 쓰지 않는다)
+        if (IsAnySkillCasting() || (_animator != null && _animator.IsDodging))
         {
             return false;
         }

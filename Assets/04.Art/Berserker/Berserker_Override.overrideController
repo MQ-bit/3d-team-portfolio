@@ -8,4 +8,30 @@ AnimatorOverrideController:
   m_PrefabAsset: {fileID: 0}
   m_Name: Berserker_Override
   m_Controller: {fileID: 9100000, guid: 3a88a39999c9b654b8850a26a89c5b91, type: 2}
-  m_Clips: []
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: e5277ce63f952fb478c267b7b8ec78f8, type: 2}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: 7400000, guid: 23d1b47426e76d94fb3742838bac2661, type: 2}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: 650242174318006946, guid: 9dd03bae9a30e0a4aa86742d3c4618ec, type: 3}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: 2188323905074769703, guid: 9dd03bae9a30e0a4aa86742d3c4618ec, type: 3}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: -3851722262833059593, guid: 9dd03bae9a30e0a4aa86742d3c4618ec, type: 3}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: -8338831036711338807, guid: 9dd03bae9a30e0a4aa86742d3c4618ec, type: 3}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: 5034251128425565466, guid: 5b85c322c06f9e7429d6c8d3930fef69, type: 3}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: -3183232228448455838, guid: 5b85c322c06f9e7429d6c8d3930fef69, type: 3}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: -302032850544529770, guid: 5b85c322c06f9e7429d6c8d3930fef69, type: 3}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: 4995259511414573042, guid: 5b85c322c06f9e7429d6c8d3930fef69, type: 3}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: 7400000, guid: a13dd0d6dafa8ca458fd60bdd9dda1ba, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 3466f09da99f8824782760d23fbdc57e, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: e958bac20b9fd8c4a90bc23dc7432ff6, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 239b502038d45494cb2c2ffe5b22bcf4, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: a7bb789776da8c74b80f6b1ae8cca522, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: e89844d10e2334f4c935f8c3e306eeb9, type: 2}
