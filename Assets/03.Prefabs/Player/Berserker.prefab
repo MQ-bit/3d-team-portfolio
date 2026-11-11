@@ -330,6 +330,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LeapSlamSkill
   _data: {fileID: 11400000, guid: e4e20088b57088a41bbd7086a43b58a1, type: 2}
+  _landingShockwave: {fileID: 5351077697360272060, guid: 110a425eca026424382786e43fec83b2, type: 3}
+  _landingRocks: {fileID: 853955894185240966, guid: 10eba7320a5d35a42853dc4e79d506b3, type: 3}
 --- !u!114 &7447046665315378499
 MonoBehaviour:
   m_ObjectHideFlags: 0
