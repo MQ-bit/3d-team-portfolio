@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BoneBreaker.Enemy
 {
     /// <summary>
     /// 적 한 마리의 상태 전환, 대상 선택, 풀 생명주기(OnSpawned/OnDespawned). 이동·판정·연출은 다른 컴포넌트가 한다.
-    /// 상태 인스턴스는 종류별 EnemyBehaviour가 만든다. 현재: Spawn → Chase. Attack·Stagger·Dead는 HJ05~HJ09에서 추가한다.
+    /// 상태 인스턴스는 종류별 EnemyBehaviour가 만든다. 현재: Spawn → Chase, 체력 0 → Dead → 풀 반환. Attack·Stagger는 HJ06~HJ09에서 추가한다.
     /// </summary>
     [RequireComponent(typeof(Health), typeof(EnemyMotor))]
     public class EnemyController : MonoBehaviour
@@ -21,6 +22,8 @@ namespace BoneBreaker.Enemy
         private EnemyMotor _motor;
         private EnemyBehaviour _behaviour;
         private IStatusReceiver _status;
+        private readonly List<Collider> _colliders = new List<Collider>();
+        private EnemyPool _pool;
 
         public EnemyType Type => _data.EnemyType;
         public EnemyData Data => _data;
@@ -31,6 +34,7 @@ namespace BoneBreaker.Enemy
         public IEnemyState CurrentState => _fsm.Current;
         public IEnemyState SpawnState => _behaviour.SpawnState;
         public IEnemyState ChaseState => _behaviour.ChaseState;
+        public IEnemyState DeadState => _behaviour.DeadState;
         public bool HasTarget => _targets.HasCurrent;
         /// <summary>HasTarget이 false면 default(Object가 null)다.</summary>
         public PartyMember Target => _targets.Current;
@@ -41,6 +45,12 @@ namespace BoneBreaker.Enemy
             _motor = GetComponent<EnemyMotor>();
             _behaviour = GetComponent<EnemyBehaviour>();
             _status = GetComponent<IStatusReceiver>();      // JU12 전에는 없다
+            // 프리팹에서 켜져 있던 콜라이더만 사망·스폰 때 껐다 켠다 (일부러 꺼 둔 무기 판정 등은 건드리지 않는다)
+            foreach (Collider target in GetComponentsInChildren<Collider>(true))
+            {
+                if (target.enabled)
+                    _colliders.Add(target);
+            }
 
             if (_data == null)
                 Debug.LogError($"[EnemyController] {name}: EnemyData가 비어 있습니다.", this);
@@ -57,12 +67,30 @@ namespace BoneBreaker.Enemy
             _behaviour.Build(this);
         }
 
+        private void OnEnable()
+        {
+            _health.Died += OnDied;
+        }
+
+        private void OnDisable()
+        {
+            _health.Died -= OnDied;
+        }
+
         private void Update()
         {
             // 전술 휠(timeScale 0.3)이 자동 반영되도록 unscaled를 쓰지 않는다
             float deltaTime = Time.deltaTime;
-            _targets.Tick(transform.position, deltaTime);
+            // 죽은 뒤에는 대상을 다시 고르지 않고 사망 연출만 진행한다
+            if (_health.IsAlive)
+                _targets.Tick(transform.position, deltaTime);
             _fsm.Tick(deltaTime);
+        }
+
+        /// <summary>EnemyPool이 인스턴스를 만들 때 한 번 부른다. 사망 연출 뒤 이 풀로 돌아간다.</summary>
+        public void BindPool(EnemyPool pool)
+        {
+            _pool = pool;
         }
 
         /// <summary>EnemyPool이 활성화 직후 부른다.</summary>
@@ -75,6 +103,7 @@ namespace BoneBreaker.Enemy
             _motor.SetBaseSpeed(_data.MoveSpeed);
             _motor.Warp(position);
             _anim.ResetForReuse();
+            SetCollidersEnabled(true);
             _health.Init(_data.MaxHp * hpScale);
             ClearAllStatus();
             _targets.Clear();
@@ -93,6 +122,35 @@ namespace BoneBreaker.Enemy
         public void ChangeState(IEnemyState next)
         {
             _fsm.Change(next);
+        }
+
+        /// <summary>DeadState가 사망 연출이 끝나면 부른다.</summary>
+        public void ReturnToPool()
+        {
+            if (_pool != null)
+            {
+                _pool.Despawn(this);
+                return;
+            }
+
+            // 씬에 직접 놓은 적(테스트용)은 돌아갈 풀이 없어 끄기만 한다
+            OnDespawned();
+            gameObject.SetActive(false);
+        }
+
+        public void SetCollidersEnabled(bool isEnabled)
+        {
+            foreach (Collider target in _colliders)
+            {
+                target.enabled = isEnabled;
+            }
+        }
+
+        // Health가 목숨당 한 번만 부른다. 처치 수는 풀 반환이 아니라 이 시점에 센다
+        private void OnDied()
+        {
+            GameEvents.RaiseEnemyKilled(_data.EnemyType);
+            _fsm.Change(DeadState);
         }
 
         // 공통 IStatusReceiver에 ClearAll이 없어 종류마다 지운다 (sourceSkill null = 그 종류 전체).

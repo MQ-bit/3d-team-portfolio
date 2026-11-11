@@ -136,6 +136,7 @@ namespace BoneBreaker.Enemy
         private EnemyController Create(EnemyController prefab, EnemyType type)
         {
             EnemyController enemy = Instantiate(prefab, _inactiveRoot);
+            enemy.BindPool(this);
             _origin.Add(enemy, type);
             return enemy;
         }

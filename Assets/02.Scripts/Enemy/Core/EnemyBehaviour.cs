@@ -12,13 +12,18 @@ namespace BoneBreaker.Enemy
         [Tooltip("등장 연출·무적 시간(초). EnemyData에 없어 임시로 여기 둔다 (Minion·Rogue 0.8, Brute 1.2)")]
         [SerializeField, Min(0f)] private float _spawnSeconds = 0.8f;
 
+        [Tooltip("사망 연출 시간(초). 끝나면 풀로 돌아간다 (설계서: 1초)")]
+        [SerializeField, Min(0f)] private float _deathSeconds = 1f;
+
         public IEnemyState SpawnState { get; private set; }
         public IEnemyState ChaseState { get; private set; }
+        public IEnemyState DeadState { get; private set; }
 
         public void Build(EnemyController controller)
         {
             SpawnState = new SpawnState(controller, _spawnSeconds);
             ChaseState = CreateChaseState(controller);
+            DeadState = new DeadState(controller, _deathSeconds);
             BuildSpecialStates(controller);
         }
 
