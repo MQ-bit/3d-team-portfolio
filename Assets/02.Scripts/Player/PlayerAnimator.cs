@@ -31,6 +31,7 @@ public class PlayerAnimator : MonoBehaviour
     private float _nextDodgeTime;
     private int _fullBodyLayer;
     private int _skillLayer;
+    private BoneBreaker.MageTeleport _teleport;
 
     private const int NoRequest = -10;   // 요청이 없는 상태 (프레임 번호와 겹치지 않게 충분히 작은 값)
     private int _skillRequestFrame = NoRequest;
@@ -44,7 +45,7 @@ public class PlayerAnimator : MonoBehaviour
         Animator.StringToHash("FullBody.DodgeLeft"), Animator.StringToHash("FullBody.DodgeRight"),
     };
 
-    public bool IsDodging => _fullBodyLayer >= 0 &&
+    public bool IsDodging => (_teleport != null && _teleport.IsTeleporting) || _fullBodyLayer >= 0 &&
         (_animator.GetCurrentAnimatorStateInfo(_fullBodyLayer).tagHash == DodgeTagHash ||
          (_animator.IsInTransition(_fullBodyLayer) &&
           _animator.GetNextAnimatorStateInfo(_fullBodyLayer).tagHash == DodgeTagHash));
@@ -54,6 +55,7 @@ public class PlayerAnimator : MonoBehaviour
         _body = GetComponent<Rigidbody>();
         _movement = GetComponent<PlayerMovement>();
         _aim = GetComponent<PlayerAim>();
+        _teleport = GetComponent<BoneBreaker.MageTeleport>();
         _fullBodyLayer = _animator.GetLayerIndex("FullBody");
         _skillLayer = _animator.GetLayerIndex("Skill");
     }
@@ -95,6 +97,15 @@ public class PlayerAnimator : MonoBehaviour
         if (IsDodging) return;
         _animator.SetInteger(ComboIndexHash, comboIndex);
         _animator.SetTrigger(AttackHash);
+    }
+
+    public void CancelAttackAnimation()
+    {
+        _animator.ResetTrigger(AttackHash);
+        _animator.ResetTrigger(HeavyHash);
+        int layer = _animator.GetLayerIndex("Basic");
+        if (layer >= 0)
+            _animator.Play("Basic.Empty", layer, 0f);
     }
 
     public void PlayHeavy()

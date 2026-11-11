@@ -2,10 +2,11 @@ using UnityEngine;
 
 namespace BoneBreaker
 {
+    // 방 모듈 프리팹에 저장되는 값이라 번호를 직접 쓴다 (값 추가는 맨 끝에만)
     public enum ConnectionType
     {
-        Entrance,
-        Exit,
+        Entrance = 0,
+        Exit = 1,
     }
 
     /// 방 모듈의 입구·출구 연결 지점. 모듈 외곽 위(바닥 높이)에 놓이고 forward가 모듈 바깥을 향한다.

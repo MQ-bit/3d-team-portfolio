@@ -1,3 +1,5 @@
+using System;
+
 namespace BoneBreaker
 {
     // 값 추가는 맨 끝에만 하고 번호를 직접 쓴다. 순서를 바꾸거나 지우지 않는다 (SO에 저장된 번호가 바뀐다).
@@ -65,11 +67,44 @@ namespace BoneBreaker
         Ultimate = 2
     }
 
+    [Obsolete("전술은 11/11 폐지됐다. 동료 지휘는 PingType 핑으로 한다 (동료 AI·핑 상세 기획서)")]
     public enum Tactic
     {
         Aggressive = 0,
         Neutral = 1,
         Defensive = 2
+    }
+
+    /// <summary>
+    /// 동료 지휘 핑 (동료 AI·핑 상세 기획서 4.1). G 휠: 왼쪽 공격, 위 회피, 오른쪽 이동, 아래 방어, 가운데 취소. G 톡은 공격.
+    /// </summary>
+    public enum PingType
+    {
+        Attack = 0,
+        Move = 1,
+        Defend = 2,
+        Avoid = 3
+    }
+
+    /// <summary>말풍선 종류 (상세 기획서 4.3). 말풍선 UI가 색과 모양을 고르는 데 쓴다.</summary>
+    public enum SpeechKind
+    {
+        /// <summary>플레이어가 핑으로 내린 지시 ("Brute 잡아!"). 핑 색</summary>
+        Player = 0,
+        /// <summary>핑대로 따름 (흰색)</summary>
+        Accept = 1,
+        /// <summary>직업 방식으로 바꿔 따름: 원거리는 밖에서 (흰색)</summary>
+        Adapted = 2,
+        /// <summary>생존 때문에 지금은 못 하지만 곧 따름 (노란색)</summary>
+        Hold = 3,
+        /// <summary>넘어짐·붙잡힘으로 못 따름 (회색)</summary>
+        Unable = 4,
+        /// <summary>의미 없는 핑에 되묻기, 핑 대기 (회색)</summary>
+        Question = 5,
+        /// <summary>목표를 이뤄 핑이 끝남 (작은 흰색)</summary>
+        Done = 6,
+        /// <summary>핑 없이 먼저 하는 상황 알림 "도와줘!" (주황색)</summary>
+        Alert = 7
     }
 
     /// <summary>Prop = 통·상자. 투지·증오·여세 같은 전투 보상은 Character만.</summary>
