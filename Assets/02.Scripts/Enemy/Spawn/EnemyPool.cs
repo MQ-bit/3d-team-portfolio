@@ -115,9 +115,11 @@ namespace BoneBreaker.Enemy
         [ContextMenu("Despawn All")]
         public void DespawnAll()
         {
-            for (int i = _active.Count - 1; i >= 0; i--)
+            // 반환 도중 이벤트가 목록을 더 줄여도 안전하도록 복사본으로 돈다 (드문 호출이라 할당은 괜찮다)
+            EnemyController[] snapshot = _active.ToArray();
+            foreach (EnemyController enemy in snapshot)
             {
-                Despawn(_active[i]);
+                Despawn(enemy);
             }
         }
 
@@ -133,9 +135,17 @@ namespace BoneBreaker.Enemy
             return count;
         }
 
+        // 플레이 중 씬 뷰에 공격 슬롯(초록 빈 자리, 빨강 사용 중)과 대기 원(노랑)을 그린다
+        private void OnDrawGizmos()
+        {
+            if (Application.isPlaying)
+                AttackSlotManager.DrawGizmos(SlotWaitState.WaitRadiusMin, SlotWaitState.WaitRadiusMax);
+        }
+
         private EnemyController Create(EnemyController prefab, EnemyType type)
         {
             EnemyController enemy = Instantiate(prefab, _inactiveRoot);
+            enemy.ReturnRequested += Despawn;
             _origin.Add(enemy, type);
             return enemy;
         }
