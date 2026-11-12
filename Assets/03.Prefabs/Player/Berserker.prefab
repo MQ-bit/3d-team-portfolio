@@ -235,6 +235,9 @@ MonoBehaviour:
   _tornadoPrefab: {fileID: 3988420958341647691, guid: 7074e80c7ef9b144c9bd4f9003a89f7f, type: 3}
   _drainPrefab: {fileID: 3936610821585323533, guid: 8a80a96750130734ea8547333a4be38f, type: 3}
   _ghostMaterial: {fileID: 2100000, guid: b924cc9bb7af71f4c8ebce483e25b652, type: 2}
+  _weapons:
+  - {fileID: 7917364326521525699}
+  _weaponGlowMaterial: {fileID: 2100000, guid: 65e74250e7b053a4083300831cb59223, type: 2}
   _spinDegreesPerSecond: 1080
   _bloodPerHit: 6
   _model: {fileID: 6583157455172094327}
@@ -559,6 +562,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 1cab824435418914382262da29fa5ce5, type: 3}
+--- !u!23 &7917364326521525699 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -7511558181221131132, guid: 1cab824435418914382262da29fa5ce5, type: 3}
+  m_PrefabInstance: {fileID: 8800514476241111367}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &9055344895446068908 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 1cab824435418914382262da29fa5ce5, type: 3}
