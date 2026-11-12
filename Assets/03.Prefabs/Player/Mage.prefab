@@ -5324,7 +5324,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cd438b0d4c541af479036d18a7dc76fa, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.OrbitOrb
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.MageOrbitOrb
   _center: {fileID: 996163974032498648}
   _radius: 1
   _height: 1.95
@@ -10754,6 +10754,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   _classStats: {fileID: 11400000, guid: 2e792de5c9d24b740a1d3d504bf99ef3, type: 2}
+  _acceleration: 45
+  _deceleration: 60
 --- !u!114 &4655275056073355714
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10767,6 +10769,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAim
   _turnSpeed: 1440
+  _moveTurnSpeed: 900
   _facingTolerance: 5
 --- !u!114 &496306839035607107
 MonoBehaviour:
@@ -10866,6 +10869,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.MageTeleport
   _classStats: {fileID: 11400000, guid: 2e792de5c9d24b740a1d3d504bf99ef3, type: 2}
+  _blinkEffect: {fileID: 3013362069159166243, guid: 3791049ebd78e9c438ace8a1fa00cf63, type: 3}
+  _trailPrefab: {fileID: 740043991188382912, guid: 032261bd0be9f4b4fbdcac1fd6d0a5b9, type: 3}
+  _ghostMaterial: {fileID: 2100000, guid: aa29969aff3f2ba42bc8b01077e3ef23, type: 2}
+  _ghostColor: {r: 0.62, g: 0.28, b: 1, a: 0.7}
+  _ghostSeconds: 0.22
+  _appearSeconds: 0.12
+  _cameraSnap: 0.35
 --- !u!1 &8355108980175622080
 GameObject:
   m_ObjectHideFlags: 0
@@ -15895,7 +15905,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cd438b0d4c541af479036d18a7dc76fa, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.OrbitOrb
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.MageOrbitOrb
   _center: {fileID: 996163974032498648}
   _radius: 1
   _height: 1.95
@@ -16100,7 +16110,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cd438b0d4c541af479036d18a7dc76fa, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.OrbitOrb
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.MageOrbitOrb
   _center: {fileID: 996163974032498648}
   _radius: 1
   _height: 1.95
