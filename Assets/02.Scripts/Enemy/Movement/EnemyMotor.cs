@@ -36,7 +36,7 @@ namespace BoneBreaker.Enemy
         /// 목적지가 NavMesh 밖이면 갈 수 있는 가장 가까운 곳에 닿았을 때 true가 된다.
         /// </summary>
         public bool IsAtDestination =>
-            _hasDestination && _agent.isOnNavMesh && !_agent.pathPending
+            _hasDestination && _agent.enabled && _agent.isOnNavMesh && !_agent.pathPending
             && _agent.remainingDistance <= _agent.stoppingDistance + ArriveTolerance;
 
         private void Awake()
@@ -49,6 +49,9 @@ namespace BoneBreaker.Enemy
 
         private void Update()
         {
+            if (!_agent.enabled)
+                return;
+
             float slow = _status != null ? _status.MoveSpeedMultiplier : 1f;
             _agent.speed = _baseSpeed * slow * StateSpeedMultiplier;
         }
@@ -64,6 +67,9 @@ namespace BoneBreaker.Enemy
         {
             // 이전 생의 상태가 남긴 속도 배율을 지운다
             StateSpeedMultiplier = 1f;
+            // 사망 때 Disable로 꺼 둔 에이전트를 다시 켠다
+            if (!_agent.enabled)
+                _agent.enabled = true;
             _agent.Warp(position);
             ForgetDestination();
             if (!_agent.isOnNavMesh)
@@ -123,6 +129,15 @@ namespace BoneBreaker.Enemy
             _agent.isStopped = true;
             _agent.velocity = Vector3.zero;
             _agent.ResetPath();
+        }
+
+        /// <summary>
+        /// 멈추고 에이전트를 끈다 (사망). 꺼진 동안은 다른 에이전트의 회피 대상이 아니다. 다음 Warp에서 다시 켜진다.
+        /// </summary>
+        public void Disable()
+        {
+            Stop();
+            _agent.enabled = false;
         }
 
         public void Resume()

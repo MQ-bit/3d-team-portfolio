@@ -7,7 +7,7 @@ namespace BoneBreaker.Enemy
     /// <summary>
     /// 적 한 마리의 상태 전환, 대상 선택, 풀 생명주기(OnSpawned/OnDespawned). 이동·판정·연출은 다른 컴포넌트가 한다.
     /// 상태 인스턴스는 종류별 EnemyBehaviour가 만든다. 현재: Spawn → Chase ↔ Attack (Minion은 슬롯이 없으면 SlotWait),
-    /// 체력 0 → Dead → 풀 반환. Stagger는 HJ09에서 추가한다.
+    /// 체력 0 → Dead(BoneScatter가 있으면 뼈 조각으로 흩어짐) → 풀 반환. Stagger는 HJ09에서 추가한다.
     /// 공격 슬롯(AttackSlotManager)은 EnemyData.UsesAttackSlot인 종류만 쓰고, 여기서 갖고 반납한다.
     /// </summary>
     [RequireComponent(typeof(Health), typeof(EnemyMotor))]
@@ -23,16 +23,25 @@ namespace BoneBreaker.Enemy
         private Health _health;
         private EnemyMotor _motor;
         private EnemyBehaviour _behaviour;
+        private BoneScatter _scatter;
         private IStatusReceiver _status;
         private readonly List<Collider> _colliders = new List<Collider>();
         private GameObject _slotTarget;
         private int _slotIndex = -1;
+        private Vector3 _deathPushDirection;
 
         public EnemyType Type => _data.EnemyType;
         public EnemyData Data => _data;
         public Health Health => _health;
         public EnemyMotor Motor => _motor;
         public EnemyAnimator Anim => _anim;
+        /// <summary>사망 때 뼈 조각으로 흩어지는 연출. 없으면 null (사망 애니메이션을 쓴다).</summary>
+        public BoneScatter Scatter => _scatter;
+        /// <summary>
+        /// 사망 연출이 밀려날 수평 방향(단위 벡터). 마지막으로 받은 피해의 공격자 → 나 방향이고,
+        /// 이번 생에 피해 정보가 없으면(Kill 등) 뒤쪽이다.
+        /// </summary>
+        public Vector3 DeathPushDirection => _deathPushDirection.sqrMagnitude > 0.0001f ? _deathPushDirection : -transform.forward;
         public EnemyBehaviour Behaviour => _behaviour;
         public IEnemyState CurrentState => _fsm.Current;
         /// <summary>DeadState가 사망 연출을 끝내면 올린다. 풀(EnemyPool)이 구독해 이 적을 회수한다. 구독자가 없으면 그냥 끈다.</summary>
@@ -58,6 +67,7 @@ namespace BoneBreaker.Enemy
             _health = GetComponent<Health>();
             _motor = GetComponent<EnemyMotor>();
             _behaviour = GetComponent<EnemyBehaviour>();
+            _scatter = GetComponent<BoneScatter>();
             _status = GetComponent<IStatusReceiver>();      // JU12 전에는 없다
             // 프리팹에서 켜져 있던 콜라이더만 사망·스폰 때 껐다 켠다 (일부러 꺼 둔 무기 판정 등은 건드리지 않는다)
             foreach (Collider target in GetComponentsInChildren<Collider>(true))
@@ -89,11 +99,13 @@ namespace BoneBreaker.Enemy
         private void OnEnable()
         {
             _health.Died += OnDied;
+            _health.Damaged += OnDamaged;
         }
 
         private void OnDisable()
         {
             _health.Died -= OnDied;
+            _health.Damaged -= OnDamaged;
             ReleaseSlot();
         }
 
@@ -123,6 +135,9 @@ namespace BoneBreaker.Enemy
             _motor.SetBaseSpeed(_data.MoveSpeed);
             _motor.Warp(position);
             _anim.ResetForReuse();
+            if (_scatter != null)
+                _scatter.ResetForReuse();
+            _deathPushDirection = Vector3.zero;
             SetCollidersEnabled(true);
             _health.Init(_data.MaxHp * hpScale);
             ClearAllStatus();
@@ -142,6 +157,8 @@ namespace BoneBreaker.Enemy
             ReleaseSlot();
             _targets.Clear();
             _behaviour.ResetForReuse();
+            if (_scatter != null)
+                _scatter.ResetForReuse();
             ClearAllStatus();
         }
 
@@ -200,6 +217,16 @@ namespace BoneBreaker.Enemy
             {
                 target.enabled = isEnabled;
             }
+        }
+
+        // 사망 연출 방향용으로 마지막 피격 방향만 기억한다. Died보다 먼저 온다 (Health 규칙)
+        private void OnDamaged(DamageInfo info, DamageResult result)
+        {
+            Vector3 from = info.Attacker != null ? info.Attacker.transform.position : info.HitPoint;
+            Vector3 direction = transform.position - from;
+            direction.y = 0f;
+            if (direction.sqrMagnitude > 0.0001f)
+                _deathPushDirection = direction.normalized;
         }
 
         // Health가 목숨당 한 번만 부른다. 처치 수는 풀 반환이 아니라 이 시점에 센다
