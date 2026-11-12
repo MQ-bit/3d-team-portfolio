@@ -94,10 +94,26 @@ namespace BoneBreaker.Enemy
             return found;
         }
 
-        // 쓰러진 동료도 목록에 남아 있으므로 체력으로 거른다
+        // 쓰러진 동료도 목록에 남아 있으므로 체력으로 거른다.
+        // 살아 있어도 꺼졌거나 Party에서 빠졌으면(이탈·리스폰 중) 대상이 아니다. 안 거르면 2m 교체 조건 때문에 영영 못 놓는다
         private static bool IsValid(PartyMember member)
         {
-            return member.Object != null && member.Health != null && member.Health.IsAlive;
+            return member.Object != null && member.Object.activeInHierarchy
+                && member.Health != null && member.Health.IsAlive
+                && IsInParty(member.Object);
+        }
+
+        // Party는 최대 3명이라 매 프레임 돌아도 부담이 없다
+        private static bool IsInParty(GameObject target)
+        {
+            IReadOnlyList<PartyMember> members = Party.Members;
+            for (int i = 0; i < members.Count; i++)
+            {
+                if (members[i].Object == target)
+                    return true;
+            }
+
+            return false;
         }
 
         private static float HorizontalDistance(Vector3 a, Vector3 b)

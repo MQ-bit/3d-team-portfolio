@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace BoneBreaker
 {
@@ -13,8 +14,9 @@ namespace BoneBreaker
         [SerializeField] private float[] _comboMultipliers = { 1f, 1.5f, 2f };
 
         [Header("지휘")]
-        [Tooltip("전술 휠이 열려 있는 동안 게임 속도")]
-        [SerializeField] private float _tacticWheelTimeScale = 0.3f;
+        [Tooltip("G 핑 휠이 열려 있는 동안 게임 속도")]
+        [FormerlySerializedAs("_tacticWheelTimeScale")]
+        [SerializeField] private float _pingWheelTimeScale = 0.3f;
 
         [Header("상호작용·기믹")]
         [SerializeField] private float _interactRange = 2f;
@@ -38,7 +40,10 @@ namespace BoneBreaker
         [SerializeField, Range(0f, 1f)] private float _secondJailProgress = 0.5f;
 
         public float ComboWindowSeconds => _comboWindowSeconds;
-        public float TacticWheelTimeScale => _tacticWheelTimeScale;
+        public float PingWheelTimeScale => _pingWheelTimeScale;
+
+        [System.Obsolete("전술은 11/11 폐지됐다. PingWheelTimeScale을 쓴다")]
+        public float TacticWheelTimeScale => _pingWheelTimeScale;
         public float InteractRange => _interactRange;
         public float WallHoldSeconds => _wallHoldSeconds;
         public float EscapeHoldSeconds => _escapeHoldSeconds;

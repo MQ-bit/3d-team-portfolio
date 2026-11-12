@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Crossbow_Vault
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillData
   _displayName: "\uB3C4\uC57D"
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: 42eeb673fb93d244cac8e60ddb557698, type: 3}
   _classType: 1
   _slot: 2
   _maxRank: 1
@@ -21,10 +21,10 @@ MonoBehaviour:
   _stats:
   - Key: Distance
     Values:
-    - 3.5
+    - 5
   - Key: Duration
     Values:
-    - 0.4
+    - 0.2
   - Key: InvincibleStart
     Values:
     - 0.05

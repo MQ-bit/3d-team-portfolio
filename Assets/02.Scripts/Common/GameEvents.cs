@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace BoneBreaker
 {
@@ -43,8 +44,20 @@ namespace BoneBreaker
         /// <summary>true = 전투 중 (JH32) → 특성 화면 교체 버튼(JU35).</summary>
         public static event Action<bool> CombatStateChanged;
 
-        /// <summary>현재 전술 UI(JU43).</summary>
+        [Obsolete("전술은 11/11 폐지됐다. 핑은 PingIssued·PingRemoved를 쓴다")]
         public static event Action<Tactic> TacticChanged;
+
+        /// <summary>핑이 찍힘 (같은 핑을 다시 찍어 시간이 갱신될 때도) → 바닥 마커, 핑 효과음, 동료 칸 '따르는 핑' 아이콘.</summary>
+        public static event Action<PingInfo> PingIssued;
+
+        /// <summary>핑이 끝남 (시간 만료, 목표 달성, 다른 핑에 덮어써짐). 값은 PingInfo.Id → 마커·아이콘 제거.</summary>
+        public static event Action<int> PingRemoved;
+
+        /// <summary>
+        /// 머리 위 말풍선 (화자, 종류, 문장). 플레이어의 핑 지시, 동료의 대답·상황 알림을 모두 이것으로 알린다 → 말풍선 UI.
+        /// 화자가 화면 밖이면 UI가 화면 가장자리에 띄운다.
+        /// </summary>
+        public static event Action<GameObject, SpeechKind, string> Spoke;
 
         /// <summary>막힌 벽 열기 시작, 탈출구 버티기 시작 → 습격 스폰(HJ23-1·2), 사운드(JH38).</summary>
         public static event Action<GimmickKind> GimmickStarted;
@@ -85,7 +98,14 @@ namespace BoneBreaker
 
         public static void RaiseCombatStateChanged(bool inCombat) => CombatStateChanged?.Invoke(inCombat);
 
+        [Obsolete("전술은 11/11 폐지됐다")]
         public static void RaiseTacticChanged(Tactic tactic) => TacticChanged?.Invoke(tactic);
+
+        public static void RaisePingIssued(in PingInfo ping) => PingIssued?.Invoke(ping);
+
+        public static void RaisePingRemoved(int pingId) => PingRemoved?.Invoke(pingId);
+
+        public static void RaiseSpoke(GameObject speaker, SpeechKind kind, string text) => Spoke?.Invoke(speaker, kind, text);
 
         public static void RaiseGimmickStarted(GimmickKind kind) => GimmickStarted?.Invoke(kind);
 
@@ -112,7 +132,12 @@ namespace BoneBreaker
             TraitLearned = null;
             TraitChoiceChanged = null;
             CombatStateChanged = null;
+#pragma warning disable CS0618 // 폐지된 전술 이벤트도 남아 있는 동안은 비운다
             TacticChanged = null;
+#pragma warning restore CS0618
+            PingIssued = null;
+            PingRemoved = null;
+            Spoke = null;
             GimmickStarted = null;
             GimmickEnded = null;
             PlayerDied = null;

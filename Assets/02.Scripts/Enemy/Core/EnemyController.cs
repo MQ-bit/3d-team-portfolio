@@ -1,14 +1,18 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BoneBreaker.Enemy
 {
     /// <summary>
     /// 적 한 마리의 상태 전환, 대상 선택, 풀 생명주기(OnSpawned/OnDespawned). 이동·판정·연출은 다른 컴포넌트가 한다.
-    /// 상태 인스턴스는 종류별 EnemyBehaviour가 만든다. 현재: Spawn → Chase. Attack·Stagger·Dead는 HJ05~HJ09에서 추가한다.
+    /// 상태 인스턴스는 종류별 EnemyBehaviour가 만든다. 현재: Spawn → Chase ↔ Attack (Minion은 슬롯이 없으면 SlotWait),
+    /// 체력 0 → Dead(BoneScatter가 있으면 뼈 조각으로 흩어짐) → 풀 반환.
+    /// 경직(Stagger)은 지금 상태가 CanStagger일 때만 들어가고 끝나면 Chase로 간다. 끌어당김·밀어내기는 IDisplaceable로 받는다.
+    /// 공격 슬롯(AttackSlotManager)은 EnemyData.UsesAttackSlot인 종류만 쓰고, 여기서 갖고 반납한다.
     /// </summary>
     [RequireComponent(typeof(Health), typeof(EnemyMotor))]
-    public class EnemyController : MonoBehaviour
+    public class EnemyController : MonoBehaviour, IDisplaceable
     {
         private static readonly StatusType[] AllStatusTypes = (StatusType[])Enum.GetValues(typeof(StatusType));
 
@@ -20,35 +24,72 @@ namespace BoneBreaker.Enemy
         private Health _health;
         private EnemyMotor _motor;
         private EnemyBehaviour _behaviour;
+        private BoneScatter _scatter;
         private IStatusReceiver _status;
+        private readonly List<Collider> _colliders = new List<Collider>();
+        private GameObject _slotTarget;
+        private int _slotIndex = -1;
+        private Vector3 _deathPushDirection;
 
         public EnemyType Type => _data.EnemyType;
         public EnemyData Data => _data;
         public Health Health => _health;
         public EnemyMotor Motor => _motor;
         public EnemyAnimator Anim => _anim;
+        /// <summary>사망 때 뼈 조각으로 흩어지는 연출. 없으면 null (사망 애니메이션을 쓴다).</summary>
+        public BoneScatter Scatter => _scatter;
+        /// <summary>
+        /// 사망 연출이 밀려날 수평 방향(단위 벡터). 마지막으로 받은 피해의 공격자 → 나 방향이고,
+        /// 이번 생에 피해 정보가 없으면(Kill 등) 뒤쪽이다.
+        /// </summary>
+        public Vector3 DeathPushDirection => _deathPushDirection.sqrMagnitude > 0.0001f ? _deathPushDirection : -transform.forward;
         public EnemyBehaviour Behaviour => _behaviour;
         public IEnemyState CurrentState => _fsm.Current;
+        /// <summary>DeadState가 사망 연출을 끝내면 올린다. 풀(EnemyPool)이 구독해 이 적을 회수한다. 구독자가 없으면 그냥 끈다.</summary>
+        public event Action<EnemyController> ReturnRequested;
         public IEnemyState SpawnState => _behaviour.SpawnState;
         public IEnemyState ChaseState => _behaviour.ChaseState;
+        public IEnemyState AttackState => _behaviour.AttackState;
+        public IEnemyState DeadState => _behaviour.DeadState;
+        public IEnemyState StaggerState => _behaviour.StaggerState;
         public bool HasTarget => _targets.HasCurrent;
         /// <summary>HasTarget이 false면 default(Object가 null)다.</summary>
         public PartyMember Target => _targets.Current;
+        /// <summary>공격 슬롯을 쓰는 종류인지 (EnemyData.UsesAttackSlot, Minion만).</summary>
+        public bool UsesAttackSlot => _data.UsesAttackSlot;
+        /// <summary>지금 대상의 공격 슬롯을 갖고 있는지.</summary>
+        public bool HasSlot => _slotIndex >= 0;
+        /// <summary>화면 밖 정리용: 멀리 화면 밖에 있던 누적 시간(초). SpawnDirector가 쓰고, 스폰 때 0으로 돌린다.</summary>
+        public float OffscreenSeconds { get; set; }
+        /// <summary>가진 슬롯의 월드 위치. HasSlot일 때만 쓴다.</summary>
+        public Vector3 SlotPosition => AttackSlotManager.GetSlotPosition(_slotTarget, _slotIndex);
 
         private void Awake()
         {
             _health = GetComponent<Health>();
             _motor = GetComponent<EnemyMotor>();
             _behaviour = GetComponent<EnemyBehaviour>();
+            _scatter = GetComponent<BoneScatter>();
             _status = GetComponent<IStatusReceiver>();      // JU12 전에는 없다
+            // 프리팹에서 켜져 있던 콜라이더만 사망·스폰 때 껐다 켠다 (일부러 꺼 둔 무기 판정 등은 건드리지 않는다)
+            foreach (Collider target in GetComponentsInChildren<Collider>(true))
+            {
+                if (target.enabled)
+                    _colliders.Add(target);
+            }
 
+            // 인스펙터에서 안 넣었으면 모델(자식)에서 찾아본다
+            if (_anim == null)
+                _anim = GetComponentInChildren<EnemyAnimator>(true);
+            if (_anim == null)
+                Debug.LogError($"[EnemyController] {name}: EnemyAnimator가 없습니다.", this);
+            // 상태들이 만들 때 EnemyData를, 실행 중에 EnemyAnimator를 쓰므로 셋 다 있어야 한다
             if (_data == null)
                 Debug.LogError($"[EnemyController] {name}: EnemyData가 비어 있습니다.", this);
-            if (_anim == null)
-                Debug.LogError($"[EnemyController] {name}: EnemyAnimator가 비어 있습니다.", this);
             if (_behaviour == null)
-            {
                 Debug.LogError($"[EnemyController] {name}: EnemyBehaviour(MinionBehaviour 등)가 없습니다.", this);
+            if (_data == null || _behaviour == null || _anim == null)
+            {
                 enabled = false;
                 return;
             }
@@ -57,42 +98,187 @@ namespace BoneBreaker.Enemy
             _behaviour.Build(this);
         }
 
+        private void OnEnable()
+        {
+            _health.Died += OnDied;
+            _health.Damaged += OnDamaged;
+        }
+
+        private void OnDisable()
+        {
+            _health.Died -= OnDied;
+            _health.Damaged -= OnDamaged;
+            ReleaseSlot();
+        }
+
         private void Update()
         {
             // 전술 휠(timeScale 0.3)이 자동 반영되도록 unscaled를 쓰지 않는다
             float deltaTime = Time.deltaTime;
-            _targets.Tick(transform.position, deltaTime);
+            // 죽은 뒤에는 대상을 다시 고르지 않고 사망 연출만 진행한다
+            if (_health.IsAlive)
+            {
+                _targets.Tick(transform.position, deltaTime);
+                // 대상이 바뀌거나 사라지면 이전 대상의 슬롯을 돌려준다
+                if (HasSlot && (!_targets.HasCurrent || _targets.Current.Object != _slotTarget))
+                    ReleaseSlot();
+            }
+
             _fsm.Tick(deltaTime);
         }
 
         /// <summary>EnemyPool이 활성화 직후 부른다.</summary>
         public void OnSpawned(Vector3 position, float hpScale)
         {
-            if (_behaviour == null || _data == null)
+            if (_behaviour == null || _data == null || _anim == null)
                 return;
 
             // Awake 순서에 흔들리지 않도록 모든 Awake가 끝난 뒤 매번 넣는다
             _motor.SetBaseSpeed(_data.MoveSpeed);
             _motor.Warp(position);
             _anim.ResetForReuse();
+            if (_scatter != null)
+                _scatter.ResetForReuse();
+            _deathPushDirection = Vector3.zero;
+            SetCollidersEnabled(true);
             _health.Init(_data.MaxHp * hpScale);
             ClearAllStatus();
             _targets.Clear();
+            OffscreenSeconds = 0f;
             _fsm.Change(SpawnState);
         }
 
         /// <summary>EnemyPool이 비활성화 직전에 부른다.</summary>
         public void OnDespawned()
         {
+            // Awake에서 설정이 빠져 꺼진 적은 상태가 없다 (OnSpawned와 같은 검사)
+            if (_behaviour == null || _data == null || _anim == null)
+                return;
+
             _fsm.Clear();
+            ReleaseSlot();
             _targets.Clear();
             _behaviour.ResetForReuse();
+            if (_scatter != null)
+                _scatter.ResetForReuse();
             ClearAllStatus();
         }
 
         public void ChangeState(IEnemyState next)
         {
             _fsm.Change(next);
+        }
+
+        /// <summary>
+        /// 지금 대상의 빈 슬롯을 받는다. 이미 있으면 true. 슬롯을 안 쓰는 종류, 대상 없음, 슬롯이 다 찼으면 false.
+        /// </summary>
+        public bool TryAcquireSlot()
+        {
+            if (!_data.UsesAttackSlot || !_targets.HasCurrent)
+                return false;
+            if (HasSlot)
+                return true;
+
+            GameObject target = _targets.Current.Object;
+            if (!AttackSlotManager.TryAcquire(this, target, out int index))
+                return false;
+
+            _slotTarget = target;
+            _slotIndex = index;
+            return true;
+        }
+
+        /// <summary>슬롯을 돌려준다. 없으면 아무것도 안 한다. 경직이 길거나 끌려갈 때(HJ09)도 부른다.</summary>
+        public void ReleaseSlot()
+        {
+            if (!HasSlot)
+                return;
+
+            AttackSlotManager.Release(this, _slotTarget, _slotIndex);
+            _slotTarget = null;
+            _slotIndex = -1;
+        }
+
+        /// <summary>
+        /// 경직을 건다. 경직을 거는 유일한 입구다 (EnemyHitReaction 등).
+        /// 죽었거나 지금 상태가 끊길 수 없으면(등장·공격 판정 뒤 등) 무시하고, 이미 경직 중이면 긴 쪽으로 늘린다.
+        /// </summary>
+        public void Stagger(float seconds)
+        {
+            if (seconds <= 0f || !_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanStagger)
+                return;
+
+            // TODO(JU12): StatusReceiver가 생기면 여기서 _status.Apply(Stagger)로 걸고,
+            // StatusChanged(Stagger)를 받아 아래 전환을 한다. 스킬 경직(수신기로 직접 들어옴)도 그때 같은 길로 들어온다
+            StaggerState stagger = _behaviour.StaggerState;
+            if (_fsm.Current == stagger)
+            {
+                stagger.Extend(seconds);
+                return;
+            }
+
+            stagger.Prepare(seconds);
+            _fsm.Change(stagger);
+        }
+
+        /// <summary>
+        /// 끌어당김(심판의 폭풍)·밀어내기(충격파). 공통 Displace에 종류 정보가 없어 PullImmune·KnockbackImmune 중
+        /// 하나라도 true면 무시한다. 지금 상태가 CanDisplace가 아니면(등장·사망) 무시한다.
+        /// </summary>
+        public void Displace(Vector3 direction, float distance, float duration)
+        {
+            if (!_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanDisplace)
+                return;
+            if (_data.PullImmune || _data.KnockbackImmune)
+                return;
+
+            // 끌려가면 자리가 바뀌므로 공격 슬롯을 내놓는다
+            ReleaseSlot();
+            _motor.Displace(direction, distance, duration);
+            // 끌려가는 동안 공격하지 않게 그 시간만큼 경직시킨다. 판정이 나간 공격(CanStagger false)은 마저 끝난다
+            Stagger(duration);
+        }
+
+        /// <summary>DeadState가 사망 연출이 끝나면 부른다.</summary>
+        public void ReturnToPool()
+        {
+            if (ReturnRequested != null)
+            {
+                ReturnRequested(this);
+                return;
+            }
+
+            // 씬에 직접 놓은 적(테스트용)은 돌아갈 풀이 없어 끄기만 한다
+            OnDespawned();
+            gameObject.SetActive(false);
+        }
+
+        public void SetCollidersEnabled(bool isEnabled)
+        {
+            foreach (Collider target in _colliders)
+            {
+                target.enabled = isEnabled;
+            }
+        }
+
+        // 사망 연출 방향용으로 마지막 피격 방향만 기억한다. Died보다 먼저 온다 (Health 규칙)
+        private void OnDamaged(DamageInfo info, DamageResult result)
+        {
+            Vector3 from = info.Attacker != null ? info.Attacker.transform.position : info.HitPoint;
+            Vector3 direction = transform.position - from;
+            direction.y = 0f;
+            if (direction.sqrMagnitude > 0.0001f)
+                _deathPushDirection = direction.normalized;
+        }
+
+        // Health가 목숨당 한 번만 부른다. 처치 수는 풀 반환이 아니라 이 시점에 센다
+        private void OnDied()
+        {
+            // 상태를 먼저 바꾼다. 처치 이벤트 구독자(다른 팀원 코드)가 예외를 던져도 이 적의 사망 처리는 끝난다
+            _fsm.Change(DeadState);
+            // 쓰러져 있는 1초 동안 자리를 막지 않게 바로 돌려준다
+            ReleaseSlot();
+            GameEvents.RaiseEnemyKilled(_data.EnemyType);
         }
 
         // 공통 IStatusReceiver에 ClearAll이 없어 종류마다 지운다 (sourceSkill null = 그 종류 전체).
