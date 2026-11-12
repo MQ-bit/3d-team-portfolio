@@ -7,11 +7,12 @@ namespace BoneBreaker.Enemy
     /// <summary>
     /// 적 한 마리의 상태 전환, 대상 선택, 풀 생명주기(OnSpawned/OnDespawned). 이동·판정·연출은 다른 컴포넌트가 한다.
     /// 상태 인스턴스는 종류별 EnemyBehaviour가 만든다. 현재: Spawn → Chase ↔ Attack (Minion은 슬롯이 없으면 SlotWait),
-    /// 체력 0 → Dead(BoneScatter가 있으면 뼈 조각으로 흩어짐) → 풀 반환. Stagger는 HJ09에서 추가한다.
+    /// 체력 0 → Dead(BoneScatter가 있으면 뼈 조각으로 흩어짐) → 풀 반환.
+    /// 경직(Stagger)은 지금 상태가 CanStagger일 때만 들어가고 끝나면 Chase로 간다. 끌어당김·밀어내기는 IDisplaceable로 받는다.
     /// 공격 슬롯(AttackSlotManager)은 EnemyData.UsesAttackSlot인 종류만 쓰고, 여기서 갖고 반납한다.
     /// </summary>
     [RequireComponent(typeof(Health), typeof(EnemyMotor))]
-    public class EnemyController : MonoBehaviour
+    public class EnemyController : MonoBehaviour, IDisplaceable
     {
         private static readonly StatusType[] AllStatusTypes = (StatusType[])Enum.GetValues(typeof(StatusType));
 
@@ -50,6 +51,7 @@ namespace BoneBreaker.Enemy
         public IEnemyState ChaseState => _behaviour.ChaseState;
         public IEnemyState AttackState => _behaviour.AttackState;
         public IEnemyState DeadState => _behaviour.DeadState;
+        public IEnemyState StaggerState => _behaviour.StaggerState;
         public bool HasTarget => _targets.HasCurrent;
         /// <summary>HasTarget이 false면 default(Object가 null)다.</summary>
         public PartyMember Target => _targets.Current;
@@ -195,6 +197,46 @@ namespace BoneBreaker.Enemy
             AttackSlotManager.Release(this, _slotTarget, _slotIndex);
             _slotTarget = null;
             _slotIndex = -1;
+        }
+
+        /// <summary>
+        /// 경직을 건다. 경직을 거는 유일한 입구다 (EnemyHitReaction 등).
+        /// 죽었거나 지금 상태가 끊길 수 없으면(등장·공격 판정 뒤 등) 무시하고, 이미 경직 중이면 긴 쪽으로 늘린다.
+        /// </summary>
+        public void Stagger(float seconds)
+        {
+            if (seconds <= 0f || !_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanStagger)
+                return;
+
+            // TODO(JU12): StatusReceiver가 생기면 여기서 _status.Apply(Stagger)로 걸고,
+            // StatusChanged(Stagger)를 받아 아래 전환을 한다. 스킬 경직(수신기로 직접 들어옴)도 그때 같은 길로 들어온다
+            StaggerState stagger = _behaviour.StaggerState;
+            if (_fsm.Current == stagger)
+            {
+                stagger.Extend(seconds);
+                return;
+            }
+
+            stagger.Prepare(seconds);
+            _fsm.Change(stagger);
+        }
+
+        /// <summary>
+        /// 끌어당김(심판의 폭풍)·밀어내기(충격파). 공통 Displace에 종류 정보가 없어 PullImmune·KnockbackImmune 중
+        /// 하나라도 true면 무시한다. 지금 상태가 CanDisplace가 아니면(등장·사망) 무시한다.
+        /// </summary>
+        public void Displace(Vector3 direction, float distance, float duration)
+        {
+            if (!_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanDisplace)
+                return;
+            if (_data.PullImmune || _data.KnockbackImmune)
+                return;
+
+            // 끌려가면 자리가 바뀌므로 공격 슬롯을 내놓는다
+            ReleaseSlot();
+            _motor.Displace(direction, distance, duration);
+            // 끌려가는 동안 공격하지 않게 그 시간만큼 경직시킨다. 판정이 나간 공격(CanStagger false)은 마저 끝난다
+            Stagger(duration);
         }
 
         /// <summary>DeadState가 사망 연출이 끝나면 부른다.</summary>

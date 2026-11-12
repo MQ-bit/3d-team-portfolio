@@ -31,9 +31,11 @@ namespace BoneBreaker.Enemy
         [Tooltip("공격 클립에서 무기가 대상에 닿는 지점(0~1). 판정 순간이 여기와 겹치도록 앞(예비)과 뒤(판정 후)의 재생 속도를 따로 맞춘다. Melee_1H_Attack_Stab은 0.3")]
         [SerializeField, Range(0.05f, 0.95f)] private float _attackImpactNormalized = 0.3f;
 
-        [Header("Hit Clip (재생 중 이동/대기 전환 잠금 길이로 사용)")]
+        [Header("Hit Clip")]
         [SerializeField] private string _hitClipName = "Hit_B";
         [SerializeField] private float _fallbackHitClipLength = 0.9f;
+        [Tooltip("경직 모션 재생 속도. 경직(0.2~0.4초)이 끝나면 클립 중간이라도 이동 모션으로 섞어 돌아간다")]
+        [SerializeField, Min(0.1f)] private float _hitPlaybackSpeed = 1.5f;
 
         [Header("Spawn Clip (SpawnState 시간에 맞춰 재생 속도를 조절한다)")]
         [SerializeField] private string _spawnClipName = "Skeletons_Spawn_Ground";
@@ -128,16 +130,21 @@ namespace BoneBreaker.Enemy
             _animator.speed = _attackClipLength * (1f - _attackImpactNormalized) / _attackFollowSeconds;
         }
 
-        public void PlayHit()
+        /// <summary>
+        /// 피격 모션을 처음부터 재생한다. seconds(경직 시간) 동안 이동 모션 전환을 막고, 0 이하면 클립 길이만큼 막는다.
+        /// </summary>
+        public void PlayHit(float seconds = 0f)
         {
             if (_isDead)
             {
                 return;
             }
 
-            _animator.speed = 1f;
-            Play(_stateHit);
-            _lockedUntil = Time.time + _hitClipLength;
+            _animator.speed = _hitPlaybackSpeed;
+            // 경직 중 다시 맞으면 같은 상태라도 처음부터 다시 보여 준다
+            _currentState = _stateHit;
+            _animator.CrossFadeInFixedTime(_stateHit, _crossFadeSeconds * 0.5f, 0, 0f);
+            _lockedUntil = Time.time + (seconds > 0f ? seconds : _hitClipLength / _hitPlaybackSpeed);
         }
 
         /// <summary>totalSeconds는 DeadState 시간. 사망 클립 이름을 적어 둔 경우에만 그 시간에 맞춰 재생한다.</summary>
