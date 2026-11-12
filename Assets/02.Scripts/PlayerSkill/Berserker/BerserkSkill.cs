@@ -350,9 +350,10 @@ public class BerserkSkill : SkillBehaviour
             _aim.Resume();
         }
 
+        // Tab 전환은 조작하지 않는 캐릭터의 PlayerAnimator를 꺼 둔다: 조작 중일 때만 다시 켠다 (PlayerSwitcher는 이동 컴포넌트로 조작 여부를 정한다)
         if (_playerAnimator != null)
         {
-            _playerAnimator.enabled = true;
+            _playerAnimator.enabled = Movement == null || Movement.enabled;
         }
 
         if (Movement != null && _capsule != null)
