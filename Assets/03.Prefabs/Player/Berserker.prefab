@@ -21,7 +21,7 @@ GameObject:
   - component: {fileID: 174922364762357691}
   - component: {fileID: 3672956321485019203}
   - component: {fileID: 7447046665315378499}
-  - component: {fileID: 1323589460361799249}
+  - component: {fileID: 4167518365189359603}
   m_Layer: 0
   m_Name: Berserker
   m_TagString: Untagged
@@ -241,7 +241,7 @@ MonoBehaviour:
   _spinDegreesPerSecond: 1080
   _bloodPerHit: 6
   _model: {fileID: 6583157455172094327}
---- !u!114 &1323589460361799249
+--- !u!114 &4167518365189359603
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -250,10 +250,17 @@ MonoBehaviour:
   m_GameObject: {fileID: 2731619382034262831}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6669e7edd678e1f4ab4de5d2f5be94b0, type: 3}
+  m_Script: {fileID: 11500000, guid: 90f8817ec9b3a38438866e53c1581284, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JudgmentStormSkill
+  m_EditorClassIdentifier: Assembly-CSharp::BerserkSkill
   _data: {fileID: 11400000, guid: 880cfa546619d7d4fa0272e4a5308620, type: 2}
+  _model: {fileID: 6583157455172094327}
+  _largeModelPrefab: {fileID: 4899664886495108750, guid: 17e5c674358006d488d0927d02bb72f6, type: 3}
+  _largeController: {fileID: 22100000, guid: d537f38eb85bf214bbe4262d1fdd8fb1, type: 2}
+  _afterimageMaterial: {fileID: 2100000, guid: 1c40f69a1bd637c44b9472fb8ceddbc9, type: 2}
+  _burstPrefab: {fileID: 5351077697360272060, guid: 110a425eca026424382786e43fec83b2, type: 3}
+  _stunPrefab: {fileID: 8143958474764236380, guid: 9235f20befe44164bbd99d55f174ff56, type: 3}
+  _stunEffectHeight: 2.6
 --- !u!1 &8162398037175065997
 GameObject:
   m_ObjectHideFlags: 0
