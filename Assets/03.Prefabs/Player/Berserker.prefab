@@ -232,6 +232,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WhirlwindSkill
   _data: {fileID: 11400000, guid: 14ad4759cc71a1d45b79d53de2e3e99b, type: 2}
+  _tornadoPrefab: {fileID: 3988420958341647691, guid: 7074e80c7ef9b144c9bd4f9003a89f7f, type: 3}
+  _drainPrefab: {fileID: 3936610821585323533, guid: 8a80a96750130734ea8547333a4be38f, type: 3}
+  _ghostMaterial: {fileID: 2100000, guid: b924cc9bb7af71f4c8ebce483e25b652, type: 2}
+  _spinDegreesPerSecond: 1080
+  _bloodPerHit: 6
+  _model: {fileID: 6583157455172094327}
 --- !u!114 &1323589460361799249
 MonoBehaviour:
   m_ObjectHideFlags: 0
