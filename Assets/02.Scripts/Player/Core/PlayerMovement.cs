@@ -66,6 +66,8 @@ public class PlayerMovement : MonoBehaviour
 
     private readonly List<(Object owner, float scale)> _speedScales = new();
 
+    public ClassStatsData ClassStats => _classStats;
+
     private Rigidbody _body;
     private CapsuleCollider _capsule;
     private Camera _camera;

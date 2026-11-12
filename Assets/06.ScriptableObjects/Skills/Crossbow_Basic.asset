@@ -31,4 +31,10 @@ MonoBehaviour:
   - Key: MoveSpeedMul
     Values:
     - 0.9
+  - Key: Windup
+    Values:
+    - 0.08
+  - Key: ProjectileSpeed
+    Values:
+    - 20
   _effectPrefab: {fileID: 0}

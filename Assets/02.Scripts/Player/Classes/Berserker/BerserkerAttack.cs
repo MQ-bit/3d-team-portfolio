@@ -21,9 +21,6 @@ public class BerserkerAttack : MonoBehaviour
     // 각 타의 판정 시점: 손이 가장 빠르게 움직이는 지점의 시작 간격 대비 비율 (모션 속도 분석 값, 모션에 묶여 있어 코드에 둔다)
     private static readonly float[] BasicHitTimeRatios = { 0.45f, 0.45f, 0.50f };
 
-    // shortcut: 충격파 폭은 기획서에 없어서 가안으로 둔다(좌우 1m). 정해지면 스킬 데이터로 옮긴다.
-    private const float ShockHalfWidth = 1f;
-
     private const int MaxOverlapCount = 32;
 
     private enum PendingHit { None, Basic, Heavy }
@@ -208,6 +205,7 @@ public class BerserkerAttack : MonoBehaviour
         float range = _heavy.Get(Stat.Range, 1);
         float angle = _heavy.Get(Stat.Angle, 1);
         float shockDistance = _heavy.Get("ShockDistance", 1);
+        float shockHalfWidth = _heavy.Get("ShockHalfWidth", 1);
 
         // 시전 하나에 판정 둘(본 타격, 충격파)이다
         int castId = AttackIds.Next();
@@ -236,7 +234,7 @@ public class BerserkerAttack : MonoBehaviour
             // 본 타격 사거리 바로 바깥에서 충격파 거리만큼, 좌우 폭 안
             float along = Vector3.Dot(toTarget, forward);
             float side = (toTarget - forward * along).magnitude;
-            bool inShock = along > range && along <= range + shockDistance && side <= ShockHalfWidth;
+            bool inShock = along > range && along <= range + shockDistance && side <= shockHalfWidth;
             if (inShock && _hitTargets.Add(target))
                 Deal(target, shockDamage, hitPoint, DamageKind.Heavy, SkillSlot.Heavy, shockAttackId, castId);
         }

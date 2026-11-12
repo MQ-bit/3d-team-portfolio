@@ -19,11 +19,7 @@ public class RogueAttack : MonoBehaviour
     // shortcut: 간격 하한을 두지 않았다. 0.2초 아래로는 모션이 뭉개지므로 공속 특성이 들어올 때 하한을 정한다.
     private const float ClipCycleSeconds = 0.4f;
 
-    // 기획서: 모션 시작 0.08초에 볼트 생성. 공속이 빨라지면 모션과 같은 비율로 짧아진다.
-    private const float BoltSpawnDelay = 0.08f;
-
-    // shortcut: 볼트 비행 속도는 기획서에 없어서 가안(20m/s)이다. 정해지면 스킬 데이터(ProjectileSpeed)로 옮긴다.
-    private const float BoltSpeed = 20f;
+    private const string ProjectileSpeedKey = "ProjectileSpeed";
 
     // 조준점이 발사 위치에서 이보다 가까우면 조준점 대신 입력 순간의 방향으로 쏜다 (방향이 뒤집히는 것을 막는다)
     private const float MinConvergeDistance = 1f;
@@ -69,6 +65,8 @@ public class RogueAttack : MonoBehaviour
     private float _moveScale;
     private float _damage;
     private float _range;
+    private float _boltSpeed;
+    private float _boltSpawnDelay;   // 모션 시작부터 볼트가 나가기까지. 공속이 빨라지면 모션과 같은 비율로 짧아진다
     private float _actionEndTime;
     private int _shotIndex;
     private bool _isSlowed;
@@ -108,6 +106,8 @@ public class RogueAttack : MonoBehaviour
         _moveScale = _basic.Get(Stat.MoveSpeedMul, 1, 1f);
         _damage = _basic.Get(Stat.Damage, 1);
         _range = _basic.Get(Stat.Range, 1);
+        _boltSpeed = _basic.Get(ProjectileSpeedKey, 1);
+        _boltSpawnDelay = _basic.Get(Stat.Windup, 1);
 
         _heavy = _classStats.GetSkill(SkillSlot.Heavy);
         _heavyWindup = _heavy.Get(Stat.Windup, 1);
@@ -202,7 +202,7 @@ public class RogueAttack : MonoBehaviour
 
         _hasPendingBolt = true;
         _boltSide = side;
-        _boltTime = Time.time + BoltSpawnDelay / speed;
+        _boltTime = Time.time + _boltSpawnDelay / speed;
 
         _shotIndex = 1 - _shotIndex;
         _actionEndTime = Time.time + _interval;
@@ -255,7 +255,7 @@ public class RogueAttack : MonoBehaviour
         // 한 발은 시전 하나이자 판정 하나다
         int castId = AttackIds.Next();
         int attackId = AttackIds.Next();
-        bolt.Launch(_combatEvents, gameObject, direction, BoltSpeed, _range, _damage, attackId, castId);
+        bolt.Launch(_combatEvents, gameObject, direction, _boltSpeed, _range, _damage, attackId, castId);
     }
 
     // 부채꼴 판정은 한 번이고, 볼트 여러 발은 연출이다
@@ -310,7 +310,7 @@ public class RogueAttack : MonoBehaviour
             Vector3 origin = MuzzlePosition(k % 2 == 0 ? _rightMuzzle : _leftMuzzle) + Vector3.up * VisualHeights[k % VisualHeights.Length];
             Vector3 direction = _aim.WithPitch(Quaternion.AngleAxis(yaw, Vector3.up) * forward, _heavyPitch);
             CrossbowBolt bolt = Instantiate(_boltPrefab, origin, Quaternion.LookRotation(direction));
-            bolt.Launch(_combatEvents, gameObject, direction, BoltSpeed, range, 0f, 0, 0, false);
+            bolt.Launch(_combatEvents, gameObject, direction, _boltSpeed, range, 0f, 0, 0, false);
         }
 
         // 총구 섬광은 각 석궁이 맡은 절반의 바깥쪽 끝을 향한다
