@@ -22,6 +22,13 @@ public class LeapSlamSkill : SkillBehaviour
 
     private readonly List<IDamageable> _targets = new();
     private GameObject _anticipation;
+    private PlayerAim _aim;
+
+    protected override void Awake()
+    {
+        base.Awake();
+        _aim = GetComponent<PlayerAim>();
+    }
 
     // 모션은 선딜 → 도약 → 후딜 전체에 맞춘다
     protected override float GetMotionDuration(in SkillCastContext context)
@@ -33,15 +40,15 @@ public class LeapSlamSkill : SkillBehaviour
     {
         SetMoveSpeedScale(0f);
 
+        // 선딜 동안 착지 지점 쪽으로 돌고, 도약·후딜 내내 그 방향을 유지한다 (이동 입력이 있어도 돌지 않게)
+        Vector3 aimOffset = context.AimPoint - transform.position;
+        aimOffset.y = 0f;
+        FaceLanding(aimOffset, GetMotionDuration(context));
+
         yield return new WaitForSeconds(context.Value(SkillKeys.Windup));
 
         Vector3 start = transform.position;
         Vector3 end = GetLandingPoint(start, context.AimPoint, context.Value(SkillKeys.Range));
-        Vector3 direction = end - start;
-        if (direction.sqrMagnitude > 0f)
-        {
-            transform.rotation = Quaternion.LookRotation(direction);
-        }
 
         float leapTime = context.Value(SkillKeys.LeapTime);
         float height = context.Value(SkillKeys.LeapHeight);
@@ -85,12 +92,44 @@ public class LeapSlamSkill : SkillBehaviour
     }
 
     // 공중에서 회피 등으로 끊기면 착지하지 않으므로 전조 이펙트를 지운다
+    // 방향 유지도 풀어, 끊긴 뒤 회피·이동 방향으로 바로 돌 수 있게 한다
     protected override void OnFinished()
     {
         if (_anticipation != null)
         {
             Destroy(_anticipation);
             _anticipation = null;
+        }
+
+        if (_aim != null)
+        {
+            _aim.CancelFacing();
+        }
+    }
+
+    // 방향은 PlayerAim이 맡는다 (이동 방향 회전과 다투지 않고 부드럽게 돈다). PlayerAim이 없는 캐릭터(동료)는 바로 돌린다.
+    private void FaceLanding(Vector3 direction, float holdSeconds)
+    {
+        if (direction.sqrMagnitude <= 0.0001f)
+        {
+            return;
+        }
+
+        if (_aim != null)
+        {
+            _aim.Face(direction);
+            _aim.Hold(holdSeconds);
+            return;
+        }
+
+        var look = Quaternion.LookRotation(direction);
+        if (Body != null)
+        {
+            Body.MoveRotation(look);
+        }
+        else
+        {
+            transform.rotation = look;
         }
     }
 
