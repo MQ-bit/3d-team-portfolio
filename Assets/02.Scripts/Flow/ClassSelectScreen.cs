@@ -9,7 +9,7 @@ namespace BoneBreaker
     public class ClassSelectScreen : MonoBehaviour
     {
         [Tooltip("선택 후 불러올 던전 씬 이름 (Build Settings에 들어 있어야 한다)")]
-        [SerializeField] private string _dungeonSceneName = "Test_FixedMap";
+        [SerializeField] private string _dungeonSceneName = "Test_GameFlow";
 
         public void SelectBerserker()
         {
