@@ -10878,6 +10878,19 @@ MonoBehaviour:
   _ghostSeconds: 0.22
   _appearSeconds: 0.12
   _cameraSnap: 0.35
+--- !u!114 &920060000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c692b9e9c804c93a4a51a251d25dd6e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerInteraction
+  _rules: {fileID: 11400000, guid: 97540363dcf5a424a973e80883cabbce, type: 2}
 --- !u!1 &8355108980175622080
 GameObject:
   m_ObjectHideFlags: 0
@@ -16154,19 +16167,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 27aa2a8e2d8c2194ab8527e4ff85004b, type: 3}
       propertyPath: m_LocalRotation.w
-      value: -0.6926148
+      value: -0.8159032
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 27aa2a8e2d8c2194ab8527e4ff85004b, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0.14242594
+      value: 0.20941107
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 27aa2a8e2d8c2194ab8527e4ff85004b, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -0.7056956
+      value: -0.5384627
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 27aa2a8e2d8c2194ab8527e4ff85004b, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0.044646043
+      value: -0.022514442
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 27aa2a8e2d8c2194ab8527e4ff85004b, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -16489,16 +16502,3 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -5066192883554295893, guid: 42a8ff4bf1923854aab953c3c193ad72, type: 3}
   m_PrefabInstance: {fileID: 5165535744282604188}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &920060000000000001
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8010647671318529109}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2c692b9e9c804c93a4a51a251d25dd6e, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerInteraction
-  _rules: {fileID: 11400000, guid: 97540363dcf5a424a973e80883cabbce, type: 2}
