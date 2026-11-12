@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -6,12 +7,14 @@ namespace BoneBreaker.Enemy
     /// <summary>
     /// 진행률 구간의 Minion 목표 수를 유지하도록 묶음 단위로 스폰한다 (씬에 하나).
     /// HJ02 최소판: 목표 수 유지만. 리듬(HJ23)·특수 몬스터(HJ21)·습격(HJ25)은 나중에 얹는다.
+    /// HJ07: 플레이어에게서 멀고 화면 밖에 오래 있는 적은 풀로 돌려보낸다 (처치로 세지 않는다). 빈 만큼 보충이 앞에 다시 뽑는다.
     /// </summary>
     public class SpawnDirector : MonoBehaviour
     {
         private const float GroupScatterRadius = 1.5f;
         private const float GroupSampleRadius = 1f;
         private const int GroupScatterAttempts = 4;
+        private const float OffscreenCheckInterval = 0.5f;
 
         [SerializeField] private GameConfig _config;
         [SerializeField] private EnemyPool _pool;
@@ -23,6 +26,14 @@ namespace BoneBreaker.Enemy
         [Tooltip("목표 수보다 적을 때 묶음을 보충하는 간격(초)")]
         [SerializeField, Min(0.05f)] private float _refillInterval = 0.5f;
 
+        [Header("화면 밖 정리 (SpawnTableData에 없어 임시로 여기 둔다)")]
+        [Tooltip("플레이어에게서 이 거리(m)보다 멀고")]
+        [SerializeField, Min(0f)] private float _offscreenDespawnDistance = 30f;
+        [Tooltip("화면 밖에 이 시간(초) 넘게 있으면 풀로 돌려보낸다")]
+        [SerializeField, Min(0f)] private float _offscreenDespawnSeconds = 5f;
+        [Tooltip("화면 가장자리 여유 (뷰포트 비율). 이만큼 바깥까지는 보이는 것으로 친다")]
+        [SerializeField, Range(0f, 0.5f)] private float _offscreenViewportMargin = 0.1f;
+
         [Header("디버그")]
         [Tooltip("켜면 GameEvents.ProgressChanged 대신 아래 진행률을 쓴다")]
         [SerializeField] private bool _useDebugProgress;
@@ -32,6 +43,7 @@ namespace BoneBreaker.Enemy
         private Camera _camera;
         private float _progress;
         private float _refillTimer;
+        private float _offscreenTimer;
 
         private float Progress => _useDebugProgress ? _debugProgress : _progress;
 
@@ -44,6 +56,8 @@ namespace BoneBreaker.Enemy
                 Debug.LogError($"[SpawnDirector] {name}: EnemyPool이 비어 있습니다.", this);
             if (_config == null || _config.SpawnTable == null)
                 Debug.LogError($"[SpawnDirector] {name}: GameConfig 또는 SpawnTable이 비어 있습니다.", this);
+            else
+                AttackSlotManager.SetSlotsPerTarget(_config.SpawnTable.AttackSlotsPerTarget);
         }
 
         private void OnEnable()
@@ -66,6 +80,8 @@ namespace BoneBreaker.Enemy
         {
             if (_pool == null || _config == null || _config.SpawnTable == null || !Party.HasPlayer)
                 return;
+
+            TickOffscreenCleanup(Time.deltaTime);
 
             _refillTimer -= Time.deltaTime;
             if (_refillTimer > 0f)
@@ -127,6 +143,56 @@ namespace BoneBreaker.Enemy
             }
 
             return anchor;
+        }
+
+        // 0.5초마다 활성 적을 훑는다. 멀고 화면 밖이면 시간을 쌓고, 가깝거나 보이면 0으로 돌린다
+        private void TickOffscreenCleanup(float deltaTime)
+        {
+            _offscreenTimer -= deltaTime;
+            if (_offscreenTimer > 0f)
+                return;
+            _offscreenTimer += OffscreenCheckInterval;
+
+            // 카메라가 이 컴포넌트보다 늦게 생기거나 바뀌면 Awake에서 못 잡으므로 없을 때마다 다시 찾는다
+            if (_camera == null)
+                _camera = Camera.main;
+            if (_camera == null)
+                return;
+
+            Vector3 player = Party.Player.Object.transform.position;
+            IReadOnlyList<EnemyController> active = _pool.Active;
+            // Despawn이 목록에서 빼므로 뒤에서부터 돈다
+            for (int i = active.Count - 1; i >= 0; i--)
+            {
+                EnemyController enemy = active[i];
+                // 사망 연출 중인 적은 DeadState가 돌려보낸다
+                if (!enemy.Health.IsAlive || !IsFarAndOffscreen(enemy.transform.position, player))
+                {
+                    enemy.OffscreenSeconds = 0f;
+                    continue;
+                }
+
+                enemy.OffscreenSeconds += OffscreenCheckInterval;
+                if (enemy.OffscreenSeconds >= _offscreenDespawnSeconds)
+                    _pool.Despawn(enemy);
+            }
+        }
+
+        private bool IsFarAndOffscreen(Vector3 position, Vector3 player)
+        {
+            Vector3 offset = position - player;
+            offset.y = 0f;
+            if (offset.sqrMagnitude <= _offscreenDespawnDistance * _offscreenDespawnDistance)
+                return false;
+
+            // Renderer.isVisible은 씬 뷰 카메라에도 true가 되므로 게임 카메라 뷰포트로 검사한다
+            Vector3 viewport = _camera.WorldToViewportPoint(position);
+            float min = -_offscreenViewportMargin;
+            float max = 1f + _offscreenViewportMargin;
+            bool isVisible = viewport.z > 0f
+                && viewport.x >= min && viewport.x <= max
+                && viewport.y >= min && viewport.y <= max;
+            return !isVisible;
         }
 
         private void OnProgressChanged(float progress)
