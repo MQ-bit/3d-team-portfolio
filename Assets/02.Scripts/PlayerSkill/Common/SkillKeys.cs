@@ -39,9 +39,9 @@ public static class SkillKeys
 
     // 쌍석궁
     public const string FirstHitDamage = "FirstHitDamage";
-    public const string BounceDamage = "BounceDamage";
-    public const string Bounces = "Bounces";
-    public const string BounceRadius = "BounceRadius";
+    public const string SplitDamage = "SplitDamage";
+    public const string SplitRadius = "SplitRadius";
+    public const string Waves = "Waves";
 
     // 메이지
     public const string MinDamage = "MinDamage";
