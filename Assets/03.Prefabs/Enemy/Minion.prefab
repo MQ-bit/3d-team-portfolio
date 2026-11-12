@@ -16,6 +16,8 @@ GameObject:
   - component: {fileID: 5419687566378753922}
   - component: {fileID: 3404034352019733323}
   - component: {fileID: 2768474977947768139}
+  - component: {fileID: 8863134882820065855}
+  - component: {fileID: 6337245023142629924}
   m_Layer: 0
   m_Name: Minion
   m_TagString: Untagged
@@ -166,6 +168,50 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.MinionBehaviour
   _spawnSeconds: 0.8
+  _deathSeconds: 1
+  _attackAngle: 90
+  _attackTargetMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+--- !u!114 &8863134882820065855
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5737067674865004008}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3bf5491121e25442b699c8d7285a6f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.BoneScatter
+  _modelRoot: {fileID: 0}
+  _hideOnlyNames:
+  - Eyes
+  _pushSpeed: {x: 1.5, y: 3}
+  _upSpeed: {x: 3, y: 5}
+  _burstSpeed: 3
+  _randomSpeed: 1.5
+  _spinSpeed: {x: 360, y: 900}
+  _gravity: 26
+  _bounce: 0.3
+  _groundFriction: 0.5
+  _restSpeed: 0.8
+  _sinkSeconds: 0.25
+  _sinkDepth: 0.5
+--- !u!114 &6337245023142629924
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5737067674865004008}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a26e61082450ab54d8edbe01031af839, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.EnemyHitReaction
+  _feel: {fileID: 11400000, guid: 1358170e4971bd2458bc34ff00a0c329, type: 2}
 --- !u!1001 &212124922144586099
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -347,10 +393,14 @@ MonoBehaviour:
   _speedParamName: Speed
   _attackClipName: Melee_1H_Attack_Stab
   _fallbackAttackClipLength: 1
+  _attackImpactNormalized: 0.3
   _hitClipName: Hit_B
   _fallbackHitClipLength: 0.9
+  _hitPlaybackSpeed: 1.5
   _spawnClipName: Skeletons_Spawn_Ground
   _fallbackSpawnClipLength: 3.6
+  _deathClipName: 
+  _fallbackDeathClipLength: 1
   _crossFadeSeconds: 0.1
 --- !u!4 &4538086451114156415 stripped
 Transform:
