@@ -93,7 +93,7 @@ namespace BoneBreaker
             var t = new Dictionary<(PingType, PingTargetKind), PingRule>();
 
             // ---------------- 공격: "죽여" / "가서 싸워" (행동)
-            t[(PingType.Engage, PingTargetKind.Ground)] = new PingRule
+            t[(PingType.Attack, PingTargetKind.Ground)] = new PingRule
             {
                 PlayerLine = "저기서 싸워!",
                 Anchor = PingAnchor.Point,
@@ -107,7 +107,7 @@ namespace BoneBreaker
                 Duration = 8f,
                 Replies = new[] { "자리 잡는다!", "저 앞에서 쏠게!", "저기 맡을게." },
             };
-            t[(PingType.Engage, PingTargetKind.Minion)] = new PingRule
+            t[(PingType.Attack, PingTargetKind.Minion)] = new PingRule
             {
                 PlayerLine = "저 무리 쓸어!",
                 Focus = PingFocus.Area,
@@ -118,7 +118,7 @@ namespace BoneBreaker
                 Duration = 7f,
                 Replies = new[] { "쓸어버린다!", "밖에서 쏠게!", "한 번에 터뜨릴게." },
             };
-            t[(PingType.Engage, PingTargetKind.Brute)] = new PingRule
+            t[(PingType.Attack, PingTargetKind.Brute)] = new PingRule
             {
                 PlayerLine = "{0} 잡아!",
                 Focus = PingFocus.Single,
@@ -128,7 +128,7 @@ namespace BoneBreaker
                 Duration = 6f,
                 Replies = new[] { "내가 붙는다!", "옆에서 쏠게!", "맡겨." },
             };
-            t[(PingType.Engage, PingTargetKind.Rogue)] = new PingRule
+            t[(PingType.Attack, PingTargetKind.Rogue)] = new PingRule
             {
                 PlayerLine = "{0} 먼저!",
                 Focus = PingFocus.Single,
@@ -138,7 +138,7 @@ namespace BoneBreaker
                 Duration = 6f,
                 Replies = new[] { "쫓아간다!", "먼저 끊을게!", "잡았다." },
             };
-            t[(PingType.Engage, PingTargetKind.Ally)] = new PingRule
+            t[(PingType.Attack, PingTargetKind.Ally)] = new PingRule
             {
                 PlayerLine = "{0}이랑 같이 쳐!",
                 Focus = PingFocus.AllyTarget,
@@ -149,7 +149,7 @@ namespace BoneBreaker
                 Duration = 6f,
                 Replies = new[] { "같이 간다!", "같이 간다!", "같이 갈게." },
             };
-            t[(PingType.Engage, PingTargetKind.Self)] = new PingRule
+            t[(PingType.Attack, PingTargetKind.Self)] = new PingRule
             {
                 PlayerLine = "내가 치는 거 같이 쳐!",
                 Focus = PingFocus.PlayerTarget,
@@ -159,7 +159,7 @@ namespace BoneBreaker
                 Duration = 8f,
                 Replies = new[] { "같이 친다!", "따라 쏠게!", "맞출게." },
             };
-            t[(PingType.Engage, PingTargetKind.Gimmick)] = new PingRule
+            t[(PingType.Attack, PingTargetKind.Gimmick)] = new PingRule
             {
                 PlayerLine = "{0} 주변 정리해!",
                 Focus = PingFocus.Area,
@@ -172,74 +172,6 @@ namespace BoneBreaker
                 Hold = 3f,
                 Duration = 8f,
                 Replies = new[] { "정리할게!", "정리할게!", "정리할게." },
-            };
-
-            // ---------------- 경계: "미리 대비해" (구역)
-            var watchGround = new PingRule
-            {
-                PlayerLine = "저쪽 지켜봐!",
-                Anchor = PingAnchor.Between,
-                AnchorBonus = 0.5f,
-                Leash = 2f,
-                Focus = PingFocus.Area,
-                AreaRadius = 8f,
-                FocusBonus = 0.5f,
-                Strength = 0.8f,
-                Hold = 2f,
-                Duration = 6f,
-                Replies = new[] { "막고 있을게!", "보고 있을게!", "주시할게." },
-            };
-            t[(PingType.Watch, PingTargetKind.Ground)] = watchGround;
-            t[(PingType.Watch, PingTargetKind.Minion)] = watchGround;
-            t[(PingType.Watch, PingTargetKind.Gimmick)] = watchGround;
-            t[(PingType.Watch, PingTargetKind.Brute)] = new PingRule
-            {
-                PlayerLine = "{0} 조심!",
-                Alert = true,
-                Focus = PingFocus.Single,
-                FocusBonus = 0.2f,
-                End = PingEnd.TargetDead,
-                Hold = 2f,
-                Duration = 6f,
-                Replies = new[] { "보고 있다!", "Brute 보고 있을게!", "주시할게." },
-            };
-            t[(PingType.Watch, PingTargetKind.Rogue)] = new PingRule
-            {
-                PlayerLine = "{0} 조심!",
-                Alert = true,
-                Focus = PingFocus.Single,
-                FocusBonus = 0.5f,
-                End = PingEnd.TargetDead,
-                Hold = 2f,
-                Duration = 6f,
-                Replies = new[] { "옆에 붙어 있을게!", "Rogue 감시 중!", "감시할게." },
-            };
-            t[(PingType.Watch, PingTargetKind.Ally)] = new PingRule
-            {
-                PlayerLine = "{0} 뒤 봐줘!",
-                Anchor = PingAnchor.Behind,
-                AnchorBonus = 0.7f,
-                Leash = 2f,
-                Focus = PingFocus.Area,
-                AreaRadius = 5f,
-                FocusBonus = 0.4f,
-                OthersOnly = true,
-                Hold = 2f,
-                Duration = 6f,
-                Replies = new[] { "뒤 맡을게!", "뒤 맡을게!", "뒤를 맡을게." },
-            };
-            t[(PingType.Watch, PingTargetKind.Self)] = new PingRule
-            {
-                PlayerLine = "내 뒤 봐줘!",
-                Anchor = PingAnchor.Behind,
-                AnchorBonus = 0.7f,
-                Leash = 2f,
-                Focus = PingFocus.Area,
-                AreaRadius = 5f,
-                FocusBonus = 0.4f,
-                Hold = 2f,
-                Duration = 6f,
-                Replies = new[] { "등 뒤 맡을게!", "등 뒤 맡을게!", "등 뒤는 맡겨." },
             };
 
             // ---------------- 회피: "거리를 둬" (구역)
@@ -301,7 +233,7 @@ namespace BoneBreaker
             t[(PingType.Avoid, PingTargetKind.Gimmick)] = Invalid("…", "거길 왜 피해?");
 
             // ---------------- 이동: "싸움 끊고 가" (행동)
-            t[(PingType.Rally, PingTargetKind.Ground)] = new PingRule
+            t[(PingType.Move, PingTargetKind.Ground)] = new PingRule
             {
                 PlayerLine = "저기로 가!",
                 Anchor = PingAnchor.Point,
@@ -313,10 +245,10 @@ namespace BoneBreaker
                 Duration = 10f,
                 Replies = new[] { "뒤 정리하고 간다!", "먼저 갈게!", "이동할게." },
             };
-            t[(PingType.Rally, PingTargetKind.Minion)] = Invalid("…", "싸우려면 공격으로!");
-            t[(PingType.Rally, PingTargetKind.Brute)] = Invalid("…", "싸우려면 공격으로!");
-            t[(PingType.Rally, PingTargetKind.Rogue)] = Invalid("…", "싸우려면 공격으로!");
-            t[(PingType.Rally, PingTargetKind.Ally)] = new PingRule
+            t[(PingType.Move, PingTargetKind.Minion)] = Invalid("…", "싸우려면 공격으로!");
+            t[(PingType.Move, PingTargetKind.Brute)] = Invalid("…", "싸우려면 공격으로!");
+            t[(PingType.Move, PingTargetKind.Rogue)] = Invalid("…", "싸우려면 공격으로!");
+            t[(PingType.Move, PingTargetKind.Ally)] = new PingRule
             {
                 PlayerLine = "{0}한테 가!",
                 Anchor = PingAnchor.Point,
@@ -329,7 +261,7 @@ namespace BoneBreaker
                 Duration = 8f,
                 Replies = new[] { "합류한다!", "합류할게!", "합류할게." },
             };
-            t[(PingType.Rally, PingTargetKind.Self)] = new PingRule
+            t[(PingType.Move, PingTargetKind.Self)] = new PingRule
             {
                 PlayerLine = "내 곁으로!",
                 Anchor = PingAnchor.Point,
@@ -341,7 +273,7 @@ namespace BoneBreaker
                 Duration = 6f,
                 Replies = new[] { "돌아간다!", "돌아갈게!", "돌아갈게." },
             };
-            t[(PingType.Rally, PingTargetKind.Gimmick)] = new PingRule
+            t[(PingType.Move, PingTargetKind.Gimmick)] = new PingRule
             {
                 PlayerLine = "{0} 앞으로 가!",
                 Anchor = PingAnchor.Point,
@@ -355,7 +287,7 @@ namespace BoneBreaker
             };
 
             // ---------------- 방어: "막아" / "지켜" (행동)
-            t[(PingType.Guard, PingTargetKind.Ground)] = new PingRule
+            t[(PingType.Defend, PingTargetKind.Ground)] = new PingRule
             {
                 PlayerLine = "여기 지켜!",
                 Anchor = PingAnchor.Point,
@@ -369,7 +301,7 @@ namespace BoneBreaker
                 Duration = 8f,
                 Replies = new[] { "여긴 못 지나간다!", "여기 맡을게!", "지킬게." },
             };
-            t[(PingType.Guard, PingTargetKind.Minion)] = new PingRule
+            t[(PingType.Defend, PingTargetKind.Minion)] = new PingRule
             {
                 PlayerLine = "저 무리 막아!",
                 Anchor = PingAnchor.Front,
@@ -382,7 +314,7 @@ namespace BoneBreaker
                 Duration = 7f,
                 Replies = new[] { "내가 막는다!", "견제할게!", "견제할게." },
             };
-            t[(PingType.Guard, PingTargetKind.Brute)] = new PingRule
+            t[(PingType.Defend, PingTargetKind.Brute)] = new PingRule
             {
                 PlayerLine = "{0} 막아!",
                 Anchor = PingAnchor.Front,
@@ -395,8 +327,8 @@ namespace BoneBreaker
                 Duration = 7f,
                 Replies = new[] { "이쪽이다, 덩치!", "견제할게!", "견제할게." },
             };
-            t[(PingType.Guard, PingTargetKind.Rogue)] = Invalid("…", "Rogue는 못 막아, 피할까?");   // 경계를 휠에서 빼서 대비는 회피 → Rogue로
-            t[(PingType.Guard, PingTargetKind.Ally)] = new PingRule
+            t[(PingType.Defend, PingTargetKind.Rogue)] = Invalid("…", "Rogue는 못 막아, 피할까?");   // 경계를 휠에서 빼서 대비는 회피 → Rogue로
+            t[(PingType.Defend, PingTargetKind.Ally)] = new PingRule
             {
                 PlayerLine = "{0} 지켜!",
                 GuardBonus = 0.9f,
@@ -409,7 +341,7 @@ namespace BoneBreaker
                 Duration = 7f,
                 Replies = new[] { "지킨다!", "지킬게!", "지킬게." },
             };
-            t[(PingType.Guard, PingTargetKind.Self)] = new PingRule
+            t[(PingType.Defend, PingTargetKind.Self)] = new PingRule
             {
                 PlayerLine = "나 지켜!",
                 GuardBonus = 0.9f,
@@ -421,7 +353,7 @@ namespace BoneBreaker
                 Duration = 7f,
                 Replies = new[] { "옆에 있을게!", "붙는 놈들 떼줄게!", "지킬게." },
             };
-            t[(PingType.Guard, PingTargetKind.Gimmick)] = new PingRule
+            t[(PingType.Defend, PingTargetKind.Gimmick)] = new PingRule
             {
                 PlayerLine = "{0} 지켜!",
                 Anchor = PingAnchor.Point,

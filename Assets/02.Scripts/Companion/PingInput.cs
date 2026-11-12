@@ -88,7 +88,7 @@ namespace BoneBreaker
                 bool quickTap = !_wheelShown;
                 Close();
                 if (quickTap)
-                    Issue(PingType.Engage);
+                    Issue(PingType.Attack);
                 else if (TryPick(offset, out PingType type))
                     Issue(type);
                 // 휠 가운데에서 떼면 취소
@@ -139,15 +139,15 @@ namespace BoneBreaker
         /// <returns>가운데(데드존)면 false = 취소</returns>
         private static bool TryPick(Vector2 offset, out PingType type)
         {
-            type = PingType.Engage;
+            type = PingType.Attack;
             if (offset.magnitude < DeadZonePixels)
                 return false;
 
             // 화면 좌표: 왼쪽 = 공격, 위 = 회피, 오른쪽 = 이동, 아래 = 방어
             if (Mathf.Abs(offset.x) > Mathf.Abs(offset.y))
-                type = offset.x < 0f ? PingType.Engage : PingType.Rally;
+                type = offset.x < 0f ? PingType.Attack : PingType.Move;
             else
-                type = offset.y > 0f ? PingType.Avoid : PingType.Guard;
+                type = offset.y > 0f ? PingType.Avoid : PingType.Defend;
 
             return true;
         }
@@ -227,8 +227,8 @@ namespace BoneBreaker
             bool special = kind == PingTargetKind.Brute || kind == PingTargetKind.Rogue;
             switch (type)
             {
-                case PingType.Guard:
-                case PingType.Rally:
+                case PingType.Defend:
+                case PingType.Move:
                     // 아군·기믹 우선
                     if (kind == PingTargetKind.Ally) return 0;
                     if (kind == PingTargetKind.Self) return 1;

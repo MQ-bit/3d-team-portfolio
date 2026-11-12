@@ -837,7 +837,7 @@ namespace BoneBreaker
         /// <summary>공격 핑의 목적지가 적진인가 (원거리는 방식을 바꿔 따르고, 광전사는 뚫고 간다).</summary>
         private bool IsCrowdedTarget(Ping ping)
         {
-            if (ping.Type != PingType.Engage && ping.Type != PingType.Guard)
+            if (ping.Type != PingType.Attack && ping.Type != PingType.Defend)
                 return false;
 
             float risk = CombatRegistry.Risk(ping.Position, _health.Current) * _profile.RiskScale;

@@ -25,7 +25,7 @@ namespace BoneBreaker
         public float RetreatHpRatio;   // 이 체력 비율 아래면 핑보다 생존 우선
         public bool EntersCrowd;       // 적진에 들어가나
 
-        // 핑 반응 배율: 공격, 경계, 회피, 이동, 방어
+        // 핑 반응 배율: PingType 순서 (공격, 이동, 방어, 회피)
         public float[] PingScale;
 
         public string AdaptedLine;     // 적진이라 방식을 바꿔 따를 때
@@ -54,7 +54,7 @@ namespace BoneBreaker
                         RiskScale = 0.4f,
                         RetreatHpRatio = 0.15f,
                         EntersCrowd = true,
-                        PingScale = new[] { 1.2f, 1.0f, 0.8f, 1.0f, 1.2f },
+                        PingScale = new[] { 1.2f, 1.0f, 1.2f, 0.8f },
                         AdaptedLine = "뚫고 간다!",
                         StayLine = "여기서 지킬게!",
                     };
@@ -75,7 +75,7 @@ namespace BoneBreaker
                         RiskScale = 1.2f,
                         RetreatHpRatio = 0.3f,
                         EntersCrowd = false,
-                        PingScale = new[] { 1.0f, 1.2f, 1.2f, 1.0f, 0.9f },
+                        PingScale = new[] { 1.0f, 1.0f, 0.9f, 1.2f },
                         AdaptedLine = "밖에서 쏠게!",
                         StayLine = "네 옆에서 쏠게!",
                     };
@@ -96,7 +96,7 @@ namespace BoneBreaker
                         RiskScale = 1.5f,
                         RetreatHpRatio = 0.3f,
                         EntersCrowd = false,
-                        PingScale = new[] { 1.0f, 1.0f, 1.3f, 1.0f, 0.9f },
+                        PingScale = new[] { 1.0f, 1.0f, 0.9f, 1.3f },
                         AdaptedLine = "여기서 터뜨릴게.",
                         StayLine = "곁에서 지킬게.",
                     };

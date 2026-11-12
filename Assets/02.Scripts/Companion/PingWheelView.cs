@@ -20,7 +20,7 @@ namespace BoneBreaker
         private const int IconTexSize = 64;
 
         // 휠 위치 순서: 왼쪽, 위, 오른쪽, 아래
-        private static readonly PingType[] Slots = { PingType.Engage, PingType.Avoid, PingType.Rally, PingType.Guard };
+        private static readonly PingType[] Slots = { PingType.Attack, PingType.Avoid, PingType.Move, PingType.Defend };
         private static readonly float[] SlotAngles = { 180f, 90f, 0f, 270f };   // 텍스처 기준 (위가 +y)
         private static readonly Vector2[] SlotDirections = { Vector2.left, Vector2.down, Vector2.right, Vector2.up };   // GUI 기준 (아래가 +y)
 
@@ -175,7 +175,7 @@ namespace BoneBreaker
         {
             switch (type)
             {
-                case PingType.Engage:   // 교차한 두 칼
+                case PingType.Attack:   // 교차한 두 칼
                     return q => Mathf.Min(
                         Mathf.Min(Segment(q, new Vector2(16f, 16f), new Vector2(50f, 50f), 3f),
                                   Segment(q, new Vector2(48f, 16f), new Vector2(14f, 50f), 3f)),
@@ -189,12 +189,12 @@ namespace BoneBreaker
                         Mathf.Abs(Triangle(q, new Vector2(32f, 58f), new Vector2(6f, 10f), new Vector2(58f, 10f))) - 2.8f,
                         Mathf.Min(Segment(q, new Vector2(32f, 44f), new Vector2(32f, 28f), 3.5f), Circle(q, new Vector2(32f, 19f), 3.8f)));
 
-                case PingType.Rally:    // 깃발
+                case PingType.Move:     // 깃발
                     return q => Mathf.Min(
                         Segment(q, new Vector2(18f, 7f), new Vector2(18f, 58f), 3f),
                         Triangle(q, new Vector2(20f, 58f), new Vector2(20f, 31f), new Vector2(55f, 44.5f)));
 
-                case PingType.Guard:    // 방패
+                case PingType.Defend:   // 방패
                     return q =>
                     {
                         float shield = Mathf.Min(
