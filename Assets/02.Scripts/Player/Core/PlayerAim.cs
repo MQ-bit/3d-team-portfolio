@@ -36,6 +36,9 @@ public class PlayerAim : MonoBehaviour
     // shortcut: 수치를 인스펙터 값으로 둔다. MG17에서 ClassStatsData를 읽도록 바꾼다. 기획에서 회전 속도와 시간 상한을 정하면 이 값을 바꾼다.
     [SerializeField] private float _turnSpeed = 1440f;
 
+    [Tooltip("이동 방향을 바라볼 때의 회전 속도 (도/초). 낮을수록 방향을 바꿀 때 몸이 천천히 돈다")]
+    [SerializeField, Min(90f)] private float _moveTurnSpeed = 900f;
+
     [Tooltip("바라보는 방향과 목표 방향의 차이가 이 각도 이하면 회전 완료로 본다")]
     [SerializeField, Range(0.5f, 30f)] private float _facingTolerance = 5f;
 
@@ -118,7 +121,9 @@ public class PlayerAim : MonoBehaviour
             return;   // 입력이 없으면 회전하지 않고 마지막 방향을 유지한다
 
         var look = Quaternion.LookRotation(target);
-        _body.MoveRotation(Quaternion.RotateTowards(_body.rotation, look, _turnSpeed * Time.fixedDeltaTime));
+        // 공격·스킬 때 방향을 맞추는 회전은 빠르게, 걸으며 방향을 바꾸는 회전은 부드럽게
+        float turnSpeed = _hasRequest ? _turnSpeed : _moveTurnSpeed;
+        _body.MoveRotation(Quaternion.RotateTowards(_body.rotation, look, turnSpeed * Time.fixedDeltaTime));
     }
 
     /// <summary>

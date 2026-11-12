@@ -75,7 +75,10 @@ namespace BoneBreaker.Enemy
                     actionOnDestroy: enemy =>
                     {
                         _origin.Remove(enemy);
-                        Destroy(enemy.gameObject);
+                        // 도메인 리로드를 끈 설정에서는 플레이를 끌 때 Unity가 모든 풀을 비운다(PoolManager.Reset).
+                        // 그때는 씬이 내려가 적이 이미 파괴돼 있으므로 건너뛴다
+                        if (enemy != null)
+                            Destroy(enemy.gameObject);
                     },
                     collectionCheck: true,
                     defaultCapacity: entry.Size,

@@ -23,8 +23,12 @@ namespace BoneBreaker.Enemy
         private Vector3 _lastDestination;
         private bool _hasDestination;
         private float _nextRepathTime;
+        private Vector3 _displaceVelocity;
+        private float _displaceRemaining;
 
         public float CurrentSpeed => _agent.velocity.magnitude;
+        /// <summary>끌려가거나 밀려나는 중인지. 이 동안 MoveTo는 무시된다.</summary>
+        public bool IsDisplaced => _displaceRemaining > 0f;
         /// <summary>상태별 속도 배율 (추격 1, 대기 중 천천히 걷기 등). 상태가 Enter에서 정한다.</summary>
         public float StateSpeedMultiplier { get; set; } = 1f;
 
@@ -36,7 +40,7 @@ namespace BoneBreaker.Enemy
         /// 목적지가 NavMesh 밖이면 갈 수 있는 가장 가까운 곳에 닿았을 때 true가 된다.
         /// </summary>
         public bool IsAtDestination =>
-            _hasDestination && _agent.isOnNavMesh && !_agent.pathPending
+            _hasDestination && _agent.enabled && _agent.isOnNavMesh && !_agent.pathPending
             && _agent.remainingDistance <= _agent.stoppingDistance + ArriveTolerance;
 
         private void Awake()
@@ -49,8 +53,14 @@ namespace BoneBreaker.Enemy
 
         private void Update()
         {
+            if (!_agent.enabled)
+                return;
+
             float slow = _status != null ? _status.MoveSpeedMultiplier : 1f;
             _agent.speed = _baseSpeed * slow * StateSpeedMultiplier;
+
+            if (_displaceRemaining > 0f)
+                StepDisplace(Time.deltaTime);
         }
 
         /// <summary>EnemyData.MoveSpeed를 넣는다. 넣지 않으면 NavMeshAgent 인스펙터 값을 쓴다.</summary>
@@ -64,6 +74,10 @@ namespace BoneBreaker.Enemy
         {
             // 이전 생의 상태가 남긴 속도 배율을 지운다
             StateSpeedMultiplier = 1f;
+            _displaceRemaining = 0f;
+            // 사망 때 Disable로 꺼 둔 에이전트를 다시 켠다
+            if (!_agent.enabled)
+                _agent.enabled = true;
             _agent.Warp(position);
             ForgetDestination();
             if (!_agent.isOnNavMesh)
@@ -91,7 +105,7 @@ namespace BoneBreaker.Enemy
         /// </summary>
         public void MoveTo(Vector3 destination, float stoppingDistance)
         {
-            if (!_agent.isOnNavMesh)
+            if (!_agent.isOnNavMesh || _displaceRemaining > 0f)
                 return;
 
             _agent.stoppingDistance = stoppingDistance;
@@ -120,9 +134,55 @@ namespace BoneBreaker.Enemy
             if (!_agent.isOnNavMesh)
                 return;
 
+            // ResetPath가 isStopped를 false로 되돌리므로 먼저 부른다
+            _agent.ResetPath();
             _agent.isStopped = true;
             _agent.velocity = Vector3.zero;
+        }
+
+        /// <summary>
+        /// 멈추고 에이전트를 끈다 (사망). 꺼진 동안은 다른 에이전트의 회피 대상이 아니다. 다음 Warp에서 다시 켜진다.
+        /// </summary>
+        public void Disable()
+        {
+            _displaceRemaining = 0f;
+            Stop();
+            _agent.enabled = false;
+        }
+
+        /// <summary>
+        /// direction 쪽으로 distance만큼 duration 동안 옮긴다 (경로 추적은 멈춘다). NavMesh 가장자리·벽에 막히면 그 앞까지만.
+        /// Rigidbody 없이 agent.Move로 옮긴다. 판단(면역 등)은 EnemyController가 한다.
+        /// </summary>
+        public void Displace(Vector3 direction, float distance, float duration)
+        {
+            if (!_agent.enabled || !_agent.isOnNavMesh || distance <= 0f)
+                return;
+
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.0001f)
+                return;
+
+            Vector3 from = transform.position;
+            Vector3 to = from + direction.normalized * distance;
+            if (NavMesh.Raycast(from, to, out NavMeshHit hit, _agent.areaMask))
+                to = hit.position;
+
+            Vector3 offset = to - from;
+            offset.y = 0f;
+            ForgetDestination();
             _agent.ResetPath();
+            _agent.isStopped = true;
+            _agent.velocity = Vector3.zero;
+
+            if (duration <= 0f)
+            {
+                _agent.Move(offset);
+                return;
+            }
+
+            _displaceVelocity = offset / duration;
+            _displaceRemaining = duration;
         }
 
         public void Resume()
@@ -144,6 +204,14 @@ namespace BoneBreaker.Enemy
 
             var goal = Quaternion.LookRotation(direction);
             transform.rotation = Quaternion.RotateTowards(transform.rotation, goal, turnSpeed * Time.deltaTime);
+        }
+
+        private void StepDisplace(float deltaTime)
+        {
+            float step = Mathf.Min(deltaTime, _displaceRemaining);
+            _displaceRemaining -= step;
+            if (_agent.isOnNavMesh)
+                _agent.Move(_displaceVelocity * step);
         }
 
         private static float HorizontalSqrDistance(Vector3 a, Vector3 b)
