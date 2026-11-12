@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>
 /// 광전사 E 소용돌이: Duration 동안 TickInterval마다 주변 Radius 안의 적에게 틱 피해를 주며 이동할 수 있다 (MoveSpeedMul).
 /// 준 피해의 LifestealRate만큼 회복하고, 시전 한 번의 회복량은 최대 체력 × LifestealCap까지다.
-/// 연출: 캐릭터에 붙는 회오리 이펙트, 몸(Model)을 빠르게 회전, 몸을 반투명 머티리얼로 바꿈,
+/// 연출: 캐릭터에 붙는 회오리 이펙트, 몸(Model)을 빠르게 회전, 몸을 반투명 머티리얼로 바꾸고 무기는 불투명하게 붉게 빛나게 함,
 /// 피해를 준 적마다 피가 캐릭터에게 빨려 오는 흡혈 이펙트와 회오리 속 핏방울을 더한다.
 /// </summary>
 public class WhirlwindSkill : ChannelSkillBehaviour
@@ -20,6 +20,10 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     [SerializeField] private GameObject _drainPrefab;
     [Tooltip("시전 중 몸에 씌우는 반투명 머티리얼")]
     [SerializeField] private Material _ghostMaterial;
+    [Tooltip("반투명으로 바꾸지 않고 불투명하게 남길 무기 렌더러")]
+    [SerializeField] private Renderer[] _weapons;
+    [Tooltip("시전 중 무기에 씌우는 발광 머티리얼 (비우면 무기는 원래 머티리얼)")]
+    [SerializeField] private Material _weaponGlowMaterial;
     [Tooltip("몸이 도는 속도(도/초)")]
     [SerializeField] private float _spinDegreesPerSecond = 1080f;
     [Tooltip("적 하나를 벨 때마다 회오리에 더하는 핏방울 수")]
@@ -147,6 +151,11 @@ public class WhirlwindSkill : ChannelSkillBehaviour
             system.Stop(false, ParticleSystemStopBehavior.StopEmitting);
         }
 
+        foreach (TornadoMeshVfx layer in _tornado.GetComponentsInChildren<TornadoMeshVfx>())
+        {
+            layer.FadeOut(TornadoFadeSeconds * 0.6f);
+        }
+
         Destroy(_tornado, TornadoFadeSeconds);
         _tornado = null;
         _bloodSwirl = null;
@@ -177,10 +186,10 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         return body != null ? body.bounds.center : target.transform.position + Vector3.up;
     }
 
-    // 몸 메시만 반투명으로 바꾼다 (회피 궤적 같은 다른 렌더러는 그대로)
+    // 몸 메시는 반투명, 무기는 불투명 발광으로 바꾼다 (회피 궤적 같은 다른 렌더러는 그대로)
     private void ApplyGhost()
     {
-        if (_ghostMaterial == null || _bodyRenderers.Count > 0)
+        if (_bodyRenderers.Count > 0)
         {
             return;
         }
@@ -193,17 +202,41 @@ public class WhirlwindSkill : ChannelSkillBehaviour
                 continue;
             }
 
-            Material[] originals = renderer.sharedMaterials;
-            var ghosts = new Material[originals.Length];
-            for (int i = 0; i < ghosts.Length; i++)
+            Material swap = IsWeapon(renderer) ? _weaponGlowMaterial : _ghostMaterial;
+            if (swap == null)
             {
-                ghosts[i] = _ghostMaterial;
+                continue;
+            }
+
+            Material[] originals = renderer.sharedMaterials;
+            var swapped = new Material[originals.Length];
+            for (int i = 0; i < swapped.Length; i++)
+            {
+                swapped[i] = swap;
             }
 
             _bodyRenderers.Add(renderer);
             _bodyMaterials.Add(originals);
-            renderer.sharedMaterials = ghosts;
+            renderer.sharedMaterials = swapped;
         }
+    }
+
+    private bool IsWeapon(Renderer renderer)
+    {
+        if (_weapons == null)
+        {
+            return false;
+        }
+
+        foreach (Renderer weapon in _weapons)
+        {
+            if (weapon == renderer)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void RestoreGhost()
