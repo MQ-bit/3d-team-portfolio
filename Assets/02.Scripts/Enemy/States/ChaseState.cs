@@ -61,6 +61,14 @@ namespace BoneBreaker.Enemy
 
         public void Tick(float deltaTime)
         {
+            // 끌려가는 중에는 공격·특수 행동을 시작하지 않고 끝날 때까지 기다린다 (막힘 판정도 처음부터 다시)
+            if (_controller.Motor.IsDisplaced)
+            {
+                ResetProgress();
+                _controller.Anim.SetMoveSpeed(0f);
+                return;
+            }
+
             // 종류별 특수 상태(돌진·덮치기) 조건이 맞으면 넘어간다. Minion은 항상 null
             IEnemyState special = _controller.Behaviour.PickSpecialState();
             if (special != null)

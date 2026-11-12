@@ -13917,6 +13917,9 @@ MonoBehaviour:
     MaxAttempts: 10
   _groupSize: {x: 3, y: 5}
   _refillInterval: 0.5
+  _offscreenDespawnDistance: 30
+  _offscreenDespawnSeconds: 5
+  _offscreenViewportMargin: 0.1
   _useDebugProgress: 0
   _debugProgress: 0
 --- !u!114 &2085861638
@@ -13936,10 +13939,10 @@ MonoBehaviour:
     Prefab: {fileID: 3404034352019733323, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
     Size: 30
   - Type: 1
-    Prefab: {fileID: 0}
+    Prefab: {fileID: 3867124108064223431, guid: 873c56ff5012a6c4ca17400d42aa134e, type: 3}
     Size: 3
   - Type: 2
-    Prefab: {fileID: 0}
+    Prefab: {fileID: 8138529359425832287, guid: 684bd5575b674d04d8ec9eaf9ae207d1, type: 3}
     Size: 3
 --- !u!4 &2085861639
 Transform:

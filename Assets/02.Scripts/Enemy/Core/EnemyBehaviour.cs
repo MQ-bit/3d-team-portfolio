@@ -27,6 +27,8 @@ namespace BoneBreaker.Enemy
         /// <summary>공격 슬롯이 다 찼을 때 기다리는 상태. 슬롯을 쓰는 종류(EnemyData.UsesAttackSlot)만 쓴다.</summary>
         public IEnemyState SlotWaitState { get; private set; }
         public IEnemyState DeadState { get; private set; }
+        /// <summary>경직. EnemyController.Stagger가 시간을 넣고 들어간다.</summary>
+        public StaggerState StaggerState { get; private set; }
 
         public void Build(EnemyController controller)
         {
@@ -35,6 +37,7 @@ namespace BoneBreaker.Enemy
             AttackState = new AttackState(controller, _attackAngle, _attackTargetMask);
             SlotWaitState = new SlotWaitState(controller);
             DeadState = new DeadState(controller, _deathSeconds);
+            StaggerState = new StaggerState(controller);
             BuildSpecialStates(controller);
         }
 
