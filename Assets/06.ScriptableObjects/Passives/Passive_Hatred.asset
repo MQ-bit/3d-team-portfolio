@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Passive_Hatred
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PassiveData
   _displayName: "\uC99D\uC624"
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: d790eece02fd4ed46b50bd4d65fcbe4f, type: 3}
   _classType: 1
   _stats:
   - Key: StackPerHit

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Crossbow_RainOfVengeance
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillData
   _displayName: "\uBCF5\uC218\uC758 \uD654\uC0B4\uBE44"
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: d5bf23897e5bc824c9e2166b769b2842, type: 3}
   _classType: 1
   _slot: 4
   _maxRank: 5
