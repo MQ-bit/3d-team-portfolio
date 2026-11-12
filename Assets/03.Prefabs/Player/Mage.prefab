@@ -10668,6 +10668,7 @@ GameObject:
   - component: {fileID: 5059211431230564307}
   - component: {fileID: 7232830255668952883}
   - component: {fileID: 3777178066331593553}
+  - component: {fileID: 920060000000000001}
   m_Layer: 0
   m_Name: Mage
   m_TagString: Untagged
@@ -16488,3 +16489,16 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -5066192883554295893, guid: 42a8ff4bf1923854aab953c3c193ad72, type: 3}
   m_PrefabInstance: {fileID: 5165535744282604188}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &920060000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c692b9e9c804c93a4a51a251d25dd6e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerInteraction
+  _rules: {fileID: 11400000, guid: 97540363dcf5a424a973e80883cabbce, type: 2}

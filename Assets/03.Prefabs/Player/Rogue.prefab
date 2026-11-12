@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 25812515872995257}
   - component: {fileID: 1685749661875952417}
   - component: {fileID: 9174776457235107098}
+  - component: {fileID: 920060000000000001}
   m_Layer: 0
   m_Name: Rogue
   m_TagString: Untagged
@@ -908,3 +909,16 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -7211700441927265934, guid: 3816ead77979a0d4384f65af7e1443e1, type: 3}
   m_PrefabInstance: {fileID: 6948446822372728498}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &920060000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c692b9e9c804c93a4a51a251d25dd6e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerInteraction
+  _rules: {fileID: 11400000, guid: 97540363dcf5a424a973e80883cabbce, type: 2}
