@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using BoneBreaker;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// <summary>
 /// 광전사 공격: 좌클릭 연속 베기(MG07)와 우클릭 대지 베기(MG13). 수치는 직업 데이터(ClassStatsData)의 평타·강공격 스킬에서 읽는다.
@@ -97,7 +96,9 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
 
         // 공격은 입력이 오면 먼저 공격 방향으로 돌고, 회전이 끝난 뒤에 시작한다 (PlayerAim.Face의 콜백)
         // 스킬 시전 중에는 평타·강공격 입력을 받지 않는다
-        ReadAttackInput(out bool heavyPressed, out bool basicHeld);
+        // 입력은 조종 의도(Intent)에서만 읽는다: 플레이어(PlayerControl)든 AI(AIControl)든 같은 경로
+        bool heavyPressed = _control.Intent.HeavyPressed;
+        bool basicHeld = _control.Intent.BasicHeld;
         if (!_animator.IsCastingSkill)
         {
             bool isHeavyBusy = _isHeavy && Time.time < _actionEndTime;
@@ -115,22 +116,6 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         // 행동이 끝나는 순간에만 감속을 푼다
         if (_isSlowed && Time.time >= _actionEndTime)
             SetSlowed(false, 1f);
-    }
-
-    // 조종 의도가 있으면 그것을(플레이어든 AI든 같은 경로), 없으면 마우스를 읽는다.
-    // shortcut: CharacterControl이 없는 프리팹은 마우스를 직접 읽는다. 붙이면 마우스 읽기를 지운다.
-    private void ReadAttackInput(out bool heavyPressed, out bool basicHeld)
-    {
-        if (_control != null)
-        {
-            heavyPressed = _control.Intent.HeavyPressed;
-            basicHeld = _control.Intent.BasicHeld;
-            return;
-        }
-
-        Mouse mouse = Mouse.current;
-        heavyPressed = mouse != null && mouse.rightButton.wasPressedThisFrame;
-        basicHeld = mouse != null && mouse.leftButton.isPressed;
     }
 
     private void OnDisable()

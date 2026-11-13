@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// <summary>
 /// 애니메이터 파라미터를 채운다. 상태 전환과 재생 속도는 Animator Controller에서 정한다.
@@ -69,11 +68,7 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
         _animator.SetBool(IsMovingHash, horizontalVelocity.sqrMagnitude > MoveSpeedThresholdSqr);
         if (_trail != null)
             _trail.emitting = IsDodging;
-        // shortcut: CharacterControl이 없는 프리팹(쌍석궁·메이지)은 아직 스페이스를 직접 읽는다. 붙이면 키 읽기를 지운다.
-        bool dodgePressed = _control != null
-            ? _control.Intent.DodgePressed
-            : Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame;
-        if (dodgePressed)
+        if (_control.Intent.DodgePressed)
             TryDodge();
     }
 

@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using BoneBreaker;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// 둘 다 회전 완료 후 모션을 시작한다.
 /// - 좌클릭: 좌클릭을 누르는 동안 평타 간격마다 좌우 석궁이 번갈아 쏜다. 0.08초 뒤에, 입력 순간 고정한 조준점을 향해 모이게 쏜다.
@@ -149,7 +148,9 @@ public class RogueAttack : MonoBehaviour, IInterruptible
         }
 
         // 스킬 시전 중에는 평타·강공격 입력을 받지 않는다
-        ReadAttackInput(out bool heavyPressed, out bool basicHeld);
+        // 입력은 조종 의도(Intent)에서만 읽는다: 플레이어(PlayerControl)든 AI(AIControl)든 같은 경로
+        bool heavyPressed = _control.Intent.HeavyPressed;
+        bool basicHeld = _control.Intent.BasicHeld;
         if (!_animator.IsCastingSkill)
         {
             // 쿨타임(2.5초)이 모션(0.4초)보다 길어서 쿨타임만 보면 시전 중 재입력도 막힌다
@@ -175,22 +176,6 @@ public class RogueAttack : MonoBehaviour, IInterruptible
         // 행동이 끝나는 순간에만 감속을 푼다
         if (_isSlowed && Time.time >= _actionEndTime)
             SetSlowed(false);
-    }
-
-    // 조종 의도가 있으면 그것을(플레이어든 AI든 같은 경로), 없으면 마우스를 읽는다.
-    // shortcut: CharacterControl이 없는 프리팹은 마우스를 직접 읽는다. 모두 붙이면 마우스 읽기를 지운다.
-    private void ReadAttackInput(out bool heavyPressed, out bool basicHeld)
-    {
-        if (_control != null)
-        {
-            heavyPressed = _control.Intent.HeavyPressed;
-            basicHeld = _control.Intent.BasicHeld;
-            return;
-        }
-
-        Mouse mouse = Mouse.current;
-        heavyPressed = mouse != null && mouse.rightButton.wasPressedThisFrame;
-        basicHeld = mouse != null && mouse.leftButton.isPressed;
     }
 
     private void OnDisable()

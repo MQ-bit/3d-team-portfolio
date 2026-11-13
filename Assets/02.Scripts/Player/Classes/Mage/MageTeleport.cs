@@ -1,6 +1,5 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace BoneBreaker
 {
@@ -98,11 +97,7 @@ namespace BoneBreaker
 
         private void Update()
         {
-            // shortcut: CharacterControl이 없는 프리팹은 스페이스를 직접 읽는다. 모두 붙이면 키 읽기를 지운다.
-            bool dodgePressed = _control != null
-                ? _control.Intent.DodgePressed
-                : Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame;
-            if (dodgePressed)
+            if (_control.Intent.DodgePressed)
                 TryTeleport();
         }
 

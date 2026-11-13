@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace BoneBreaker
 {
@@ -55,15 +54,10 @@ namespace BoneBreaker
             _heavy = _classStats.GetSkill(SkillSlot.Heavy);
         }
 
-        // 조종 의도가 있으면 그것을(플레이어든 AI든 같은 경로), 없으면 마우스를 읽는다.
-        // shortcut: CharacterControl이 없는 프리팹은 마우스를 직접 읽는다. 모두 붙이면 마우스 읽기를 지운다.
-        private bool HeavyPressed => _control != null
-            ? _control.Intent.HeavyPressed
-            : Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
+        // 입력은 조종 의도(Intent)에서만 읽는다: 플레이어(PlayerControl)든 AI(AIControl)든 같은 경로
+        private bool HeavyPressed => _control.Intent.HeavyPressed;
 
-        private bool BasicHeld => _control != null
-            ? _control.Intent.BasicHeld
-            : Mouse.current != null && Mouse.current.leftButton.isPressed;
+        private bool BasicHeld => _control.Intent.BasicHeld;
 
         private bool Blocked => _aim.IsStopped || (_health != null && !_health.IsAlive) ||
             (_status != null && (_status.Has(StatusType.Grabbed) || _status.Has(StatusType.Knockdown)));
