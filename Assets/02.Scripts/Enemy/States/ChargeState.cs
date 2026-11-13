@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace BoneBreaker.Enemy
 {
@@ -11,6 +12,7 @@ namespace BoneBreaker.Enemy
     /// NavMesh 가장자리(벽)에 막히면 WallStunState로 간다. 숨 고르기 중에만 경직으로 끊긴다.
     /// 돌진부터 상태가 끝날 때까지 내 몸과 파티원 몸의 물리 충돌을 끈다. 돌진의 결과(적중·빗나감)는 판정만 정하고,
     /// 몸 콜라이더가 회피한 대상을 앞으로 밀어내지 않게 한다 (기획 7.3 ‘회피하면 빗나감으로 보고 계속 달린다’).
+    /// 경고(조준·고정) 동안 바닥에 경로를 그린다 (HJ13 경고 표시, TelegraphView). 벽이 있으면 벽까지만 그린다.
     /// </summary>
     public sealed class ChargeState : IEnemyState
     {
@@ -19,6 +21,9 @@ namespace BoneBreaker.Enemy
         // SphereCast를 쏘는 높이 (발밑 기준). 반지름 0.7 구가 0.3~1.7m를 덮어 사람 크기 대상의 몸통에 걸린다
         private const float CastHeight = 1f;
         private const int MaxCastHits = 16;
+        // 돌진 속도 곡선 (연출): 거리 = D × (u + k·u·(1−u)), u = 경과 / (D ÷ ChargeSpeed).
+        // 평균 속도·총 시간·거리는 EnemyData 그대로이고, 출발은 (1+k)배로 튀어 나가 끝은 (1−k)배로 미끄러지며 멈춘다. 0이면 등속
+        private const float DashEaseOut = 0.5f;
 
         private enum Phase { Aim, Locked, Dash, Recover }
 
@@ -37,6 +42,7 @@ namespace BoneBreaker.Enemy
         private readonly float _recovery;
         private readonly StatusType _hitStatus;
         private readonly LayerMask _targetMask;
+        private readonly TelegraphView _telegraph;     // 없으면 표시 없이 돌진만 한다
         private readonly HashSet<IDamageable> _alreadyHit = new HashSet<IDamageable>();
         // 내 몸 콜라이더(트리거 제외)와, 돌진하는 동안 충돌을 끈 파티원 콜라이더
         private readonly List<Collider> _bodyColliders = new List<Collider>();
@@ -46,6 +52,7 @@ namespace BoneBreaker.Enemy
         private Phase _phase;
         private float _elapsed;
         private float _dashed;
+        private float _dashTime;
         private int _attackId;
         private Vector3 _direction;
 
@@ -56,11 +63,12 @@ namespace BoneBreaker.Enemy
         }
 
         public ChargeState(EnemyController controller, BruteBehaviour behaviour, float aimLockAt, float recovery,
-                           LayerMask targetMask)
+                           LayerMask targetMask, TelegraphView telegraph)
         {
             _controller = controller;
             _behaviour = behaviour;
             _targetMask = targetMask;
+            _telegraph = telegraph;
 
             EnemyData data = controller.Data;
             _warning = Mathf.Max(0f, data.SpecialWarning);
@@ -110,12 +118,14 @@ namespace BoneBreaker.Enemy
             _phase = Phase.Aim;
             _elapsed = 0f;
             _dashed = 0f;
+            _dashTime = 0f;
             _direction = Flatten(_controller.transform.forward);
             // 돌진 한 번 = 공격 하나. 같은 대상은 이 돌진에서 한 번만 맞는다
             _attackId = AttackIds.Next();
             _alreadyHit.Clear();
             _controller.Motor.Stop();
-            _controller.Anim.SetMoveSpeed(0f);
+            // 경고 앞부분(조준)은 포효로 크게, 방향이 고정되면 웅크려 힘을 모은다 (기획 4.3·7.3)
+            _controller.Anim.PlayChargeRoar(_aimLockAt);
 
             if (_aimLockAt <= 0f)
                 LockDirection();
@@ -131,17 +141,24 @@ namespace BoneBreaker.Enemy
                     if (_controller.HasTarget)
                         _controller.Motor.FaceTowards(_controller.Target.Object.transform.position, AimTurnSpeed);
                     if (_elapsed < _aimLockAt)
+                    {
+                        ShowTelegraph();
                         return;
+                    }
 
                     LockDirection();
                     goto case Phase.Locked;
 
                 case Phase.Locked:
                     if (_elapsed < _warning)
+                    {
+                        ShowTelegraph();
                         return;
+                    }
 
                     _phase = Phase.Dash;
-                    _controller.Anim.SetMoveSpeed(_speed);
+                    HideTelegraph();
+                    _controller.Anim.PlayCharge(_speed);
                     IgnorePartyCollisions();
                     goto case Phase.Dash;
 
@@ -160,6 +177,8 @@ namespace BoneBreaker.Enemy
 
         public void Exit()
         {
+            // 경직·사망으로 경고 중에 끊겨도 표시가 남지 않게
+            HideTelegraph();
             // 대상 참조를 붙잡아 두지 않는다
             _alreadyHit.Clear();
             // 숨 고르기·벽 기절까지 끈 채로 두다가 여기서 되돌린다. 돌진이 끝난 직후 되돌리면
@@ -183,11 +202,19 @@ namespace BoneBreaker.Enemy
 
             _controller.transform.rotation = Quaternion.LookRotation(_direction);
             _phase = Phase.Locked;
+            _controller.Anim.PlayChargeWindup(_warning - _aimLockAt);
         }
 
         private void TickDash(float deltaTime)
         {
-            float step = Mathf.Min(_speed * deltaTime, _dashDistance - _dashed);
+            // 속도 곡선을 따라 이번 프레임까지 가 있어야 할 거리를 구한다 (위 DashEaseOut)
+            _dashTime += deltaTime;
+            float duration = _speed > 0f ? _dashDistance / _speed : 0f;
+            float u = duration > 0f ? Mathf.Clamp01(_dashTime / duration) : 1f;
+            float planned = _dashDistance * (u + DashEaseOut * u * (1f - u));
+            float step = Mathf.Clamp(planned - _dashed, 0f, _dashDistance - _dashed);
+            // 다리 속도도 지금 속도 배율에 맞춘다 (출발 빠르게 → 끝 느리게)
+            _controller.Anim.SetChargePace(1f + DashEaseOut * (1f - 2f * u));
             Vector3 from = _controller.transform.position;
             bool clear = _controller.Motor.DashStep(_direction, step, out float moved);
             _dashed += moved;
@@ -216,7 +243,7 @@ namespace BoneBreaker.Enemy
                 return;
             }
 
-            if (_dashed >= _dashDistance - 0.001f || step <= 0f)
+            if (_dashed >= _dashDistance - 0.001f || (u >= 1f && step <= 0f))
                 BeginRecover();
         }
 
@@ -275,6 +302,31 @@ namespace BoneBreaker.Enemy
             status.Apply(new StatusEffect(_hitStatus, 0f, 0f, self, null, DamageKind.Skill));
             // Apply가 void라 걸렸는지 직접 확인한다. 다른 적이 건 같은 상태와 구분하려고 Source를 본다
             return status.TryGet(_hitStatus, out StatusEffect effect) && effect.Source == self;
+        }
+
+        private void ShowTelegraph()
+        {
+            if (_telegraph == null)
+                return;
+
+            Vector3 origin = _controller.transform.position;
+            Vector3 direction = Direction;
+            // 실제로 달릴 수 있는 거리만큼만 그린다. 벽이 있으면 벽 기절 지점이 보인다
+            float length = _dashDistance;
+            if (EnemyMotor.RaycastWall(origin, origin + direction * _dashDistance, NavMesh.AllAreas, out NavMeshHit hit))
+            {
+                Vector3 toWall = hit.position - origin;
+                toWall.y = 0f;
+                length = toWall.magnitude;
+            }
+
+            _telegraph.ShowRect(origin, direction, _radius * 2f, length, WarningProgress, IsDirectionLocked);
+        }
+
+        private void HideTelegraph()
+        {
+            if (_telegraph != null)
+                _telegraph.Hide();
         }
 
         private void IgnorePartyCollisions()

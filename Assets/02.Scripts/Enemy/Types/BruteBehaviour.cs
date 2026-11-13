@@ -34,7 +34,10 @@ namespace BoneBreaker.Enemy
         protected override void BuildSpecialStates(EnemyController controller)
         {
             _controller = controller;
-            ChargeState = new ChargeState(controller, this, _chargeAimLockSeconds, _chargeRecoverySeconds, _chargeTargetMask);
+            // 경고 표시는 없어도 돌진은 동작한다 (프리팹에 TelegraphView가 빠진 경우)
+            TelegraphView telegraph = GetComponent<TelegraphView>();
+            ChargeState = new ChargeState(controller, this, _chargeAimLockSeconds, _chargeRecoverySeconds, _chargeTargetMask,
+                                          telegraph);
             WallStunState = new WallStunState(controller);
         }
 

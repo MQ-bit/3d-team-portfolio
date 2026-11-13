@@ -100,6 +100,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5737067674865004008, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4151514647469506532}
+    - targetCorrespondingSourceObject: {fileID: 5737067674865004008, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7700086249391335775}
   m_SourcePrefab: {fileID: 100100000, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
 --- !u!4 &4062081329309125320 stripped
 Transform:
@@ -129,6 +132,31 @@ MonoBehaviour:
   _attackTargetMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  _chargeAimLockSeconds: 0.6
+  _chargeMinRange: 3
+  _chargeRecoverySeconds: 0.8
+  _chargeTargetMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+--- !u!114 &7700086249391335775
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6127551301089551972}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96e551c66a5dda24f84ad03d33c0d308, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.TelegraphView
+  _material: {fileID: 2100000, guid: 8787dccc02d64d7489c0cf922776ad57, type: 2}
+  _color: {r: 0.95, g: 0.15, b: 0.1, a: 1}
+  _areaAlpha: 0.25
+  _fillAlpha: 0.5
+  _lockedAlphaMin: 0.6
+  _lockedAlphaMax: 0.9
+  _blinkPerSecond: 6
 --- !u!1001 &5422029022971716811
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -308,6 +336,7 @@ MonoBehaviour:
   _hitStateName: Hit
   _deathStateName: Death
   _spawnStateName: Spawn
+  _chargeStateName: Charge
   _speedParamName: Speed
   _attackClipName: Melee_2H_Attack_Chop
   _fallbackAttackClipLength: 1
@@ -319,4 +348,5 @@ MonoBehaviour:
   _fallbackSpawnClipLength: 3.6
   _deathClipName: 
   _fallbackDeathClipLength: 1
+  _chargePlaybackSpeed: 2
   _crossFadeSeconds: 0.1
