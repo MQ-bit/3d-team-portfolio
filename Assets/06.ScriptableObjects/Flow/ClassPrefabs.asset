@@ -15,3 +15,4 @@ MonoBehaviour:
   _berserker: {fileID: 2731619382034262831, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
   _crossbow: {fileID: 2731619382034262831, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
   _mage: {fileID: 8010647671318529109, guid: 78699664bdf2590418b7a98e8a531213, type: 3}
+  _companionBody: {fileID: 7929526500419609922, guid: c3a8585e711b8794fbfdcf34c8016d30, type: 3}
