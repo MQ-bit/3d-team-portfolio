@@ -31,6 +31,20 @@ public class GroundDecalVfx : MonoBehaviour
     [SerializeField, Min(0.05f)] private float _projectionDepth = 0.5f;
     [SerializeField] private Layer[] _layers;
 
+    [Serializable]
+    private struct GlowLayer
+    {
+        [Tooltip("빛나는 데칼(GlowDecal 셰이더)을 그리는 단위 큐브. 이 오브젝트의 자식으로 눕히지 않고 둔다")]
+        public Renderer Renderer;
+        [Tooltip("수명(0~1)에 따른 밝기")]
+        public AnimationCurve Opacity;
+    }
+
+    [Tooltip("스스로 빛나는 층 (불씨 등). URP 데칼은 조명을 받아 어두운 곳에서 빛나지 않아 따로 둔다")]
+    [SerializeField] private GlowLayer[] _glowLayers;
+
+    private static readonly int OpacityId = Shader.PropertyToID("_Opacity");
+    private MaterialPropertyBlock _block;
     private float _elapsed;
     private bool _playing;
 
@@ -66,6 +80,14 @@ public class GroundDecalVfx : MonoBehaviour
                     layer.Projector.enabled = false;
                 }
             }
+
+            foreach (GlowLayer glow in _glowLayers ?? Array.Empty<GlowLayer>())
+            {
+                if (glow.Renderer != null)
+                {
+                    glow.Renderer.enabled = false;
+                }
+            }
         }
     }
 
@@ -82,6 +104,27 @@ public class GroundDecalVfx : MonoBehaviour
             layer.Projector.size = new Vector3(size, size, _projectionDepth);
             layer.Projector.pivot = new Vector3(0f, 0f, _projectionDepth * 0.5f);
             layer.Projector.fadeFactor = Mathf.Clamp01(layer.Opacity.Evaluate(t));
+        }
+
+        if (_glowLayers == null)
+        {
+            return;
+        }
+
+        _block ??= new MaterialPropertyBlock();
+        foreach (GlowLayer glow in _glowLayers)
+        {
+            if (glow.Renderer == null)
+            {
+                continue;
+            }
+
+            glow.Renderer.transform.localScale = new Vector3(size, _projectionDepth, size);
+            float opacity = Mathf.Clamp01(glow.Opacity.Evaluate(t));
+            glow.Renderer.enabled = opacity > 0.001f;
+            glow.Renderer.GetPropertyBlock(_block);
+            _block.SetFloat(OpacityId, opacity);
+            glow.Renderer.SetPropertyBlock(_block);
         }
     }
 }
