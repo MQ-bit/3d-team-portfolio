@@ -10676,6 +10676,7 @@ GameObject:
   - component: {fileID: 1750482704752700758}
   - component: {fileID: 3973707409989914542}
   - component: {fileID: 7095201353227825789}
+  - component: {fileID: 5664671382029193590}
   m_Layer: 0
   m_Name: MageDummy
   m_TagString: Untagged
@@ -10956,11 +10957,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ArcaneStormSkill
   _data: {fileID: 11400000, guid: 9206f083c2c4fed48af7f92b76455b9d, type: 2}
   _stormPrefab: {fileID: 6885299699027268566, guid: dd08a8fabaf24ab45ae841bcc589c499, type: 3}
-  _launchOrb: {fileID: 3604553507711704201}
-  _flightSeconds: 0.35
-  _ghostMaterial: {fileID: 2100000, guid: 5850c1bff36c5ea4ba409a76ac8d9bee, type: 2}
-  _ghostColor: {r: 0.03, g: 0.02, b: 0.05, a: 0.8}
-  _ghostSeconds: 0.4
 --- !u!114 &1750482704752700758
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10974,7 +10970,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PiercingBeamSkill
   _data: {fileID: 11400000, guid: 4554258666c5eb044bb6fff62764b412, type: 2}
-  _beamPrefab: {fileID: 5603281563394807966, guid: 950d57190379193469c6429f7dc3aadc, type: 3}
+  _vfxPrefab: {fileID: 6410539722255254265, guid: e87e18d90c13191409fa93d5ba83e8cd, type: 3}
+  _hubDiameter: 0.7
 --- !u!114 &3973707409989914542
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11007,6 +11004,26 @@ MonoBehaviour:
   _circlePrefab: {fileID: 6099069390697173239, guid: 02fa8b53de5c5e24a825b9e0d6d82ca9, type: 3}
   _aura: {fileID: 3973707409989914542}
   _prepareState: Prepare
+--- !u!114 &5664671382029193590
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc7f5178aac02704bbacd497aa5c4808, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MageOrbLaunch
+  _orbs:
+  - {fileID: 3604553507711704201}
+  - {fileID: 6437215203270838443}
+  - {fileID: 3344236142116824201}
+  _flightSeconds: 0.35
+  _ghostMaterial: {fileID: 2100000, guid: 5850c1bff36c5ea4ba409a76ac8d9bee, type: 2}
+  _ghostColor: {r: 0.03, g: 0.02, b: 0.05, a: 0.8}
+  _ghostSeconds: 0.4
 --- !u!1 &8157318349508778086
 GameObject:
   m_ObjectHideFlags: 0
