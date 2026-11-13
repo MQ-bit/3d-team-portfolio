@@ -26,17 +26,17 @@ namespace BoneBreaker
     /// 동료 AI 프로토타입 (기획 정리 3·4장, 결정 Q1~Q8).
     /// 큰 상태는 FSM(CompanionState)이 맡고, Active 안에서는 0.2초마다 행동 후보에 점수를 매겨 가장 높은 것을 고른다(Utility).
     /// 핑은 후보 점수에 보너스(또는 감점)를 얹을 뿐이다. 판단 결과는 말풍선으로 플레이어에게 알린다.
+    /// 걷기·공격 실행은 같은 오브젝트의 몸(ICompanionMotor)에 맡긴다. 뇌는 언제·어디로·누구를 칠지만 정한다.
+    /// 수치는 GameConfig에서 읽는다: 거리 값은 CompanionData, 직업 수치는 ClassStatsData (CompanionProfile).
+    /// 숫자 키 동료 지시(MG12)는 ICommandable로 받는다.
     /// </summary>
     [RequireComponent(typeof(Health))]
-    public class CompanionBrain : MonoBehaviour, IPingTarget
+    public class CompanionBrain : MonoBehaviour, IPingTarget, ICommandable
     {
         private const float ThinkInterval = 0.2f;
         private const float Inertia = 0.1f;
         private const float RetreatInertia = 0.25f;
         private const float MinCommitSeconds = 0.5f;
-        private const float DetectRange = 9f;
-        private const float FollowDistance = 3f;
-        private const float CatchUpDistance = 12f;
         private const float AlertCooldown = 10f;
         private const float TiredAlertRange = 8f;      // 이 안에 적이 있을 때만 "버거워!"
         private const float AvoidBuffer = 1.5f;        // 회피 핑 반경 바깥으로 이만큼 더 떨어져 있으려 한다
@@ -49,10 +49,10 @@ namespace BoneBreaker
         private static float _lastReplyTime;
 
         [SerializeField] private ClassType _class = ClassType.Crossbow;
-
-        [Tooltip("끄면 체력·색·이름·파티 등록과 이동·공격을 Brain이 직접 하지 않고 Body(ICompanionBody)에 맡긴다. 몸이 따로 움직이는 캐릭터(플레이어 프리팹)용")]
-        [SerializeField] private bool _ownsBody = true;
-
+        [Tooltip("동료 거리 값(Companion)과 직업 수치(ClassStats)를 읽는다")]
+        [SerializeField] private GameConfig _config;
+        [Tooltip("끄면 몸의 색과 이름을 바꾸지 않는다. 자기 모델과 이름이 있는 직업 프리팹 몸용")]
+        [SerializeField] private bool _paintBody = true;
         [Tooltip("핑이 없을 때 경고에 반응하는 시각. 판정 시각(돌진 시작·착지) 기준 초 (음수 = 판정 전). 대부분 늦어서 맞고 멀리 있으면 가끔 피한다 (Q6)")]
         [SerializeField] private Vector2 _lateReaction = new Vector2(-0.15f, 0.2f);
 
@@ -61,12 +61,10 @@ namespace BoneBreaker
         private readonly Dictionary<string, float> _alertTimes = new Dictionary<string, float>();
 
         private CompanionProfile _profile;
-        private ICompanionBody _body;
-        private NavMeshAgent _agent;
+        private ICompanionMotor _motor;
         private Health _health;
         private IStatusReceiver _status;
         private Renderer _renderer;
-        private LineRenderer _tracer;
 
         private CompanionState _state;
         private CompanionAction _action;
@@ -83,9 +81,6 @@ namespace BoneBreaker
         private float _thinkTimer;
         private float _committedAt;
         private float _nextAttackTime;
-        private float _tracerHideAt;
-        private Vector3 _lastDestination = Vector3.positiveInfinity;
-        private float _nextRepathTime;
         private Vector3 _firingSpot;
         private float _firingSpotTime;
         private Ping _pendingResume;
@@ -94,13 +89,12 @@ namespace BoneBreaker
 
         public static IReadOnlyList<CompanionBrain> All => Registered;
 
-        /// <summary>_ownsBody를 끈 Brain의 몸. 이동과 공격이 여기로 전달된다.</summary>
-        public ICompanionBody Body
-        {
-            set => _body = value;
-        }
+        private float DetectRange => _config.Companion.DetectRange;
+        private float FollowDistance => _config.Companion.FollowDistance;
+        private float CatchUpDistance => _config.Companion.CatchUpDistance;
 
         public CompanionProfile Profile => _profile;
+        public ClassType Class => _class;
         public CompanionState State => _state;
         public CompanionAction Action => _action;
         public ICompanionThreat AttackTarget => _attackTarget;
@@ -121,31 +115,59 @@ namespace BoneBreaker
             ApplyProfile();
         }
 
+        /// <summary>
+        /// 숫자 키 동료 스킬 지시 (ICommandable). 아직 동료 몸이 직업 스킬을 쓰지 못해 받지 않는다.
+        /// 직업 프리팹 몸이 ControlIntent를 읽게 되면 동료 스킬(JH19)로 연결한다.
+        /// </summary>
+        public bool TryUseCompanionSkill()
+        {
+            return false;
+        }
+
+        [System.Obsolete("11/11 폐지. 핑을 쓴다")]
+        public void SetTactic(Tactic tactic)
+        {
+        }
+
         // ---------------------------------------------------------------- Unity 생명주기
 
         private void Awake()
         {
-            _agent = GetComponent<NavMeshAgent>();
+            if (!TryGetComponent(out _motor))
+            {
+                Debug.LogError($"[CompanionBrain] {name}: 몸(ICompanionMotor, 예: NavAgentMotor)이 없어 동료 뇌를 끕니다.", this);
+                enabled = false;
+                return;
+            }
 
-            // 몸을 직접 움직이는 Brain만 NavMeshAgent가 필요하다. RequireComponent로 두면 몸을 따로 가진 캐릭터에도 붙어서
-            // 에이전트가 Rigidbody 몸을 NavMesh로 끌어당기므로, 필요할 때만 붙인다.
-            if (_ownsBody && _agent == null)
-                _agent = gameObject.AddComponent<NavMeshAgent>();
+            if (_config == null || _config.Companion == null)
+            {
+                Debug.LogError($"[CompanionBrain] {name}: GameConfig(동료 데이터 포함)가 연결되지 않아 동료 뇌를 끕니다.", this);
+                enabled = false;
+                return;
+            }
 
             _health = GetComponent<Health>();
             _status = GetComponent<IStatusReceiver>();
-            _renderer = GetComponentInChildren<Renderer>();
-            CreateTracer();
+            // 몸이 붙인 공격 궤적 선(LineRenderer)이 아니라 몸 자체의 렌더러를 칠한다
+            foreach (Renderer candidate in GetComponentsInChildren<Renderer>())
+            {
+                if (!(candidate is LineRenderer))
+                {
+                    _renderer = candidate;
+                    break;
+                }
+            }
+
             ApplyProfile();
         }
 
+        // 파티 등록과 최대 체력은 몸을 만드는 쪽(PartyFactory)이 한 곳에서 한다. 뇌는 켜져 있는 동안 생각만 한다
         private void OnEnable()
         {
             Registered.Add(this);
             PingBoard.Issued += OnPingIssued;
             PingBoard.Ended += OnPingEnded;
-            if (_ownsBody)
-                Party.Register(new PartyMember(gameObject, _class, false, _health, _status));
         }
 
         private void OnDisable()
@@ -153,42 +175,34 @@ namespace BoneBreaker
             Registered.Remove(this);
             PingBoard.Issued -= OnPingIssued;
             PingBoard.Ended -= OnPingEnded;
-            if (_ownsBody)
-                Party.Unregister(gameObject);
         }
 
         private void ApplyProfile()
         {
-            _profile = CompanionProfile.For(_class);
-
-            // 몸을 따로 가진 캐릭터는 체력·색·이름·파티 등록을 건드리지 않는다
-            if (!_ownsBody)
+            if (_config == null)
                 return;
 
-            if (_health != null)
-                _health.Init(_profile.MaxHp);
-
-            if (_agent != null)
+            _profile = CompanionProfile.Create(_class, _config.Companion, _config.GetClass(_class));
+            if (_profile == null)
             {
-                _agent.speed = _profile.MoveSpeed;
-                _agent.angularSpeed = 720f;
-                _agent.acceleration = 24f;
-                _agent.stoppingDistance = 0.3f;
+                Debug.LogError($"[CompanionBrain] {name}: {_class} 동료 수치(CompanionData 직업별 성격 또는 ClassStats)가 없어 동료 뇌를 끕니다.", this);
+                enabled = false;
+                return;
             }
+
+            _motor?.Apply(_profile);
+
+            if (!_paintBody)
+                return;
 
             if (_renderer != null)
                 _renderer.material.color = _profile.Tint;
 
             name = "Companion_" + _profile.DisplayName;
-            if (isActiveAndEnabled)
-                Party.Register(new PartyMember(gameObject, _class, false, _health, _status));
         }
 
         private void Update()
         {
-            if (_tracer.enabled && Time.time >= _tracerHideAt)
-                _tracer.enabled = false;
-
             if (!UpdateState())
                 return;
 
@@ -213,7 +227,7 @@ namespace BoneBreaker
                 {
                     _state = CompanionState.Downed;
                     StopMoving();
-                    if (_ownsBody && _renderer != null)
+                    if (_paintBody && _renderer != null)
                         _renderer.material.color = Color.gray;
                 }
 
@@ -323,7 +337,7 @@ namespace BoneBreaker
                 return;
 
             _alertTimes[key] = now;
-            SpeechBubbles.Say(transform, line, BubbleKind.Alert, 0f, 1.6f);
+            SpeechBubbles.Say(transform, line, SpeechKind.Alert);
         }
 
         // ---------------------------------------------------------------- Utility 판단
@@ -611,7 +625,7 @@ namespace BoneBreaker
             if (_pendingResume != null && best.Action != CompanionAction.Retreat)
             {
                 if (IsActive(_pendingResume))
-                    SpeechBubbles.Say(transform, "다시 간다!", BubbleKind.Accept);
+                    SpeechBubbles.Say(transform, "다시 간다!", SpeechKind.Accept);
 
                 _pendingResume = null;
             }
@@ -819,28 +833,28 @@ namespace BoneBreaker
             }
 
             float delay = 0.3f + order * 0.3f;
-            BubbleKind kind = BubbleKind.Accept;
+            SpeechKind kind = SpeechKind.Accept;
             string line;
 
             if (_state == CompanionState.Disabled)
             {
-                kind = BubbleKind.Unable;
+                kind = SpeechKind.Unable;
                 line = _status != null && _status.Has(StatusType.Grabbed) ? "붙잡혔어!" : "지금 못 가!";
             }
             else if (_action == CompanionAction.Retreat || _action == CompanionAction.Dodge)
             {
-                kind = BubbleKind.Hold;
+                kind = SpeechKind.Hold;
                 line = "잠깐, 빠질게!";
                 _pendingResume = ping;
             }
             else if (_isStayer)
             {
-                kind = BubbleKind.Adapted;
+                kind = SpeechKind.Adapted;
                 line = _profile.StayLine;
             }
             else if (IsCrowdedTarget(ping))
             {
-                kind = BubbleKind.Adapted;
+                kind = SpeechKind.Adapted;
                 line = _profile.AdaptedLine;
             }
             else
@@ -855,7 +869,7 @@ namespace BoneBreaker
 
             _lastReply = line;
             _lastReplyTime = now;
-            SpeechBubbles.Say(transform, line, kind, delay, 1.4f);
+            SpeechBubbles.Say(transform, line, kind, delay);
         }
 
         /// <summary>공격 핑의 목적지가 적진인가 (원거리는 방식을 바꿔 따르고, 광전사는 뚫고 간다).</summary>
@@ -895,7 +909,7 @@ namespace BoneBreaker
                 default: line = "도착!"; break;
             }
 
-            SpeechBubbles.Say(transform, line, BubbleKind.Done, 0.2f, 1.2f);
+            SpeechBubbles.Say(transform, line, SpeechKind.Done, 0.2f);
         }
 
         // ---------------------------------------------------------------- 실행 (이동과 공격)
@@ -910,7 +924,7 @@ namespace BoneBreaker
             {
                 case CompanionAction.Follow:
                     MoveTo(FollowPoint(playerPos));
-                    TryAttack(NearestThreat(me, _profile.AttackRange));
+                    TryAttack(NearestThreat(me, _motor.AttackRange));
                     break;
 
                 case CompanionAction.Attack:
@@ -929,7 +943,7 @@ namespace BoneBreaker
                         else
                         {
                             MoveTo(_holdPoint);
-                            TryAttack(NearestThreat(me, _profile.AttackRange));
+                            TryAttack(NearestThreat(me, _motor.AttackRange));
                         }
 
                         break;
@@ -969,7 +983,7 @@ namespace BoneBreaker
 
                         MoveTo(_retreatPoint, _retreatUrgent);
                         if (_profile.IsRanged)
-                            TryAttack(NearestThreat(me, _profile.AttackRange, true));
+                            TryAttack(NearestThreat(me, _motor.AttackRange, true));
                         break;
                     }
 
@@ -1070,49 +1084,16 @@ namespace BoneBreaker
             Vector3 me = transform.position;
             Vector3 pos = target.PingTransform.position;
             float dist = Mathf.Sqrt(CombatRegistry.FlatSqr(pos - me));
-            if (dist > _profile.AttackRange)
+            if (dist > _motor.AttackRange)
                 return;
 
             if (_profile.IsRanged && Blocked(me, pos))
                 return;
 
-            // 몸이 따로 있으면 공격 간격·모션·피해는 몸이 정한다
-            if (!_ownsBody)
-            {
-                _body?.Attack(target, pos);
-                return;
-            }
-
             // 핑의 대가: "조심해"는 공격 간격 최대 1.4배, 특수 몬스터 경고 대비(회피 → Brute·Rogue)는 최대 1.25배
             float burden = 0.4f * Mathf.Min(1f, CautionStrength(Time.time)) + 0.25f * AlertStrength(Time.time);
-            _nextAttackTime = Time.time + _profile.AttackInterval * (1f + burden);
-            Vector3 face = pos - me;
-            face.y = 0f;
-            if (face.sqrMagnitude > 0.01f)
-                transform.rotation = Quaternion.LookRotation(face);
-
-            int castId = AttackIds.Next();
-            Deal(target, pos, castId);
-            if (_profile.SplashRadius > 0f)
-            {
-                foreach (ICompanionThreat other in CombatRegistry.Threats)
-                {
-                    if (other != target && CombatRegistry.IsAlive(other)
-                        && CombatRegistry.FlatSqr(other.PingTransform.position - pos) <= _profile.SplashRadius * _profile.SplashRadius)
-                    {
-                        Deal(other, other.PingTransform.position, castId);
-                    }
-                }
-            }
-
-            ShowTracer(me + Vector3.up * 1.2f, pos + Vector3.up * 1f);
-        }
-
-        private void Deal(ICompanionThreat target, Vector3 point, int castId)
-        {
-            var info = new DamageInfo(_profile.AttackDamage, gameObject, Team.Player, point,
-                DamageKind.Basic, SkillSlot.Basic, AttackIds.Next(), castId);
-            target.Health.TakeDamage(in info);
+            if (_motor.TryBasic(target))
+                _nextAttackTime = Time.time + _profile.AttackInterval * (1f + burden);
         }
 
         private static bool Blocked(Vector3 from, Vector3 to)
@@ -1193,40 +1174,12 @@ namespace BoneBreaker
 
         private void MoveTo(Vector3 destination, bool urgent = false)
         {
-            destination = OutsideAvoidZones(destination);
-
-            if (!_ownsBody)
-            {
-                _body?.MoveTo(destination, urgent);
-                return;
-            }
-
-            if (!_agent.isOnNavMesh)
-                return;
-
-            _agent.isStopped = false;
-            _agent.speed = _profile.MoveSpeed * (urgent ? 1.3f : 1f) * (_status != null ? _status.MoveSpeedMultiplier : 1f);
-            if (!urgent && Time.time < _nextRepathTime && CombatRegistry.FlatSqr(destination - _lastDestination) < 0.25f)
-                return;
-
-            _nextRepathTime = Time.time + 0.25f;
-            _lastDestination = destination;
-            if (NavMesh.SamplePosition(destination, out NavMeshHit hit, 2f, NavMesh.AllAreas))
-                _agent.SetDestination(hit.position);
+            _motor.MoveTo(OutsideAvoidZones(destination), urgent);
         }
 
         private void StopMoving()
         {
-            if (!_ownsBody)
-                _body?.StopMoving();
-
-            if (_agent != null && _agent.isOnNavMesh)
-            {
-                _agent.isStopped = true;
-                _agent.ResetPath();
-            }
-
-            _lastDestination = Vector3.positiveInfinity;
+            _motor.Stop();
         }
 
         private Vector3 FollowPoint(Vector3 playerPos)
@@ -1388,34 +1341,6 @@ namespace BoneBreaker
             }
 
             return count > 0 ? sum / count : position + Vector3.forward;
-        }
-
-        private void CreateTracer()
-        {
-            var go = new GameObject("Tracer");
-            go.transform.SetParent(transform, false);
-            _tracer = go.AddComponent<LineRenderer>();
-            var shader = Shader.Find("Sprites/Default");
-            if (shader == null)
-                shader = Shader.Find("Universal Render Pipeline/Unlit");
-
-            _tracer.sharedMaterial = new Material(shader);
-            _tracer.positionCount = 2;
-            _tracer.widthMultiplier = 0.06f;
-            _tracer.useWorldSpace = true;
-            _tracer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _tracer.enabled = false;
-        }
-
-        private void ShowTracer(Vector3 from, Vector3 to)
-        {
-            Color color = _profile.Tint;
-            _tracer.startColor = color;
-            _tracer.endColor = color;
-            _tracer.SetPosition(0, from);
-            _tracer.SetPosition(1, to);
-            _tracer.enabled = true;
-            _tracerHideAt = Time.time + 0.08f;
         }
 
         public static void ResetStatics()

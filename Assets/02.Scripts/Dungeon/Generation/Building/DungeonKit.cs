@@ -1,0 +1,51 @@
+using UnityEngine;
+
+namespace BoneBreaker.Generation
+{
+    /// <summary>
+    /// 생성기가 놓는 에셋 목록 (KayKit 던전 팩). 크기는 실측 기준: 바닥 4×4m, 벽 4m 길이·4m 높이,
+    /// 단상 블록 2×2×2m(앞면 +Z), 계단 4m 길이·4m 높이(기준점이 위쪽 끝, +Z로 내려감).
+    /// </summary>
+    [CreateAssetMenu(menuName = "BoneBreaker/Dungeon Kit", fileName = "DungeonKit")]
+    public class DungeonKit : ScriptableObject
+    {
+        [Header("바닥")]
+        public GameObject[] Floors;
+        [Tooltip("Floors와 같은 순서의 비중")]
+        public float[] FloorWeights;
+
+        [Header("벽")]
+        public GameObject Wall;
+        [Tooltip("벽이 꺾이거나 끝나는 꼭짓점에 세운다")]
+        public GameObject WallPillar;
+        [Tooltip("막힌 벽 기믹 프리팹 (JH27). 비워 두면 그 자리를 길로 비워 두고 BlockedWallSlot 표시만 남긴다. " +
+                 "넣으면 슬롯 위치·방향에 그대로 생성한다 (충돌체·상호작용은 프리팹이 직접 갖는다)")]
+        public GameObject GimmickWall;
+        [Tooltip("탈출 지점에 놓는 프리팹. 탈출 판정(EscapeZone 트리거)과 포털 이펙트를 함께 갖는다")]
+        public GameObject EscapeMarker;
+        [Tooltip("감옥 자리에 놓는 감옥 프리팹 (문이 로컬 +X). 비워 두면 표시만 남겨서 동료가 나오지 않는다. " +
+                 "NavMesh를 굽기 전에 놓으므로 감옥 벽이 길 계산에 들어간다")]
+        public GameObject Jail;
+
+        [Header("높이")]
+        [Tooltip("한 면이 드러난 단상 블록 (앞면 +Z)")]
+        public GameObject FoundationFront;
+        [Tooltip("두 면(+X, +Z)이 드러난 단상 블록")]
+        public GameObject FoundationCorner;
+        [Tooltip("난간 없는 2m 폭 계단 조각 (타일 하나에 둘)")]
+        public GameObject StairsCenter;
+        [Tooltip("계단 +X쪽 끝 난간 조각 (기준점 기준 x 1~2.5)")]
+        public GameObject StairsRailPosX;
+        [Tooltip("계단 -X쪽 끝 난간 조각 (기준점 기준 x -2.5~-1)")]
+        public GameObject StairsRailNegX;
+        [Tooltip("단상 가장자리 난간 (뛰어내리기 없음)")]
+        public GameObject Railing;
+
+        [Header("소품")]
+        public GameObject Pillar;
+        public GameObject Barrier;
+        [Tooltip("기준점이 +X 끝에 있고 -X로 4m 뻗는 잔해")]
+        public GameObject Rubble;
+        public GameObject Torch;
+    }
+}

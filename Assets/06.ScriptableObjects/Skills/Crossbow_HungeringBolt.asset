@@ -26,19 +26,22 @@ MonoBehaviour:
     - 33.6
     - 36.4
     - 39.2
-  - Key: BounceDamage
+  - Key: SplitDamage
     Values:
     - 14
     - 15.4
     - 16.8
     - 18.2
     - 19.6
-  - Key: Bounces
+  - Key: SplitRadius
     Values:
-    - 2
-  - Key: BounceRadius
+    - 3
+  - Key: Waves
     Values:
-    - 4
+    - 3
+  - Key: Range
+    Values:
+    - 12
   - Key: Cooldown
     Values:
     - 7
