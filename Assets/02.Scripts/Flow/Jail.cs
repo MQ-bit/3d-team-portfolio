@@ -1,0 +1,92 @@
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace BoneBreaker
+{
+    /// <summary>
+    /// 감옥 (JH10·JH11). CompanionSpawner가 동료를 넣고(Hold), 플레이어가 앞에서 F를 누르면(PlayerInteraction) 창살이 열리고 동료가 합류한다.
+    /// 창살 충돌체가 막고 있어서 동료도 플레이어도 드나들 수 없다. 열리면 닫힌 창살을 숨기고 열린 문틀을 보이며 충돌체·NavMesh 장애물을 끈다.
+    /// 상호작용 영역은 Interactable 레이어 트리거 콜라이더로 둔다 (PlayerInteraction은 GetComponentInParent로 찾는다).
+    /// </summary>
+    public class Jail : MonoBehaviour, IInteractable
+    {
+        private const string RescuePrompt = "구출";
+
+        [Tooltip("동료가 서는 자리 (감옥 안쪽). 앞쪽(파란 축)이 창살을 본다")]
+        [SerializeField] private Transform _cellPoint;
+        [Tooltip("닫힌 창살 (wall_gated). 열리면 숨긴다")]
+        [SerializeField] private GameObject _closedGate;
+        [Tooltip("열린 문틀 (wall_doorway). 열리면 보인다")]
+        [SerializeField] private GameObject _openGate;
+        [Tooltip("창살 충돌체. 열리면 끈다")]
+        [SerializeField] private Collider _gateBlocker;
+        [Tooltip("창살 자리의 NavMesh 구멍. 열리면 꺼서 동료가 문으로 걸어 나올 수 있게 한다 (JH12)")]
+        [SerializeField] private NavMeshObstacle _gateObstacle;
+        [Tooltip("Interactable 레이어 트리거. 구출 후 꺼서 F 안내가 다시 뜨지 않게 한다")]
+        [SerializeField] private Collider _interactArea;
+        [Tooltip("합류 이펙트 (VFX_Game_CompanionJoin)")]
+        [SerializeField] private GameObject _joinVfx;
+
+        private Companion _prisoner;
+        private bool _isOpened;
+
+        public Transform CellPoint => _cellPoint != null ? _cellPoint : transform;
+        public string Prompt => RescuePrompt;
+        public float HoldSeconds => 0f;
+
+        private void Awake()
+        {
+            SetOpenVisual(false);
+        }
+
+        public void Hold(Companion companion)
+        {
+            _prisoner = companion;
+        }
+
+        public bool CanInteract(GameObject user)
+        {
+            return !_isOpened && _prisoner != null && Party.HasPlayer && user == Party.Player.Object;
+        }
+
+        public void Interact(GameObject user)
+        {
+            if (!CanInteract(user))
+            {
+                return;
+            }
+
+            _isOpened = true;
+            SetOpenVisual(true);
+            if (_interactArea != null)
+            {
+                _interactArea.enabled = false;
+            }
+
+            _prisoner.Rescue(_joinVfx);
+        }
+
+        private void SetOpenVisual(bool isOpen)
+        {
+            if (_closedGate != null)
+            {
+                _closedGate.SetActive(!isOpen);
+            }
+
+            if (_openGate != null)
+            {
+                _openGate.SetActive(isOpen);
+            }
+
+            if (_gateBlocker != null)
+            {
+                _gateBlocker.enabled = !isOpen;
+            }
+
+            if (_gateObstacle != null)
+            {
+                _gateObstacle.enabled = !isOpen;
+            }
+        }
+    }
+}
