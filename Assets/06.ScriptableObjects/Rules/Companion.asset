@@ -22,3 +22,58 @@ MonoBehaviour:
   - 5
   - 3
   _rainAimRange: 10
+  _classProfiles:
+  - Class: 0
+    DisplayName: "\uAD11\uC804\uC0AC"
+    Tint: {r: 0.85, g: 0.35, b: 0.3, a: 1}
+    IsRanged: 0
+    AttackRange: 2
+    EngageDistance: 1.6
+    AttackInterval: 0.9
+    SplashRadius: 0
+    RiskScale: 0.4
+    RetreatHpRatio: 0.15
+    EntersCrowd: 1
+    PingScale:
+    - 1.2
+    - 1
+    - 1.2
+    - 0.8
+    AdaptedLine: "\uB6AB\uACE0 \uAC04\uB2E4!"
+    StayLine: "\uC5EC\uAE30\uC11C \uC9C0\uD0AC\uAC8C!"
+  - Class: 1
+    DisplayName: "\uC30D\uC11D\uAD81"
+    Tint: {r: 0.3, g: 0.75, b: 0.35, a: 1}
+    IsRanged: 1
+    AttackRange: 7.5
+    EngageDistance: 5
+    AttackInterval: 0.45
+    SplashRadius: 0
+    RiskScale: 1.2
+    RetreatHpRatio: 0.3
+    EntersCrowd: 0
+    PingScale:
+    - 1
+    - 1
+    - 0.9
+    - 1.2
+    AdaptedLine: "\uBC16\uC5D0\uC11C \uC3E0\uAC8C!"
+    StayLine: "\uB124 \uC606\uC5D0\uC11C \uC3E0\uAC8C!"
+  - Class: 2
+    DisplayName: "\uBA54\uC774\uC9C0"
+    Tint: {r: 0.55, g: 0.4, b: 0.95, a: 1}
+    IsRanged: 1
+    AttackRange: 7.5
+    EngageDistance: 5.5
+    AttackInterval: 0.6
+    SplashRadius: 1.5
+    RiskScale: 1.5
+    RetreatHpRatio: 0.3
+    EntersCrowd: 0
+    PingScale:
+    - 1
+    - 1
+    - 0.9
+    - 1.3
+    AdaptedLine: "\uC5EC\uAE30\uC11C \uD130\uB728\uB9B4\uAC8C."
+    StayLine: "\uACC1\uC5D0\uC11C \uC9C0\uD0AC\uAC8C."

@@ -123,7 +123,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aa505c433a5b4c8499f4b1f627a002e1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerSpawner
-  _followCamera: {fileID: 0}
 --- !u!1 &4813986561162346444
 GameObject:
   m_ObjectHideFlags: 0
@@ -184,6 +183,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ac5ac905c62e1564093f734747e72360, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PingInput
+  _rules: {fileID: 11400000, guid: 97540363dcf5a424a973e80883cabbce, type: 2}
 --- !u!114 &5375092445877971973
 MonoBehaviour:
   m_ObjectHideFlags: 0

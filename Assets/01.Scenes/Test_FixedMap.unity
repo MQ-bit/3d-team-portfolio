@@ -196,8 +196,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 876449405}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 16, y: 70, z: 28}
+  m_LocalRotation: {x: 0.38268346, y: 0, z: 0, w: 0.9238795}
+  m_LocalPosition: {x: 0, y: 10, z: -8}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -212,15 +212,12 @@ MonoBehaviour:
   m_GameObject: {fileID: 876449405}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 01910fb699c9ada40baff171f19a88e5, type: 3}
+  m_Script: {fileID: 11500000, guid: 4997d4d6d34b5024a8cbe8fdd6965d93, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::QuarterViewCamera
-  _target: {fileID: 0}
-  _pitch: 52
-  _yaw: 45
-  _distance: 20
-  _targetHeight: 1
-  _followSharpness: 10
+  m_EditorClassIdentifier: Assembly-CSharp::CameraMove
+  _playerTransform: {fileID: 0}
+  _offset: {x: 0, y: 10, z: -8}
+  _smoothSpeed: 5
 --- !u!1 &1199516683
 GameObject:
   m_ObjectHideFlags: 0
@@ -250,7 +247,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aa505c433a5b4c8499f4b1f627a002e1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerSpawner
-  _followCamera: {fileID: 876449408}
 --- !u!4 &1199516685
 Transform:
   m_ObjectHideFlags: 0

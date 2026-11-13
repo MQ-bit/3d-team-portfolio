@@ -1580,6 +1580,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ac5ac905c62e1564093f734747e72360, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PingInput
+  _rules: {fileID: 11400000, guid: 97540363dcf5a424a973e80883cabbce, type: 2}
 --- !u!114 &935366692
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2762,11 +2763,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1667624092}
   m_SourcePrefab: {fileID: 100100000, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
---- !u!4 &1667624090 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 5586912104584599568, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
-  m_PrefabInstance: {fileID: 1667624089}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1667624091 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2731619382034262831, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
@@ -3305,7 +3301,7 @@ GameObject:
   - component: {fileID: 2098357754}
   - component: {fileID: 2098357753}
   - component: {fileID: 2098357752}
-  - component: {fileID: 2098357751}
+  - component: {fileID: 2098357755}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -3313,24 +3309,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &2098357751
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2098357750}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 01910fb699c9ada40baff171f19a88e5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::QuarterViewCamera
-  _target: {fileID: 1667624090}
-  _pitch: 52
-  _yaw: 45
-  _distance: 20
-  _targetHeight: 1
-  _followSharpness: 10
 --- !u!81 &2098357752
 AudioListener:
   m_ObjectHideFlags: 0
@@ -3398,13 +3376,28 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2098357750}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.37899938, y: 0.3490011, z: -0.15698668, w: 0.8425633}
-  m_LocalPosition: {x: -10, y: 16, z: -10}
+  m_LocalRotation: {x: 0.38268346, y: 0, z: 0, w: 0.9238795}
+  m_LocalPosition: {x: 0, y: 10, z: -8}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2098357755
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2098357750}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4997d4d6d34b5024a8cbe8fdd6965d93, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CameraMove
+  _playerTransform: {fileID: 0}
+  _offset: {x: 0, y: 10, z: -8}
+  _smoothSpeed: 5
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
