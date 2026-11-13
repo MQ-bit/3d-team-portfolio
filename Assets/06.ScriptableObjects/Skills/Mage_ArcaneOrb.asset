@@ -50,7 +50,7 @@ MonoBehaviour:
     - 10
   - Key: Windup
     Values:
-    - 0.2
+    - 0.4
   - Key: Cooldown
     Values:
     - 4

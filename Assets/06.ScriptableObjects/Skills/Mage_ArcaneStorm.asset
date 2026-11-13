@@ -47,7 +47,7 @@ MonoBehaviour:
     - 8
   - Key: Windup
     Values:
-    - 0.25
+    - 0.6
   - Key: FollowSpeed
     Values:
     - 3
