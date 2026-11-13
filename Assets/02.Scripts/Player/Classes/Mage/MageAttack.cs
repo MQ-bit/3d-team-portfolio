@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary>MG11: 한 시전의 세 탄은 같은 CastId, 서로 다른 AttackId를 사용한다.</summary>
-    [DefaultExecutionOrder(-50)]
+    [DefaultExecutionOrder(ControlOrder.MageAttack)]
     [RequireComponent(typeof(PlayerMovement), typeof(PlayerAim), typeof(PlayerAnimator))]
     public class MageAttack : MonoBehaviour, IInterruptible
     {

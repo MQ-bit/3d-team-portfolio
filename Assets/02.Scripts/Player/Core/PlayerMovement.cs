@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// 플레이어 몸의 이동 전부: 입력 이동, 속도 배율, 도약이동(Leap), 순간이동(Teleport).
 /// 입력은 Update에서 읽고 속도는 FixedUpdate에서 Rigidbody에 적용한다. 거리·시간 같은 수치는 부르는 쪽(스킬 데이터)이 정한다.
-[DefaultExecutionOrder(-200)]
+[DefaultExecutionOrder(ControlOrder.Movement)]
 [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider), typeof(CharacterControl))]
 public class PlayerMovement : MonoBehaviour, IInterruptible
 {

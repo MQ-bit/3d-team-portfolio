@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary> 이동 성공 시에만 쿨타임과 도착 무적을 시작한다.</summary>
-    [DefaultExecutionOrder(-75)]
+    [DefaultExecutionOrder(ControlOrder.MageTeleport)]
     [RequireComponent(typeof(PlayerMovement), typeof(PlayerAim), typeof(PlayerAnimator))]
     public class MageTeleport : MonoBehaviour, IDamageModifier, IInterruptible
     {

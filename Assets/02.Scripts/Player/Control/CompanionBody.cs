@@ -8,7 +8,7 @@ namespace BoneBreaker
     /// 조종 모드가 AI일 때만 Brain을 켠다. 플레이어가 조종하는 동안 Brain은 꺼져 있다.
     /// 프리팹의 CompanionBrain은 _ownsBody를 꺼 둔다 (체력·색·이름·파티 등록을 Brain이 건드리지 않게).
     /// </summary>
-    [DefaultExecutionOrder(10)]
+    [DefaultExecutionOrder(ControlOrder.CompanionBody)]
     [RequireComponent(typeof(CharacterControl), typeof(AIControl), typeof(NavSteering))]
     public class CompanionBody : MonoBehaviour, ICompanionBody
     {

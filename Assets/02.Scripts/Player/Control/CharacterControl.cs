@@ -7,9 +7,9 @@ namespace BoneBreaker
     /// 캐릭터마다 하나. 모드(Player/AI)에 맞는 입력 소스에서 매 프레임 의도를 읽어 둔다.
     /// 실행 코드는 Intent만 읽고, 조종 전환은 SetMode 한 곳으로만 한다.
     /// </summary>
-    // 이동·조준·공격 코드(-200 ~ -50)가 같은 프레임의 Intent를 읽도록 그보다 먼저 돈다
+    // 이동·조준·공격 코드가 같은 프레임의 Intent를 읽도록 그보다 먼저 돈다 (순서는 ControlOrder)
     // 입력 소스 둘(PlayerControl, AIControl)이 항상 같이 붙게 한다: 빠지면 그 모드에서 캐릭터가 조용히 안 움직인다
-    [DefaultExecutionOrder(-300)]
+    [DefaultExecutionOrder(ControlOrder.Control)]
     [RequireComponent(typeof(PlayerControl), typeof(AIControl))]
     public class CharacterControl : MonoBehaviour
     {

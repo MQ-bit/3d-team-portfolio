@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 ///   Hold 시간 동안 그 방향을 유지하고, 끝나면 이동 입력이 있을 때 이동 방향으로 다시 돈다(FR-06).
 /// 마우스 커서가 가리키는 바닥 지점(AimPoint)은 계속 구해 둔다. 볼트 발사처럼 지점이 필요한 곳에서 쓴다.
 /// </summary>
-[DefaultExecutionOrder(-100)]
+[DefaultExecutionOrder(ControlOrder.Aim)]
 [RequireComponent(typeof(Rigidbody), typeof(PlayerMovement))]
 public class PlayerAim : MonoBehaviour, IInterruptible
 {
