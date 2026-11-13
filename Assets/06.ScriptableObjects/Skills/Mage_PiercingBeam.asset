@@ -15,7 +15,7 @@ MonoBehaviour:
   _displayName: "\uAD00\uD1B5 \uAD11\uC120"
   _icon: {fileID: 21300000, guid: fdc1a4924a618fe45b929e01fe20cd15, type: 3}
   _classType: 2
-  _slot: 5
+  _slot: 3
   _maxRank: 3
   _maxReductionPerCast: 0
   _stats:
@@ -36,10 +36,10 @@ MonoBehaviour:
     - 10
   - Key: Radius
     Values:
-    - 8
+    - 5.3
   - Key: MinRadius
     Values:
-    - 1
+    - 0.7
   - Key: Width
     Values:
     - 0.9
