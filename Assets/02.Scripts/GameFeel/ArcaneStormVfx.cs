@@ -35,8 +35,9 @@ public class ArcaneStormVfx : MonoBehaviour
     [SerializeField] private int _startBands = 2;
     [Tooltip("구체를 잘라 둔 조각들의 부모 (꺼 둔 채로 둔다). 폭발 때 구체 대신 켜져 사방으로 흩어진다")]
     [SerializeField] private Transform _shatterRoot;
-    [SerializeField] private float _shatterSpeed = 9f;
+    [SerializeField] private float _shatterSpeed = 16f;
 
+    private bool _fromOrb;
     private Vector3[] _pieceVelocity;
     private Vector3[] _pieceSpin;
     private Vector3[] _pieceScale;
@@ -56,15 +57,23 @@ public class ArcaneStormVfx : MonoBehaviour
     private MagicCircleVfx _circle;
     private Transform _groundAnchor;
 
-    /// <summary>buildUp초 동안 모았다가 터진다. radius는 판정 반지름(바닥 마법진 크기), groundY는 바닥 높이.</summary>
-    public void Play(float buildUp, float radius, float groundY)
+    /// <summary>다 자란 가운데 구체의 지름(m). 날아오는 구체를 이 크기까지 키워 자연스럽게 이어 붙일 때 쓴다.</summary>
+    public float CoreDiameter => _core != null ? _core.localScale.x : 1f;
+
+    /// <summary>
+    /// buildUp초 동안 모았다가 터진다. radius는 판정 반지름(바닥 마법진 크기), groundY는 바닥 높이.
+    /// fromOrb면 구체가 이미 날아와 커진 상태로 시작한다 (튀어나오는 등장 없이 띠만 휘감겨 든다).
+    /// </summary>
+    public void Play(float buildUp, float radius, float groundY, bool fromOrb = false)
     {
         _buildUp = Mathf.Max(0.2f, buildUp);
         _block = new MaterialPropertyBlock();
         _coreScale = _core.localScale;
         _coreRadius = _coreScale.x * 0.5f;
         _coreRenderer = _core.GetComponent<Renderer>();
-        _core.localScale = Vector3.zero;
+        // fromOrb면 날아온 구체가 이미 다 큰 상태로 이어지므로 튀어나오는 등장을 건너뛴다
+        _fromOrb = fromOrb;
+        _core.localScale = fromOrb ? _coreScale * 0.9f : Vector3.zero;
 
         int count = _bands.Length;
         _bandRenderers = new Renderer[count];
@@ -122,8 +131,8 @@ public class ArcaneStormVfx : MonoBehaviour
         float t = Mathf.Clamp01(_elapsed / _buildUp);
 
         // 구체: 처음 0.35초에 튀어나오듯 부풀고, 모일수록 조금씩 커지며 맥박친다
-        float appear = Mathf.Clamp01(_elapsed / 0.35f);
-        float pop = 1f + Mathf.Sin(appear * Mathf.PI) * 0.25f;
+        float appear = _fromOrb ? 1f : Mathf.Clamp01(_elapsed / 0.35f);
+        float pop = _fromOrb ? 1f : 1f + Mathf.Sin(appear * Mathf.PI) * 0.25f;
         float pulse = 1f + Mathf.Sin(_elapsed * Mathf.Lerp(6f, 22f, t)) * Mathf.Lerp(0.02f, 0.08f, t);
         _core.localScale = _coreScale * (EaseOut(appear) * pop * pulse * Mathf.Lerp(0.9f, 1.15f, t));
         _core.Rotate(0f, 0f, Mathf.Lerp(90f, 360f, t) * Time.deltaTime, Space.Self);
@@ -190,7 +199,7 @@ public class ArcaneStormVfx : MonoBehaviour
                 direction.y = Mathf.Abs(direction.y) * 0.6f + 0.1f;
                 direction.Normalize();
                 emit.position = center + direction * (_coreRadius * 0.8f);
-                emit.velocity = direction * Random.Range(6f, 13f);
+                emit.velocity = direction * Random.Range(10f, 20f);
                 emit.rotation3D = Random.rotation.eulerAngles;
                 emit.angularVelocity3D = Random.insideUnitSphere * 720f;
                 _shards.Emit(emit, 1);
@@ -234,9 +243,9 @@ public class ArcaneStormVfx : MonoBehaviour
         }
 
         float dt = Time.deltaTime;
-        float drag = Mathf.Exp(-2.2f * dt);
-        // 0.45초 뒤부터 줄어들며 사라진다
-        float shrink = 1f - Mathf.Clamp01((time - 0.45f) / 0.5f);
+        float drag = Mathf.Exp(-3f * dt);
+        // 0.2초 뒤부터 줄어들며 사라진다
+        float shrink = 1f - Mathf.Clamp01((time - 0.2f) / 0.3f);
         for (int i = 0; i < _pieceVelocity.Length; i++)
         {
             Transform piece = _shatterRoot.GetChild(i);
@@ -264,12 +273,12 @@ public class ArcaneStormVfx : MonoBehaviour
                 continue;
             }
 
-            float spread = Mathf.Clamp01(time / 0.4f);
+            float spread = Mathf.Clamp01(time / 0.22f);
             _bands[i].localScale = Vector3.one * (_coreRadius * Mathf.Lerp(_orbitWrapped, _orbitStart * 1.6f, EaseOut(spread)));
             SetFloat(_bandRenderers[i], IntensityId, Mathf.Lerp(2.4f, 0f, spread));
         }
 
-        if (time > 1.6f)
+        if (time > 1.1f)
         {
             if (_groundAnchor != null)
             {
