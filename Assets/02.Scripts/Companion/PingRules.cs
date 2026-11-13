@@ -26,12 +26,12 @@ namespace BoneBreaker
     {
         Time = 0,
         TargetDead = 1,
-        PlayerArrives = 2,   // 플레이어가 핑 3m 안에 도착
-        TargetSafe = 3,      // 대상 주변 3m에 적이 없는 상태로 2초
+        PlayerArrives = 2,   // 플레이어가 핑 PingArriveDistance 안에 도착 (거리·수·시간은 CombatRulesData)
+        TargetSafe = 3,      // 대상 주변 PingSafeRadius에 적이 없는 상태로 PingSafeSeconds
         AreaClear = 4,       // 핑 주변 AreaRadius 안에 적 0
-        ClusterThin = 5,     // 핑 주변 AreaRadius 안에 적 2마리 이하
-        AlliesTogether = 6,  // 반응한 동료가 대상 동료 3m 안
-        Arrived = 7,         // 반응한 동료가 모두 플레이어 3m 안
+        ClusterThin = 5,     // 핑 주변 AreaRadius 안에 적 PingClusterThinCount마리 이하
+        AlliesTogether = 6,  // 반응한 동료가 대상 동료 PingArriveDistance 안
+        Arrived = 7,         // 반응한 동료가 모두 플레이어 PingArriveDistance 안
     }
 
     /// <summary>

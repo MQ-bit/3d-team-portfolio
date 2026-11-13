@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BoneBreaker
@@ -55,7 +56,18 @@ namespace BoneBreaker
 
             if (_renderers == null)
             {
-                _renderers = GetComponentsInChildren<Renderer>();
+                // 꺼져 있는 모델도 담는다 (감옥의 열린 문틀은 구출 전엔 꺼져 있다).
+                // 이펙트(파티클·선)는 벽 재질로 바꾸면 안 되므로 모델 렌더러만 담는다
+                var models = new List<Renderer>();
+                foreach (Renderer candidate in GetComponentsInChildren<Renderer>(true))
+                {
+                    if (candidate is MeshRenderer || candidate is SkinnedMeshRenderer)
+                    {
+                        models.Add(candidate);
+                    }
+                }
+
+                _renderers = models.ToArray();
                 _originals = new Material[_renderers.Length][];
                 for (int i = 0; i < _renderers.Length; i++)
                 {

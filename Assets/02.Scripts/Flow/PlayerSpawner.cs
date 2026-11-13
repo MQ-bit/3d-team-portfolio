@@ -6,12 +6,11 @@ namespace BoneBreaker
     /// 선택한 직업을 시작 위치에 만들고 파티에 등록한다 (JH09-1). 언제 만들지는 GameFlow가 정한다.
     /// 적의 대상 선택(TargetSelector)과 동료 따라오기는 Party.Player를 기준으로 하므로 등록이 꼭 필요하다.
     /// 플레이어 체력이 0이 되면 GameEvents.PlayerDied를 올린다 (JH14). 피격(MG08)은 체력만 깎고 이 이벤트는 올리지 않는다.
+    /// 카메라 추적은 카메라 쪽(CameraMove, JU01)이 조작 중인 캐릭터를 스스로 찾아서 한다.
+    /// 여기서는 판 시작 때 카메라가 멀리서 미끄러져 오지 않도록 메인 카메라를 플레이어가 화면 가운데 오게 옮겨만 둔다.
     /// </summary>
     public class PlayerSpawner : MonoBehaviour
     {
-        [Tooltip("플레이어를 따라갈 카메라. 비워 두면 씬에서 찾는다")]
-        [SerializeField] private QuarterViewCamera _followCamera;
-
         private Health _playerHealth;
 
         public GameObject Player { get; private set; }
@@ -22,18 +21,7 @@ namespace BoneBreaker
             Transform point = startPoint != null ? startPoint : transform;
             Player = factory.Create(classType, point.position, point.rotation, classType.ToString());
 
-            if (_followCamera == null)
-            {
-                _followCamera = FindFirstObjectByType<QuarterViewCamera>();
-            }
-
-            if (_followCamera != null)
-            {
-                // 판 시작 때는 미끄러지지 않고 바로 플레이어를 비춘다
-                _followCamera.SetTarget(Player.transform);
-                _followCamera.Snap(1f);
-            }
-
+            CenterMainCamera(Player.transform.position);
             PartyFactory.Join(Player, classType, true);
 
             _playerHealth = Player.GetComponent<Health>();
@@ -44,6 +32,23 @@ namespace BoneBreaker
 
             Debug.Log($"[PlayerSpawner] {classType}로 시작 (선택 화면 거침: {ClassSelection.HasSelection})");
             return Player;
+        }
+
+        // 카메라가 바라보는 지점(플레이어 높이의 바닥면)이 플레이어에 오도록 카메라를 평행 이동한다. 각도는 건드리지 않는다
+        private static void CenterMainCamera(Vector3 target)
+        {
+            Camera cam = Camera.main;
+            if (cam == null)
+            {
+                return;
+            }
+
+            Transform view = cam.transform;
+            var ground = new Plane(Vector3.up, target);
+            if (ground.Raycast(new Ray(view.position, view.forward), out float distance))
+            {
+                view.position += target - (view.position + view.forward * distance);
+            }
         }
 
         private void OnPlayerDied()

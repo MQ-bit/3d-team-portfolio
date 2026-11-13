@@ -24,7 +24,26 @@ namespace BoneBreaker
         /// </summary>
         public GameObject Create(ClassType classType, Vector3 position, Quaternion rotation, string name)
         {
-            GameObject prefab = _prefabs != null ? _prefabs.Get(classType) : null;
+            return Spawn(_prefabs != null ? _prefabs.Get(classType) : null, classType, position, rotation, name);
+        }
+
+        /// <summary>
+        /// 감옥 동료 몸을 만든다 (ClassPrefabs의 동료 몸, 없으면 직업 프리팹). 체력은 Create와 같이 직업 최대 체력.
+        /// 동료 뇌(CompanionBrain)가 있으면 직업을 알려 준다. 파티 등록과 뇌 켜기는 구출 때 Companion이 한다.
+        /// </summary>
+        public GameObject CreateCompanion(ClassType classType, Vector3 position, Quaternion rotation, string name)
+        {
+            GameObject body = Spawn(_prefabs != null ? _prefabs.GetCompanion(classType) : null, classType, position, rotation, name);
+            if (body.TryGetComponent(out CompanionBrain brain))
+            {
+                brain.Setup(classType);
+            }
+
+            return body;
+        }
+
+        private GameObject Spawn(GameObject prefab, ClassType classType, Vector3 position, Quaternion rotation, string name)
+        {
             GameObject body = prefab != null
                 ? Object.Instantiate(prefab, position, rotation)
                 : CreatePlaceholder(classType, position, rotation);
@@ -60,6 +79,12 @@ namespace BoneBreaker
             ILeveling leveling = isPlayer ? body.GetComponent<ILeveling>() : null;
             Party.Register(new PartyMember(body, classType, isPlayer, health,
                 body.GetComponent<IStatusReceiver>(), leveling));
+
+            // 동료가 플레이어에게 공격 핑(같이 치기)을 받을 수 있게 플레이어를 핑 대상으로 만든다
+            if (isPlayer)
+            {
+                PlayerPingTarget.For(body);
+            }
         }
 
         private static GameObject CreatePlaceholder(ClassType classType, Vector3 position, Quaternion rotation)

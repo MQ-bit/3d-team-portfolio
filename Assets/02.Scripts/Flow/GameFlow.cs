@@ -112,25 +112,24 @@ namespace BoneBreaker
                 yield return new WaitForSecondsRealtime(delay);
             }
 
-            Time.timeScale = 0f;
+            // 핑 휠 슬로우 등 다른 요청이 있어도 멈춤(0)이 이긴다
+            TimeControl.Set(this, 0f);
             Ended?.Invoke(result);
         }
 
         /// <summary>같은 씬을 다시 불러온다. 직업 선택은 GameSession.Reset이 지우지 않으므로 같은 직업으로 다시 시작한다.</summary>
         public void Restart()
         {
-            Time.timeScale = 1f;
+            TimeControl.Clear();
             GameSession.Reset();
+            CompanionSession.Reset();
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
         // 결과 화면에서 Play를 멈추거나 다른 씬으로 가도 시간이 멈춘 채 남지 않게 한다
         private void OnDestroy()
         {
-            if (State == RunState.Cleared || State == RunState.GameOver)
-            {
-                Time.timeScale = 1f;
-            }
+            TimeControl.Release(this);
         }
 
         [ContextMenu("테스트/탈출 성공")]

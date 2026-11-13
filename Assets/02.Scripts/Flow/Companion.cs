@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace BoneBreaker
 {
@@ -16,7 +17,8 @@ namespace BoneBreaker
     /// <summary>
     /// 동료 한 명의 상태(갇힘·합류)와 구출 처리 (JH10·JH11). CompanionSpawner가 생성할 때 붙인다.
     /// 갇혀 있는 동안은 파티에 없어서 적이 노리지 않는다 (TargetSelector가 Party 기준).
-    /// 합류 후에도 입력은 꺼 둔 채로 둔다. 동료가 움직이는 건 JH12(동료 AI)가 Joined 이벤트에서 맡는다.
+    /// 몸에 동료 뇌(CompanionBrain)가 있으면 갇힌 동안 뇌와 길찾기(NavMeshAgent)를 꺼 두고, 합류할 때 켠다 (JH12).
+    /// 직업 프리팹 몸이면 입력만 꺼 둔다 (같은 프리팹이라 플레이어 입력에 같이 움직이지 않게).
     /// </summary>
     [DisallowMultipleComponent]
     public class Companion : MonoBehaviour
@@ -24,20 +26,30 @@ namespace BoneBreaker
         public ClassType Class { get; private set; }
         public RescueState State { get; private set; }
 
-        /// <summary>합류한 순간. JH12 동료 AI가 여기서 뇌를 켜고 Rigidbody kinematic을 푼다.</summary>
+        /// <summary>합류한 순간 (뇌를 켜고 파티에 넣은 뒤).</summary>
         public event Action<Companion> Joined;
 
-        /// <summary>갇힌 상태로 시작한다. 체력 Init은 PartyFactory.Create가 이미 했다.</summary>
+        /// <summary>갇힌 상태로 시작한다. 체력 Init은 PartyFactory가 이미 했다.</summary>
         public void Init(ClassType classType)
         {
             Class = classType;
             State = RescueState.Jailed;
 
-            // 같은 프리팹이라 입력을 끄지 않으면 플레이어 입력에 동료도 같이 움직인다
             CharacterInput.SetEnabled(gameObject, false);
             if (TryGetComponent(out Rigidbody body))
             {
                 body.isKinematic = true;
+            }
+
+            // 뇌가 꺼져 있어야 핑·위협 목록(CompanionBrain.All)에도 들어가지 않는다
+            if (TryGetComponent(out CompanionBrain brain))
+            {
+                brain.enabled = false;
+            }
+
+            if (TryGetComponent(out NavMeshAgent agent))
+            {
+                agent.enabled = false;
             }
         }
 
@@ -52,6 +64,18 @@ namespace BoneBreaker
             State = RescueState.Joined;
             // 이때부터 적이 노린다
             PartyFactory.Join(gameObject, Class, false);
+
+            // 감옥 안 바닥(NavMesh 위)에서 길찾기를 켜고 뇌를 깨운다. 창살이 열려 있어 문으로 걸어 나온다
+            if (TryGetComponent(out NavMeshAgent agent))
+            {
+                agent.enabled = true;
+                agent.Warp(transform.position);
+            }
+
+            if (TryGetComponent(out CompanionBrain brain))
+            {
+                brain.enabled = true;
+            }
             // 동료 상태 UI(JU09)가 듣는다
             GameEvents.RaiseCompanionJoined(Class);
 

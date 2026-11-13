@@ -4,13 +4,16 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 핑의 수명(끝나는 조건)을 판정하고, 바닥 마커·경고 영역을 그리고, 플레이어 말풍선을 띄운다.
-    /// 씬에 하나 둔다.
+    /// 씬의 핑 시스템. 켜지면 공통 핑 창구(Pings.Board, IPingBoard)로 등록한다 (공통 인터페이스 8-1).
+    /// G 입력은 Pings.Board.Issue만 부르고, 대상 붙이기·덮어쓰기·연타 제한·동료 반응은 여기(와 PingBoard)가 맡는다.
+    /// 핑의 수명(끝나는 조건)을 판정하고, 바닥 마커·경고 영역을 그리고, 플레이어 말을 올린다. 씬에 하나 둔다.
     /// </summary>
-    public class PingSystem : MonoBehaviour
+    public class PingSystem : MonoBehaviour, IPingBoard
     {
-        private const float SafeSeconds = 2f;
         private const int CircleSegments = 40;
+
+        [Tooltip("핑 수치(연타 제한, 대상 붙이기 반경, 덮어쓰기 거리, 달성 조건)를 읽는다 (06.ScriptableObjects/Rules/CombatRules)")]
+        [SerializeField] private CombatRulesData _rules;
 
         private readonly Dictionary<Ping, LineRenderer> _markers = new Dictionary<Ping, LineRenderer>();
         private readonly Dictionary<Ping, LineRenderer> _areas = new Dictionary<Ping, LineRenderer>();
@@ -19,8 +22,30 @@ namespace BoneBreaker
         private readonly List<DangerZone> _toRemove = new List<DangerZone>();
         private Material _lineMaterial;
 
+        /// <summary>연타 제한에 걸리지 않았는지. 걸렸으면 플레이어 말풍선으로 남은 시간을 알린다.</summary>
+        public bool CanIssue => PingBoard.CheckCharge();
+
+        /// <summary>point 주변 PingSnapRadius 안의 대상에 붙여 찍는다. 찍혔으면 true (의미 없는 조합·연타 제한이면 false, 이유는 말풍선으로).</summary>
+        public bool Issue(PingType type, Vector3 point)
+        {
+            IPingTarget target = PingTargeting.Pick(type, point, _rules.PingSnapRadius, out PingTargetKind kind);
+            Vector3 at = target != null ? target.PingTransform.position : point;
+            return PingBoard.Issue(type, at, target, kind, Time.time) != null;
+        }
+
+        private void Awake()
+        {
+            if (_rules == null)
+            {
+                Debug.LogError($"[PingSystem] {name}: CombatRulesData가 연결되지 않아 핑 시스템을 끕니다.", this);
+                enabled = false;
+            }
+        }
+
         private void OnEnable()
         {
+            PingBoard.Configure(_rules);
+            Pings.Register(this);
             PingBoard.Issued += OnIssued;
             PingBoard.Ended += OnEnded;
             PingBoard.Rejected += OnRejected;
@@ -30,6 +55,7 @@ namespace BoneBreaker
 
         private void OnDisable()
         {
+            Pings.Unregister(this);
             PingBoard.Issued -= OnIssued;
             PingBoard.Ended -= OnEnded;
             PingBoard.Rejected -= OnRejected;
@@ -39,6 +65,9 @@ namespace BoneBreaker
 
         private void Update()
         {
+            // 미뤄 둔 말(동료 대답 등)을 공통 이벤트로 내보내고 지난 말풍선을 지운다
+            SpeechBubbles.Tick();
+
             float now = Time.time;
             _toEnd.Clear();
             foreach (Ping ping in PingBoard.Active)
@@ -63,7 +92,7 @@ namespace BoneBreaker
             DrawZones();
         }
 
-        private static bool IsCompleted(Ping ping, float now)
+        private bool IsCompleted(Ping ping, float now)
         {
             PingRule rule = ping.Rule;
             switch (rule.End)
@@ -71,13 +100,13 @@ namespace BoneBreaker
                 case PingEnd.TargetDead:
                     return !ping.TargetAlive;
                 case PingEnd.PlayerArrives:
-                    return Party.HasPlayer && CombatRegistry.FlatSqr(Party.Player.Object.transform.position - ping.Position) <= 9f;
+                    return Party.HasPlayer && CombatRegistry.FlatSqr(Party.Player.Object.transform.position - ping.Position) <= _rules.PingArriveDistance * _rules.PingArriveDistance;
                 case PingEnd.AreaClear:
                     return CombatRegistry.CountNear(ping.Position, rule.AreaRadius) == 0;
                 case PingEnd.ClusterThin:
-                    return CombatRegistry.CountNear(ping.Position, rule.AreaRadius) <= 2;
+                    return CombatRegistry.CountNear(ping.Position, rule.AreaRadius) <= _rules.PingClusterThinCount;
                 case PingEnd.TargetSafe:
-                    if (CombatRegistry.CountNear(ping.Position, 3f) > 0)
+                    if (CombatRegistry.CountNear(ping.Position, _rules.PingSafeRadius) > 0)
                     {
                         ping.SafeSince = -1f;
                         return false;
@@ -86,11 +115,11 @@ namespace BoneBreaker
                     if (ping.SafeSince < 0f)
                         ping.SafeSince = now;
 
-                    return now - ping.SafeSince >= SafeSeconds;
+                    return now - ping.SafeSince >= _rules.PingSafeSeconds;
                 case PingEnd.AlliesTogether:
-                    return AllRespondersNear(ping, ping.Position, 3f);
+                    return AllRespondersNear(ping, ping.Position, _rules.PingArriveDistance);
                 case PingEnd.Arrived:
-                    return Party.HasPlayer && AllRespondersNear(ping, Party.Player.Object.transform.position, 3f);
+                    return Party.HasPlayer && AllRespondersNear(ping, Party.Player.Object.transform.position, _rules.PingArriveDistance);
                 default:
                     return false;
             }
@@ -117,7 +146,7 @@ namespace BoneBreaker
         private static void OnIssued(Ping ping)
         {
             if (Party.HasPlayer)
-                SpeechBubbles.Say(Party.Player.Object.transform, ping.PlayerLine, BubbleKind.Player, 0f, 1.5f, PingNames.ColorOf(ping.Type));
+                SpeechBubbles.Say(Party.Player.Object.transform, ping.PlayerLine, SpeechKind.Player);
         }
 
         private void OnEnded(Ping ping, bool completed)
@@ -130,20 +159,20 @@ namespace BoneBreaker
         private static void OnRefreshed(Ping ping)
         {
             if (Party.HasPlayer)
-                SpeechBubbles.Say(Party.Player.Object.transform, ping.PlayerLine, BubbleKind.Player, 0f, 1f, PingNames.ColorOf(ping.Type));
+                SpeechBubbles.Say(Party.Player.Object.transform, ping.PlayerLine, SpeechKind.Player);
         }
 
         // 핑을 다 썼을 때 (롤의 핑 연타 제한)
         private static void OnOutOfCharges(float wait)
         {
             if (Party.HasPlayer)
-                SpeechBubbles.Say(Party.Player.Object.transform, $"(핑 대기 {wait:F1}초)", BubbleKind.Question, 0f, 0.8f);
+                SpeechBubbles.Say(Party.Player.Object.transform, $"(핑 대기 {wait:F1}초)", SpeechKind.Question);
         }
 
         private static void OnRejected(PingType type, PingTargetKind kind, PingRule rule, Vector3 point)
         {
             if (Party.HasPlayer)
-                SpeechBubbles.Say(Party.Player.Object.transform, rule.PlayerLine, BubbleKind.Question, 0f, 1.2f);
+                SpeechBubbles.Say(Party.Player.Object.transform, rule.PlayerLine, SpeechKind.Question);
 
             // 동료 한 명이 되물어서 어떤 핑을 써야 하는지 힌트를 준다
             foreach (CompanionBrain companion in CompanionBrain.All)
@@ -151,7 +180,7 @@ namespace BoneBreaker
                 if (!companion.IsAvailable)
                     continue;
 
-                SpeechBubbles.Say(companion.transform, rule.InvalidReply, BubbleKind.Question, 0.3f, 1.6f);
+                SpeechBubbles.Say(companion.transform, rule.InvalidReply, SpeechKind.Question, 0.3f);
                 break;
             }
         }

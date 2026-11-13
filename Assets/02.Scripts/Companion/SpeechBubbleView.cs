@@ -2,16 +2,44 @@ using UnityEngine;
 
 namespace BoneBreaker
 {
-    /// <summary>말풍선을 화면에 그린다 (프로토타입은 IMGUI). 씬에 하나 둔다.</summary>
+    /// <summary>
+    /// 머리 위 말풍선 UI (JU31-2, 프로토타입은 IMGUI). 씬에 하나 둔다.
+    /// 공통 이벤트 GameEvents.Spoke를 구독해서 그린다. 플레이어가 핑을 찍으며 하는 말은 그 핑 색으로 칠한다.
+    /// </summary>
     public class SpeechBubbleView : MonoBehaviour
     {
         [SerializeField] private float _headHeight = 2.4f;
 
         private GUIStyle _style;
+        private PingType? _lastPingType;
 
-        private void Update()
+        private void OnEnable()
         {
-            SpeechBubbles.Tick();
+            GameEvents.Spoke += OnSpoke;
+            GameEvents.PingIssued += OnPingIssued;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.Spoke -= OnSpoke;
+            GameEvents.PingIssued -= OnPingIssued;
+        }
+
+        // 핑 시스템은 핑을 올린 직후 플레이어 말을 올린다. 그 말을 핑 색으로 칠하려고 마지막 핑 종류를 기억한다
+        private void OnPingIssued(PingInfo ping)
+        {
+            _lastPingType = ping.Type;
+        }
+
+        private void OnSpoke(GameObject speaker, SpeechKind kind, string text)
+        {
+            if (speaker == null)
+                return;
+
+            Color tint = kind == SpeechKind.Player && _lastPingType.HasValue
+                ? PingNames.ColorOf(_lastPingType.Value)
+                : SpeechBubbles.DefaultTint(kind);
+            SpeechBubbles.Show(speaker.transform, text, kind, tint);
         }
 
         private void OnGUI()
@@ -45,7 +73,7 @@ namespace BoneBreaker
                 if (screen.z < 0f)
                     continue;
 
-                bool small = bubble.Kind == BubbleKind.Done;
+                bool small = bubble.Kind == SpeechKind.Done;
                 _style.fontSize = small ? 13 : 16;
                 var content = new GUIContent(bubble.Text);
                 Vector2 size = _style.CalcSize(content);
@@ -63,7 +91,7 @@ namespace BoneBreaker
             // 2) 겹치면 위로 쌓는다. 플레이어 말풍선이 제자리, 그다음 먼저 뜬 순서
             _layout.Sort((a, b) =>
             {
-                int player = (b.Bubble.Kind == BubbleKind.Player).CompareTo(a.Bubble.Kind == BubbleKind.Player);
+                int player = (b.Bubble.Kind == SpeechKind.Player).CompareTo(a.Bubble.Kind == SpeechKind.Player);
                 return player != 0 ? player : a.Bubble.ShowAt.CompareTo(b.Bubble.ShowAt);
             });
 

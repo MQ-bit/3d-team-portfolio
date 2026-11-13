@@ -30,10 +30,7 @@ namespace BoneBreaker.Prototype
         private void Awake()
         {
             Party.Clear();
-            PingBoard.Clear();
-            CombatRegistry.Clear();
-            SpeechBubbles.Clear();
-            CompanionBrain.ResetStatics();
+            CompanionSession.Reset();
 
             if (_surface != null)
                 _surface.BuildNavMesh();
@@ -61,6 +58,11 @@ namespace BoneBreaker.Prototype
                 CompanionBrain companion = Instantiate(_companionPrefab, position, Quaternion.identity);
                 companion.Setup(_companionClasses[i]);
                 companion.GetComponent<NavMeshAgent>().Warp(position);
+                // 정식 흐름에서는 PartyFactory가 하는 일 (체력은 이 시험 씬만 동료 성격 값으로)
+                if (companion.TryGetComponent(out Health health))
+                    health.Init(companion.Profile.MaxHp);
+
+                PartyFactory.Join(companion.gameObject, _companionClasses[i], false);
                 _companions.Add(companion);
             }
         }
@@ -152,7 +154,7 @@ namespace BoneBreaker.Prototype
                 if (CombatRegistry.FlatSqr(companion.transform.position - _player.transform.position) <= 2.5f * 2.5f)
                 {
                     status.Remove(StatusType.Knockdown);
-                    SpeechBubbles.Say(companion.transform, "고마워!", BubbleKind.Accept);
+                    SpeechBubbles.Say(companion.transform, "고마워!", SpeechKind.Accept);
                     return;
                 }
             }
@@ -231,7 +233,7 @@ namespace BoneBreaker.Prototype
 
                 string text = $"{companion.Profile.DisplayName} {companion.Health.Current:F0}/{companion.Health.Max:F0}"
                     + (companion.IsCautious ? " (조심 중)" : "");
-                DrawWorldLabel(cam, companion.transform.position + Vector3.up * 1.6f, text);
+                DrawWorldLabel(cam, companion.transform.position + Vector3.up * 2.6f, text);
             }
 
             foreach (ICompanionThreat threat in CombatRegistry.Threats)
