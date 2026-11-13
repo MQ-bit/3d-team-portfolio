@@ -13,15 +13,6 @@ namespace BoneBreaker.Enemy
     public sealed class BruteBehaviour : EnemyBehaviour
     {
         [Header("돌진 (HJ13)")]
-        [Tooltip("TODO(SO): EnemyData에 없어 임시로 여기 둔다 (가안 0.6, 송재현에게 추가 요청). 경고(SpecialWarning) 시작 후 이 시간에 방향을 고정한다")]
-        [SerializeField, Min(0f)] private float _chargeAimLockSeconds = 0.6f;
-
-        [Tooltip("TODO(SO): EnemyData에 없어 임시로 여기 둔다 (가안 3, 송재현에게 추가 요청). 대상이 이보다 가까우면 돌진하지 않는다. 최대 거리는 SpecialRange")]
-        [SerializeField, Min(0f)] private float _chargeMinRange = 3f;
-
-        [Tooltip("TODO(SO): EnemyData에 없어 임시로 여기 둔다 (가안 0.8, 송재현에게 추가 요청). 돌진이 끝난 뒤 숨 고르기 시간(초)")]
-        [SerializeField, Min(0f)] private float _chargeRecoverySeconds = 0.8f;
-
         [Tooltip("돌진이 찾는 레이어. 프리팹 레이어 배정 전에는 Everything으로 두고 팀으로 거른다. 배정 후 Player·Companion으로 좁힌다")]
         [SerializeField] private LayerMask _chargeTargetMask = ~0;
 
@@ -36,8 +27,7 @@ namespace BoneBreaker.Enemy
             _controller = controller;
             // 경고 표시는 없어도 돌진은 동작한다 (프리팹에 TelegraphView가 빠진 경우)
             TelegraphView telegraph = GetComponent<TelegraphView>();
-            ChargeState = new ChargeState(controller, this, _chargeAimLockSeconds, _chargeRecoverySeconds, _chargeTargetMask,
-                                          telegraph);
+            ChargeState = new ChargeState(controller, this, _chargeTargetMask, telegraph);
             WallStunState = new WallStunState(controller);
         }
 
@@ -60,8 +50,9 @@ namespace BoneBreaker.Enemy
             Vector3 offset = to - from;
             offset.y = 0f;
             float sqrDistance = offset.sqrMagnitude;
+            float minRange = _controller.Data.ChargeMinRange;
             float maxRange = _controller.Data.SpecialRange;
-            if (sqrDistance < _chargeMinRange * _chargeMinRange || sqrDistance > maxRange * maxRange)
+            if (sqrDistance < minRange * minRange || sqrDistance > maxRange * maxRange)
                 return null;
 
             // 대상까지 벽·장애물 없이 곧게 갈 수 있을 때만 (벽 너머 대상에게 돌진해 바로 기절하지 않게)

@@ -21,9 +21,6 @@ namespace BoneBreaker.Enemy
         // SphereCast를 쏘는 높이 (발밑 기준). 반지름 0.7 구가 0.3~1.7m를 덮어 사람 크기 대상의 몸통에 걸린다
         private const float CastHeight = 1f;
         private const int MaxCastHits = 16;
-        // 돌진 속도 곡선 (연출): 거리 = D × (u + k·u·(1−u)), u = 경과 / (D ÷ ChargeSpeed).
-        // 평균 속도·총 시간·거리는 EnemyData 그대로이고, 출발은 (1+k)배로 튀어 나가 끝은 (1−k)배로 미끄러지며 멈춘다. 0이면 등속
-        private const float DashEaseOut = 0.5f;
 
         private enum Phase { Aim, Locked, Dash, Recover }
 
@@ -40,6 +37,9 @@ namespace BoneBreaker.Enemy
         private readonly float _radius;
         private readonly float _damage;
         private readonly float _recovery;
+        // 돌진 속도 곡선 k (EnemyData.ChargeEaseOut): 거리 = D × (u + k·u·(1−u)), u = 경과 / (D ÷ ChargeSpeed).
+        // 평균 속도·총 시간·거리는 그대로이고, 출발은 (1+k)배로 튀어 나가 끝은 (1−k)배로 미끄러지며 멈춘다. 0이면 등속
+        private readonly float _easeOut;
         private readonly StatusType _hitStatus;
         private readonly LayerMask _targetMask;
         private readonly TelegraphView _telegraph;     // 없으면 표시 없이 돌진만 한다
@@ -62,8 +62,7 @@ namespace BoneBreaker.Enemy
             _warnedBufferFull = false;
         }
 
-        public ChargeState(EnemyController controller, BruteBehaviour behaviour, float aimLockAt, float recovery,
-                           LayerMask targetMask, TelegraphView telegraph)
+        public ChargeState(EnemyController controller, BruteBehaviour behaviour, LayerMask targetMask, TelegraphView telegraph)
         {
             _controller = controller;
             _behaviour = behaviour;
@@ -72,6 +71,7 @@ namespace BoneBreaker.Enemy
 
             EnemyData data = controller.Data;
             _warning = Mathf.Max(0f, data.SpecialWarning);
+            float aimLockAt = data.ChargeAimLockSeconds;
             _aimLockAt = Mathf.Clamp(aimLockAt, 0f, _warning);
             if (aimLockAt > _warning)
                 Debug.LogWarning($"[ChargeState] {data.name}: 방향 고정 시점({aimLockAt})이 경고 시간({_warning})보다 길어 경고 끝에 고정합니다.", data);
@@ -85,7 +85,8 @@ namespace BoneBreaker.Enemy
 
             _radius = Mathf.Max(0.05f, data.ChargeWidth * 0.5f);
             _damage = data.SpecialDamage;
-            _recovery = Mathf.Max(0f, recovery);
+            _recovery = Mathf.Max(0f, data.ChargeRecoverySeconds);
+            _easeOut = Mathf.Clamp01(data.ChargeEaseOut);
             _hitStatus = data.SpecialStatus;
 
             controller.GetComponentsInChildren(true, _colliderBuffer);
@@ -207,14 +208,14 @@ namespace BoneBreaker.Enemy
 
         private void TickDash(float deltaTime)
         {
-            // 속도 곡선을 따라 이번 프레임까지 가 있어야 할 거리를 구한다 (위 DashEaseOut)
+            // 속도 곡선을 따라 이번 프레임까지 가 있어야 할 거리를 구한다 (위 _easeOut)
             _dashTime += deltaTime;
             float duration = _speed > 0f ? _dashDistance / _speed : 0f;
             float u = duration > 0f ? Mathf.Clamp01(_dashTime / duration) : 1f;
-            float planned = _dashDistance * (u + DashEaseOut * u * (1f - u));
+            float planned = _dashDistance * (u + _easeOut * u * (1f - u));
             float step = Mathf.Clamp(planned - _dashed, 0f, _dashDistance - _dashed);
             // 다리 속도도 지금 속도 배율에 맞춘다 (출발 빠르게 → 끝 느리게)
-            _controller.Anim.SetChargePace(1f + DashEaseOut * (1f - 2f * u));
+            _controller.Anim.SetChargePace(1f + _easeOut * (1f - 2f * u));
             Vector3 from = _controller.transform.position;
             bool clear = _controller.Motor.DashStep(_direction, step, out float moved);
             _dashed += moved;

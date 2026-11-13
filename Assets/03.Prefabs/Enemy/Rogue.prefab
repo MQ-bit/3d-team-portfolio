@@ -222,9 +222,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c7ddbe83f720fa145a354c2831e46c18, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.RogueBehaviour
-  _spawnSeconds: 0.8
   _deathSeconds: 1
-  _attackAngle: 90
   _attackTargetMask:
     serializedVersion: 2
     m_Bits: 4294967295

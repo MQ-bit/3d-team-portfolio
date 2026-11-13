@@ -126,15 +126,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3f35cb18235256743b4d1f9740ca5689, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.BruteBehaviour
-  _spawnSeconds: 1.2
   _deathSeconds: 1
-  _attackAngle: 100
   _attackTargetMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  _chargeAimLockSeconds: 0.6
-  _chargeMinRange: 3
-  _chargeRecoverySeconds: 0.8
   _chargeTargetMask:
     serializedVersion: 2
     m_Bits: 4294967295

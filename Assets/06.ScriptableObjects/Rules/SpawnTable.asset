@@ -35,6 +35,14 @@ MonoBehaviour:
   _peakSeconds: 40
   _relaxSeconds: 15
   _relaxRatio: 0.3
+  _spawnDistanceRange: {x: 12, y: 20}
+  _spawnViewportMargin: 0.1
+  _spawnDirectionWeights: {x: 0.4, y: 0.3, z: 0.3}
+  _groupSizeRange: {x: 3, y: 5}
+  _refillInterval: 0.5
+  _offscreenDespawnDistance: 30
+  _offscreenDespawnSeconds: 5
+  _offscreenViewportMargin: 0.1
   _attackSlotsPerTarget: 5
   _useHpMultiplier: 0
   _hpMultipliers:

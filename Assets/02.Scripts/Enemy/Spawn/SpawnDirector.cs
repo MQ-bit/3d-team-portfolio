@@ -18,21 +18,6 @@ namespace BoneBreaker.Enemy
 
         [SerializeField] private GameConfig _config;
         [SerializeField] private EnemyPool _pool;
-        [SerializeField] private SpawnPointSettings _pointSettings = SpawnPointSettings.Default;
-
-        [Header("묶음 스폰 (SpawnTableData에 없어 임시로 여기 둔다)")]
-        [Tooltip("한 번에 나오는 수 (최소, 최대)")]
-        [SerializeField] private Vector2Int _groupSize = new Vector2Int(3, 5);
-        [Tooltip("목표 수보다 적을 때 묶음을 보충하는 간격(초)")]
-        [SerializeField, Min(0.05f)] private float _refillInterval = 0.5f;
-
-        [Header("화면 밖 정리 (SpawnTableData에 없어 임시로 여기 둔다)")]
-        [Tooltip("플레이어에게서 이 거리(m)보다 멀고")]
-        [SerializeField, Min(0f)] private float _offscreenDespawnDistance = 30f;
-        [Tooltip("화면 밖에 이 시간(초) 넘게 있으면 풀로 돌려보낸다")]
-        [SerializeField, Min(0f)] private float _offscreenDespawnSeconds = 5f;
-        [Tooltip("화면 가장자리 여유 (뷰포트 비율). 이만큼 바깥까지는 보이는 것으로 친다")]
-        [SerializeField, Range(0f, 0.5f)] private float _offscreenViewportMargin = 0.1f;
 
         [Header("디버그")]
         [Tooltip("켜면 GameEvents.ProgressChanged 대신 아래 진행률을 쓴다")]
@@ -49,15 +34,19 @@ namespace BoneBreaker.Enemy
 
         private void Awake()
         {
-            _finder = new SpawnPointFinder(_pointSettings);
             _camera = Camera.main;
 
             if (_pool == null)
                 Debug.LogError($"[SpawnDirector] {name}: EnemyPool이 비어 있습니다.", this);
             if (_config == null || _config.SpawnTable == null)
+            {
                 Debug.LogError($"[SpawnDirector] {name}: GameConfig 또는 SpawnTable이 비어 있습니다.", this);
-            else
-                AttackSlotManager.SetSlotsPerTarget(_config.SpawnTable.AttackSlotsPerTarget);
+                return;
+            }
+
+            // 스폰 거리·화면 여유·방향 비중은 SpawnTableData에서 읽는다
+            _finder = new SpawnPointFinder(SpawnPointSettings.FromTable(_config.SpawnTable));
+            AttackSlotManager.SetSlotsPerTarget(_config.SpawnTable.AttackSlotsPerTarget);
         }
 
         private void OnEnable()
@@ -70,33 +59,35 @@ namespace BoneBreaker.Enemy
             GameEvents.ProgressChanged -= OnProgressChanged;
         }
 
-        private void OnValidate()
-        {
-            // Play 중 인스펙터에서 바꾼 값을 바로 반영한다
-            _finder?.SetSettings(_pointSettings);
-        }
-
         private void Update()
         {
-            if (_pool == null || _config == null || _config.SpawnTable == null || !Party.HasPlayer)
+            if (_pool == null || _finder == null || !Party.HasPlayer)
                 return;
 
-            TickOffscreenCleanup(Time.deltaTime);
+            SpawnTableData table = _config.SpawnTable;
+            TickOffscreenCleanup(Time.deltaTime, table);
 
             _refillTimer -= Time.deltaTime;
             if (_refillTimer > 0f)
                 return;
-            _refillTimer = _refillInterval;
+            _refillTimer = table.RefillInterval;
 
             int missing = GetMinionTarget() - _pool.ActiveCount(EnemyType.Minion);
             if (missing > 0)
-                SpawnMinionGroup(Mathf.Min(missing, Random.Range(_groupSize.x, _groupSize.y + 1)));
+                SpawnMinionGroup(Mathf.Min(missing, PickGroupSize(table)));
         }
 
         [ContextMenu("Spawn Minion Group Now")]
         private void SpawnMinionGroupNow()
         {
-            SpawnMinionGroup(Random.Range(_groupSize.x, _groupSize.y + 1));
+            if (_finder != null)
+                SpawnMinionGroup(PickGroupSize(_config.SpawnTable));
+        }
+
+        private static int PickGroupSize(SpawnTableData table)
+        {
+            Vector2Int range = table.GroupSizeRange;
+            return Random.Range(range.x, Mathf.Max(range.x, range.y) + 1);
         }
 
         private int GetMinionTarget()
@@ -146,7 +137,7 @@ namespace BoneBreaker.Enemy
         }
 
         // 0.5초마다 활성 적을 훑는다. 멀고 화면 밖이면 시간을 쌓고, 가깝거나 보이면 0으로 돌린다
-        private void TickOffscreenCleanup(float deltaTime)
+        private void TickOffscreenCleanup(float deltaTime, SpawnTableData table)
         {
             _offscreenTimer -= deltaTime;
             if (_offscreenTimer > 0f)
@@ -166,29 +157,30 @@ namespace BoneBreaker.Enemy
             {
                 EnemyController enemy = active[i];
                 // 사망 연출 중인 적은 DeadState가 돌려보낸다
-                if (!enemy.Health.IsAlive || !IsFarAndOffscreen(enemy.transform.position, player))
+                if (!enemy.Health.IsAlive || !IsFarAndOffscreen(enemy.transform.position, player, table))
                 {
                     enemy.OffscreenSeconds = 0f;
                     continue;
                 }
 
                 enemy.OffscreenSeconds += OffscreenCheckInterval;
-                if (enemy.OffscreenSeconds >= _offscreenDespawnSeconds)
+                if (enemy.OffscreenSeconds >= table.OffscreenDespawnSeconds)
                     _pool.Despawn(enemy);
             }
         }
 
-        private bool IsFarAndOffscreen(Vector3 position, Vector3 player)
+        private bool IsFarAndOffscreen(Vector3 position, Vector3 player, SpawnTableData table)
         {
             Vector3 offset = position - player;
             offset.y = 0f;
-            if (offset.sqrMagnitude <= _offscreenDespawnDistance * _offscreenDespawnDistance)
+            float distance = table.OffscreenDespawnDistance;
+            if (offset.sqrMagnitude <= distance * distance)
                 return false;
 
             // Renderer.isVisible은 씬 뷰 카메라에도 true가 되므로 게임 카메라 뷰포트로 검사한다
             Vector3 viewport = _camera.WorldToViewportPoint(position);
-            float min = -_offscreenViewportMargin;
-            float max = 1f + _offscreenViewportMargin;
+            float min = -table.OffscreenViewportMargin;
+            float max = 1f + table.OffscreenViewportMargin;
             bool isVisible = viewport.z > 0f
                 && viewport.x >= min && viewport.x <= max
                 && viewport.y >= min && viewport.y <= max;

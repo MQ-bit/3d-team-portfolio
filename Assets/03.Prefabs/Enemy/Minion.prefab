@@ -168,9 +168,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 49fca0d0d663afe45b3eb24febad910b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.MinionBehaviour
-  _spawnSeconds: 0.8
   _deathSeconds: 1
-  _attackAngle: 90
   _attackTargetMask:
     serializedVersion: 2
     m_Bits: 4294967295

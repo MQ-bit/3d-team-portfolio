@@ -4,7 +4,10 @@ using UnityEngine.AI;
 
 namespace BoneBreaker.Enemy
 {
-    /// <summary>스폰 위치 규칙 (적 상세 기획서 9장). SpawnTableData에 없어 임시로 스폰 쪽 인스펙터에 둔다.</summary>
+    /// <summary>
+    /// 스폰 위치 규칙 (적 상세 기획서 9장). 거리·화면 여유·방향 비중은 SpawnTableData에서 채우고(FromTable),
+    /// 나머지(흔드는 각도, NavMesh 검색 반경, 시도 횟수)는 위치를 찾는 기술 값이라 여기 둔다.
+    /// </summary>
     [Serializable]
     public struct SpawnPointSettings
     {
@@ -19,6 +22,17 @@ namespace BoneBreaker.Enemy
         [Tooltip("후보 지점 근처에서 NavMesh를 찾는 반경")]
         [Min(0.1f)] public float SampleRadius;
         [Min(1)] public int MaxAttempts;
+
+        /// <summary>SpawnTableData의 거리·화면 여유·방향 비중에 기술 값(Default)을 더한 설정.</summary>
+        public static SpawnPointSettings FromTable(SpawnTableData table)
+        {
+            SpawnPointSettings settings = Default;
+            settings.MinDistance = table.SpawnDistanceRange.x;
+            settings.MaxDistance = table.SpawnDistanceRange.y;
+            settings.ViewportMargin = table.SpawnViewportMargin;
+            settings.DirectionWeights = table.SpawnDirectionWeights;
+            return settings;
+        }
 
         public static SpawnPointSettings Default => new SpawnPointSettings
         {

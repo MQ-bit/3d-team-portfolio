@@ -9,14 +9,8 @@ namespace BoneBreaker.Enemy
     [DisallowMultipleComponent]
     public abstract class EnemyBehaviour : MonoBehaviour
     {
-        [Tooltip("등장 연출·무적 시간(초). EnemyData에 없어 임시로 여기 둔다 (Minion·Rogue 0.8, Brute 1.2)")]
-        [SerializeField, Min(0f)] private float _spawnSeconds = 0.8f;
-
         [Tooltip("사망 연출 시간(초). 끝나면 풀로 돌아간다 (설계서: 1초)")]
         [SerializeField, Min(0f)] private float _deathSeconds = 1f;
-
-        [Tooltip("기본 공격 부채꼴 각도(도). EnemyData에 없어 임시로 여기 둔다 (Minion 90, Brute 100, Rogue 90)")]
-        [SerializeField, Range(0f, 360f)] private float _attackAngle = 90f;
 
         [Tooltip("기본 공격이 찾는 레이어. 레이어 이름(Player·Companion)이 정해지기 전까지는 전체를 보고 팀으로 거른다")]
         [SerializeField] private LayerMask _attackTargetMask = ~0;
@@ -32,9 +26,10 @@ namespace BoneBreaker.Enemy
 
         public void Build(EnemyController controller)
         {
-            SpawnState = new SpawnState(controller, _spawnSeconds);
+            EnemyData data = controller.Data;
+            SpawnState = new SpawnState(controller, data.SpawnSeconds);
             ChaseState = CreateChaseState(controller);
-            AttackState = new AttackState(controller, _attackAngle, _attackTargetMask);
+            AttackState = new AttackState(controller, data.AttackAngle, _attackTargetMask);
             SlotWaitState = new SlotWaitState(controller);
             DeadState = new DeadState(controller, _deathSeconds);
             StaggerState = new StaggerState(controller);
