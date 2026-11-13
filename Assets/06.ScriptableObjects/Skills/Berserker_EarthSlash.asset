@@ -28,6 +28,9 @@ MonoBehaviour:
   - Key: ShockDistance
     Values:
     - 2
+  - Key: ShockHalfWidth
+    Values:
+    - 1
   - Key: Range
     Values:
     - 3.5

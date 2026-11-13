@@ -5,8 +5,7 @@ namespace BoneBreaker
 {
     /// <summary>
     /// 플레이어 모드의 입력 소스. 키보드·마우스를 읽어 ControlIntent를 만든다.
-    /// 이동은 PlayerMovement와 같은 규칙(카메라 기준 WASD), 조준점은 PlayerAim이 구한 값을 쓴다.
-    /// shortcut: 지금은 PlayerMovement와 이동 읽기가 겹친다. 실행 코드가 Intent를 읽게 바뀌면 그쪽 키 읽기를 지운다.
+    /// 이동은 카메라 기준 WASD, 조준점은 PlayerAim이 구한 값을 쓴다. 실행 코드는 키를 읽지 않고 이 Intent만 읽는다.
     /// </summary>
     public class PlayerControl : MonoBehaviour, IControlSource
     {

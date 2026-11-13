@@ -1,13 +1,12 @@
 using System.Collections.Generic;
 using BoneBreaker;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// 플레이어 몸의 이동 전부: 입력 이동, 속도 배율, 도약이동(Leap), 순간이동(Teleport).
 /// 입력은 Update에서 읽고 속도는 FixedUpdate에서 Rigidbody에 적용한다. 거리·시간 같은 수치는 부르는 쪽(스킬 데이터)이 정한다.
-[DefaultExecutionOrder(-200)]
-[RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
-public class PlayerMovement : MonoBehaviour
+[DefaultExecutionOrder(ControlOrder.Movement)]
+[RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider), typeof(CharacterControl))]
+public class PlayerMovement : MonoBehaviour, IInterruptible
 {
     // 벽에 닿기 직전에서 멈추도록 남기는 간격
     private const float WallSkin = 0.05f;
@@ -23,6 +22,7 @@ public class PlayerMovement : MonoBehaviour
     // 순간이동 도착 지점의 땅 높이를 찾을 때 위·아래로 보는 거리(m). 위는 오르막 45도로 가장 멀리 갔을 때 오르는 높이 정도까지 본다
     private const float TeleportProbeUp = 4f;
     private const float TeleportProbeDown = 2f;
+    // shortcut: 아래 버퍼들은 짧은 레이·캡슐 쓸기라 넘칠 일이 없다고 본다. 넘치면 가장 가까운 면이 빠질 수 있다(NonAlloc은 가까운 순을 보장하지 않는다).
     private static readonly RaycastHit[] GroundHits = new RaycastHit[16];
     private static readonly RaycastHit[] CastHits = new RaycastHit[16];
     private static readonly RaycastHit[] RaisedHits = new RaycastHit[16];
@@ -66,9 +66,11 @@ public class PlayerMovement : MonoBehaviour
 
     private readonly List<(Object owner, float scale)> _speedScales = new();
 
+    public ClassStatsData ClassStats => _classStats;
+
     private Rigidbody _body;
     private CapsuleCollider _capsule;
-    private Camera _camera;
+    private CharacterControl _control;
     private Vector3 _leapVelocity;
     private float _leapRemaining;
 
@@ -91,7 +93,7 @@ public class PlayerMovement : MonoBehaviour
     {
         _body = GetComponent<Rigidbody>();
         _capsule = GetComponent<CapsuleCollider>();
-        _camera = Camera.main;
+        _control = GetComponent<CharacterControl>();
     }
 
     private void Update()
@@ -281,21 +283,16 @@ public class PlayerMovement : MonoBehaviour
 
     // ---------------------------------------------------------------- 내부: 입력 이동과 속도 배율
 
+    // 진행 중인 도약을 끊는다 (조종이 바뀔 때). 속도 배율은 건 쪽이 푼다.
+    public void CancelActions()
+    {
+        CancelLeap();
+    }
+
     private Vector3 ReadMoveDirection()
     {
-        Keyboard keyboard = Keyboard.current;
-        if (_camera == null || keyboard == null)
-            return Vector3.zero;
-
-        float x = (keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.aKey.isPressed ? 1f : 0f);
-        float y = (keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.sKey.isPressed ? 1f : 0f);
-
-        // 카메라가 바라보는 수평 방향을 앞으로 삼는다
-        Vector3 forward = Vector3.ProjectOnPlane(_camera.transform.forward, Vector3.up).normalized;
-        var right = Vector3.Cross(Vector3.up, forward);
-
-        // 길이를 1로 제한해 대각선도 직선과 같은 속도로 움직인다
-        return Vector3.ClampMagnitude(forward * y + right * x, 1f);
+        // 입력은 조종 의도(Intent)에서만 읽는다: 플레이어(PlayerControl)든 AI(AIControl)든 같은 경로
+        return Vector3.ClampMagnitude(_control.Intent.Move, 1f);
     }
 
     // 파괴된 owner가 남기고 간 값은 여기서 걸러낸다 (Unity 객체는 파괴되면 == null)

@@ -51,6 +51,8 @@ namespace BoneBreaker
         [SerializeField] private ClassType _class = ClassType.Crossbow;
         [Tooltip("동료 거리 값(Companion)과 직업 수치(ClassStats)를 읽는다")]
         [SerializeField] private GameConfig _config;
+        [Tooltip("끄면 몸의 색과 이름을 바꾸지 않는다. 자기 모델과 이름이 있는 직업 프리팹 몸용")]
+        [SerializeField] private bool _paintBody = true;
         [Tooltip("핑이 없을 때 경고에 반응하는 시각. 판정 시각(돌진 시작·착지) 기준 초 (음수 = 판정 전). 대부분 늦어서 맞고 멀리 있으면 가끔 피한다 (Q6)")]
         [SerializeField] private Vector2 _lateReaction = new Vector2(-0.15f, 0.2f);
 
@@ -190,6 +192,9 @@ namespace BoneBreaker
 
             _motor?.Apply(_profile);
 
+            if (!_paintBody)
+                return;
+
             if (_renderer != null)
                 _renderer.material.color = _profile.Tint;
 
@@ -222,7 +227,7 @@ namespace BoneBreaker
                 {
                     _state = CompanionState.Downed;
                     StopMoving();
-                    if (_renderer != null)
+                    if (_paintBody && _renderer != null)
                         _renderer.material.color = Color.gray;
                 }
 

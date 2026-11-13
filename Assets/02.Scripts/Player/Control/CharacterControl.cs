@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BoneBreaker
@@ -6,13 +7,21 @@ namespace BoneBreaker
     /// 캐릭터마다 하나. 모드(Player/AI)에 맞는 입력 소스에서 매 프레임 의도를 읽어 둔다.
     /// 실행 코드는 Intent만 읽고, 조종 전환은 SetMode 한 곳으로만 한다.
     /// </summary>
-    [DefaultExecutionOrder(-100)]
+    // 이동·조준·공격 코드가 같은 프레임의 Intent를 읽도록 그보다 먼저 돈다 (순서는 ControlOrder)
+    // 입력 소스 둘(PlayerControl, AIControl)이 항상 같이 붙게 한다: 빠지면 그 모드에서 캐릭터가 조용히 안 움직인다
+    [DefaultExecutionOrder(ControlOrder.Control)]
+    [RequireComponent(typeof(PlayerControl), typeof(AIControl))]
     public class CharacterControl : MonoBehaviour
     {
+        private static readonly List<CharacterControl> Registered = new List<CharacterControl>();
+
         [SerializeField] private ControlMode _mode = ControlMode.Player;
 
         private PlayerControl _player;
         private AIControl _ai;
+
+        /// <summary>켜져 있는 모든 조종 대상. 조종 전환이 씬을 뒤지지 않고 나머지를 AI로 돌릴 때 쓴다.</summary>
+        public static IReadOnlyList<CharacterControl> All => Registered;
 
         public ControlMode Mode => _mode;
         public ControlIntent Intent { get; private set; }
@@ -22,6 +31,16 @@ namespace BoneBreaker
             _player = GetComponent<PlayerControl>();
             _ai = GetComponent<AIControl>();
             ActiveSource?.Begin();
+        }
+
+        private void OnEnable()
+        {
+            Registered.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            Registered.Remove(this);
         }
 
         // 없는 소스는 진짜 null로 돌려준다 (Unity 객체의 가짜 null이 ?. 를 통과하지 않게)
