@@ -4,9 +4,13 @@ using BoneBreaker;
 using UnityEngine;
 
 /// <summary>
-/// 메이지 Q 마력 구체: Windup 뒤 조준 방향으로 구체를 쏜다. 최대 Range를 직선으로 날아가 처음 맞힌 적이나 벽, 또는 사거리 끝에서 폭발한다.
+/// 메이지 Q 마력 구체: Windup 뒤 조준 방향으로 블랙홀 같은 구체를 쏜다. ProjectileSpeed로 느리게 최대 Range를 직선으로 날아가며
+/// 적은 관통하고, 벽이나 사거리 끝에서 폭발한다. 날아가는 동안 PullRadius 안의 적을 최대 PullSpeed로 구체 쪽으로 끌어당긴다(GravityPull),
+/// 그동안 TickInterval마다 TickDamage의 약한 지속 피해를 준다. 마무리 피해는 폭발 한 번이다.
+/// 조작 중인 캐릭터가 쏘면 카메라가 구체를 따라가다가, 폭발을 잠깐 보여 준 뒤 캐릭터에게 돌아온다(CameraFocus).
+/// 시전(준비 → 구체 비행 → 폭발 뒤 잠깐)이 이어지는 동안 마법사는 움직이지 않는다. 회피로 끊으면 구체는 그대로 날아간다.
 /// 실제 비행 거리가 MinDistance 이하면 MinDamage·MinRadius, MaxDistance 이상이면 MaxDamage·MaxRadius이고 그 사이는 거리에 비례한다.
-/// 부딪힌 적도 폭발 피해를 한 번만 받는다. 구체는 멀리 날수록 커져 강화를 보여 준다.
+/// 폭발 피해는 한 번만 준다. 구체는 손앞의 작은 점에서 날아가며 빠르게 부풀어 오른다 (연출).
 /// </summary>
 public class ArcaneOrbSkill : SkillBehaviour
 {
@@ -14,10 +18,14 @@ public class ArcaneOrbSkill : SkillBehaviour
     private const float OrbRadius = 0.3f;
     private const float MuzzleHeight = 1f;
     private const float MuzzleForward = 0.6f;
-    // 최대 거리에서 구체 크기 배율
-    private const float MaxOrbScale = 1.6f;
+    // 구체 크기 연출: 손앞의 작은 점(StartOrbScale)에서 GrowDistance만큼 날아가는 동안 MaxOrbScale까지 빠르게 부푼다
+    private const float StartOrbScale = 0.25f;
+    private const float MaxOrbScale = 2.4f;
+    private const float GrowDistance = 3f;
     // 폭발 프리팹은 루트가 바닥 위 0.6m에 있다
     private const float ExplosionHeight = 0.6f;
+    // 구체가 터진 뒤 카메라가 그 자리에 머무는 시간 (연출)
+    private const float CameraHoldSeconds = 0.4f;
 
     [SerializeField] private GameObject _orbPrefab;
     [SerializeField] private GameObject _explosionPrefab;
@@ -44,6 +52,9 @@ public class ArcaneOrbSkill : SkillBehaviour
 
     protected override IEnumerator Run(SkillCastContext context)
     {
+        // 준비부터 구체가 터지고 카메라가 돌아올 때까지 제자리에 선다 (회피로 끊으면 그때 풀린다)
+        SetMoveSpeedScale(0f);
+
         yield return SpellPreparation.Wait(_preparation, this, context.Value(SkillKeys.Windup),
                                            () => PlayCastMotion(context));
 
@@ -60,11 +71,59 @@ public class ArcaneOrbSkill : SkillBehaviour
 
         var orb = SkillProjectile.Spawn(_orbPrefab,
                                         transform.position + Vector3.up * MuzzleHeight + direction * MuzzleForward);
-        orb.Moved += projectile =>
-            projectile.transform.localScale = Vector3.one * Mathf.Lerp(1f, MaxOrbScale, Power(cast, projectile.Traveled));
+        orb.PierceEnemies = true;
+        orb.transform.localScale = Vector3.one * StartOrbScale;
+        orb.Moved += projectile => projectile.transform.localScale = Vector3.one * OrbScale(projectile.Traveled);
+
+        GravityPull pull = orb.gameObject.AddComponent<GravityPull>();
+        pull.Begin(gameObject, cast.Value(SkillKeys.PullRadius), cast.Value(SkillKeys.PullSpeed));
+        // 빨아들이는 동안 약한 지속 피해, 마무리는 폭발 한 번
+        pull.SetTickDamage(cast, cast.Value(SkillKeys.TickDamage), cast.Value(SkillKeys.TickInterval));
+
+        // 조작 중인 캐릭터가 쏜 구체만 카메라가 따라간다 (동료가 쏜 구체는 화면을 뺏지 않는다)
+        bool focusCamera = Movement != null && Movement.isActiveAndEnabled;
+        Transform orbTransform = orb.transform;
+        if (focusCamera)
+        {
+            CameraFocus.Follow(orbTransform);
+        }
+
+        bool arrived = false;
         orb.LaunchStraight(gameObject, direction, cast.Value(SkillKeys.ProjectileSpeed, DefaultSpeed),
                            cast.Value(SkillKeys.Range), OrbRadius,
-                           (point, _) => Explode(cast, new Vector3(point.x, groundY, point.z), orb.Traveled));
+                           (point, _) =>
+                           {
+                               arrived = true;
+                               pull.enabled = false;
+                               Explode(cast, new Vector3(point.x, groundY, point.z), orb.Traveled);
+                               if (focusCamera)
+                               {
+                                   StartCoroutine(ReleaseCamera(orbTransform));
+                               }
+                           });
+
+        // 시전은 구체가 터지고 폭발을 보여 준 뒤에 끝난다 (그동안 이동·다른 스킬 불가)
+        while (!arrived)
+        {
+            yield return null;
+        }
+
+        yield return new WaitForSeconds(CameraHoldSeconds);
+    }
+
+    // 처음엔 빠르게, 다 커 갈수록 천천히 부푼다
+    private static float OrbScale(float traveled)
+    {
+        float t = Mathf.Clamp01(traveled / GrowDistance);
+        float eased = 1f - (1f - t) * (1f - t) * (1f - t);
+        return Mathf.Lerp(StartOrbScale, MaxOrbScale, eased);
+    }
+
+    // 폭발을 잠깐 보여 준 뒤 카메라를 캐릭터에게 돌려준다
+    private static IEnumerator ReleaseCamera(Transform orb)
+    {
+        yield return new WaitForSeconds(CameraHoldSeconds);
+        CameraFocus.Release(orb);
     }
 
     private void Explode(in SkillCastContext context, Vector3 center, float traveled)
