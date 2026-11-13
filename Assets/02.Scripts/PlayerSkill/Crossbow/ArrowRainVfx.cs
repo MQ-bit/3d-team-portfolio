@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// 화살비 연출. 화살은 오브젝트가 아니라 파티클 한 시스템의 메시 입자다 (화살 수십 발을 한 번에 그려 비용을 줄인다).
-/// Play를 부르면: 발사 순간 시전자 위치에서 화살 몇 발이 하늘로 솟고, 잠시 뒤 정사각형 구역에 가까운 줄부터 먼 줄까지
+/// Play를 부르면: 발사 순간 시전자 위치에서 화살 몇 발이 하늘로 솟고, 잠시 뒤 직사각형 구역에 가까운 줄부터 먼 줄까지
 /// 차례로 화살이 화면 밖 하늘에서 떨어져 바닥에 꽂힌다. 입자마다 얇은 꼬리(Trails 모듈)가 남는다.
 /// 입자 위치·방향·시점은 여기서 Emit으로 직접 정한다 (줄 순서와 착탄 시각을 스킬 판정과 맞추기 위해).
 /// 판정은 하지 않는다: 피해는 스킬이 같은 시각표로 따로 준다. 다 끝나면 스스로 사라진다.
@@ -31,7 +31,8 @@ public class ArrowRainVfx : MonoBehaviour
     private Vector3 _center;
     private Vector3 _forward;
     private Vector3 _right;
-    private float _halfSize;
+    private float _halfWidth;
+    private float _halfLength;
     private int _rows;
     private float _firstLandTime;
     private float _rowInterval;
@@ -42,18 +43,19 @@ public class ArrowRainVfx : MonoBehaviour
     private bool _playing;
 
     /// <summary>
-    /// center를 중심으로 forward 쪽을 향한 한 변 halfSize×2 정사각형에 화살비를 내린다.
+    /// center를 중심으로 forward 쪽으로 길게 놓인 직사각형(폭 halfWidth×2, 길이 halfLength×2)에 화살비를 내린다.
     /// 첫 줄(시전자에게 가까운 쪽)은 firstLandDelay초 뒤에, 이후 줄은 rowInterval초 간격으로 착탄한다.
     /// muzzle은 발사 순간 화살이 솟는 위치다.
     /// </summary>
-    public void Play(Vector3 muzzle, Vector3 center, Vector3 forward, float halfSize, int rows, float firstLandDelay,
+    public void Play(Vector3 muzzle, Vector3 center, Vector3 forward, float halfWidth, float halfLength, int rows, float firstLandDelay,
                      float rowInterval)
     {
         forward.y = 0f;
         _forward = forward.sqrMagnitude > 0.0001f ? forward.normalized : Vector3.forward;
         _right = Vector3.Cross(Vector3.up, _forward);
         _center = center;
-        _halfSize = halfSize;
+        _halfWidth = halfWidth;
+        _halfLength = halfLength;
         _rows = Mathf.Max(1, rows);
         _rowInterval = rowInterval;
         _fallSeconds = _spawnHeight / (_fallSpeed * Mathf.Cos(_tiltDegrees * Mathf.Deg2Rad));
@@ -67,7 +69,7 @@ public class ArrowRainVfx : MonoBehaviour
         transform.SetPositionAndRotation(center, Quaternion.LookRotation(_forward));
         if (_areaVisual != null)
         {
-            _areaVisual.localScale = new Vector3(halfSize * 2f, _areaVisual.localScale.y, halfSize * 2f);
+            _areaVisual.localScale = new Vector3(halfWidth * 2f, _areaVisual.localScale.y, halfLength * 2f);
         }
 
         EmitLaunch(muzzle);
@@ -112,8 +114,8 @@ public class ArrowRainVfx : MonoBehaviour
         float tilt = _tiltDegrees * Mathf.Deg2Rad;
         Vector3 direction = (Vector3.down * Mathf.Cos(tilt) + _forward * Mathf.Sin(tilt)).normalized;
         float distance = _fallSpeed * _fallSeconds;
-        float depth = _halfSize * 2f / _rows;
-        float rowNear = -_halfSize + depth * row;
+        float depth = _halfLength * 2f / _rows;
+        float rowNear = -_halfLength + depth * row;
 
         var emit = new ParticleSystem.EmitParams
         {
@@ -124,7 +126,7 @@ public class ArrowRainVfx : MonoBehaviour
 
         for (int i = 0; i < _arrowsPerRow; i++)
         {
-            Vector3 land = _center + _right * Random.Range(-_halfSize, _halfSize) + _forward * (rowNear + Random.Range(0f, depth));
+            Vector3 land = _center + _right * Random.Range(-_halfWidth, _halfWidth) + _forward * (rowNear + Random.Range(0f, depth));
             emit.position = land - direction * distance;
             _arrows.Emit(emit, 1);
         }
@@ -154,12 +156,12 @@ public class ArrowRainVfx : MonoBehaviour
             return;
         }
 
-        float depth = _halfSize * 2f / _rows;
+        float depth = _halfLength * 2f / _rows;
         var emit = new ParticleSystem.EmitParams();
         for (int i = 0; i < _arrowsPerRow; i += 2)
         {
-            emit.position = _center + _right * Random.Range(-_halfSize, _halfSize)
-                            + _forward * (-_halfSize + depth * (row + Random.value)) + Vector3.up * 0.1f;
+            emit.position = _center + _right * Random.Range(-_halfWidth, _halfWidth)
+                            + _forward * (-_halfLength + depth * (row + Random.value)) + Vector3.up * 0.1f;
             _impact.Emit(emit, 1);
         }
     }

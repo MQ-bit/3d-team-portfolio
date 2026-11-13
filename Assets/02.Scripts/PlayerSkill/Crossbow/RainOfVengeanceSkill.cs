@@ -4,10 +4,11 @@ using BoneBreaker;
 using UnityEngine;
 
 /// <summary>
-/// 쌍석궁 E 복수의 화살비: Windup 동안 팔을 들어 하늘로 겨눈 뒤 쏘면, 정면의 정사각형 구역(한 변 Radius × 2)에
+/// 쌍석궁 E 복수의 화살비: 마우스 방향으로 돌아서 Windup 동안 팔을 들어 하늘로 겨눈 뒤 쏘면,
+/// 캐릭터 바로 앞에서 Range(m)까지 이어지는 정면의 직사각형 구역(길이 Range, 폭 Radius × 2)에
 /// FallDelay초 뒤부터 가까운 줄에서 먼 줄까지 RowInterval 간격으로 화살이 떨어진다 (줄 수 Rows).
 /// 줄이 착탄할 때 그 줄의 띠 안에 있는 적에게 Damage와 StaggerTime 경직을 준다. 한 번의 시전에서 같은 적은 한 번만 맞는다.
-/// 구역 중심은 조준 방향으로 조준 거리만큼(최소 구역이 발밑에 걸치지 않는 거리, 최대 Range) 떨어진 곳이다.
+/// 조준 거리와 상관없이 구역 위치는 고정이고, 방향만 조준점을 따른다.
 /// 화살은 판정 없는 파티클 연출(ArrowRainVfx)이고, 피해는 여기서 같은 시각표로 준다.
 /// 쏜 뒤에는 시전이 끝나 움직일 수 있고, 화살비는 그대로 이어진다 (회피로 끊겨도 이미 쏜 화살비는 떨어진다).
 /// 팔 들기는 애니메이션이 끝난 뒤(LateUpdate) 양 위팔을 캐릭터의 오른쪽 축으로 돌려 얹는다 (BodyIK가 척추를 숙이는 것과 같은 방식).
@@ -52,14 +53,13 @@ public class RainOfVengeanceSkill : SkillBehaviour
 
     protected override IEnumerator Run(SkillCastContext context)
     {
-        float halfSize = context.Value(SkillKeys.Radius);
+        // 방향만 마우스(조준점)로 정하고, 구역은 캐릭터 바로 앞에서 Range(끝점)까지다
+        float halfLength = context.Value(SkillKeys.Range) * 0.5f;
+        float halfWidth = context.Value(SkillKeys.Radius);
         Vector3 forward = context.AimPoint - transform.position;
         forward.y = 0f;
-        float aimDistance = forward.magnitude;
-        forward = aimDistance > 0.01f ? forward / aimDistance : transform.forward;
-        // 구역이 발밑을 덮지 않게 최소 거리를 두고, 사거리로 자른다
-        float distance = Mathf.Clamp(aimDistance, halfSize + 1f, Mathf.Max(halfSize + 1f, context.Value(SkillKeys.Range)));
-        Vector3 center = transform.position + forward * distance;
+        forward = forward.sqrMagnitude > 0.0001f ? forward.normalized : transform.forward;
+        Vector3 center = transform.position + forward * halfLength;
         // 화살이 꽂히는 높이는 캐릭터 발이 아니라 구역의 실제 바닥이다
         if (_aim != null && _aim.TryGroundHeight(center, out float groundY))
         {
@@ -79,11 +79,12 @@ public class RainOfVengeanceSkill : SkillBehaviour
         if (_rainPrefab != null)
         {
             ArrowRainVfx rain = Instantiate(_rainPrefab, center, Quaternion.LookRotation(forward));
-            rain.Play(transform.position + Vector3.up * MuzzleHeight, center, forward, halfSize, rows, fallDelay, rowInterval);
+            rain.Play(transform.position + Vector3.up * MuzzleHeight, center, forward, halfWidth, halfLength, rows, fallDelay,
+                      rowInterval);
         }
 
         // 판정은 시전(Run)과 따로 돈다: 쏜 뒤에는 회피·이동으로 시전이 끝나도 화살비는 떨어진다
-        StartCoroutine(RainDamage(context, center, forward, halfSize, rows, fallDelay, rowInterval));
+        StartCoroutine(RainDamage(context, center, forward, halfWidth, halfLength, rows, fallDelay, rowInterval));
 
         yield return new WaitForSeconds(AfterShotSeconds);
     }
@@ -110,21 +111,21 @@ public class RainOfVengeanceSkill : SkillBehaviour
     }
 
     // 가까운 줄부터 착탄 시각에 그 줄의 띠 안 적을 때린다
-    private IEnumerator RainDamage(SkillCastContext context, Vector3 center, Vector3 forward, float halfSize, int rows,
-                                   float fallDelay, float rowInterval)
+    private IEnumerator RainDamage(SkillCastContext context, Vector3 center, Vector3 forward, float halfWidth,
+                                   float halfLength, int rows, float fallDelay, float rowInterval)
     {
         float damage = context.Value(SkillKeys.Damage);
         float staggerTime = context.Value(SkillKeys.StaggerTime);
-        float depth = halfSize * 2f / rows;
+        float depth = halfLength * 2f / rows;
         var rotation = Quaternion.LookRotation(forward);
-        var halfExtents = new Vector3(halfSize, BoxHalfHeight, depth * 0.5f);
+        var halfExtents = new Vector3(halfWidth, BoxHalfHeight, depth * 0.5f);
         var hitList = new HashSet<IDamageable>();
 
         yield return new WaitForSeconds(fallDelay);
 
         for (int row = 0; row < rows; row++)
         {
-            Vector3 stripCenter = center + forward * (-halfSize + depth * (row + 0.5f)) + Vector3.up * BoxHalfHeight * 0.5f;
+            Vector3 stripCenter = center + forward * (-halfLength + depth * (row + 0.5f)) + Vector3.up * BoxHalfHeight * 0.5f;
             SkillTargeting.FindEnemiesInBox(context.Caster, stripCenter, halfExtents, rotation, _targets);
             foreach (IDamageable target in _targets)
             {
