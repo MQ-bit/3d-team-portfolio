@@ -21,42 +21,29 @@ MonoBehaviour:
   _stats:
   - Key: Damage
     Values:
-    - 10
-    - 11
-    - 12
-    - 13
-    - 14
-  - Key: TickDamage
-    Values:
-    - 4
-    - 4.4
-    - 4.8
-    - 5.2
-    - 5.6
-  - Key: TickInterval
-    Values:
-    - 0.5
+    - 40
+    - 44
+    - 48
+    - 52
+    - 56
   - Key: Duration
     Values:
-    - 3
+    - 2
   - Key: Radius
     Values:
-    - 2.5
+    - 3.5
   - Key: Range
     Values:
     - 8
   - Key: Windup
     Values:
     - 0.6
-  - Key: FollowSpeed
+  - Key: KnockbackDistance
     Values:
-    - 3
-  - Key: Follow
+    - 4
+  - Key: KnockbackTime
     Values:
-    - 1
-  - Key: CanRecast
-    Values:
-    - 1
+    - 0.3
   - Key: Cooldown
     Values:
     - 12

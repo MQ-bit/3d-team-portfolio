@@ -10955,7 +10955,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ArcaneStormSkill
   _data: {fileID: 11400000, guid: 9206f083c2c4fed48af7f92b76455b9d, type: 2}
-  _stormPrefab: {fileID: 8174224646797770714, guid: 122a0b35230901c4c8b7e80403b496ad, type: 3}
+  _stormPrefab: {fileID: 6885299699027268566, guid: dd08a8fabaf24ab45ae841bcc589c499, type: 3}
 --- !u!114 &1750482704752700758
 MonoBehaviour:
   m_ObjectHideFlags: 0
