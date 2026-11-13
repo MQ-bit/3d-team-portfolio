@@ -35,9 +35,10 @@ namespace BoneBreaker
         private const float Inertia = 0.1f;
         private const float RetreatInertia = 0.25f;
         private const float MinCommitSeconds = 0.5f;
-        private const float DetectRange = 9f;
-        private const float FollowDistance = 3f;
-        private const float CatchUpDistance = 12f;
+        // 동료 수치 에셋(CompanionData)을 연결하지 않았을 때만 쓰는 기본값 (프로토타입 때 값)
+        private const float DefaultDetectRange = 9f;
+        private const float DefaultFollowDistance = 3f;
+        private const float DefaultCatchUpDistance = 12f;
         private const float AlertCooldown = 10f;
         private const float TiredAlertRange = 8f;      // 이 안에 적이 있을 때만 "버거워!"
         private const float AvoidBuffer = 1.5f;        // 회피 핑 반경 바깥으로 이만큼 더 떨어져 있으려 한다
@@ -50,6 +51,8 @@ namespace BoneBreaker
         private static float _lastReplyTime;
 
         [SerializeField] private ClassType _class = ClassType.Crossbow;
+        [Tooltip("탐지 범위·따라가기·따라잡기 거리 (06.ScriptableObjects/Rules/Companion). 비우면 코드 기본값")]
+        [SerializeField] private CompanionData _data;
         [Tooltip("핑이 없을 때 경고에 반응하는 시각. 판정 시각(돌진 시작·착지) 기준 초 (음수 = 판정 전). 대부분 늦어서 맞고 멀리 있으면 가끔 피한다 (Q6)")]
         [SerializeField] private Vector2 _lateReaction = new Vector2(-0.15f, 0.2f);
 
@@ -85,6 +88,10 @@ namespace BoneBreaker
         private bool _inDanger;
 
         public static IReadOnlyList<CompanionBrain> All => Registered;
+
+        private float DetectRange => _data != null ? _data.DetectRange : DefaultDetectRange;
+        private float FollowDistance => _data != null ? _data.FollowDistance : DefaultFollowDistance;
+        private float CatchUpDistance => _data != null ? _data.CatchUpDistance : DefaultCatchUpDistance;
 
         public CompanionProfile Profile => _profile;
         public CompanionState State => _state;
