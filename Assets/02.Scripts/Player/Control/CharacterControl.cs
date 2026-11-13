@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BoneBreaker
@@ -10,10 +11,15 @@ namespace BoneBreaker
     [DefaultExecutionOrder(-300)]
     public class CharacterControl : MonoBehaviour
     {
+        private static readonly List<CharacterControl> Registered = new List<CharacterControl>();
+
         [SerializeField] private ControlMode _mode = ControlMode.Player;
 
         private PlayerControl _player;
         private AIControl _ai;
+
+        /// <summary>켜져 있는 모든 조종 대상. 조종 전환이 씬을 뒤지지 않고 나머지를 AI로 돌릴 때 쓴다.</summary>
+        public static IReadOnlyList<CharacterControl> All => Registered;
 
         public ControlMode Mode => _mode;
         public ControlIntent Intent { get; private set; }
@@ -23,6 +29,16 @@ namespace BoneBreaker
             _player = GetComponent<PlayerControl>();
             _ai = GetComponent<AIControl>();
             ActiveSource?.Begin();
+        }
+
+        private void OnEnable()
+        {
+            Registered.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            Registered.Remove(this);
         }
 
         // 없는 소스는 진짜 null로 돌려준다 (Unity 객체의 가짜 null이 ?. 를 통과하지 않게)
