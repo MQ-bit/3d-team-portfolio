@@ -31,14 +31,8 @@ namespace BoneBreaker
         private float _shownAt;
         private Vector2 _wheelCenter;
         private Vector3 _worldPoint;
-        private float _defaultFixedDelta;
 
         public bool IsOpen => _open;
-
-        private void Awake()
-        {
-            _defaultFixedDelta = Time.fixedDeltaTime;
-        }
 
         private void OnDisable()
         {
@@ -47,6 +41,14 @@ namespace BoneBreaker
 
         private void Update()
         {
+            // 결과 화면처럼 게임이 멈춘 동안에는 핑을 받지 않는다 (휠이 열려 있었으면 닫는다)
+            if (TimeControl.IsPaused)
+            {
+                if (_open)
+                    Close();
+                return;
+            }
+
             Keyboard keyboard = Keyboard.current;
             Mouse mouse = Mouse.current;
             if (keyboard == null || mouse == null)
@@ -132,8 +134,10 @@ namespace BoneBreaker
         private void SetSlow(bool slow)
         {
             _slowed = slow;
-            Time.timeScale = slow ? SlowScale : 1f;
-            Time.fixedDeltaTime = slow ? _defaultFixedDelta * SlowScale : _defaultFixedDelta;
+            if (slow)
+                TimeControl.Set(this, SlowScale);
+            else
+                TimeControl.Release(this);
         }
 
         /// <returns>가운데(데드존)면 false = 취소</returns>

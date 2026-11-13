@@ -30,10 +30,7 @@ namespace BoneBreaker.Prototype
         private void Awake()
         {
             Party.Clear();
-            PingBoard.Clear();
-            CombatRegistry.Clear();
-            SpeechBubbles.Clear();
-            CompanionBrain.ResetStatics();
+            CompanionSession.Reset();
 
             if (_surface != null)
                 _surface.BuildNavMesh();
@@ -61,6 +58,11 @@ namespace BoneBreaker.Prototype
                 CompanionBrain companion = Instantiate(_companionPrefab, position, Quaternion.identity);
                 companion.Setup(_companionClasses[i]);
                 companion.GetComponent<NavMeshAgent>().Warp(position);
+                // 정식 흐름에서는 PartyFactory가 하는 일 (체력은 이 시험 씬만 동료 성격 값으로)
+                if (companion.TryGetComponent(out Health health))
+                    health.Init(companion.Profile.MaxHp);
+
+                PartyFactory.Join(companion.gameObject, _companionClasses[i], false);
                 _companions.Add(companion);
             }
         }

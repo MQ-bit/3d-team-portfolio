@@ -47,7 +47,7 @@ namespace BoneBreaker
 
                 ClassType classType = classes[classIndex++];
                 Transform cell = jail.CellPoint;
-                GameObject body = factory.Create(classType, cell.position, cell.rotation, NamePrefix + classType);
+                GameObject body = factory.CreateCompanion(classType, cell.position, cell.rotation, NamePrefix + classType);
                 Companion companion = body.AddComponent<Companion>();
                 companion.Init(classType);
                 jail.Hold(companion);

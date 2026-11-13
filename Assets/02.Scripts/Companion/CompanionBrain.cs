@@ -133,12 +133,12 @@ namespace BoneBreaker
             ApplyProfile();
         }
 
+        // 파티 등록과 최대 체력은 몸을 만드는 쪽(PartyFactory)이 한 곳에서 한다. 뇌는 켜져 있는 동안 생각만 한다
         private void OnEnable()
         {
             Registered.Add(this);
             PingBoard.Issued += OnPingIssued;
             PingBoard.Ended += OnPingEnded;
-            Party.Register(new PartyMember(gameObject, _class, false, _health, _status));
         }
 
         private void OnDisable()
@@ -146,23 +146,17 @@ namespace BoneBreaker
             Registered.Remove(this);
             PingBoard.Issued -= OnPingIssued;
             PingBoard.Ended -= OnPingEnded;
-            Party.Unregister(gameObject);
         }
 
         private void ApplyProfile()
         {
             _profile = CompanionProfile.For(_class);
-            if (_health != null)
-                _health.Init(_profile.MaxHp);
-
             _motor?.Apply(_profile);
 
             if (_renderer != null)
                 _renderer.material.color = _profile.Tint;
 
             name = "Companion_" + _profile.DisplayName;
-            if (isActiveAndEnabled)
-                Party.Register(new PartyMember(gameObject, _class, false, _health, _status));
         }
 
         private void Update()
