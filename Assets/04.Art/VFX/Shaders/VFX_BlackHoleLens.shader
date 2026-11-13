@@ -22,6 +22,8 @@ Shader "BoneBreaker/VFX/BlackHoleLens"
         _RimPower ("Rim Power", Range(0.5, 8)) = 3
         _Gloss ("Gloss", Range(8, 256)) = 64
         _GlossStrength ("Gloss Strength", Range(0, 2)) = 0.6
+        _HoleAmount ("Hole Amount", Range(0, 1)) = 1
+        [HDR] _CoreGlow ("Core Glow", Color) = (0, 0, 0, 1)
     }
 
     SubShader
@@ -63,6 +65,8 @@ Shader "BoneBreaker/VFX/BlackHoleLens"
                 float _RimPower;
                 float _Gloss;
                 float _GlossStrength;
+                float _HoleAmount;
+                half4 _CoreGlow;
             CBUFFER_END
 
             struct Attributes
@@ -128,8 +132,9 @@ Shader "BoneBreaker/VFX/BlackHoleLens"
                 float gloss = pow(saturate(dot(n, h)), _Gloss) * _GlossStrength * smoothstep(0.15, 0.6, edge);
 
                 half3 color = background + _Color.rgb * streak + _RimColor.rgb * rim + light.color * gloss;
-                // 사건의 지평선: 가운데는 완전히 검다
-                color *= 1.0 - smoothstep(0.8, 0.93, ndv);
+                // 사건의 지평선: 가운데는 완전히 검다 (_HoleAmount 0이면 구멍 없이, 대신 _CoreGlow로 가운데를 밝힐 수 있다)
+                color *= 1.0 - smoothstep(0.8, 0.93, ndv) * _HoleAmount;
+                color += _CoreGlow.rgb * pow(ndv, 3.0);
                 // 구체 가장자리는 배경과 자연스럽게 이어지게 살짝 투명하게 한다
                 float alpha = smoothstep(0.0, 0.18, ndv);
                 return half4(color, alpha);

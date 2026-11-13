@@ -56,6 +56,13 @@ public class MagicCircleVfx : MonoBehaviour
     /// <summary>follow 발밑에서 drawSeconds 동안 마법진을 그리기 시작한다.</summary>
     public void Begin(Transform follow, float drawSeconds)
     {
+        Begin(follow, drawSeconds, _size);
+    }
+
+    /// <summary>지름 size(m)로 그린다 (마력 폭풍처럼 판정 범위를 바닥에 보여 줄 때).</summary>
+    public void Begin(Transform follow, float drawSeconds, float size)
+    {
+        _size = size;
         _follow = follow;
         _drawSeconds = Mathf.Max(0.01f, drawSeconds);
         _yaw = Random.Range(0f, 360f);

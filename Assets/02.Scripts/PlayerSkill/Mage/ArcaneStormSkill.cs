@@ -1,25 +1,26 @@
 using System.Collections;
+using System.Collections.Generic;
 using BoneBreaker;
 using UnityEngine;
 
 /// <summary>
-/// 메이지 E 마력 폭풍: Windup 뒤 조준 지점(메이지 기준 최대 Range)에 Radius 폭풍을 만든다.
-/// 폭풍이 남아 있는 동안 E를 다시 누르면(Recast) 메이지 기준 Range 안의 새 지점으로 옮긴다.
-/// 폭풍의 피해·추적·이동은 ArcaneStormArea가 맡고, 이 스킬은 시전과 재지정만 한다.
-/// 폭풍이 있는 동안에도 다른 스킬은 쓸 수 있다 (시전 상태는 Windup에서 끝난다).
+/// 메이지 E 마력 폭풍: 마법 준비(Windup) 뒤 조준 지점(메이지 기준 최대 Range)에 마력 폭풍 구체가 휘감기듯 생긴다.
+/// Duration 동안 띠들이 구체 둘레를 돌며 늘어나고 진해지다가 구체를 감싸 조이고, 그 순간 터져
+/// Radius 안의 적에게 Damage를 한 번 주고 폭풍 중심에서 바깥으로 KnockbackDistance만큼 KnockbackTime 동안 밀어낸다.
+/// 연출은 ArcaneStormVfx(3D 구체·띠·마력 파편)가 같은 시각표로 맡고, 피해와 넉백은 여기서 준다.
+/// 시전 상태는 구체를 만든 순간 끝난다: 폭풍이 모이는 동안 마법사는 움직이고 다른 스킬도 쓸 수 있다.
 /// </summary>
 public class ArcaneStormSkill : SkillBehaviour
 {
-    // 폭풍 프리팹은 루트가 바닥 위 0.6m에 있다
-    private const float EffectHeight = 0.6f;
-    // 재지정한 지점으로 옮겨 가는 속도 (기획서에 값이 없음)
-    private const float DefaultMoveSpeed = 6f;
+    // 폭풍 구체 중심의 바닥 위 높이 (연출)
+    private const float EffectHeight = 1.2f;
+    private const float DefaultKnockbackTime = 0.3f;
 
-    [SerializeField] private GameObject _stormPrefab;
+    [SerializeField] private ArcaneStormVfx _stormPrefab;
 
-    private ArcaneStormArea _storm;
-    private float _range;
+    private readonly List<IDamageable> _targets = new();
     private SpellPreparation _preparation;
+    private PlayerAim _aim;
 
     // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
     protected override bool DeferMotion => _preparation != null;
@@ -28,6 +29,7 @@ public class ArcaneStormSkill : SkillBehaviour
     {
         base.Awake();
         _preparation = GetComponent<SpellPreparation>();
+        _aim = GetComponent<PlayerAim>();
     }
 
     protected override void OnFinished()
@@ -38,29 +40,56 @@ public class ArcaneStormSkill : SkillBehaviour
         }
     }
 
-    public override bool IsChanneling => _storm != null && _storm.IsActive;
-
-    public override void Recast(Vector3 aimPoint)
-    {
-        if (IsChanneling)
-        {
-            _storm.MoveTo(ClampToRange(aimPoint, _range));
-        }
-    }
-
     protected override IEnumerator Run(SkillCastContext context)
     {
-        _range = context.Value(SkillKeys.Range);
-        Vector3 center = ClampToRange(context.AimPoint, _range);
+        Vector3 center = ClampToRange(context.AimPoint, context.Value(SkillKeys.Range));
+        if (_aim != null && _aim.TryGroundHeight(center, out float groundY))
+        {
+            center.y = groundY;
+        }
 
         yield return SpellPreparation.Wait(_preparation, this, context.Value(SkillKeys.Windup),
                                            () => PlayCastMotion(context));
 
-        GameObject go = _stormPrefab != null
-            ? Instantiate(_stormPrefab, center + Vector3.up * EffectHeight, Quaternion.identity)
-            : new GameObject(nameof(ArcaneStormArea));
-        _storm = go.AddComponent<ArcaneStormArea>();
-        _storm.Begin(context, center, context.Value(SkillKeys.MoveSpeed, DefaultMoveSpeed), EffectHeight);
+        float buildUp = context.Value(SkillKeys.Duration);
+        float radius = context.Value(SkillKeys.Radius);
+        if (_stormPrefab != null)
+        {
+            ArcaneStormVfx storm = Instantiate(_stormPrefab, center + Vector3.up * EffectHeight, Quaternion.identity);
+            storm.Play(buildUp, radius, center.y);
+        }
+
+        // 폭발은 시전(Run)과 따로 돈다: 마법사가 움직이거나 다른 스킬을 써도 폭풍은 제자리에서 터진다
+        StartCoroutine(Burst(context, center, buildUp, radius));
+    }
+
+    private IEnumerator Burst(SkillCastContext context, Vector3 center, float delay, float radius)
+    {
+        yield return new WaitForSeconds(delay);
+
+        float damage = context.Value(SkillKeys.Damage);
+        float knockback = context.Value(SkillKeys.KnockbackDistance);
+        float knockbackTime = context.Value(SkillKeys.KnockbackTime, DefaultKnockbackTime);
+        SkillTargeting.FindEnemies(context.Caster, center + Vector3.up * EffectHeight, radius, _targets);
+        foreach (IDamageable target in _targets)
+        {
+            SkillDamage.Deal(context, target, damage, DamageKind.Skill);
+            if (knockback <= 0f || target is not Component component ||
+                !component.TryGetComponent(out IDisplaceable displaceable))
+            {
+                continue;
+            }
+
+            Vector3 away = component.transform.position - center;
+            away.y = 0f;
+            if (away.sqrMagnitude < 0.0001f)
+            {
+                away = Random.insideUnitCircle.normalized;
+                away = new Vector3(away.x, 0f, away.y);
+            }
+
+            displaceable.Displace(away.normalized, knockback, knockbackTime);
+        }
     }
 
     // 메이지 기준 range 안으로 자르고 메이지 발 높이에 둔다
