@@ -10669,6 +10669,11 @@ GameObject:
   - component: {fileID: 7232830255668952883}
   - component: {fileID: 3777178066331593553}
   - component: {fileID: 920060000000000001}
+  - component: {fileID: 6793036880870250092}
+  - component: {fileID: 5825645556423479415}
+  - component: {fileID: 7708581030752014302}
+  - component: {fileID: 1894081857990278588}
+  - component: {fileID: 1750482704752700758}
   m_Layer: 0
   m_Name: MageDummy
   m_TagString: Untagged
@@ -10891,6 +10896,77 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerInteraction
   _rules: {fileID: 11400000, guid: 97540363dcf5a424a973e80883cabbce, type: 2}
+--- !u!114 &6793036880870250092
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 458ac0c1d556e0541b7dd2950d6ffab8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SkillCooldowns
+  _ignoreCooldownInEditor: 1
+--- !u!114 &5825645556423479415
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c14aec9f3f3cf54fa0da31dc76e3ce5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSkill
+  _skillQ: {fileID: 0}
+  _skillE: {fileID: 0}
+  _skillR: {fileID: 0}
+--- !u!114 &7708581030752014302
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 478021dfa0736ef4bbe374b360e04524, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ArcaneOrbSkill
+  _data: {fileID: 11400000, guid: c5e89cd675aabc643a7bf1447bbf440d, type: 2}
+  _orbPrefab: {fileID: 7171466201247048139, guid: 5ea458ca4c84cd0409478fa67047e081, type: 3}
+  _explosionPrefab: {fileID: 8150008709403642819, guid: 1e76181ee9e8f54499305f5d3e55622b, type: 3}
+--- !u!114 &1894081857990278588
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da4a5090b51b2974a8bdea0e6938f63d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ArcaneStormSkill
+  _data: {fileID: 11400000, guid: 9206f083c2c4fed48af7f92b76455b9d, type: 2}
+  _stormPrefab: {fileID: 8174224646797770714, guid: 122a0b35230901c4c8b7e80403b496ad, type: 3}
+--- !u!114 &1750482704752700758
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb69623b60b97b643a077b32aebed92e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PiercingBeamSkill
+  _data: {fileID: 11400000, guid: 4554258666c5eb044bb6fff62764b412, type: 2}
+  _beamPrefab: {fileID: 5603281563394807966, guid: 950d57190379193469c6429f7dc3aadc, type: 3}
 --- !u!1 &8355108980175622080
 GameObject:
   m_ObjectHideFlags: 0
