@@ -60,20 +60,29 @@ namespace BoneBreaker
     /// 찍힌 핑 목록. 행동 핑은 1개(새 핑이 이전 핑을 대체), 구역 핑은 2개까지 함께 유지한다 (기획 정리 4.1).
     /// 같은 핑을 다시 찍으면 시간을 처음으로 되돌린다 (꾸준히 지시하는 것은 실력이다).
     /// 대신 롤처럼 연타를 막는다: 핑은 MaxCharges번 충전되어 있고 ChargeSeconds(실제 시간)마다 1번 다시 찬다.
+    /// 수치는 CombatRulesData에서 읽는다. PingSystem이 켜질 때 Configure로 넘겨준다.
     /// 다 쓰면 다시 찰 때까지 G를 눌러도 휠이 열리지 않는다 (휠 슬로우 남용도 함께 막힌다).
     /// </summary>
     public static class PingBoard
     {
-        public const int MaxAreaPings = 2;
-        public const float MergeDistance = 2f;
-        public const float ConflictDistance = 3f;   // 이 안에 찍힌 다른 종류의 핑은 덮어쓴다
-        public const int MaxCharges = 5;
-        public const float ChargeSeconds = 2f;
-
         private static readonly List<Ping> ActivePings = new List<Ping>();
+        private static CombatRulesData _rules;
         private static int _nextId;
-        private static float _charges = MaxCharges;
+        private static float _charges;
         private static float _chargesUpdatedAt;
+
+        public static int MaxAreaPings => _rules.MaxAreaPings;
+        public static float MergeDistance => _rules.PingMergeDistance;
+        public static float ConflictDistance => _rules.PingConflictDistance;   // 이 안에 찍힌 다른 종류의 핑은 덮어쓴다
+        public static int MaxCharges => _rules != null ? _rules.PingMaxCharges : 0;
+        public static float ChargeSeconds => _rules.PingChargeSeconds;
+
+        /// <summary>핑 수치를 넘기고 판을 새로 시작한다. PingSystem이 켜질 때 부른다.</summary>
+        public static void Configure(CombatRulesData rules)
+        {
+            _rules = rules;
+            Clear();
+        }
 
         public static IReadOnlyList<Ping> Active => ActivePings;
 
@@ -93,6 +102,9 @@ namespace BoneBreaker
         /// <summary>찍을 수 있으면 true. 못 찍으면 OutOfCharges를 알린다 (G를 누르는 순간 PingSystem.CanIssue로 불린다).</summary>
         public static bool CheckCharge()
         {
+            if (_rules == null)
+                return false;
+
             UpdateCharges();
             if (_charges >= 1f)
                 return true;

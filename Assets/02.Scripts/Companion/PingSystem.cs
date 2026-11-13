@@ -10,8 +10,10 @@ namespace BoneBreaker
     /// </summary>
     public class PingSystem : MonoBehaviour, IPingBoard
     {
-        private const float SafeSeconds = 2f;
         private const int CircleSegments = 40;
+
+        [Tooltip("핑 수치(연타 제한, 대상 붙이기 반경, 덮어쓰기 거리, 달성 조건)를 읽는다 (06.ScriptableObjects/Rules/CombatRules)")]
+        [SerializeField] private CombatRulesData _rules;
 
         private readonly Dictionary<Ping, LineRenderer> _markers = new Dictionary<Ping, LineRenderer>();
         private readonly Dictionary<Ping, LineRenderer> _areas = new Dictionary<Ping, LineRenderer>();
@@ -23,16 +25,26 @@ namespace BoneBreaker
         /// <summary>연타 제한에 걸리지 않았는지. 걸렸으면 플레이어 말풍선으로 남은 시간을 알린다.</summary>
         public bool CanIssue => PingBoard.CheckCharge();
 
-        /// <summary>point 1.5m 안의 대상에 붙여 찍는다. 찍혔으면 true (의미 없는 조합·연타 제한이면 false, 이유는 말풍선으로).</summary>
+        /// <summary>point 주변 PingSnapRadius 안의 대상에 붙여 찍는다. 찍혔으면 true (의미 없는 조합·연타 제한이면 false, 이유는 말풍선으로).</summary>
         public bool Issue(PingType type, Vector3 point)
         {
-            IPingTarget target = PingTargeting.Pick(type, point, out PingTargetKind kind);
+            IPingTarget target = PingTargeting.Pick(type, point, _rules.PingSnapRadius, out PingTargetKind kind);
             Vector3 at = target != null ? target.PingTransform.position : point;
             return PingBoard.Issue(type, at, target, kind, Time.time) != null;
         }
 
+        private void Awake()
+        {
+            if (_rules == null)
+            {
+                Debug.LogError($"[PingSystem] {name}: CombatRulesData가 연결되지 않아 핑 시스템을 끕니다.", this);
+                enabled = false;
+            }
+        }
+
         private void OnEnable()
         {
+            PingBoard.Configure(_rules);
             Pings.Register(this);
             PingBoard.Issued += OnIssued;
             PingBoard.Ended += OnEnded;
@@ -80,7 +92,7 @@ namespace BoneBreaker
             DrawZones();
         }
 
-        private static bool IsCompleted(Ping ping, float now)
+        private bool IsCompleted(Ping ping, float now)
         {
             PingRule rule = ping.Rule;
             switch (rule.End)
@@ -88,13 +100,13 @@ namespace BoneBreaker
                 case PingEnd.TargetDead:
                     return !ping.TargetAlive;
                 case PingEnd.PlayerArrives:
-                    return Party.HasPlayer && CombatRegistry.FlatSqr(Party.Player.Object.transform.position - ping.Position) <= 9f;
+                    return Party.HasPlayer && CombatRegistry.FlatSqr(Party.Player.Object.transform.position - ping.Position) <= _rules.PingArriveDistance * _rules.PingArriveDistance;
                 case PingEnd.AreaClear:
                     return CombatRegistry.CountNear(ping.Position, rule.AreaRadius) == 0;
                 case PingEnd.ClusterThin:
-                    return CombatRegistry.CountNear(ping.Position, rule.AreaRadius) <= 2;
+                    return CombatRegistry.CountNear(ping.Position, rule.AreaRadius) <= _rules.PingClusterThinCount;
                 case PingEnd.TargetSafe:
-                    if (CombatRegistry.CountNear(ping.Position, 3f) > 0)
+                    if (CombatRegistry.CountNear(ping.Position, _rules.PingSafeRadius) > 0)
                     {
                         ping.SafeSince = -1f;
                         return false;
@@ -103,11 +115,11 @@ namespace BoneBreaker
                     if (ping.SafeSince < 0f)
                         ping.SafeSince = now;
 
-                    return now - ping.SafeSince >= SafeSeconds;
+                    return now - ping.SafeSince >= _rules.PingSafeSeconds;
                 case PingEnd.AlliesTogether:
-                    return AllRespondersNear(ping, ping.Position, 3f);
+                    return AllRespondersNear(ping, ping.Position, _rules.PingArriveDistance);
                 case PingEnd.Arrived:
-                    return Party.HasPlayer && AllRespondersNear(ping, Party.Player.Object.transform.position, 3f);
+                    return Party.HasPlayer && AllRespondersNear(ping, Party.Player.Object.transform.position, _rules.PingArriveDistance);
                 default:
                     return false;
             }

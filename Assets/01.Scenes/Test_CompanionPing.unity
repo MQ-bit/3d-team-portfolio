@@ -1593,6 +1593,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ddab56e4edc8e094d87f57a6d4d85c37, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PingSystem
+  _rules: {fileID: 11400000, guid: 97540363dcf5a424a973e80883cabbce, type: 2}
 --- !u!4 &935366693
 Transform:
   m_ObjectHideFlags: 0

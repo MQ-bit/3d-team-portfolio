@@ -4,20 +4,18 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 핑을 찍은 지점 1.5m 안에서 핑을 붙일 대상을 고른다 (공통 인터페이스 8-1: 대상 붙이기는 핑 보드가 맡는다).
+    /// 핑을 찍은 지점 반경(CombatRulesData.PingSnapRadius) 안에서 핑을 붙일 대상을 고른다 (공통 인터페이스 8-1: 대상 붙이기는 핑 보드가 맡는다).
     /// 핑 종류마다 우선순위가 다르다: 공격은 적, 이동·방어는 아군·기믹, 회피는 커서에 가장 가까운 적·동료 (기획 초안 3.3).
     /// </summary>
     public static class PingTargeting
     {
-        public const float SnapRadius = 1.5f;
-
         private static readonly Collider[] Overlaps = new Collider[32];
         private static readonly List<(IPingTarget target, PingTargetKind kind, float sqr)> Candidates = new List<(IPingTarget, PingTargetKind, float)>();
 
         /// <summary>대상이 없으면 null이고 kind는 Ground.</summary>
-        public static IPingTarget Pick(PingType type, Vector3 point, out PingTargetKind kind)
+        public static IPingTarget Pick(PingType type, Vector3 point, float snapRadius, out PingTargetKind kind)
         {
-            Collect(point);
+            Collect(point, snapRadius);
             IPingTarget best = null;
             int bestRank = int.MaxValue;
             float bestSqr = float.MaxValue;
@@ -40,10 +38,10 @@ namespace BoneBreaker
             return best;
         }
 
-        private static void Collect(Vector3 point)
+        private static void Collect(Vector3 point, float snapRadius)
         {
             Candidates.Clear();
-            int count = Physics.OverlapSphereNonAlloc(point, SnapRadius, Overlaps, ~0, QueryTriggerInteraction.Collide);
+            int count = Physics.OverlapSphereNonAlloc(point, snapRadius, Overlaps, ~0, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
                 IPingTarget candidate = Overlaps[i].GetComponentInParent<IPingTarget>();
@@ -57,7 +55,7 @@ namespace BoneBreaker
             if (Party.HasPlayer)
             {
                 Transform player = Party.Player.Object.transform;
-                if (CombatRegistry.FlatSqr(player.position - point) <= SnapRadius * SnapRadius)
+                if (CombatRegistry.FlatSqr(player.position - point) <= snapRadius * snapRadius)
                     Add(PlayerPingTarget.For(player.gameObject), PingTargetKind.Self, point);
             }
         }
