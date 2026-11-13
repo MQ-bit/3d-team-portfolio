@@ -182,6 +182,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CompanionBrain
   _class: 1
+  _data: {fileID: 11400000, guid: 56c7d740442b30d4e8e147e7bf2e4dd8, type: 2}
   _lateReaction: {x: 0.45, y: 0.85}
 --- !u!114 &8699856657049734412
 MonoBehaviour:

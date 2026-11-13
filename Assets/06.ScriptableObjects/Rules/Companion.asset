@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CompanionData
   _followDistance: 3
   _detectRange: 7
+  _catchUpDistance: 12
   _stuckReturnSeconds: 5
   _defensiveHpRatio: 0.3
   _engageDistanceByTactic:
