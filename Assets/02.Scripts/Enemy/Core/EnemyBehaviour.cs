@@ -23,6 +23,8 @@ namespace BoneBreaker.Enemy
         public IEnemyState DeadState { get; private set; }
         /// <summary>경직. EnemyController.Stagger가 시간을 넣고 들어간다.</summary>
         public StaggerState StaggerState { get; private set; }
+        /// <summary>넘어짐. EnemyController.Knockdown이 누워 있을 시간을 넣고 들어간다.</summary>
+        public KnockdownState KnockdownState { get; private set; }
 
         public void Build(EnemyController controller)
         {
@@ -33,6 +35,7 @@ namespace BoneBreaker.Enemy
             SlotWaitState = new SlotWaitState(controller);
             DeadState = new DeadState(controller, _deathSeconds);
             StaggerState = new StaggerState(controller);
+            KnockdownState = new KnockdownState(controller);
             BuildSpecialStates(controller);
         }
 

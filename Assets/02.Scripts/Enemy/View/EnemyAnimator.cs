@@ -30,6 +30,14 @@ namespace BoneBreaker.Enemy
         [SerializeField] private string _chargeRoarStateName = "ChargeRoar";
         [Tooltip("돌진 경고 뒷부분(방향 고정) 웅크림 상태 (Brute). 컨트롤러에 없으면 서 있는다")]
         [SerializeField] private string _chargeWindupStateName = "ChargeWindup";
+        [Tooltip("끌려갈 때(몸 앞쪽으로 이동) 상태. 컨트롤러에 없으면 피격 모션을 쓴다")]
+        [SerializeField] private string _pulledStateName = "Pulled";
+        [Tooltip("밀려날 때(몸 뒤쪽으로 이동) 상태. 컨트롤러에 없으면 피격 모션을 쓴다")]
+        [SerializeField] private string _pushedStateName = "Pushed";
+        [Tooltip("넘어짐 상태. 재생 위치를 아래 시간 파라미터로 코드가 정한다. 컨트롤러에 없으면 피격 모션을 쓴다")]
+        [SerializeField] private string _knockStateName = "Knocked";
+        [Tooltip("넘어짐 상태의 재생 위치(0~1)를 정하는 Float 파라미터 (상태의 Motion Time)")]
+        [SerializeField] private string _knockTimeParamName = "KnockTime";
         [Tooltip("Locomotion 블렌드 트리를 구동하는 Float 파라미터")]
         [SerializeField] private string _speedParamName = "Speed";
 
@@ -46,6 +54,35 @@ namespace BoneBreaker.Enemy
         [SerializeField] private float _fallbackHitClipLength = 0.9f;
         [Tooltip("경직 모션 재생 속도. 경직(0.2~0.4초)이 끝나면 클립 중간이라도 이동 모션으로 섞어 돌아간다")]
         [SerializeField, Min(0.1f)] private float _hitPlaybackSpeed = 1.5f;
+
+        [Header("Displace Clips (끌림·밀림 시간에 맞춰 한 번 재생한다)")]
+        [SerializeField] private string _pulledClipName = "Dodge_Forward";
+        [SerializeField] private string _pushedClipName = "Dodge_Backward";
+        [SerializeField] private float _fallbackDisplaceClipLength = 0.4f;
+        [Tooltip("끌림·밀림 클립은 골반이 앞뒤로 움직이는 동작이 들어 있다(Dodge_Backward 0.82m). 실제 이동과 겹치지 않게 이 본의 수평 위치를 제자리에 고정한다")]
+        [SerializeField] private string _hipsBoneName = "hips";
+
+        [Header("Knockdown (Skeletons_Awaken_Floor를 구간별로 재생)")]
+        [Tooltip("넘어짐 클립. 일어나는 동작을 거꾸로 틀어 넘어지고, 그대로 틀어 일어난다")]
+        [SerializeField] private string _knockClipName = "Skeletons_Awaken_Floor";
+        [SerializeField] private float _fallbackKnockClipLength = 2.3f;
+        [Tooltip("쓰러지기 시작 자세 (클립 비율). 0.5 = 일어나며 살짝 뜬 자세")]
+        [SerializeField, Range(0f, 1f)] private float _knockStartPoint = 0.5f;
+        [Tooltip("바닥에 닿는 자세 (클립 비율)")]
+        [SerializeField, Range(0f, 1f)] private float _knockGroundPoint = 0.3f;
+        [Tooltip("누워 있는 동안 천천히 여기까지 간다 (바닥에서 조금씩 움직이게)")]
+        [SerializeField, Range(0f, 1f)] private float _knockRestPoint = 0.1f;
+        [Tooltip("일어나기를 끝내는 자세 (클립 비율). 뒤의 느리게 펴는 구간은 잘라 내고 평소 동작으로 섞는다")]
+        [SerializeField, Range(0f, 1f)] private float _knockRiseEndPoint = 0.62f;
+        [Tooltip("쓰러지는 시간(초)")]
+        [SerializeField, Min(0.05f)] private float _knockFallSeconds = 0.35f;
+        [Tooltip("쓰러질 때 가속 정도. 1 = 일정, 2 = 처음 느리고 바닥 직전에 빠름(쿵)")]
+        [SerializeField, Min(1f)] private float _knockFallEase = 2f;
+        [Tooltip("일어나기 재생 속도 (클립 원래 속도 대비)")]
+        [SerializeField, Min(0.1f)] private float _knockRisePlaybackSpeed = 1.5f;
+        [Tooltip("이 클립은 바닥에 누운 동안 팔다리를 몸에서 떼어 놓는다(흩어졌다 모이는 해골 연출, 11/13 사용자 선택). 켜면 아래 본들의 위치를 몸에 붙여 둔다")]
+        [SerializeField] private bool _knockKeepLimbsAttached;
+        [SerializeField] private string[] _knockLimbBoneNames = { "upperarm.l", "upperarm.r", "upperleg.l", "upperleg.r", "handslot.l", "handslot.r" };
 
         [Header("Spawn Clip (SpawnState 시간에 맞춰 재생 속도를 조절한다)")]
         [SerializeField] private string _spawnClipName = "Skeletons_Spawn_Ground";
@@ -90,6 +127,28 @@ namespace BoneBreaker.Enemy
         private bool _hasChargeRoarState;
         private float _chargeRoarClipLength;
 
+        private int _statePulled;
+        private int _statePushed;
+        private bool _hasPulledState;
+        private bool _hasPushedState;
+        private float _pulledClipLength;
+        private float _pushedClipLength;
+        // 끌림·밀림 모션이 끝나는 시각. 그 전에는 피격 모션이 덮어쓰지 않는다
+        private float _displacedUntil;
+
+        private int _stateKnock;
+        private int _paramKnockTime;
+        private bool _hasKnockState;
+        private float _knockClipLength;
+        // 넘어짐 진행: 코드가 매 프레임 재생 위치를 정한다
+        private bool _knockActive;
+        private float _knockElapsed;
+        private float _knockLieSeconds;
+        private float _knockRiseSeconds;
+        // 팔다리를 몸에 붙여 둘 본과 기본 위치(부모 기준)
+        private Transform[] _knockLimbs;
+        private Vector3[] _knockLimbRest;
+
         private int _upperBodyLayer = -1;
         private int _stateChargeGuard;
         private bool _hasChargeGuard;
@@ -102,6 +161,10 @@ namespace BoneBreaker.Enemy
         private Transform[] _leanBones;
         private Quaternion[] _leanBase;
         private Quaternion[] _leanApplied;
+
+        // 끌림·밀림 중 골반 수평 위치를 고정할 본과, 모델 기준 기본 위치
+        private Transform _hips;
+        private Vector3 _hipsRest;
         private int _paramSpeed;
 
         private float _attackClipLength;
@@ -132,10 +195,23 @@ namespace BoneBreaker.Enemy
             _hasChargeWindupState = _animator != null && _animator.HasState(0, _stateChargeWindup);
             _stateChargeRoar = Animator.StringToHash(_chargeRoarStateName);
             _hasChargeRoarState = _animator != null && _animator.HasState(0, _stateChargeRoar);
+            _statePulled = Animator.StringToHash(_pulledStateName);
+            _statePushed = Animator.StringToHash(_pushedStateName);
+            _hasPulledState = _animator != null && _animator.HasState(0, _statePulled);
+            _hasPushedState = _animator != null && _animator.HasState(0, _statePushed);
+            _stateKnock = Animator.StringToHash(_knockStateName);
+            _paramKnockTime = Animator.StringToHash(_knockTimeParamName);
+            _hasKnockState = _animator != null && _animator.HasState(0, _stateKnock);
             _upperBodyLayer = _animator != null ? _animator.GetLayerIndex(_upperBodyLayerName) : -1;
             _stateChargeGuard = Animator.StringToHash(_chargeGuardStateName);
             _hasChargeGuard = _upperBodyLayer > 0 && _animator.HasState(_upperBodyLayer, _stateChargeGuard);
             FindLeanBones();
+            FindKnockLimbs();
+            _hips = FindChild(_hipsBoneName);
+            if (_hips != null)
+            {
+                _hipsRest = transform.InverseTransformPoint(_hips.position);
+            }
             _currentState = _stateLocomotion;
 
             // animationClips는 부를 때마다 배열을 새로 만든다. 한 번만 가져와 나눠 쓴다
@@ -151,6 +227,15 @@ namespace BoneBreaker.Enemy
                 : 0f;
             _chargeRoarClipLength = _hasChargeRoarState
                 ? FindClipLength(clips, _chargeRoarClipName, _fallbackChargeRoarClipLength)
+                : 0f;
+            _pulledClipLength = _hasPulledState
+                ? FindClipLength(clips, _pulledClipName, _fallbackDisplaceClipLength)
+                : 0f;
+            _pushedClipLength = _hasPushedState
+                ? FindClipLength(clips, _pushedClipName, _fallbackDisplaceClipLength)
+                : 0f;
+            _knockClipLength = _hasKnockState
+                ? FindClipLength(clips, _knockClipName, _fallbackKnockClipLength)
                 : 0f;
             // 사망 클립은 이름을 적었을 때만 시간에 맞춘다 (비어 있으면 0 = 맞추지 않음)
             _deathClipLength = string.IsNullOrEmpty(_deathClipName)
@@ -199,7 +284,8 @@ namespace BoneBreaker.Enemy
         /// </summary>
         public void PlayHit(float seconds = 0f)
         {
-            if (_isDead)
+            // 끌려가거나 밀려나는 동안은 그 모션을 끝까지 보인다 (같은 스킬의 피해가 같은 프레임에 들어와도)
+            if (_isDead || Time.time < _displacedUntil)
             {
                 return;
             }
@@ -263,6 +349,68 @@ namespace BoneBreaker.Enemy
             _animator.speed = _chargePlaybackSpeed * Mathf.Max(0.1f, paceMultiplier);
         }
 
+        /// <summary>
+        /// 끌림·밀림 모션을 원래 속도(1배)로 한 번 재생하고, 끝날 때까지 다른 모션(이동·피격)이 덮어쓰지 않게 잠근다.
+        /// 이동(seconds)이 클립보다 짧으면 남은 시간은 자세를 추스르는 시간이고, 길면 마지막 자세로 기다린다.
+        /// forward = 몸 앞쪽으로 끌려감(Dodge_Forward), false = 뒤로 밀려남(Dodge_Backward). 상태가 없으면 피격 모션.
+        /// 돌려주는 값 = 모션이 끝나기까지의 시간 (경직을 이만큼 유지해야 모션 도중 걷지 않는다).
+        /// </summary>
+        public float PlayDisplaced(bool forward, float seconds)
+        {
+            if (_isDead || seconds <= 0f)
+            {
+                return 0f;
+            }
+
+            bool hasState = forward ? _hasPulledState : _hasPushedState;
+            float clipLength = forward ? _pulledClipLength : _pushedClipLength;
+            if (!hasState || clipLength <= 0f)
+            {
+                PlayHit(seconds);
+                return seconds;
+            }
+
+            float total = Mathf.Max(seconds, clipLength);
+            _animator.speed = 1f;
+            Play(forward ? _statePulled : _statePushed);
+            _lockedUntil = Time.time + total;
+            _displacedUntil = _lockedUntil;
+            return total;
+        }
+
+        /// <summary>
+        /// 넘어짐: 쓰러지기(_knockFallSeconds) → 누워 있기(lieSeconds) → 일어나기(클립 구간 ÷ 재생 속도)를 한 상태에서
+        /// 재생 위치를 직접 정해 보인다. 끝날 때까지 다른 모션(이동·피격)이 덮어쓰지 않는다.
+        /// 돌려주는 값 = 전체 시간 (KnockdownState가 이만큼 머문다). 상태가 없으면 피격 모션으로 lieSeconds 동안.
+        /// </summary>
+        public float PlayKnockdown(float lieSeconds)
+        {
+            if (_isDead)
+            {
+                return 0f;
+            }
+
+            lieSeconds = Mathf.Max(0f, lieSeconds);
+            if (!_hasKnockState || _knockClipLength <= 0f)
+            {
+                PlayHit(lieSeconds);
+                return lieSeconds;
+            }
+
+            _knockLieSeconds = lieSeconds;
+            _knockRiseSeconds = _knockClipLength * Mathf.Max(0f, _knockRiseEndPoint - _knockRestPoint) / _knockRisePlaybackSpeed;
+            float total = _knockFallSeconds + _knockLieSeconds + _knockRiseSeconds;
+
+            _animator.speed = 1f;
+            _animator.SetFloat(_paramKnockTime, _knockStartPoint);
+            Play(_stateKnock);
+            _knockActive = true;
+            _knockElapsed = 0f;
+            _lockedUntil = Time.time + total;
+            _displacedUntil = _lockedUntil;
+            return total;
+        }
+
         /// <summary>totalSeconds는 DeadState 시간. 사망 클립 이름을 적어 둔 경우에만 그 시간에 맞춰 재생한다.</summary>
         public void PlayDeath(float totalSeconds = 0f)
         {
@@ -320,6 +468,8 @@ namespace BoneBreaker.Enemy
         {
             _isDead = false;
             _lockedUntil = 0f;
+            _displacedUntil = 0f;
+            _knockActive = false;
             _currentState = _stateLocomotion;
             _chargePoseTarget = 0f;
             _chargePose = 0f;
@@ -352,12 +502,50 @@ namespace BoneBreaker.Enemy
         {
             // 다른 동작으로 바뀌면 돌진 자세를 푼다 (PlayCharge가 다시 켠다)
             _chargePoseTarget = 0f;
+            // 넘어짐 도중 사망 등 다른 동작이 오면 재생 위치 조종을 멈춘다
+            _knockActive = stateHash == _stateKnock;
             _currentState = stateHash;
             _animator.CrossFadeInFixedTime(stateHash, _crossFadeSeconds);
         }
 
+        private void Update()
+        {
+            // 애니메이터가 이번 프레임 자세를 계산하기 전에 넘어짐 재생 위치를 정한다
+            if (_knockActive)
+            {
+                _knockElapsed += Time.deltaTime;
+                _animator.SetFloat(_paramKnockTime, KnockPoint(_knockElapsed));
+            }
+        }
+
+        // 경과 시간 → 클립 재생 위치 (0~1)
+        private float KnockPoint(float elapsed)
+        {
+            if (elapsed < _knockFallSeconds)
+            {
+                // 거꾸로 틀되 처음엔 느리고 바닥 직전에 빠르게 (u^ease)
+                float u = Mathf.Pow(elapsed / _knockFallSeconds, _knockFallEase);
+                return Mathf.Lerp(_knockStartPoint, _knockGroundPoint, u);
+            }
+
+            elapsed -= _knockFallSeconds;
+            if (elapsed < _knockLieSeconds)
+            {
+                // 누워서 천천히 자리 잡기 (처음 빠르고 점점 느리게)
+                float v = elapsed / _knockLieSeconds;
+                return Mathf.Lerp(_knockGroundPoint, _knockRestPoint, 1f - (1f - v) * (1f - v));
+            }
+
+            elapsed -= _knockLieSeconds;
+            float w = _knockRiseSeconds > 0f ? Mathf.Clamp01(elapsed / _knockRiseSeconds) : 1f;
+            return Mathf.Lerp(_knockRestPoint, _knockRiseEndPoint, w);
+        }
+
         private void LateUpdate()
         {
+            HoldHipsInPlace();
+            HoldLimbsAttached();
+
             _chargePose = Mathf.MoveTowards(_chargePose, _chargePoseTarget, Time.deltaTime / _leanBlendSeconds);
 
             // 상체 레이어 무게 (다음 애니메이터 갱신부터 반영된다)
@@ -385,6 +573,104 @@ namespace BoneBreaker.Enemy
                 bone.rotation = bend * bone.rotation;
                 _leanApplied[i] = bone.localRotation;
             }
+        }
+
+        // 끌림·밀림 모션(들어가고 나오는 섞임 포함) 동안 골반 수평 위치를 제자리에 둔다.
+        // 실제 이동은 EnemyMotor가 하므로, 클립 속 이동까지 더해지면 몸이 두 번 움직이고 끝날 때 툭 돌아온다
+        private void HoldHipsInPlace()
+        {
+            if (_hips == null || (!_hasPulledState && !_hasPushedState && !_hasKnockState))
+            {
+                return;
+            }
+
+            AnimatorStateInfo current = _animator.GetCurrentAnimatorStateInfo(0);
+            bool displaced = IsDisplacedState(current.shortNameHash);
+            if (!displaced && _animator.IsInTransition(0))
+            {
+                displaced = IsDisplacedState(_animator.GetNextAnimatorStateInfo(0).shortNameHash);
+            }
+
+            if (!displaced)
+            {
+                return;
+            }
+
+            Vector3 local = transform.InverseTransformPoint(_hips.position);
+            local.x = _hipsRest.x;
+            local.z = _hipsRest.z;
+            _hips.position = transform.TransformPoint(local);
+        }
+
+        // 넘어짐 동안 팔다리 위치를 기본 위치로 되돌린다 (회전은 클립 그대로)
+        private void HoldLimbsAttached()
+        {
+            if (!_knockKeepLimbsAttached || _knockLimbs == null || !_hasKnockState)
+            {
+                return;
+            }
+
+            bool knocked = _animator.GetCurrentAnimatorStateInfo(0).shortNameHash == _stateKnock
+                || (_animator.IsInTransition(0) && _animator.GetNextAnimatorStateInfo(0).shortNameHash == _stateKnock);
+            if (!knocked)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _knockLimbs.Length; i++)
+            {
+                _knockLimbs[i].localPosition = _knockLimbRest[i];
+            }
+        }
+
+        private void FindKnockLimbs()
+        {
+            if (_knockLimbBoneNames == null)
+            {
+                return;
+            }
+
+            var found = new System.Collections.Generic.List<Transform>(_knockLimbBoneNames.Length);
+            foreach (string boneName in _knockLimbBoneNames)
+            {
+                Transform bone = FindChild(boneName);
+                if (bone != null)
+                {
+                    found.Add(bone);
+                }
+            }
+
+            _knockLimbs = found.ToArray();
+            _knockLimbRest = new Vector3[_knockLimbs.Length];
+            for (int i = 0; i < _knockLimbs.Length; i++)
+            {
+                // Awake 시점 = 프리팹 기본 자세. 평소 클립은 이 본들의 위치를 바꾸지 않는다
+                _knockLimbRest[i] = _knockLimbs[i].localPosition;
+            }
+        }
+
+        private bool IsDisplacedState(int shortNameHash)
+        {
+            // 넘어짐 클립도 골반이 최대 1m 움직이므로 같이 제자리에 둔다
+            return shortNameHash == _statePulled || shortNameHash == _statePushed || shortNameHash == _stateKnock;
+        }
+
+        private Transform FindChild(string childName)
+        {
+            if (string.IsNullOrEmpty(childName))
+            {
+                return null;
+            }
+
+            foreach (Transform t in GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == childName)
+                {
+                    return t;
+                }
+            }
+
+            return null;
         }
 
         private void FindLeanBones()

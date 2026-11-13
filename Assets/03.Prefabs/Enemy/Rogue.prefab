@@ -344,6 +344,13 @@ MonoBehaviour:
   _hitStateName: Hit
   _deathStateName: Death
   _spawnStateName: Spawn
+  _chargeStateName: Charge
+  _upperBodyLayerName: UpperBody
+  _chargeGuardStateName: ChargeGuard
+  _chargeRoarStateName: ChargeRoar
+  _chargeWindupStateName: ChargeWindup
+  _pulledStateName: Pulled
+  _pushedStateName: Pushed
   _speedParamName: Speed
   _attackClipName: Melee_Dualwield_Attack_Slice
   _fallbackAttackClipLength: 1
@@ -351,8 +358,22 @@ MonoBehaviour:
   _hitClipName: Hit_B
   _fallbackHitClipLength: 0.9
   _hitPlaybackSpeed: 1.5
+  _pulledClipName: Dodge_Forward
+  _pushedClipName: Dodge_Backward
+  _fallbackDisplaceClipLength: 0.4
+  _hipsBoneName: hips
   _spawnClipName: Skeletons_Spawn_Ground
   _fallbackSpawnClipLength: 3.6
   _deathClipName: 
   _fallbackDeathClipLength: 1
+  _chargePlaybackSpeed: 2
+  _chargeRoarClipName: Skeletons_Taunt
+  _fallbackChargeRoarClipLength: 1.03
+  _chargeWindupClipName: Crouching
+  _fallbackChargeWindupClipLength: 1.07
+  _chargeLeanDegrees: 25
+  _leanBoneNames:
+  - spine
+  - chest
+  _leanBlendSeconds: 0.08
   _crossFadeSeconds: 0.1

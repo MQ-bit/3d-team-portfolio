@@ -30,6 +30,10 @@ namespace BoneBreaker.Enemy
         private GameObject _slotTarget;
         private int _slotIndex = -1;
         private Vector3 _deathPushDirection;
+        // 끌림·밀림·넘어짐 때 몸을 돌리는 시간(연출). 한 프레임에 돌리면 순간 회전이 보인다
+        private const float ReactionTurnSeconds = 0.1f;
+        private Quaternion _turnFacing;
+        private float _turnSpeed;
 
         public EnemyType Type => _data.EnemyType;
         public EnemyData Data => _data;
@@ -115,6 +119,7 @@ namespace BoneBreaker.Enemy
         {
             // 전술 휠(timeScale 0.3)이 자동 반영되도록 unscaled를 쓰지 않는다
             float deltaTime = Time.deltaTime;
+            TickTurn(deltaTime);
             // 죽은 뒤에는 대상을 다시 고르지 않고 사망 연출만 진행한다
             if (_health.IsAlive)
             {
@@ -140,6 +145,7 @@ namespace BoneBreaker.Enemy
             if (_scatter != null)
                 _scatter.ResetForReuse();
             _deathPushDirection = Vector3.zero;
+            _turnSpeed = 0f;
             SetCollidersEnabled(true);
             _health.Init(_data.MaxHp * hpScale);
             ClearAllStatus();
@@ -200,6 +206,29 @@ namespace BoneBreaker.Enemy
         }
 
         /// <summary>
+        /// 넘어뜨린다: 쓰러지고 lieSeconds 동안 누워 있다가 일어나 Chase로 간다. 그동안 경직·끌림을 받지 않는다.
+        /// 경직이 들어갈 수 있는 상태(CanStagger)에서만 넘어진다 (등장·사망·돌진·공격 판정 뒤에는 무시).
+        /// 넘어짐 모션은 뒤로 넘어지므로, sourcePosition(넘어뜨린 쪽) 을 바라보게 돌려 그 반대쪽으로 눕는다.
+        /// 아직 부르는 스킬이 없다 (적은 넘어짐을 받지 않는다는 기획에서 바뀐 부분, 거는 쪽 정해지면 연결).
+        /// </summary>
+        public void Knockdown(float lieSeconds, Vector3 sourcePosition)
+        {
+            if (!_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanStagger)
+                return;
+
+            Vector3 toSource = sourcePosition - transform.position;
+            toSource.y = 0f;
+            if (toSource.sqrMagnitude > 0.0001f)
+                StartTurn(Quaternion.LookRotation(toSource));
+
+            // 누워 있는 동안 자리를 비우므로 공격 슬롯을 내놓는다
+            ReleaseSlot();
+            KnockdownState knockdown = _behaviour.KnockdownState;
+            knockdown.Prepare(lieSeconds);
+            _fsm.Change(knockdown);
+        }
+
+        /// <summary>
         /// 경직을 건다. 경직을 거는 유일한 입구다 (EnemyHitReaction 등).
         /// 죽었거나 지금 상태가 끊길 수 없으면(등장·공격 판정 뒤 등) 무시하고, 이미 경직 중이면 긴 쪽으로 늘린다.
         /// </summary>
@@ -237,6 +266,46 @@ namespace BoneBreaker.Enemy
             _motor.Displace(direction, distance, duration);
             // 끌려가는 동안 공격하지 않게 그 시간만큼 경직시킨다. 판정이 나간 공격(CanStagger false)은 마저 끝난다
             Stagger(duration);
+
+            // 경직에 들어갔으면 피격 모션 대신 끌림·밀림 모션을 보인다. 공격을 마저 하는 중이면 공격 모션을 그대로 둔다
+            if (_fsm.Current != _behaviour.StaggerState)
+                return;
+
+            // 모션이 이동보다 길면(클립 0.4초 > 충격파 0.25초) 모션이 끝날 때까지 경직을 늘려 추스르는 동안 걷지 않게 한다
+            float motionSeconds = PlayDisplacedMotion(direction, duration);
+            if (motionSeconds > duration)
+                Stagger(motionSeconds);
+        }
+
+        // 이동 방향이 몸 앞쪽이면 끌림(앞으로 휩쓸림), 뒤쪽이면 밀림(뒤로 튕김).
+        // 이동 방향과 일직선이 되게 ReactionTurnSeconds 동안 몸을 돌린다. 돌려주는 값 = 모션 시간
+        private float PlayDisplacedMotion(Vector3 direction, float duration)
+        {
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.0001f || duration <= 0f)
+                return 0f;
+
+            direction.Normalize();
+            bool forward = Vector3.Dot(direction, transform.forward) >= 0f;
+            StartTurn(Quaternion.LookRotation(forward ? direction : -direction));
+            return _anim.PlayDisplaced(forward, duration);
+        }
+
+        // ReactionTurnSeconds 동안 facing 쪽으로 몸을 돌린다 (Update의 TickTurn이 진행)
+        private void StartTurn(Quaternion facing)
+        {
+            _turnFacing = facing;
+            _turnSpeed = Quaternion.Angle(transform.rotation, facing) / ReactionTurnSeconds;
+        }
+
+        private void TickTurn(float deltaTime)
+        {
+            if (_turnSpeed <= 0f)
+                return;
+
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, _turnFacing, _turnSpeed * deltaTime);
+            if (Quaternion.Angle(transform.rotation, _turnFacing) < 0.1f)
+                _turnSpeed = 0f;
         }
 
         /// <summary>DeadState가 사망 연출이 끝나면 부른다.</summary>
