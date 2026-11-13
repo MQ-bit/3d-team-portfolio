@@ -34,6 +34,7 @@ public class RogueAttack : MonoBehaviour
     // 볼트 높이가 가슴 근처(0.85m)에서 ±0.3m 안이라 바닥에 닿거나 적 머리 위로 지나가지 않는다.
     private static readonly float[] VisualHeights = { 0.3f, -0.15f, 0.15f, -0.3f };
 
+    // shortcut: 부채꼴 범위 안 콜라이더가 32개를 넘으면 넘친 만큼은 맞지 않는다. 레이어 마스크로 지형을 거르면 줄어든다. 적이 이만큼 몰리면 늘린다.
     private const int MaxOverlapCount = 32;
 
     private const int Right = 0;

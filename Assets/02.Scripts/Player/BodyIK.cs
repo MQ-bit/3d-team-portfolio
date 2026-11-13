@@ -21,6 +21,7 @@ public class BodyIK : MonoBehaviour
     private const float RayUp = 0.5f;
     private const float RayLength = 1.5f;
 
+    // shortcut: 발 아래 짧은 레이(RayLength)라 8개를 넘길 일이 없다고 본다. 넘치면 가장 가까운 면이 빠질 수 있다.
     private const int MaxHits = 8;
     private static readonly RaycastHit[] Hits = new RaycastHit[MaxHits];
 

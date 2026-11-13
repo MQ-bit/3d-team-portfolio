@@ -23,6 +23,7 @@ public class PlayerMovement : MonoBehaviour
     // 순간이동 도착 지점의 땅 높이를 찾을 때 위·아래로 보는 거리(m). 위는 오르막 45도로 가장 멀리 갔을 때 오르는 높이 정도까지 본다
     private const float TeleportProbeUp = 4f;
     private const float TeleportProbeDown = 2f;
+    // shortcut: 아래 버퍼들은 짧은 레이·캡슐 쓸기라 넘칠 일이 없다고 본다. 넘치면 가장 가까운 면이 빠질 수 있다(NonAlloc은 가까운 순을 보장하지 않는다).
     private static readonly RaycastHit[] GroundHits = new RaycastHit[16];
     private static readonly RaycastHit[] CastHits = new RaycastHit[16];
     private static readonly RaycastHit[] RaisedHits = new RaycastHit[16];

@@ -27,6 +27,7 @@ public class PlayerAim : MonoBehaviour
     private const float FlatNormalY = 0.99f;
 
     private const float GroundRayLength = 200f;
+    // shortcut: 커서 레이가 8개를 넘는 콜라이더를 지나면 가장 가까운 바닥이 빠질 수 있다(NonAlloc은 가까운 순을 보장하지 않는다). 지형이 겹겹이 쌓이면 늘린다.
     private const int MaxHits = 8;
     private static readonly RaycastHit[] Hits = new RaycastHit[MaxHits];
 

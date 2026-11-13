@@ -21,6 +21,7 @@ public class BerserkerAttack : MonoBehaviour
     // 각 타의 판정 시점: 손이 가장 빠르게 움직이는 지점의 시작 간격 대비 비율 (모션 속도 분석 값, 모션에 묶여 있어 코드에 둔다)
     private static readonly float[] BasicHitTimeRatios = { 0.45f, 0.45f, 0.50f };
 
+    // shortcut: 범위 안 콜라이더가 32개를 넘으면 넘친 만큼은 맞지 않는다. 레이어 마스크로 지형을 거르면 줄어든다. 적이 이만큼 몰리면 늘린다.
     private const int MaxOverlapCount = 32;
 
     private enum PendingHit { None, Basic, Heavy }
