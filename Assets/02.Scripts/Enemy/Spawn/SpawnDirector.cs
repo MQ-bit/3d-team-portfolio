@@ -72,7 +72,8 @@ namespace BoneBreaker.Enemy
                 return;
             _refillTimer = table.RefillInterval;
 
-            int missing = GetMinionTarget() - _pool.ActiveCount(EnemyType.Minion);
+            // 사망 연출 중인 적은 빼고 센다 (연출 시간과 상관없이 처치하면 바로 보충)
+            int missing = GetMinionTarget() - _pool.AliveCount(EnemyType.Minion);
             if (missing > 0)
                 SpawnMinionGroup(Mathf.Min(missing, PickGroupSize(table)));
         }

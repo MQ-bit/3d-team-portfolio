@@ -126,7 +126,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3f35cb18235256743b4d1f9740ca5689, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.BruteBehaviour
-  _deathSeconds: 1
+  _deathSeconds: 1.9
+  _deathVfx: {fileID: 2424250678809793789, guid: fd9b8209634aa39438cebe280ebc2bea, type: 3}
+  _deathVfxDelay: 0.6
   _attackTargetMask:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -338,6 +340,8 @@ MonoBehaviour:
   _chargeWindupStateName: ChargeWindup
   _pulledStateName: Pulled
   _pushedStateName: Pushed
+  _knockStateName: Knocked
+  _knockTimeParamName: KnockTime
   _speedParamName: Speed
   _attackClipName: Melee_2H_Attack_Chop
   _fallbackAttackClipLength: 1
@@ -349,6 +353,23 @@ MonoBehaviour:
   _pushedClipName: Dodge_Backward
   _fallbackDisplaceClipLength: 0.4
   _hipsBoneName: hips
+  _knockClipName: Skeletons_Awaken_Floor
+  _fallbackKnockClipLength: 2.3
+  _knockStartPoint: 0.5
+  _knockGroundPoint: 0.3
+  _knockRestPoint: 0.1
+  _knockRiseEndPoint: 0.62
+  _knockFallSeconds: 0.35
+  _knockFallEase: 2
+  _knockRisePlaybackSpeed: 1.5
+  _knockKeepLimbsAttached: 0
+  _knockLimbBoneNames:
+  - upperarm.l
+  - upperarm.r
+  - upperleg.l
+  - upperleg.r
+  - handslot.l
+  - handslot.r
   _spawnClipName: Skeletons_Spawn_Ground
   _fallbackSpawnClipLength: 3.6
   _deathClipName: 

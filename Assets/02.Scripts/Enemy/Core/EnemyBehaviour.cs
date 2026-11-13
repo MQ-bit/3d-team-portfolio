@@ -9,8 +9,14 @@ namespace BoneBreaker.Enemy
     [DisallowMultipleComponent]
     public abstract class EnemyBehaviour : MonoBehaviour
     {
-        [Tooltip("사망 연출 시간(초). 끝나면 풀로 돌아간다 (설계서: 1초)")]
-        [SerializeField, Min(0f)] private float _deathSeconds = 1f;
+        [Tooltip("사망 연출 시간(초). 끝나면 풀로 돌아간다. 흩어짐 0.6 + 디졸브 1.2 + 여유 0.1 (11/13, 설계서 원안 1초)")]
+        [SerializeField, Min(0f)] private float _deathSeconds = 1.9f;
+
+        [Tooltip("사망 디졸브 연출 프리팹 (VFX_DeathDissolve, 재욱님). 죽는 순간 적의 자식으로 만들어 몸·뼈 조각을 검게 태운다. 비우면 연출 없음")]
+        [SerializeField] private DeathDissolveVfx _deathVfx;
+
+        [Tooltip("죽은 뒤 디졸브를 시작하기까지 기다리는 시간(초). 뼈 조각이 흩어져 떨어진 뒤에 타게 한다 (조각 대부분 0.74초에 착지)")]
+        [SerializeField, Min(0f)] private float _deathVfxDelay = 0.6f;
 
         [Tooltip("기본 공격이 찾는 레이어. 레이어 이름(Player·Companion)이 정해지기 전까지는 전체를 보고 팀으로 거른다")]
         [SerializeField] private LayerMask _attackTargetMask = ~0;
@@ -33,7 +39,7 @@ namespace BoneBreaker.Enemy
             ChaseState = CreateChaseState(controller);
             AttackState = new AttackState(controller, data.AttackAngle, _attackTargetMask);
             SlotWaitState = new SlotWaitState(controller);
-            DeadState = new DeadState(controller, _deathSeconds);
+            DeadState = new DeadState(controller, _deathSeconds, _deathVfx, _deathVfxDelay);
             StaggerState = new StaggerState(controller);
             KnockdownState = new KnockdownState(controller);
             BuildSpecialStates(controller);
