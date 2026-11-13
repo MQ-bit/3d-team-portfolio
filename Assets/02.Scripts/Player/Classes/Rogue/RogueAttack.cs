@@ -11,7 +11,7 @@ using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(PlayerAnimator), typeof(PlayerMovement), typeof(PlayerAim))]
 [RequireComponent(typeof(CombatEvents))]
-public class RogueAttack : MonoBehaviour
+public class RogueAttack : MonoBehaviour, IInterruptible
 {
     private const string IntervalKey = "Interval";
 
@@ -61,6 +61,7 @@ public class RogueAttack : MonoBehaviour
     private PlayerMovement _movement;
     private PlayerAim _aim;
     private ICombatEvents _combatEvents;
+    private CharacterControl _control;
     private RogueMotionBake _arms;
     private float _interval;
     private float _moveScale;
@@ -97,6 +98,7 @@ public class RogueAttack : MonoBehaviour
         _movement = GetComponent<PlayerMovement>();
         _aim = GetComponent<PlayerAim>();
         _combatEvents = GetComponent<ICombatEvents>();
+        _control = GetComponent<CharacterControl>();
         _arms = GetComponent<RogueMotionBake>();   // 없으면 반동 연출만 빠진다
         _model = GetComponentInChildren<Animator>();
         foreach (AnimatorControllerParameter parameter in _model.parameters)
@@ -147,11 +149,11 @@ public class RogueAttack : MonoBehaviour
         }
 
         // 스킬 시전 중에는 평타·강공격 입력을 받지 않는다
-        Mouse mouse = Mouse.current;
-        if (mouse != null && !_animator.IsCastingSkill)
+        ReadAttackInput(out bool heavyPressed, out bool basicHeld);
+        if (!_animator.IsCastingSkill)
         {
             // 쿨타임(2.5초)이 모션(0.4초)보다 길어서 쿨타임만 보면 시전 중 재입력도 막힌다
-            if (mouse.rightButton.wasPressedThisFrame && Time.time >= _nextHeavyTime)
+            if (heavyPressed && Time.time >= _nextHeavyTime)
             {
                 // 방향을 입력 순간에 고정한다 (회전 대기·준비 동작 중 마우스가 움직여도 이번 시전은 바뀌지 않는다)
                 _heavyRequested = true;
@@ -159,7 +161,7 @@ public class RogueAttack : MonoBehaviour
                 _heavyPitch = _aim.HasAimInput ? _aim.AimPitch : 0f;
                 _aim.Face(_heavyDirection, StartHeavy);
             }
-            else if (!_heavyRequested && !_aim.IsTurning && mouse.leftButton.isPressed && Time.time >= _actionEndTime)
+            else if (!_heavyRequested && !_aim.IsTurning && basicHeld && Time.time >= _actionEndTime)
             {
                 // 방향과 조준점을 입력 순간에 고정한다
                 _shotDirection = _aim.AttackDirection;
@@ -175,7 +177,29 @@ public class RogueAttack : MonoBehaviour
             SetSlowed(false);
     }
 
+    // 조종 의도가 있으면 그것을(플레이어든 AI든 같은 경로), 없으면 마우스를 읽는다.
+    // shortcut: CharacterControl이 없는 프리팹은 마우스를 직접 읽는다. 모두 붙이면 마우스 읽기를 지운다.
+    private void ReadAttackInput(out bool heavyPressed, out bool basicHeld)
+    {
+        if (_control != null)
+        {
+            heavyPressed = _control.Intent.HeavyPressed;
+            basicHeld = _control.Intent.BasicHeld;
+            return;
+        }
+
+        Mouse mouse = Mouse.current;
+        heavyPressed = mouse != null && mouse.rightButton.wasPressedThisFrame;
+        basicHeld = mouse != null && mouse.leftButton.isPressed;
+    }
+
     private void OnDisable()
+    {
+        CancelActions();
+    }
+
+    /// <summary>조종이 바뀌거나 꺼질 때: 예약된 볼트·부채꼴 판정·방향 요청·이동 감속을 정리한다.</summary>
+    public void CancelActions()
     {
         _hasPendingBolt = false;
         _hasPendingHeavy = false;

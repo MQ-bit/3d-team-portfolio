@@ -10669,6 +10669,9 @@ GameObject:
   - component: {fileID: 7232830255668952883}
   - component: {fileID: 3777178066331593553}
   - component: {fileID: 920060000000000001}
+  - component: {fileID: 7000255063562423098}
+  - component: {fileID: 7000152754828336186}
+  - component: {fileID: 7000107184747558698}
   m_Layer: 0
   m_Name: Mage
   m_TagString: Untagged
@@ -16500,3 +16503,40 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -5066192883554295893, guid: 42a8ff4bf1923854aab953c3c193ad72, type: 3}
   m_PrefabInstance: {fileID: 5165535744282604188}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &7000255063562423098
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fd6c2193176c0e46a72d8e5d02de54a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerControl
+--- !u!114 &7000152754828336186
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ccd057ca5315de448ce066257224bc7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.AIControl
+--- !u!114 &7000107184747558698
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d72c148ca4e8bb64bafc5ede8114698e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CharacterControl
+  _mode: 0

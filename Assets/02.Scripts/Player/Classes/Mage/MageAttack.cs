@@ -7,7 +7,7 @@ namespace BoneBreaker
     /// <summary>MG11: 한 시전의 세 탄은 같은 CastId, 서로 다른 AttackId를 사용한다.</summary>
     [DefaultExecutionOrder(-50)]
     [RequireComponent(typeof(PlayerMovement), typeof(PlayerAim), typeof(PlayerAnimator))]
-    public class MageAttack : MonoBehaviour
+    public class MageAttack : MonoBehaviour, IInterruptible
     {
         // shortcut: 충격파 범위 안 콜라이더가 이 수를 넘으면 넘친 만큼은 맞지 않는다. 적이 이만큼 몰릴 일이 생기면 늘린다.
         private const int MaxOverlapCount = 64;
@@ -23,6 +23,7 @@ namespace BoneBreaker
         private ICombatEvents _combat;
         private IHealth _health;
         private IStatusReceiver _status;
+        private CharacterControl _control;
         private SkillData _basic;
         private Vector3 _target;
         private float _nextShot;
@@ -49,9 +50,20 @@ namespace BoneBreaker
             _combat = GetComponent<ICombatEvents>();
             _health = GetComponent<IHealth>();
             _status = GetComponent<IStatusReceiver>();
+            _control = GetComponent<CharacterControl>();
             _basic = _classStats.GetSkill(SkillSlot.Basic);
             _heavy = _classStats.GetSkill(SkillSlot.Heavy);
         }
+
+        // 조종 의도가 있으면 그것을(플레이어든 AI든 같은 경로), 없으면 마우스를 읽는다.
+        // shortcut: CharacterControl이 없는 프리팹은 마우스를 직접 읽는다. 모두 붙이면 마우스 읽기를 지운다.
+        private bool HeavyPressed => _control != null
+            ? _control.Intent.HeavyPressed
+            : Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
+
+        private bool BasicHeld => _control != null
+            ? _control.Intent.BasicHeld
+            : Mouse.current != null && Mouse.current.leftButton.isPressed;
 
         private bool Blocked => _aim.IsStopped || (_health != null && !_health.IsAlive) ||
             (_status != null && (_status.Has(StatusType.Grabbed) || _status.Has(StatusType.Knockdown)));
@@ -67,7 +79,7 @@ namespace BoneBreaker
             if (_animator.IsCastingSkill && _heavyPending)
                 CancelAttack();
 
-            if (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame)
+            if (HeavyPressed)
                 TryShockwave(_aim.HasAimInput ? _aim.AimPoint : transform.position);
 
             if (_heavyPending)
@@ -94,8 +106,7 @@ namespace BoneBreaker
             if (Time.time >= _nextShot)
                 _movement.ClearSpeedScale(this);
 
-            if (!_turning && !_pending && !_animator.IsCastingSkill && Time.time >= _nextShot &&
-                Mouse.current != null && Mouse.current.leftButton.isPressed)
+            if (!_turning && !_pending && !_animator.IsCastingSkill && Time.time >= _nextShot && BasicHeld)
             {
                 Vector3 direction = _aim.AttackDirection;
                 Vector3 offset = _aim.HasAimInput ? _aim.AimPoint - transform.position : direction * _basic.Get(Stat.Range, 1);
@@ -183,8 +194,7 @@ namespace BoneBreaker
         private void StartAttack()
         {
             _turning = false;
-            if (Blocked || _animator.IsDodging || _animator.IsCastingSkill ||
-                Mouse.current == null || !Mouse.current.leftButton.isPressed)
+            if (Blocked || _animator.IsDodging || _animator.IsCastingSkill || !BasicHeld)
             {
                 return;
             }
@@ -219,6 +229,12 @@ namespace BoneBreaker
                 projectile.Launch(_combat, gameObject, delta.normalized, _basic.Get("ProjectileSpeed", 1),
                     delta.magnitude + _basic.Get("DespawnAllowance", 1), _basic.Get(Stat.Damage, 1), AttackIds.Next(), castId);
             }
+        }
+
+        /// <summary>조종이 바뀔 때: 예약된 발사·충격파와 이동 감속을 정리한다.</summary>
+        public void CancelActions()
+        {
+            CancelAttack();
         }
 
         public void CancelAttack()
