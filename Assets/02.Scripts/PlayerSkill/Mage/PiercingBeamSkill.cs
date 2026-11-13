@@ -24,23 +24,31 @@ public class PiercingBeamSkill : SkillBehaviour
     private GameObject _beam;
     private LineRenderer _beamLine;
     private Transform _beamSparks;
+    private SpellPreparation _preparation;
+
+    // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
+    protected override bool DeferMotion => _preparation != null;
 
     protected override void Awake()
     {
         base.Awake();
         _aim = GetComponent<PlayerAim>();
+        _preparation = GetComponent<SpellPreparation>();
     }
 
+    // 준비 모션을 따로 보여 주면 발사 모션은 광선 시간에만 맞춘다
     protected override float GetMotionDuration(in SkillCastContext context)
     {
-        return context.Value(SkillKeys.Windup) + context.Value(SkillKeys.Duration);
+        float duration = context.Value(SkillKeys.Duration);
+        return _preparation != null ? duration : context.Value(SkillKeys.Windup) + duration;
     }
 
     protected override IEnumerator Run(SkillCastContext context)
     {
         SetMoveSpeedScale(context.Value(SkillKeys.MoveSpeedMul, 1f));
 
-        yield return new WaitForSeconds(context.Value(SkillKeys.Windup));
+        yield return SpellPreparation.Wait(_preparation, this, context.Value(SkillKeys.Windup),
+                                           () => PlayCastMotion(context));
 
         Vector3 direction = Flatten(context.AimPoint - transform.position, transform.forward);
         SpawnBeam();
@@ -75,6 +83,11 @@ public class PiercingBeamSkill : SkillBehaviour
 
     protected override void OnFinished()
     {
+        if (_preparation != null)
+        {
+            _preparation.Abort();
+        }
+
         if (_beam != null)
         {
             Destroy(_beam);
