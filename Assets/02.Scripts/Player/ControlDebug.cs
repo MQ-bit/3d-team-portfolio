@@ -74,16 +74,20 @@ public class ControlDebug : MonoBehaviour
             if (follower.Mode != ControlMode.AI || !follower.TryGetComponent(out AIControl ai))
                 continue;
 
+            // CompanionBody가 있으면 CompanionBrain이 판단하므로 이 시연은 끼어들지 않는다
+            if (follower.GetComponent<CompanionBody>() != null)
+                continue;
+
             Vector3 position = follower.transform.position;
             ControlIntent intent = default;
             bool mimic = true;
-            intent.Move = Toward(position, controlled.transform.position, FollowDistance);
+            intent.Move = PathToward(follower, controlled.transform.position, FollowDistance);
 
             // 이동·공격 핑: 그 지점으로 간다. 공격 핑은 가까워지면 그쪽을 겨누고 평타를 쏜다
             if (action != null && (action.Type == PingType.Move || action.Type == PingType.Attack))
             {
                 Vector3 goal = action.Position;
-                intent.Move = Toward(position, goal, ArriveDistance);
+                intent.Move = PathToward(follower, goal, ArriveDistance);
                 mimic = false;
                 if (action.Type == PingType.Attack && FlatDistance(position, goal) <= AttackDistance)
                 {
@@ -108,6 +112,14 @@ public class ControlDebug : MonoBehaviour
 
             ai.SetIntent(intent);
         }
+    }
+
+    // NavSteering이 있으면 NavMesh 경로를 따라, 없으면 직선으로 간다.
+    private static Vector3 PathToward(CharacterControl character, Vector3 goal, float stopDistance)
+    {
+        return character.TryGetComponent(out NavSteering steering)
+            ? steering.Steer(goal, stopDistance)
+            : Toward(character.transform.position, goal, stopDistance);
     }
 
     // from에서 to로 가는 수평 방향. stopDistance 안이면 멈춘다.
