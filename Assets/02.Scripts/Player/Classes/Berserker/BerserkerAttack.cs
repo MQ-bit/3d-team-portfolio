@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using BoneBreaker;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// <summary>
 /// 광전사 공격: 좌클릭 연속 베기(MG07)와 우클릭 대지 베기(MG13). 수치는 직업 데이터(ClassStatsData)의 평타·강공격 스킬에서 읽는다.
@@ -9,7 +8,7 @@ using UnityEngine.InputSystem;
 /// </summary>
 [RequireComponent(typeof(PlayerAnimator), typeof(PlayerMovement), typeof(PlayerAim))]
 [RequireComponent(typeof(CombatEvents))]
-public class BerserkerAttack : MonoBehaviour
+public class BerserkerAttack : MonoBehaviour, IInterruptible
 {
     // 평타 스킬 데이터의 Values 순서가 콤보 번호다 (1타, 2타, 3타)
     private const int ComboCount = 3;
@@ -21,9 +20,7 @@ public class BerserkerAttack : MonoBehaviour
     // 각 타의 판정 시점: 손이 가장 빠르게 움직이는 지점의 시작 간격 대비 비율 (모션 속도 분석 값, 모션에 묶여 있어 코드에 둔다)
     private static readonly float[] BasicHitTimeRatios = { 0.45f, 0.45f, 0.50f };
 
-    // shortcut: 충격파 폭은 기획서에 없어서 가안으로 둔다(좌우 1m). 정해지면 스킬 데이터로 옮긴다.
-    private const float ShockHalfWidth = 1f;
-
+    // shortcut: 범위 안 콜라이더가 32개를 넘으면 넘친 만큼은 맞지 않는다. 레이어 마스크로 지형을 거르면 줄어든다. 적이 이만큼 몰리면 늘린다.
     private const int MaxOverlapCount = 32;
 
     private enum PendingHit { None, Basic, Heavy }
@@ -39,7 +36,8 @@ public class BerserkerAttack : MonoBehaviour
     private PlayerMovement _movement;
     private PlayerAim _aim;
     private ICombatEvents _combatEvents;
-    private bool _heavyRequested;   // 우클릭이 방향을 돌고 있는 중에는 좌클릭 요청이 그것을 덮어쓰지 않게 한다
+    private CharacterControl _control;
+    private bool _heavyRequested;  // 우클릭이 방향을 돌고 있는 중에는 좌클릭 요청이 그것을 덮어쓰지 않게 한다
     private float _basicMoveScale;
     private float _heavyMoveScale;
     private float _comboResetSeconds;
@@ -62,6 +60,7 @@ public class BerserkerAttack : MonoBehaviour
         _movement = GetComponent<PlayerMovement>();
         _aim = GetComponent<PlayerAim>();
         _combatEvents = GetComponent<ICombatEvents>();
+        _control = GetComponent<CharacterControl>();
         _basic = _classStats.GetSkill(SkillSlot.Basic);
         _heavy = _classStats.GetSkill(SkillSlot.Heavy);
 
@@ -97,16 +96,18 @@ public class BerserkerAttack : MonoBehaviour
 
         // 공격은 입력이 오면 먼저 공격 방향으로 돌고, 회전이 끝난 뒤에 시작한다 (PlayerAim.Face의 콜백)
         // 스킬 시전 중에는 평타·강공격 입력을 받지 않는다
-        Mouse mouse = Mouse.current;
-        if (mouse != null && !_animator.IsCastingSkill)
+        // 입력은 조종 의도(Intent)에서만 읽는다: 플레이어(PlayerControl)든 AI(AIControl)든 같은 경로
+        bool heavyPressed = _control.Intent.HeavyPressed;
+        bool basicHeld = _control.Intent.BasicHeld;
+        if (!_animator.IsCastingSkill)
         {
             bool isHeavyBusy = _isHeavy && Time.time < _actionEndTime;
-            if (mouse.rightButton.wasPressedThisFrame && !isHeavyBusy && Time.time >= _nextHeavyTime)
+            if (heavyPressed && !isHeavyBusy && Time.time >= _nextHeavyTime)
             {
                 _heavyRequested = true;
                 _aim.Face(_aim.AttackDirection, StartHeavy);
             }
-            else if (!_heavyRequested && !_aim.IsTurning && mouse.leftButton.isPressed && Time.time >= _actionEndTime)
+            else if (!_heavyRequested && !_aim.IsTurning && basicHeld && Time.time >= _actionEndTime)
             {
                 _aim.Face(_aim.AttackDirection, StartBasic);
             }
@@ -118,6 +119,12 @@ public class BerserkerAttack : MonoBehaviour
     }
 
     private void OnDisable()
+    {
+        CancelActions();
+    }
+
+    /// <summary>조종이 바뀌거나 꺼질 때: 예약된 타격·방향 요청·이동 감속을 정리한다.</summary>
+    public void CancelActions()
     {
         _aim.CancelFacing();
         _pendingHit = PendingHit.None;
@@ -208,6 +215,7 @@ public class BerserkerAttack : MonoBehaviour
         float range = _heavy.Get(Stat.Range, 1);
         float angle = _heavy.Get(Stat.Angle, 1);
         float shockDistance = _heavy.Get("ShockDistance", 1);
+        float shockHalfWidth = _heavy.Get("ShockHalfWidth", 1);
 
         // 시전 하나에 판정 둘(본 타격, 충격파)이다
         int castId = AttackIds.Next();
@@ -236,7 +244,7 @@ public class BerserkerAttack : MonoBehaviour
             // 본 타격 사거리 바로 바깥에서 충격파 거리만큼, 좌우 폭 안
             float along = Vector3.Dot(toTarget, forward);
             float side = (toTarget - forward * along).magnitude;
-            bool inShock = along > range && along <= range + shockDistance && side <= ShockHalfWidth;
+            bool inShock = along > range && along <= range + shockDistance && side <= shockHalfWidth;
             if (inShock && _hitTargets.Add(target))
                 Deal(target, shockDamage, hitPoint, DamageKind.Heavy, SkillSlot.Heavy, shockAttackId, castId);
         }

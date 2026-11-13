@@ -160,7 +160,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: a1003a7e71f32ac438fde0d09f28443f, type: 3}
   m_Type: 3
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1118,7 +1118,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: a1003a7e71f32ac438fde0d09f28443f, type: 3}
   m_Type: 3
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1600,7 +1600,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: a1003a7e71f32ac438fde0d09f28443f, type: 3}
   m_Type: 3
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1937,7 +1937,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: a1003a7e71f32ac438fde0d09f28443f, type: 3}
   m_Type: 3
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -3045,9 +3045,11 @@ MonoBehaviour:
   - Root: {fileID: 5450786728107747789}
     Portrait: {fileID: 2715540729135651609}
     Name: {fileID: 5104581229588593757}
+    Health: {fileID: 7939973216902925757}
   - Root: {fileID: 7020681661654270818}
     Portrait: {fileID: 8097227248317286825}
     Name: {fileID: 7221344132930117637}
+    Health: {fileID: 4331700884712256446}
 --- !u!1 &5273948068976286439
 GameObject:
   m_ObjectHideFlags: 0
@@ -3378,6 +3380,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1643554191447506519}
+  - component: {fileID: 7939973216902925757}
   m_Layer: 5
   m_Name: PartyMember_1
   m_TagString: Untagged
@@ -3408,6 +3411,22 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 76, y: 76}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &7939973216902925757
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5450786728107747789}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49b7000f822e97046b67c260e9546c09, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UI_HealthGauge
+  _fill: {fileID: 2434590122479637203}
+  _text: {fileID: 0}
+  _dimOnDeath: {fileID: 2715540729135651609}
+  _followSpeed: 3
 --- !u!1 &5500025424434595811
 GameObject:
   m_ObjectHideFlags: 0
@@ -3999,7 +4018,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: a1003a7e71f32ac438fde0d09f28443f, type: 3}
   m_Type: 3
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -4020,6 +4039,8 @@ GameObject:
   - component: {fileID: 5908040526174591785}
   - component: {fileID: 5563575048197311598}
   - component: {fileID: 4637442781830233170}
+  - component: {fileID: 8630514953539875967}
+  - component: {fileID: 7233876612704887362}
   m_Layer: 5
   m_Name: PlayerHealth
   m_TagString: Untagged
@@ -4087,6 +4108,35 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8630514953539875967
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6304310916153007362}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49b7000f822e97046b67c260e9546c09, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UI_HealthGauge
+  _fill: {fileID: 7562221308200924847}
+  _text: {fileID: 6002822801224139469}
+  _dimOnDeath: {fileID: 0}
+  _followSpeed: 3
+--- !u!114 &7233876612704887362
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6304310916153007362}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: daf5402d8dfc5b04196d28f7e345b14d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UI_PlayerHealth
+  _gauge: {fileID: 8630514953539875967}
 --- !u!1 &6506759200785078288
 GameObject:
   m_ObjectHideFlags: 0
@@ -4191,6 +4241,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8241486642756244682}
+  - component: {fileID: 4331700884712256446}
   m_Layer: 5
   m_Name: PartyMember_2
   m_TagString: Untagged
@@ -4221,6 +4272,22 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 76, y: 76}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &4331700884712256446
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7020681661654270818}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49b7000f822e97046b67c260e9546c09, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UI_HealthGauge
+  _fill: {fileID: 7698405244655793144}
+  _text: {fileID: 0}
+  _dimOnDeath: {fileID: 8097227248317286825}
+  _followSpeed: 3
 --- !u!1 &7067465077685530245
 GameObject:
   m_ObjectHideFlags: 0
@@ -4970,7 +5037,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: a1003a7e71f32ac438fde0d09f28443f, type: 3}
   m_Type: 3
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -5045,7 +5112,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: a1003a7e71f32ac438fde0d09f28443f, type: 3}
   m_Type: 3
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -5836,7 +5903,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: a1003a7e71f32ac438fde0d09f28443f, type: 3}
   m_Type: 3
   m_PreserveAspect: 0
   m_FillCenter: 1

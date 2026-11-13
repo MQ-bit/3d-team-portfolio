@@ -1,0 +1,403 @@
+using System.Collections;
+using System.Collections.Generic;
+using BoneBreaker;
+using UnityEngine;
+
+/// <summary>
+/// 광전사 R 광폭화: 잔상을 남기며 단계적으로 커진 뒤 큰 모델로 변신해 Duration 동안 강해진다.
+/// 강화: 준 피해의 DamageBonus만큼 추가 피해, 최대 체력 × MaxHpMul, 이동 속도 × MoveSpeedMul. 대신 피격 몸체도 × HitboxMul.
+/// 변신 중에는 Q·E·R을 잠그고 평타 콤보와 우클릭 강공격만 쓴다.
+/// 끝나면 단계적으로 줄어 원래 모델로 돌아오고 StunTime 동안 탈진(이동·공격·스킬·회피 불가)한다. 사망하면 탈진 없이 바로 풀린다.
+/// 시전(IsCasting)은 커지는 동안만이다: 시전 중에는 평타가 막히므로 지속·축소·탈진은 별도 코루틴으로 돈다.
+/// 큰 모델은 같은 Animator 아래에 붙여 두고 컨트롤러만 바꿔 끼운다 (PlayerAnimator가 Animator 하나만 알기 때문).
+/// TODO: 평타 범위·공격 속도 강화는 BerserkerAttack(다른 파트)에 배율을 받는 곳이 생기면 연결한다.
+/// </summary>
+public class BerserkSkill : SkillBehaviour
+{
+    private static readonly int IsMovingHash = UnityEngine.Animator.StringToHash("IsMoving");
+
+    // 커질 때는 원래 모델이 1.1 → 1.2 → 1.3, 줄어들 때는 큰 모델이 0.9 → 0.8 → 0.7
+    private static readonly float[] GrowSteps = { 1.1f, 1.2f, 1.3f };
+    private static readonly float[] ShrinkSteps = { 0.9f, 0.8f, 0.7f };
+
+    private const float DefaultStepSeconds = 0.15f;
+    private const float AfterimageSeconds = 0.45f;
+
+    [Header("모델")]
+    [Tooltip("Animator가 붙은 모델 루트 (비우면 Animator가 붙은 자식)")]
+    [SerializeField] private Transform _model;
+    [Tooltip("큰 모델 프리팹. 시작할 때 내용물을 모델 루트 아래로 옮겨 두고 꺼 둔다")]
+    [SerializeField] private GameObject _largeModelPrefab;
+    [Tooltip("큰 모델용 애니메이터 컨트롤러 (같은 상태 구조의 Override)")]
+    [SerializeField] private RuntimeAnimatorController _largeController;
+
+    [Header("연출")]
+    [SerializeField] private Material _afterimageMaterial;
+    [Tooltip("변신·복귀 순간 발밑에 재생 (재생이 끝나면 스스로 사라진다)")]
+    [SerializeField] private GameObject _burstPrefab;
+    [Tooltip("탈진 중 머리 위에 붙는 표시")]
+    [SerializeField] private GameObject _stunPrefab;
+    [SerializeField] private float _stunEffectHeight = 2.6f;
+
+    private readonly List<GameObject> _normalParts = new();
+    private readonly List<GameObject> _largeParts = new();
+    private Animator _animator;
+    private RuntimeAnimatorController _normalController;
+    private PlayerAim _aim;
+    private PlayerAnimator _playerAnimator;
+    private CapsuleCollider _capsule;
+    private Coroutine _state;
+    private GameObject _stunEffect;
+
+    private bool _isLarge;
+    private bool _buffed;
+    private bool _exhausted;
+    private bool _dealingBonus;
+    private float _damageBonus;
+    private float _baseMaxHp;
+    private float _capsuleRadius;
+    private float _capsuleHeight;
+    private Vector3 _capsuleCenter;
+
+    /// <summary>변신 중이거나(지속·축소) 탈진 중이면 다시 쓸 수 없다.</summary>
+    public override bool CanExecute => base.CanExecute && _state == null;
+
+    protected override void Awake()
+    {
+        base.Awake();
+        _aim = GetComponent<PlayerAim>();
+        _playerAnimator = GetComponent<PlayerAnimator>();
+        _capsule = GetComponent<CapsuleCollider>();
+        _animator = _model != null ? _model.GetComponent<Animator>() : GetComponentInChildren<Animator>();
+        if (_animator == null)
+        {
+            return;
+        }
+
+        _model = _animator.transform;
+        _normalController = _animator.runtimeAnimatorController;
+        foreach (Transform child in _model)
+        {
+            _normalParts.Add(child.gameObject);
+        }
+
+        AttachLargeModel();
+    }
+
+    private void OnEnable()
+    {
+        if (CombatEvents != null)
+        {
+            CombatEvents.HitLanded += OnHitLanded;
+        }
+
+        if (Health != null)
+        {
+            Health.Died += OnDied;
+        }
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        if (CombatEvents != null)
+        {
+            CombatEvents.HitLanded -= OnHitLanded;
+        }
+
+        if (Health != null)
+        {
+            Health.Died -= OnDied;
+        }
+
+        EndImmediately();
+    }
+
+    // 모션은 커지는 시간 전체에 맞춘다
+    protected override float GetMotionDuration(in SkillCastContext context)
+    {
+        return StepSeconds(context) * (GrowSteps.Length + 1);
+    }
+
+    protected override IEnumerator Run(SkillCastContext context)
+    {
+        if (_animator == null || _largeParts.Count == 0)
+        {
+            yield break;
+        }
+
+        SetMoveSpeedScale(0f);
+        float step = StepSeconds(context);
+
+        foreach (float scale in GrowSteps)
+        {
+            yield return new WaitForSeconds(step);
+            SetModelScale(scale);
+        }
+
+        yield return new WaitForSeconds(step);
+        SetLarge(true);
+        LockSkills(gameObject);   // 변신부터 탈진 끝까지 Q·E·R을 막는다 (평타·강공격만)
+        ApplyBuffs(context);
+        _state = StartCoroutine(RunState(context, step));
+    }
+
+    // 커지는 도중 회피로 끊기면 변신하지 않고 원래 크기로 돌아간다 (쿨타임은 이미 흐른다)
+    protected override void OnFinished()
+    {
+        if (_state == null && !_isLarge && _model != null)
+        {
+            _model.localScale = Vector3.one;
+        }
+    }
+
+    private IEnumerator RunState(SkillCastContext context, float step)
+    {
+        yield return new WaitForSeconds(context.Value(SkillKeys.Duration));
+
+        BeginExhaustion();
+        foreach (float scale in ShrinkSteps)
+        {
+            SetModelScale(scale);
+            yield return new WaitForSeconds(step);
+        }
+
+        SetLarge(false);
+        RemoveBuffs();
+
+        if (_stunPrefab != null)
+        {
+            _stunEffect = Instantiate(_stunPrefab, transform);
+            _stunEffect.transform.localPosition = Vector3.up * _stunEffectHeight;
+        }
+
+        yield return new WaitForSeconds(context.Value(SkillKeys.StunTime));
+
+        EndExhaustion();
+        UnlockSkills(gameObject);
+        _state = null;
+    }
+
+    // ---------------------------------------------------------------- 모델
+
+    // 큰 모델 프리팹의 내용물(리그·몸·장식)을 모델 루트 아래로 옮긴다: 컨트롤러의 클립 경로(Rig_Large/...)가 Animator 기준으로 맞아야 한다
+    private void AttachLargeModel()
+    {
+        if (_largeModelPrefab == null || _largeController == null)
+        {
+            return;
+        }
+
+        GameObject instance = Instantiate(_largeModelPrefab);
+        var children = new List<Transform>();
+        foreach (Transform child in instance.transform)
+        {
+            children.Add(child);
+        }
+
+        foreach (Transform child in children)
+        {
+            child.SetParent(_model, false);
+            child.gameObject.SetActive(false);
+            _largeParts.Add(child.gameObject);
+        }
+
+        Destroy(instance);
+    }
+
+    private void SetModelScale(float scale)
+    {
+        _model.localScale = Vector3.one * scale;
+        AfterimageVfx.Spawn(_model, _afterimageMaterial, AfterimageSeconds);
+    }
+
+    private void SetLarge(bool large, bool effects = true)
+    {
+        if (effects)
+        {
+            AfterimageVfx.Spawn(_model, _afterimageMaterial, AfterimageSeconds);
+        }
+
+        _isLarge = large;
+        foreach (GameObject part in _normalParts)
+        {
+            part.SetActive(!large);
+        }
+
+        foreach (GameObject part in _largeParts)
+        {
+            part.SetActive(large);
+        }
+
+        _model.localScale = Vector3.one;
+        _animator.runtimeAnimatorController = large ? _largeController : _normalController;
+        _animator.Rebind();
+        _animator.Update(0f);
+
+        if (effects && _burstPrefab != null)
+        {
+            Instantiate(_burstPrefab, transform.position, Quaternion.identity);
+        }
+    }
+
+    // ---------------------------------------------------------------- 강화
+
+    private void ApplyBuffs(in SkillCastContext context)
+    {
+        _buffed = true;
+        _damageBonus = context.Value(SkillKeys.DamageBonus);
+
+        if (Movement != null && _capsule != null)
+        {
+            // owner를 캡슐로 건다: 시전이 끝날 때 SkillBehaviour가 this로 건 배율을 지우기 때문
+            Movement.SetSpeedScale(_capsule, context.Value(SkillKeys.MoveSpeedMul, 1f));
+        }
+
+        if (Health != null)
+        {
+            _baseMaxHp = Health.Max;
+            Health.SetMaxHp(_baseMaxHp * context.Value(SkillKeys.MaxHpMul, 1f));
+        }
+
+        if (_capsule != null)
+        {
+            float hitbox = context.Value(SkillKeys.HitboxMul, 1f);
+            _capsuleRadius = _capsule.radius;
+            _capsuleHeight = _capsule.height;
+            _capsuleCenter = _capsule.center;
+            _capsule.radius = _capsuleRadius * hitbox;
+            _capsule.height = _capsuleHeight * hitbox;
+            _capsule.center = _capsuleCenter * hitbox;
+        }
+    }
+
+    private void RemoveBuffs()
+    {
+        if (!_buffed)
+        {
+            return;
+        }
+
+        _buffed = false;
+        _damageBonus = 0f;
+
+        if (Health != null && _baseMaxHp > 0f)
+        {
+            Health.SetMaxHp(_baseMaxHp);
+        }
+
+        if (_capsule != null)
+        {
+            _capsule.radius = _capsuleRadius;
+            _capsule.height = _capsuleHeight;
+            _capsule.center = _capsuleCenter;
+            if (Movement != null && !_exhausted)
+            {
+                Movement.ClearSpeedScale(_capsule);
+            }
+        }
+    }
+
+    // 준 피해의 일부를 추가 타격으로 한 번 더 준다 (평타·강공격·스킬 모두). 추가 타격이 다시 추가 타격을 부르지 않게 막는다.
+    private void OnHitLanded(HitReport report)
+    {
+        if (_damageBonus <= 0f || _dealingBonus || report.Result.IsKilled || report.Result.FinalAmount <= 0f)
+        {
+            return;
+        }
+
+        var bonus = new DamageInfo(report.Result.FinalAmount * _damageBonus, gameObject, report.Info.AttackerTeam,
+                                   report.Info.HitPoint, report.Info.Kind, report.Info.Slot, AttackIds.Next(), report.Info.CastId);
+        _dealingBonus = true;
+        CombatEvents.Deal(report.Target, in bonus);
+        _dealingBonus = false;
+    }
+
+    // ---------------------------------------------------------------- 탈진
+
+    // 축소 시작부터 탈진 끝까지: 이동·회전·평타(PlayerAim 정지), 회피(PlayerAnimator 끔)를 막는다 (스킬은 변신 때부터 잠겨 있다)
+    private void BeginExhaustion()
+    {
+        _exhausted = true;
+        if (_aim != null)
+        {
+            _aim.Interrupt();
+        }
+
+        if (_playerAnimator != null)
+        {
+            _playerAnimator.enabled = false;
+        }
+
+        if (Movement != null && _capsule != null)
+        {
+            Movement.SetSpeedScale(_capsule, 0f);
+        }
+
+        _animator.SetBool(IsMovingHash, false);
+    }
+
+    private void EndExhaustion()
+    {
+        if (!_exhausted)
+        {
+            return;
+        }
+
+        _exhausted = false;
+        if (_aim != null)
+        {
+            _aim.Resume();
+        }
+
+        // Tab 전환은 조작하지 않는 캐릭터의 PlayerAnimator를 꺼 둔다: 조작 중일 때만 다시 켠다 (PlayerSwitcher는 이동 컴포넌트로 조작 여부를 정한다)
+        if (_playerAnimator != null)
+        {
+            _playerAnimator.enabled = Movement == null || Movement.enabled;
+        }
+
+        if (Movement != null && _capsule != null)
+        {
+            Movement.ClearSpeedScale(_capsule);
+        }
+
+        if (_stunEffect != null)
+        {
+            Destroy(_stunEffect);
+            _stunEffect = null;
+        }
+    }
+
+    private void OnDied()
+    {
+        EndImmediately();
+    }
+
+    // 사망·비활성화: 탈진 없이 원래 모습과 수치로 되돌린다
+    private void EndImmediately()
+    {
+        if (_state != null)
+        {
+            StopCoroutine(_state);
+            _state = null;
+        }
+
+        if (_isLarge && _animator != null)
+        {
+            SetLarge(false, false);
+        }
+        else if (_model != null)
+        {
+            _model.localScale = Vector3.one;
+        }
+
+        RemoveBuffs();
+        EndExhaustion();
+        UnlockSkills(gameObject);
+    }
+
+    private static float StepSeconds(in SkillCastContext context)
+    {
+        return Mathf.Max(0.02f, context.Value(SkillKeys.GrowStepTime, DefaultStepSeconds));
+    }
+}

@@ -1,13 +1,12 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace BoneBreaker
 {
     /// <summary> 이동 성공 시에만 쿨타임과 도착 무적을 시작한다.</summary>
-    [DefaultExecutionOrder(-75)]
+    [DefaultExecutionOrder(ControlOrder.MageTeleport)]
     [RequireComponent(typeof(PlayerMovement), typeof(PlayerAim), typeof(PlayerAnimator))]
-    public class MageTeleport : MonoBehaviour, IDamageModifier
+    public class MageTeleport : MonoBehaviour, IDamageModifier, IInterruptible
     {
         // 이펙트와 경로를 그리는 높이
         private const float EffectHeight = 0.9f;
@@ -50,8 +49,10 @@ namespace BoneBreaker
         private MageAttack _attack;
         private IHealth _health;
         private IStatusReceiver _status;
+        private CharacterControl _control;
         private Health _modifierHost;
         private SkillData _dodge;
+        private QuarterViewCamera _cameraRig;
         private float _nextUse;
         private float _invulnerableUntil;
         private int _teleportFrame = -1;
@@ -66,6 +67,7 @@ namespace BoneBreaker
             _attack = GetComponent<MageAttack>();
             _health = GetComponent<IHealth>();
             _status = GetComponent<IStatusReceiver>();
+            _control = GetComponent<CharacterControl>();
             // IHealth에는 수정자 등록 API가 없어 등록/해제에만 실제 호스트를 사용한다.
             _modifierHost = GetComponent<Health>();
             _dodge = _classStats.GetSkill(SkillSlot.Dodge);
@@ -95,8 +97,15 @@ namespace BoneBreaker
 
         private void Update()
         {
-            if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+            if (_control.Intent.DodgePressed)
                 TryTeleport();
+        }
+
+        /// <summary>조종이 바뀔 때: 진행 중인 연출(도착 몸 늘어남, 빛줄기)을 끊고 몸 크기를 되돌린다.</summary>
+        public void CancelActions()
+        {
+            StopAllCoroutines();
+            RestoreVisualScale();
         }
 
         public bool TryTeleport()
@@ -155,11 +164,13 @@ namespace BoneBreaker
             if (_appearSeconds > 0f && _visual != null)
                 StartCoroutine(AppearScale());
 
-            QuarterViewCamera cameraRig = FindFirstObjectByType<QuarterViewCamera>();
-            if (cameraRig != null)
+            // 카메라는 한 번 찾아 두고 재사용한다 (파괴됐으면 다시 찾는다)
+            if (_cameraRig == null)
+                _cameraRig = FindFirstObjectByType<QuarterViewCamera>();
+            if (_cameraRig != null)
             {
-                cameraRig.Snap(_cameraSnap);
-                cameraRig.Boost(CameraBoost, CameraBoostSeconds);
+                _cameraRig.Snap(_cameraSnap);
+                _cameraRig.Boost(CameraBoost, CameraBoostSeconds);
             }
         }
 

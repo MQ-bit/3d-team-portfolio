@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using BoneBreaker;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// 둘 다 회전 완료 후 모션을 시작한다.
 /// - 좌클릭: 좌클릭을 누르는 동안 평타 간격마다 좌우 석궁이 번갈아 쏜다. 0.08초 뒤에, 입력 순간 고정한 조준점을 향해 모이게 쏜다.
@@ -11,7 +10,7 @@ using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(PlayerAnimator), typeof(PlayerMovement), typeof(PlayerAim))]
 [RequireComponent(typeof(CombatEvents))]
-public class RogueAttack : MonoBehaviour
+public class RogueAttack : MonoBehaviour, IInterruptible
 {
     private const string IntervalKey = "Interval";
 
@@ -19,11 +18,7 @@ public class RogueAttack : MonoBehaviour
     // shortcut: 간격 하한을 두지 않았다. 0.2초 아래로는 모션이 뭉개지므로 공속 특성이 들어올 때 하한을 정한다.
     private const float ClipCycleSeconds = 0.4f;
 
-    // 기획서: 모션 시작 0.08초에 볼트 생성. 공속이 빨라지면 모션과 같은 비율로 짧아진다.
-    private const float BoltSpawnDelay = 0.08f;
-
-    // shortcut: 볼트 비행 속도는 기획서에 없어서 가안(20m/s)이다. 정해지면 스킬 데이터(ProjectileSpeed)로 옮긴다.
-    private const float BoltSpeed = 20f;
+    private const string ProjectileSpeedKey = "ProjectileSpeed";
 
     // 조준점이 발사 위치에서 이보다 가까우면 조준점 대신 입력 순간의 방향으로 쏜다 (방향이 뒤집히는 것을 막는다)
     private const float MinConvergeDistance = 1f;
@@ -38,6 +33,7 @@ public class RogueAttack : MonoBehaviour
     // 볼트 높이가 가슴 근처(0.85m)에서 ±0.3m 안이라 바닥에 닿거나 적 머리 위로 지나가지 않는다.
     private static readonly float[] VisualHeights = { 0.3f, -0.15f, 0.15f, -0.3f };
 
+    // shortcut: 부채꼴 범위 안 콜라이더가 32개를 넘으면 넘친 만큼은 맞지 않는다. 레이어 마스크로 지형을 거르면 줄어든다. 적이 이만큼 몰리면 늘린다.
     private const int MaxOverlapCount = 32;
 
     private const int Right = 0;
@@ -64,11 +60,14 @@ public class RogueAttack : MonoBehaviour
     private PlayerMovement _movement;
     private PlayerAim _aim;
     private ICombatEvents _combatEvents;
+    private CharacterControl _control;
     private RogueMotionBake _arms;
     private float _interval;
     private float _moveScale;
     private float _damage;
     private float _range;
+    private float _boltSpeed;
+    private float _boltSpawnDelay;   // 모션 시작부터 볼트가 나가기까지. 공속이 빨라지면 모션과 같은 비율로 짧아진다
     private float _actionEndTime;
     private int _shotIndex;
     private bool _isSlowed;
@@ -98,6 +97,7 @@ public class RogueAttack : MonoBehaviour
         _movement = GetComponent<PlayerMovement>();
         _aim = GetComponent<PlayerAim>();
         _combatEvents = GetComponent<ICombatEvents>();
+        _control = GetComponent<CharacterControl>();
         _arms = GetComponent<RogueMotionBake>();   // 없으면 반동 연출만 빠진다
         _model = GetComponentInChildren<Animator>();
         foreach (AnimatorControllerParameter parameter in _model.parameters)
@@ -108,6 +108,8 @@ public class RogueAttack : MonoBehaviour
         _moveScale = _basic.Get(Stat.MoveSpeedMul, 1, 1f);
         _damage = _basic.Get(Stat.Damage, 1);
         _range = _basic.Get(Stat.Range, 1);
+        _boltSpeed = _basic.Get(ProjectileSpeedKey, 1);
+        _boltSpawnDelay = _basic.Get(Stat.Windup, 1);
 
         _heavy = _classStats.GetSkill(SkillSlot.Heavy);
         _heavyWindup = _heavy.Get(Stat.Windup, 1);
@@ -146,11 +148,13 @@ public class RogueAttack : MonoBehaviour
         }
 
         // 스킬 시전 중에는 평타·강공격 입력을 받지 않는다
-        Mouse mouse = Mouse.current;
-        if (mouse != null && !_animator.IsCastingSkill)
+        // 입력은 조종 의도(Intent)에서만 읽는다: 플레이어(PlayerControl)든 AI(AIControl)든 같은 경로
+        bool heavyPressed = _control.Intent.HeavyPressed;
+        bool basicHeld = _control.Intent.BasicHeld;
+        if (!_animator.IsCastingSkill)
         {
             // 쿨타임(2.5초)이 모션(0.4초)보다 길어서 쿨타임만 보면 시전 중 재입력도 막힌다
-            if (mouse.rightButton.wasPressedThisFrame && Time.time >= _nextHeavyTime)
+            if (heavyPressed && Time.time >= _nextHeavyTime)
             {
                 // 방향을 입력 순간에 고정한다 (회전 대기·준비 동작 중 마우스가 움직여도 이번 시전은 바뀌지 않는다)
                 _heavyRequested = true;
@@ -158,7 +162,7 @@ public class RogueAttack : MonoBehaviour
                 _heavyPitch = _aim.HasAimInput ? _aim.AimPitch : 0f;
                 _aim.Face(_heavyDirection, StartHeavy);
             }
-            else if (!_heavyRequested && !_aim.IsTurning && mouse.leftButton.isPressed && Time.time >= _actionEndTime)
+            else if (!_heavyRequested && !_aim.IsTurning && basicHeld && Time.time >= _actionEndTime)
             {
                 // 방향과 조준점을 입력 순간에 고정한다
                 _shotDirection = _aim.AttackDirection;
@@ -175,6 +179,12 @@ public class RogueAttack : MonoBehaviour
     }
 
     private void OnDisable()
+    {
+        CancelActions();
+    }
+
+    /// <summary>조종이 바뀌거나 꺼질 때: 예약된 볼트·부채꼴 판정·방향 요청·이동 감속을 정리한다.</summary>
+    public void CancelActions()
     {
         _hasPendingBolt = false;
         _hasPendingHeavy = false;
@@ -202,7 +212,7 @@ public class RogueAttack : MonoBehaviour
 
         _hasPendingBolt = true;
         _boltSide = side;
-        _boltTime = Time.time + BoltSpawnDelay / speed;
+        _boltTime = Time.time + _boltSpawnDelay / speed;
 
         _shotIndex = 1 - _shotIndex;
         _actionEndTime = Time.time + _interval;
@@ -255,7 +265,7 @@ public class RogueAttack : MonoBehaviour
         // 한 발은 시전 하나이자 판정 하나다
         int castId = AttackIds.Next();
         int attackId = AttackIds.Next();
-        bolt.Launch(_combatEvents, gameObject, direction, BoltSpeed, _range, _damage, attackId, castId);
+        bolt.Launch(_combatEvents, gameObject, direction, _boltSpeed, _range, _damage, attackId, castId);
     }
 
     // 부채꼴 판정은 한 번이고, 볼트 여러 발은 연출이다
@@ -310,7 +320,7 @@ public class RogueAttack : MonoBehaviour
             Vector3 origin = MuzzlePosition(k % 2 == 0 ? _rightMuzzle : _leftMuzzle) + Vector3.up * VisualHeights[k % VisualHeights.Length];
             Vector3 direction = _aim.WithPitch(Quaternion.AngleAxis(yaw, Vector3.up) * forward, _heavyPitch);
             CrossbowBolt bolt = Instantiate(_boltPrefab, origin, Quaternion.LookRotation(direction));
-            bolt.Launch(_combatEvents, gameObject, direction, BoltSpeed, range, 0f, 0, 0, false);
+            bolt.Launch(_combatEvents, gameObject, direction, _boltSpeed, range, 0f, 0, 0, false);
         }
 
         // 총구 섬광은 각 석궁이 맡은 절반의 바깥쪽 끝을 향한다
