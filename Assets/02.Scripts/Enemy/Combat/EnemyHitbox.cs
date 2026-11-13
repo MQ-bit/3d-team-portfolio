@@ -53,6 +53,8 @@ namespace BoneBreaker.Enemy
             float halfAngle = angle * 0.5f;
 
             int count = Physics.OverlapSphereNonAlloc(origin, range, Overlaps, targetMask, QueryTriggerInteraction.Ignore);
+            // shortcut: 버퍼 32칸 상한. 대상(플레이어·동료)은 최대 3명이지만 마스크가 Everything인 동안은 바닥·소품·다른 적도 걸린다.
+            // 가득 차면 재조회하지 않고 경고만 한다(누락 가능). 레이어 배정 후 마스크를 Player·Companion으로 좁히면 넘칠 일이 없다
             if (count >= Overlaps.Length && !_warnedBufferFull)
             {
                 _warnedBufferFull = true;
@@ -106,11 +108,23 @@ namespace BoneBreaker.Enemy
         public static bool TryHitOnce(GameObject attacker, IDamageable target, Vector3 hitPoint, float damage,
                                       DamageKind kind, int attackId, HashSet<IDamageable> alreadyHit)
         {
+            return TryHitOnce(attacker, target, hitPoint, damage, kind, attackId, alreadyHit, out _);
+        }
+
+        /// <summary>
+        /// 피해 결과까지 받는 판. 돌진처럼 ‘실제로 맞았는지(Accepted && FinalAmount > 0)’로 다음 행동을 정할 때 쓴다.
+        /// 이미 맞은 대상이면 false이고 result는 Rejected다.
+        /// </summary>
+        public static bool TryHitOnce(GameObject attacker, IDamageable target, Vector3 hitPoint, float damage,
+                                      DamageKind kind, int attackId, HashSet<IDamageable> alreadyHit,
+                                      out DamageResult result)
+        {
+            result = DamageResult.Rejected;
             if (!alreadyHit.Add(target))
                 return false;
 
             var info = new DamageInfo(damage, attacker, Team.Enemy, hitPoint, kind, SkillSlot.None, attackId, attackId);
-            DamageResult result = target.TakeDamage(in info);
+            result = target.TakeDamage(in info);
             return result.Accepted;
         }
     }

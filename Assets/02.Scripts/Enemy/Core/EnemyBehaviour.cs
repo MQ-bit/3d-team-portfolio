@@ -47,6 +47,12 @@ namespace BoneBreaker.Enemy
         }
 
         /// <summary>
+        /// 넘어짐·붙잡힘 상태인 대상을 피해서 다른 대상을 고르는지 (기획 7.4 Brute). 기본은 false:
+        /// Minion은 무력화된 대상도 계속 때린다(기획 5.2, 빨리 구하러 가야 하는 압박).
+        /// </summary>
+        public virtual bool AvoidsIncapacitatedTargets => false;
+
+        /// <summary>
         /// ChaseState가 매 Tick 묻는다. 돌진·덮치기 조건이 맞으면 그 상태를 돌려준다. 기본은 없음(null).
         /// </summary>
         public virtual IEnemyState PickSpecialState()
