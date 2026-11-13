@@ -10971,7 +10971,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PiercingBeamSkill
   _data: {fileID: 11400000, guid: 4554258666c5eb044bb6fff62764b412, type: 2}
   _vfxPrefab: {fileID: 6410539722255254265, guid: e87e18d90c13191409fa93d5ba83e8cd, type: 3}
-  _hubDiameter: 0.7
+  _hubDiameter: 0.4
 --- !u!114 &3973707409989914542
 MonoBehaviour:
   m_ObjectHideFlags: 0

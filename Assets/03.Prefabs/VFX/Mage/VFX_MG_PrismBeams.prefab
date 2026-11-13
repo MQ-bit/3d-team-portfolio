@@ -9729,7 +9729,7 @@ MonoBehaviour:
   _motesPerFrame: 2
   _debris: {fileID: 7755863047925461880}
   _debrisInterval: 0.07
-  _shellWidth: 1
+  _shellWidth: 0.65
   _hubPulse: 0.12
 --- !u!1 &8076274353681660090
 GameObject:
