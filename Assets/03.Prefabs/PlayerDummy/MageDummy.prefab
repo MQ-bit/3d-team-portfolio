@@ -10940,7 +10940,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ArcaneOrbSkill
   _data: {fileID: 11400000, guid: c5e89cd675aabc643a7bf1447bbf440d, type: 2}
-  _orbPrefab: {fileID: 7171466201247048139, guid: 5ea458ca4c84cd0409478fa67047e081, type: 3}
+  _orbPrefab: {fileID: 3278754189541593117, guid: 381fe15a4058ec04583d98d347d3803c, type: 3}
   _explosionPrefab: {fileID: 8150008709403642819, guid: 1e76181ee9e8f54499305f5d3e55622b, type: 3}
 --- !u!114 &1894081857990278588
 MonoBehaviour:
