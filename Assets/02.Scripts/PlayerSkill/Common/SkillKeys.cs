@@ -27,6 +27,9 @@ public static class SkillKeys
     public const string LifestealCap = "LifestealCap";
     public const string PullRadius = "PullRadius";
     public const string PullTime = "PullTime";
+    public const string PullSpeed = "PullSpeed";
+    public const string KnockbackDistance = "KnockbackDistance";
+    public const string KnockbackTime = "KnockbackTime";
     public const string ExplodeTime = "ExplodeTime";
     public const string DamageTakenMul = "DamageTakenMul";
 

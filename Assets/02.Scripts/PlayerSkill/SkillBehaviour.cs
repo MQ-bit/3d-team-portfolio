@@ -36,6 +36,12 @@ public abstract class SkillBehaviour : MonoBehaviour
     /// <summary>소용돌이처럼 유지되는 스킬이면 true. 유지 중에 다시 입력하면 Recast가 호출된다.</summary>
     public virtual bool IsChanneling => false;
 
+    /// <summary>
+    /// true면 시전 시작에 슬롯 모션을 재생하지 않는다. 마법 준비처럼 다른 모션을 먼저 보여 주는 스킬이
+    /// 준비를 마친 뒤 PlayCastMotion으로 직접 재생한다.
+    /// </summary>
+    protected virtual bool DeferMotion => false;
+
     protected ICombatEvents CombatEvents { get; private set; }
     protected Rigidbody Body { get; private set; }
     protected PlayerMovement Movement { get; private set; }
@@ -88,7 +94,11 @@ public abstract class SkillBehaviour : MonoBehaviour
         _currentContext = context;
         IsCasting = true;
         CombatEvents?.RaiseCastStarted(context);
-        PlayMotion(context);
+        if (!DeferMotion)
+        {
+            PlayMotion(context);
+        }
+
         _running = StartCoroutine(RunAndFinish(context));
     }
 
@@ -143,6 +153,12 @@ public abstract class SkillBehaviour : MonoBehaviour
         {
             Movement.SetSpeedScale(this, scale);
         }
+    }
+
+    /// <summary>DeferMotion인 스킬이 준비를 마친 뒤 슬롯 모션을 재생한다.</summary>
+    protected void PlayCastMotion(in SkillCastContext context)
+    {
+        PlayMotion(context);
     }
 
     private void PlayMotion(in SkillCastContext context)

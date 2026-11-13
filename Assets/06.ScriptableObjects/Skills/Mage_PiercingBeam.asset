@@ -42,7 +42,7 @@ MonoBehaviour:
     - 0.9
   - Key: Windup
     Values:
-    - 0.25
+    - 0.8
   - Key: TurnSpeed
     Values:
     - 150

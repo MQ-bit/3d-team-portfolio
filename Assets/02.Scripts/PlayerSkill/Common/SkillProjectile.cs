@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>
 /// 스킬 투사체 (굶주린 볼트, 난사, 마력 구체). 스킬 코루틴은 발사하면 끝나므로 비행과 도착은 투사체가 스스로 맡는다.
 /// 피해는 주지 않고 도착을 알려 주기만 한다: 피해·폭발은 발사한 스킬이 onArrive에서 처리한다.
-/// - 직선: 처음 닿은 적이나 벽, 또는 사거리 끝에서 onArrive(도착 지점, 맞은 적 또는 null).
+/// - 직선: 처음 닿은 적이나 벽, 또는 사거리 끝에서 onArrive(도착 지점, 맞은 적 또는 null). PierceEnemies면 적은 지나친다.
 /// - 추적: 대상의 몸통으로 날아가 닿으면 onArrive(대상 위치, 대상). 날아가는 중에 대상이 죽으면 그 자리에서 onArrive(위치, null).
 /// 도착하면 파티클 방출만 멈추고 꼬리가 사라질 시간을 둔 뒤 스스로 지운다.
 /// shortcut: 풀링 없이 만들고 지운다.
@@ -27,6 +27,9 @@ public class SkillProjectile : MonoBehaviour
     private float _remaining;
     private float _radius;
     private bool _active;
+
+    /// <summary>true면 적을 관통한다: 적에게 닿아도 멈추지 않고 벽이나 사거리 끝에서만 도착한다 (발사 전에 정한다).</summary>
+    public bool PierceEnemies { get; set; }
 
     /// <summary>지금까지 날아간 거리.</summary>
     public float Traveled { get; private set; }
@@ -160,6 +163,11 @@ public class SkillProjectile : MonoBehaviour
 
             IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
             bool isEnemy = target != null && target.IsAlive && target.Team != _casterTeam;
+            if (isEnemy && PierceEnemies)
+            {
+                continue;
+            }
+
             if (!isEnemy && !SkillTargeting.IsWall(_caster, hit.collider))
             {
                 continue;

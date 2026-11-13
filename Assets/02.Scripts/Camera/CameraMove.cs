@@ -35,10 +35,12 @@ public class CameraMove : MonoBehaviour
 
     private void Move()
     {
-        if (_playerTransform == null)
+        // 스킬이 잠시 다른 대상(마력 구체 등)을 보여 주는 중이면 그쪽을 따라간다
+        Transform target = CameraFocus.Target != null ? CameraFocus.Target : _playerTransform;
+        if (target == null)
             return;
 
-        Vector3 targetPosition = _playerTransform.position + _offset;
+        Vector3 targetPosition = target.position + _offset;
         transform.position = Vector3.Lerp(
             transform.position,
             targetPosition,
