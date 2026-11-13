@@ -27,18 +27,16 @@ namespace BoneBreaker
     /// 큰 상태는 FSM(CompanionState)이 맡고, Active 안에서는 0.2초마다 행동 후보에 점수를 매겨 가장 높은 것을 고른다(Utility).
     /// 핑은 후보 점수에 보너스(또는 감점)를 얹을 뿐이다. 판단 결과는 말풍선으로 플레이어에게 알린다.
     /// 걷기·공격 실행은 같은 오브젝트의 몸(ICompanionMotor)에 맡긴다. 뇌는 언제·어디로·누구를 칠지만 정한다.
+    /// 수치는 GameConfig에서 읽는다: 거리 값은 CompanionData, 직업 수치는 ClassStatsData (CompanionProfile).
+    /// 숫자 키 동료 지시(MG12)는 ICommandable로 받는다.
     /// </summary>
     [RequireComponent(typeof(Health))]
-    public class CompanionBrain : MonoBehaviour, IPingTarget
+    public class CompanionBrain : MonoBehaviour, IPingTarget, ICommandable
     {
         private const float ThinkInterval = 0.2f;
         private const float Inertia = 0.1f;
         private const float RetreatInertia = 0.25f;
         private const float MinCommitSeconds = 0.5f;
-        // 동료 수치 에셋(CompanionData)을 연결하지 않았을 때만 쓰는 기본값 (프로토타입 때 값)
-        private const float DefaultDetectRange = 9f;
-        private const float DefaultFollowDistance = 3f;
-        private const float DefaultCatchUpDistance = 12f;
         private const float AlertCooldown = 10f;
         private const float TiredAlertRange = 8f;      // 이 안에 적이 있을 때만 "버거워!"
         private const float AvoidBuffer = 1.5f;        // 회피 핑 반경 바깥으로 이만큼 더 떨어져 있으려 한다
@@ -51,8 +49,8 @@ namespace BoneBreaker
         private static float _lastReplyTime;
 
         [SerializeField] private ClassType _class = ClassType.Crossbow;
-        [Tooltip("탐지 범위·따라가기·따라잡기 거리 (06.ScriptableObjects/Rules/Companion). 비우면 코드 기본값")]
-        [SerializeField] private CompanionData _data;
+        [Tooltip("동료 거리 값(Companion)과 직업 수치(ClassStats)를 읽는다")]
+        [SerializeField] private GameConfig _config;
         [Tooltip("핑이 없을 때 경고에 반응하는 시각. 판정 시각(돌진 시작·착지) 기준 초 (음수 = 판정 전). 대부분 늦어서 맞고 멀리 있으면 가끔 피한다 (Q6)")]
         [SerializeField] private Vector2 _lateReaction = new Vector2(-0.15f, 0.2f);
 
@@ -89,11 +87,12 @@ namespace BoneBreaker
 
         public static IReadOnlyList<CompanionBrain> All => Registered;
 
-        private float DetectRange => _data != null ? _data.DetectRange : DefaultDetectRange;
-        private float FollowDistance => _data != null ? _data.FollowDistance : DefaultFollowDistance;
-        private float CatchUpDistance => _data != null ? _data.CatchUpDistance : DefaultCatchUpDistance;
+        private float DetectRange => _config.Companion.DetectRange;
+        private float FollowDistance => _config.Companion.FollowDistance;
+        private float CatchUpDistance => _config.Companion.CatchUpDistance;
 
         public CompanionProfile Profile => _profile;
+        public ClassType Class => _class;
         public CompanionState State => _state;
         public CompanionAction Action => _action;
         public ICompanionThreat AttackTarget => _attackTarget;
@@ -114,6 +113,20 @@ namespace BoneBreaker
             ApplyProfile();
         }
 
+        /// <summary>
+        /// 숫자 키 동료 스킬 지시 (ICommandable). 아직 동료 몸이 직업 스킬을 쓰지 못해 받지 않는다.
+        /// 직업 프리팹 몸이 ControlIntent를 읽게 되면 동료 스킬(JH19)로 연결한다.
+        /// </summary>
+        public bool TryUseCompanionSkill()
+        {
+            return false;
+        }
+
+        [System.Obsolete("11/11 폐지. 핑을 쓴다")]
+        public void SetTactic(Tactic tactic)
+        {
+        }
+
         // ---------------------------------------------------------------- Unity 생명주기
 
         private void Awake()
@@ -121,6 +134,13 @@ namespace BoneBreaker
             if (!TryGetComponent(out _motor))
             {
                 Debug.LogError($"[CompanionBrain] {name}: 몸(ICompanionMotor, 예: NavAgentMotor)이 없어 동료 뇌를 끕니다.", this);
+                enabled = false;
+                return;
+            }
+
+            if (_config == null || _config.Companion == null)
+            {
+                Debug.LogError($"[CompanionBrain] {name}: GameConfig(동료 데이터 포함)가 연결되지 않아 동료 뇌를 끕니다.", this);
                 enabled = false;
                 return;
             }
@@ -157,7 +177,17 @@ namespace BoneBreaker
 
         private void ApplyProfile()
         {
-            _profile = CompanionProfile.For(_class);
+            if (_config == null)
+                return;
+
+            _profile = CompanionProfile.Create(_class, _config.Companion, _config.GetClass(_class));
+            if (_profile == null)
+            {
+                Debug.LogError($"[CompanionBrain] {name}: {_class} 동료 수치(CompanionData 직업별 성격 또는 ClassStats)가 없어 동료 뇌를 끕니다.", this);
+                enabled = false;
+                return;
+            }
+
             _motor?.Apply(_profile);
 
             if (_renderer != null)
@@ -302,7 +332,7 @@ namespace BoneBreaker
                 return;
 
             _alertTimes[key] = now;
-            SpeechBubbles.Say(transform, line, BubbleKind.Alert, 0f, 1.6f);
+            SpeechBubbles.Say(transform, line, SpeechKind.Alert);
         }
 
         // ---------------------------------------------------------------- Utility 판단
@@ -590,7 +620,7 @@ namespace BoneBreaker
             if (_pendingResume != null && best.Action != CompanionAction.Retreat)
             {
                 if (IsActive(_pendingResume))
-                    SpeechBubbles.Say(transform, "다시 간다!", BubbleKind.Accept);
+                    SpeechBubbles.Say(transform, "다시 간다!", SpeechKind.Accept);
 
                 _pendingResume = null;
             }
@@ -798,28 +828,28 @@ namespace BoneBreaker
             }
 
             float delay = 0.3f + order * 0.3f;
-            BubbleKind kind = BubbleKind.Accept;
+            SpeechKind kind = SpeechKind.Accept;
             string line;
 
             if (_state == CompanionState.Disabled)
             {
-                kind = BubbleKind.Unable;
+                kind = SpeechKind.Unable;
                 line = _status != null && _status.Has(StatusType.Grabbed) ? "붙잡혔어!" : "지금 못 가!";
             }
             else if (_action == CompanionAction.Retreat || _action == CompanionAction.Dodge)
             {
-                kind = BubbleKind.Hold;
+                kind = SpeechKind.Hold;
                 line = "잠깐, 빠질게!";
                 _pendingResume = ping;
             }
             else if (_isStayer)
             {
-                kind = BubbleKind.Adapted;
+                kind = SpeechKind.Adapted;
                 line = _profile.StayLine;
             }
             else if (IsCrowdedTarget(ping))
             {
-                kind = BubbleKind.Adapted;
+                kind = SpeechKind.Adapted;
                 line = _profile.AdaptedLine;
             }
             else
@@ -834,7 +864,7 @@ namespace BoneBreaker
 
             _lastReply = line;
             _lastReplyTime = now;
-            SpeechBubbles.Say(transform, line, kind, delay, 1.4f);
+            SpeechBubbles.Say(transform, line, kind, delay);
         }
 
         /// <summary>공격 핑의 목적지가 적진인가 (원거리는 방식을 바꿔 따르고, 광전사는 뚫고 간다).</summary>
@@ -874,7 +904,7 @@ namespace BoneBreaker
                 default: line = "도착!"; break;
             }
 
-            SpeechBubbles.Say(transform, line, BubbleKind.Done, 0.2f, 1.2f);
+            SpeechBubbles.Say(transform, line, SpeechKind.Done, 0.2f);
         }
 
         // ---------------------------------------------------------------- 실행 (이동과 공격)

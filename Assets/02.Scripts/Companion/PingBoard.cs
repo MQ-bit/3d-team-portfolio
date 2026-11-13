@@ -90,7 +90,7 @@ namespace BoneBreaker
         /// <summary>핑을 다 써서 찍을 수 없음. float = 다음 1번이 찰 때까지 남은 초.</summary>
         public static event Action<float> OutOfCharges;
 
-        /// <summary>찍을 수 있으면 true. 못 찍으면 OutOfCharges를 알린다 (G를 누르는 순간 PingInput이 부른다).</summary>
+        /// <summary>찍을 수 있으면 true. 못 찍으면 OutOfCharges를 알린다 (G를 누르는 순간 PingSystem.CanIssue로 불린다).</summary>
         public static bool CheckCharge()
         {
             UpdateCharges();
@@ -145,6 +145,8 @@ namespace BoneBreaker
                 {
                     existing.CreatedTime = now;
                     existing.SafeSince = -1f;
+                    // 공통 이벤트: 다시 찍어 갱신한 것도 PingIssued로 알린다 (공통 인터페이스 13장)
+                    GameEvents.RaisePingIssued(ToInfo(existing));
                     Refreshed?.Invoke(existing);
                     return existing;
                 }
@@ -197,6 +199,7 @@ namespace BoneBreaker
             }
 
             ActivePings.Add(ping);
+            GameEvents.RaisePingIssued(ToInfo(ping));
             Issued?.Invoke(ping);
             return ping;
         }
@@ -206,7 +209,15 @@ namespace BoneBreaker
             if (!ActivePings.Remove(ping))
                 return;
 
+            GameEvents.RaisePingRemoved(ping.Id);
             Ended?.Invoke(ping, completed);
+        }
+
+        /// <summary>공통 이벤트로 내보내는 공개 정보 (바닥 마커·효과음·따르는 핑 아이콘이 쓴다).</summary>
+        public static PingInfo ToInfo(Ping ping)
+        {
+            GameObject target = ping.HasTarget ? ping.Target.PingTransform.gameObject : null;
+            return new PingInfo(ping.Id, ping.Type, ping.Point, target);
         }
 
         /// <summary>

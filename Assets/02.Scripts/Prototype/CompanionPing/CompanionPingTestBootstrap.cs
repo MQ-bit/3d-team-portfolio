@@ -154,7 +154,7 @@ namespace BoneBreaker.Prototype
                 if (CombatRegistry.FlatSqr(companion.transform.position - _player.transform.position) <= 2.5f * 2.5f)
                 {
                     status.Remove(StatusType.Knockdown);
-                    SpeechBubbles.Say(companion.transform, "고마워!", BubbleKind.Accept);
+                    SpeechBubbles.Say(companion.transform, "고마워!", SpeechKind.Accept);
                     return;
                 }
             }

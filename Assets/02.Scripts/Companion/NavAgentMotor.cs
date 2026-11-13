@@ -4,10 +4,11 @@ using UnityEngine.AI;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 프로토타입 동료 몸 (Proto_Companion 캡슐). NavMeshAgent로 걷고, 공격은 대상 체력에 피해를 바로 넣는다.
+    /// 프로토타입 동료 몸 (Proto_Companion 캡슐). NavMeshAgent로 걷고, 공격은 ICombatEvents.Deal로 피해를 넣는다
+    /// (공통 인터페이스 4-4: 플레이어·동료 공격은 Deal로 넣어야 명중·처치 이벤트를 특성 등이 구독할 수 있다).
     /// 공격 순간에는 대상 쪽으로 돌고 짧은 선(공격 궤적)을 그린다. 범위 공격 직업은 대상 주변 적에게도 같은 피해를 준다.
     /// </summary>
-    [RequireComponent(typeof(NavMeshAgent))]
+    [RequireComponent(typeof(NavMeshAgent), typeof(CombatEvents))]
     public class NavAgentMotor : MonoBehaviour, ICompanionMotor
     {
         private const float UrgentSpeed = 1.3f;
@@ -15,6 +16,7 @@ namespace BoneBreaker
         private const float TracerSeconds = 0.08f;
 
         private NavMeshAgent _agent;
+        private ICombatEvents _combat;
         private IStatusReceiver _status;
         private CompanionProfile _profile;
         private LineRenderer _tracer;
@@ -29,6 +31,7 @@ namespace BoneBreaker
 
         private void Awake()
         {
+            _combat = GetComponent<ICombatEvents>();
             _status = GetComponent<IStatusReceiver>();
             CreateTracer();
         }
@@ -109,7 +112,7 @@ namespace BoneBreaker
         {
             var info = new DamageInfo(_profile.AttackDamage, gameObject, Team.Player, point,
                 DamageKind.Basic, SkillSlot.Basic, AttackIds.Next(), castId);
-            target.Health.TakeDamage(in info);
+            _combat.Deal(target.Health, in info);
         }
 
         private void CreateTracer()
