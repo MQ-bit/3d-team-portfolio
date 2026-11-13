@@ -9,6 +9,9 @@ namespace BoneBreaker
     [RequireComponent(typeof(PlayerMovement), typeof(PlayerAim), typeof(PlayerAnimator))]
     public class MageAttack : MonoBehaviour
     {
+        // shortcut: 충격파 범위 안 콜라이더가 이 수를 넘으면 넘친 만큼은 맞지 않는다. 적이 이만큼 몰릴 일이 생기면 늘린다.
+        private const int MaxOverlapCount = 64;
+
         [SerializeField] private ClassStatsData _classStats;
         [SerializeField] private CrossbowBolt _projectilePrefab;
         [SerializeField] private Material _shockwaveEffectMaterial;
@@ -33,6 +36,7 @@ namespace BoneBreaker
         private float _nextHeavy;
         private Vector3 _heavyTarget;
         private readonly HashSet<IDamageable> _heavyHits = new();
+        private readonly Collider[] _heavyOverlaps = new Collider[MaxOverlapCount];
         private MageShockwaveEffect _shockwaveEffect;
 
         public float HeavyCooldownRemaining => Mathf.Max(0f, _nextHeavy - Time.time);
@@ -137,10 +141,11 @@ namespace BoneBreaker
             int castId = AttackIds.Next();
             int attackId = AttackIds.Next();
             _heavyHits.Clear();
-            // 고정 크기 버퍼로 적이 누락되지 않도록 시전당 한 번 할당한다.
-            foreach (Collider overlap in Physics.OverlapSphere(_heavyTarget, _heavy.Get(Stat.Radius, 1),
-                         ~0, QueryTriggerInteraction.Collide))
+            int count = Physics.OverlapSphereNonAlloc(_heavyTarget, _heavy.Get(Stat.Radius, 1), _heavyOverlaps,
+                ~0, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++)
             {
+                Collider overlap = _heavyOverlaps[i];
                 IDamageable target = overlap.GetComponentInParent<IDamageable>();
                 if (target == null || target.Team == Team.Player || !target.IsAlive || !_heavyHits.Add(target))
                     continue;

@@ -8,6 +8,9 @@ namespace BoneBreaker
     [DefaultExecutionOrder(100)]
     public sealed class MageShockwavePush : MonoBehaviour
     {
+        // shortcut: 한 스텝에 부딪힌 콜라이더가 16개를 넘으면 나머지는 벽으로 세지 않는다. 좁은 곳에서 뚫리면 늘린다.
+        private static readonly RaycastHit[] StepHits = new RaycastHit[16];
+
         private EnemyController _enemy;
         private NavMeshAgent _agent;
         private Rigidbody _body;
@@ -99,9 +102,11 @@ namespace BoneBreaker
             Vector3 bottom = start + Vector3.up * (_agent.radius + 0.05f);
             Vector3 top = start + Vector3.up * Mathf.Max(_agent.radius + 0.05f, _agent.height - _agent.radius);
             bool blocked = false;
-            foreach (RaycastHit hit in Physics.CapsuleCastAll(bottom, top, _agent.radius, _direction,
-                         step + 0.02f, ~0, QueryTriggerInteraction.Ignore))
+            int hitCount = Physics.CapsuleCastNonAlloc(bottom, top, _agent.radius, _direction, StepHits,
+                step + 0.02f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hitCount; i++)
             {
+                RaycastHit hit = StepHits[i];
                 if (hit.collider.transform.IsChildOf(transform) ||
                     hit.collider.GetComponentInParent<IDamageable>() != null || hit.normal.y >= 0.5f)
                 {

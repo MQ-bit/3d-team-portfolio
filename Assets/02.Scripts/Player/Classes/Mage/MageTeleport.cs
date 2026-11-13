@@ -52,6 +52,7 @@ namespace BoneBreaker
         private IStatusReceiver _status;
         private Health _modifierHost;
         private SkillData _dodge;
+        private QuarterViewCamera _cameraRig;
         private float _nextUse;
         private float _invulnerableUntil;
         private int _teleportFrame = -1;
@@ -155,11 +156,13 @@ namespace BoneBreaker
             if (_appearSeconds > 0f && _visual != null)
                 StartCoroutine(AppearScale());
 
-            QuarterViewCamera cameraRig = FindFirstObjectByType<QuarterViewCamera>();
-            if (cameraRig != null)
+            // 카메라는 한 번 찾아 두고 재사용한다 (파괴됐으면 다시 찾는다)
+            if (_cameraRig == null)
+                _cameraRig = FindFirstObjectByType<QuarterViewCamera>();
+            if (_cameraRig != null)
             {
-                cameraRig.Snap(_cameraSnap);
-                cameraRig.Boost(CameraBoost, CameraBoostSeconds);
+                _cameraRig.Snap(_cameraSnap);
+                _cameraRig.Boost(CameraBoost, CameraBoostSeconds);
             }
         }
 
