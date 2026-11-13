@@ -4,8 +4,9 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 카메라에 붙인다. 카메라에서 플레이어까지 구를 쏴서 걸리는 FadeableWall(벽·기둥·잔해)을 반투명하게 한다.
+    /// 카메라에 붙인다. 카메라에서 파티 전원(플레이어와 합류한 동료)까지 구를 쏴서 걸리는 FadeableWall(벽·기둥·잔해·감옥)을 반투명하게 한다.
     /// 쿼터뷰에서 카메라 쪽(남·서) 벽이 캐릭터를 가리는 문제를, 벽을 낮추지 않고 해결한다.
+    /// 갇힌 동료는 아직 파티에 없어서 기준에 들지 않는다 (감옥 안이 보이는 것보다 감옥이 감옥으로 보이는 게 낫다).
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class OcclusionFader : MonoBehaviour
@@ -20,7 +21,7 @@ namespace BoneBreaker
         [SerializeField, Min(0.1f)] private float _fadeSpeed = 6f;
         [Tooltip("구 반지름 (m). 클수록 캐릭터 주변 벽까지 넓게 비친다")]
         [SerializeField, Min(0f)] private float _radius = 0.8f;
-        [Tooltip("플레이어 발에서 이 높이를 겨눈다")]
+        [Tooltip("캐릭터 발에서 이 높이를 겨눈다")]
         [SerializeField] private float _targetHeight = 1f;
 
         private readonly RaycastHit[] _hits = new RaycastHit[MaxHits];
@@ -31,9 +32,12 @@ namespace BoneBreaker
         private void LateUpdate()
         {
             _occluding.Clear();
-            if (Party.HasPlayer && Party.Player.Object != null)
+            foreach (PartyMember member in Party.Members)
             {
-                FindOccluders(Party.Player.Object.transform.position + Vector3.up * _targetHeight);
+                if (member.Object != null)
+                {
+                    FindOccluders(member.Object.transform.position + Vector3.up * _targetHeight);
+                }
             }
 
             _finished.Clear();
