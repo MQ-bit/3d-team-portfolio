@@ -233,7 +233,7 @@ namespace BoneBreaker.Prototype
 
                 string text = $"{companion.Profile.DisplayName} {companion.Health.Current:F0}/{companion.Health.Max:F0}"
                     + (companion.IsCautious ? " (조심 중)" : "");
-                DrawWorldLabel(cam, companion.transform.position + Vector3.up * 1.6f, text);
+                DrawWorldLabel(cam, companion.transform.position + Vector3.up * 2.6f, text);
             }
 
             foreach (ICompanionThreat threat in CombatRegistry.Threats)
