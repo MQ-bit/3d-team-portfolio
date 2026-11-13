@@ -42,6 +42,9 @@ public static class SkillKeys
     public const string SplitDamage = "SplitDamage";
     public const string SplitRadius = "SplitRadius";
     public const string Waves = "Waves";
+    public const string FallDelay = "FallDelay";
+    public const string Rows = "Rows";
+    public const string RowInterval = "RowInterval";
 
     // 메이지
     public const string MinDamage = "MinDamage";
