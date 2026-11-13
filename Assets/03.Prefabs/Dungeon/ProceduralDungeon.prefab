@@ -94,7 +94,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 5890170200220168074}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: baab18a70b0678e40a7346d1fdfb8648, type: 3}
+  m_Script: {fileID: 11500000, guid: 645a779c27ba4de791cf7036b2451983, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.DungeonLayout
   _startPoint: {fileID: 0}
