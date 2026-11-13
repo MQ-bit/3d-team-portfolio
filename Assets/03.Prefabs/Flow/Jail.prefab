@@ -84,6 +84,7 @@ GameObject:
   m_Component:
   - component: {fileID: 6926396254983982263}
   - component: {fileID: 4182205446299170604}
+  - component: {fileID: 2140228792412748080}
   m_Layer: 0
   m_Name: Jail
   m_TagString: Untagged
@@ -132,6 +133,18 @@ MonoBehaviour:
   _gateObstacle: {fileID: 1252760852905967809}
   _interactArea: {fileID: 462932622038316302}
   _joinVfx: {fileID: 7684378752583657186, guid: 6b03cefece6236a468180ed0f16aa25b, type: 3}
+--- !u!114 &2140228792412748080
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4753694233804653784}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49d6f53d68f573442b32eb3fd750803d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.FadeableWall
 --- !u!1 &7555812041768768925
 GameObject:
   m_ObjectHideFlags: 0
