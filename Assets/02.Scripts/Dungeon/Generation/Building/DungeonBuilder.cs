@@ -1,0 +1,429 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace BoneBreaker.Generation
+{
+    /// <summary>
+    /// 생성 9~10단계: 타일 격자를 보고 KayKit 에셋을 놓는다. 벽 모양·단상 블록·난간은 이웃 타일을 보고 고른다.
+    /// 충돌체는 BoxCollider(메시 경계)와 직접 만든 상자(바닥·받침·경사로)를 쓰고, NavMesh도 이 충돌체로 굽는다.
+    /// </summary>
+    public sealed class DungeonBuilder
+    {
+        private const float TorchHeight = 2.6f;
+        private const float WallHalfThickness = 0.5f;
+
+        private readonly MapPlan _plan;
+        private readonly MapRules _rules;
+        private readonly DungeonKit _kit;
+        private readonly System.Random _rng;
+        private readonly Transform _root;
+        private readonly Dictionary<string, Transform> _groups = new Dictionary<string, Transform>();
+        // 꼭짓점마다 걸친 벽: (가로 수, 세로 수, 가장 낮은 높이)
+        private readonly Dictionary<Vector2Int, (int h, int v, int level)> _corners = new Dictionary<Vector2Int, (int, int, int)>();
+        private readonly Dictionary<Opening, (BlockedWallSlot slot, Vector3 sum, int count)> _slots = new Dictionary<Opening, (BlockedWallSlot, Vector3, int)>();
+        private int _torchCounter;
+
+        public readonly List<Transform> Jails = new List<Transform>();
+        public readonly List<BlockedWallSlot> BlockedWalls = new List<BlockedWallSlot>();
+        public Transform StartPoint { get; private set; }
+        public Transform Escape { get; private set; }
+
+        public DungeonBuilder(MapPlan plan, MapRules rules, DungeonKit kit, Transform root)
+        {
+            _plan = plan;
+            _rules = rules;
+            _kit = kit;
+            _root = root;
+            _rng = new System.Random(plan.Seed);
+        }
+
+        private float T => _rules.TileSize;
+        private float H => _rules.LevelHeight;
+
+        public void Build()
+        {
+            for (int x = 0; x < _plan.TilesX; x++)
+            {
+                for (int y = 0; y < _plan.TilesY; y++)
+                {
+                    var tile = new Vector2Int(x, y);
+                    Tile t = _plan.Tiles[x, y];
+                    if (!t.Walkable)
+                    {
+                        continue;
+                    }
+
+                    BuildSurface(tile, t);
+                    BuildFoundation(tile, t);
+                    BuildProp(tile, t);
+                    foreach (Dir dir in Dirs.All)
+                    {
+                        BuildEdge(tile, t, dir);
+                    }
+                }
+            }
+
+            BuildCornerPillars();
+            PlaceGimmicks();
+        }
+
+        public Vector3 TileCenter(Vector2Int tile, int level) => new Vector3((tile.x + 0.5f) * T, level * H, (tile.y + 0.5f) * T);
+
+        private void BuildSurface(Vector2Int tile, Tile t)
+        {
+            Vector3 center = TileCenter(tile, t.Level);
+            if (t.Kind == TileKind.Stairs)
+            {
+                BuildStairs(tile, t, center);
+                return;
+            }
+
+            int variant = _kit.FloorWeights != null && _kit.FloorWeights.Length == _kit.Floors.Length
+                ? LayoutPlanner.PickWeighted(_kit.FloorWeights, _rng)
+                : 0;
+            Place(_kit.Floors[variant], "Floors", center, _rng.Next(4) * 90f, collider: false);
+            // 바닥은 변형마다 메시 높이가 달라서(돌무더기 0.54m 등) 같은 높이의 얇은 판으로 통일한다.
+            // 윗면을 정확히 높이 단(L×H)에 맞춘다: 경사로 끝과 높이가 같아야 이음새에 턱이 생기지 않는다 (5cm 턱에도 캐릭터가 막힌다)
+            AddBox("Floors", "FloorCollider", center + Vector3.down * 0.1f, Quaternion.identity, new Vector3(T, 0.2f, T));
+        }
+
+        // 계단 기준점은 위쪽 끝. 오르는 쪽 가장자리에 두고 +Z가 내려가는 쪽을 보게 한다.
+        // 타일마다 난간 없는 2m 조각 둘을 놓고, 옆 타일이 같은 계단이 아닐 때만 그쪽 끝에 난간을 단다 (넓은 계단이 한 덩어리로 보이게).
+        private void BuildStairs(Vector2Int tile, Tile t, Vector3 center)
+        {
+            Dir down = t.StairsDir.Opposite();
+            var posX = (Dir)(((int)down + 1) % 4);
+            Vector3 top = center + t.StairsDir.World() * (T * 0.5f);
+            var scale = new Vector3(T / 4f, H / 4f, T / 4f);
+            float quarter = T * 0.25f;
+
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Scale(Place(_kit.StairsCenter, "Stairs", top + posX.World() * (side * quarter), down.Yaw(), collider: false), scale);
+            }
+
+            // 계단 메시 대신 매끈한 경사로 충돌체를 쓴다 (계단 턱에 걸리지 않고, NavMesh도 이걸로 굽는다)
+            Vector3 slope = t.StairsDir.World() * T + Vector3.up * H;
+            var rotation = Quaternion.LookRotation(slope, Vector3.up);
+            Vector3 middle = center + Vector3.up * (H * 0.5f);
+            AddBox("Stairs", "Ramp", middle - rotation * Vector3.up * 0.1f, rotation, new Vector3(T, 0.2f, slope.magnitude));
+
+            if (!SameStairs(tile + posX.Offset(), t))
+            {
+                Scale(Place(_kit.StairsRailPosX, "Stairs", top, down.Yaw(), collider: false), scale);
+                AddRail(middle, rotation, posX, slope.magnitude);
+            }
+
+            if (!SameStairs(tile - posX.Offset(), t))
+            {
+                Scale(Place(_kit.StairsRailNegX, "Stairs", top, down.Yaw(), collider: false), scale);
+                AddRail(middle, rotation, posX.Opposite(), slope.magnitude);
+            }
+        }
+
+        // 계단 옆 난간 충돌체: 옆으로 떨어지거나 옆에서 계단 중간으로 올라타지 못하게 한다
+        private void AddRail(Vector3 middle, Quaternion rotation, Dir side, float length)
+        {
+            Vector3 position = middle + side.World() * (T * 0.5f - 0.15f) + rotation * Vector3.up * 0.6f;
+            AddBox("Stairs", "Rail", position, rotation, new Vector3(0.3f, 1.2f, length));
+        }
+
+        private void AddBox(string group, string name, Vector3 localPosition, Quaternion localRotation, Vector3 size)
+        {
+            Transform box = new GameObject(name).transform;
+            box.SetParent(Group(group), false);
+            box.localPosition = localPosition;
+            box.localRotation = localRotation;
+            box.gameObject.AddComponent<BoxCollider>().size = size;
+        }
+
+        private bool SameStairs(Vector2Int tile, Tile stairs)
+        {
+            if (!_plan.InTiles(tile))
+            {
+                return false;
+            }
+
+            Tile other = _plan.Tiles[tile.x, tile.y];
+            return other.Kind == TileKind.Stairs && other.StairsDir == stairs.StairsDir && other.Level == stairs.Level;
+        }
+
+        private static void Scale(GameObject instance, Vector3 scale)
+        {
+            if (instance != null)
+            {
+                instance.transform.localScale = scale;
+            }
+        }
+
+        // 높이가 1단 이상인 타일 아래를 단상 블록으로 채운다. 드러나는 면에만 블록을 놓는다 (안 보이는 블록은 생략).
+        private void BuildFoundation(Vector2Int tile, Tile t)
+        {
+            if (t.Level > 0)
+            {
+                // 단상 블록 메시는 가장자리가 0.1m 튀어나와 있어 그대로 충돌체로 쓰면 계단 끝을 막는다.
+                // 블록은 보이기만 하고, 충돌은 타일 크기에 딱 맞는 받침 상자 하나로 한다.
+                float height = t.Level * H;
+                AddBox("Foundations", "FoundationCollider", TileCenter(tile, 0) + Vector3.up * (height * 0.5f), Quaternion.identity, new Vector3(T, height, T));
+            }
+
+            for (int layer = 1; layer <= t.Level; layer++)
+            {
+                bool[] exposed = new bool[4];
+                foreach (Dir dir in Dirs.All)
+                {
+                    Vector2Int next = tile + dir.Offset();
+                    exposed[(int)dir] = !_plan.InTiles(next) || !_plan.Tiles[next.x, next.y].Walkable || _plan.Tiles[next.x, next.y].Level < layer;
+                }
+
+                float baseY = (layer - 1) * H;
+                Vector3 center = TileCenter(tile, 0) + Vector3.up * baseY;
+                float q = T * 0.25f;
+                PlaceFoundationBlock(center + new Vector3(q, 0f, q), exposed[(int)Dir.N], exposed[(int)Dir.E], Dir.N, Dir.E);
+                PlaceFoundationBlock(center + new Vector3(q, 0f, -q), exposed[(int)Dir.E], exposed[(int)Dir.S], Dir.E, Dir.S);
+                PlaceFoundationBlock(center + new Vector3(-q, 0f, -q), exposed[(int)Dir.S], exposed[(int)Dir.W], Dir.S, Dir.W);
+                PlaceFoundationBlock(center + new Vector3(-q, 0f, q), exposed[(int)Dir.W], exposed[(int)Dir.N], Dir.W, Dir.N);
+            }
+        }
+
+        // 2×2m 블록 하나. first·second는 이 블록이 타일 바깥으로 맞닿은 두 면(시계 방향 순)이다.
+        private void PlaceFoundationBlock(Vector3 position, bool firstExposed, bool secondExposed, Dir first, Dir second)
+        {
+            if (firstExposed && secondExposed)
+            {
+                // 모서리 블록은 +Z(N)·+X(E)가 드러난다. 시계 방향 첫 면을 N에 맞춘다.
+                Place(_kit.FoundationCorner, "Foundations", position, first.Yaw(), collider: false);
+            }
+            else if (firstExposed || secondExposed)
+            {
+                Place(_kit.FoundationFront, "Foundations", position, (firstExposed ? first : second).Yaw(), collider: false);
+            }
+        }
+
+        private void BuildProp(Vector2Int tile, Tile t)
+        {
+            Vector3 center = TileCenter(tile, t.Level);
+            switch (t.Prop)
+            {
+                case Prop.Pillar:
+                    Fadeable(Place(_kit.Pillar, "Props", center, 0f));
+                    break;
+                case Prop.Barrier:
+                    Place(_kit.Barrier, "Props", center, t.PropDir.Yaw());
+                    break;
+                case Prop.Rubble:
+                    var yaw = Quaternion.Euler(0f, t.PropDir.Yaw(), 0f);
+                    Fadeable(Place(_kit.Rubble, "Props", center + yaw * new Vector3(T * 0.5f, 0f, 0f), t.PropDir.Yaw()));
+                    break;
+                case Prop.Start:
+                    StartPoint = Marker("Start", center);
+                    break;
+                case Prop.Jail:
+                    Jails.Add(Marker($"Jail_{Jails.Count + 1}", center));
+                    break;
+                case Prop.Escape:
+                    Escape = Marker("Escape", center);
+                    if (_kit.EscapeMarker != null)
+                    {
+                        Object.Instantiate(_kit.EscapeMarker, Escape, false);
+                    }
+
+                    break;
+            }
+        }
+
+        private void BuildEdge(Vector2Int tile, Tile t, Dir dir)
+        {
+            Vector2Int next = tile + dir.Offset();
+            bool neighborWalkable = _plan.InTiles(next) && _plan.Tiles[next.x, next.y].Walkable;
+            bool open = _plan.IsOpenEdge(tile, dir);
+
+            // 걸을 수 있는 두 타일 사이 경계는 북·동쪽에서 한 번만 처리한다
+            if (neighborWalkable && (dir == Dir.S || dir == Dir.W))
+            {
+                return;
+            }
+
+            Tile n = neighborWalkable ? _plan.Tiles[next.x, next.y] : default;
+
+            if (!neighborWalkable || !open)
+            {
+                int level = neighborWalkable ? Mathf.Min(t.Level, n.Level) : t.Level;
+                // 횃불은 안쪽 면이 카메라를 향하는 북·동쪽 바깥벽에만 단다
+                bool torchSide = !neighborWalkable && (dir == Dir.N || dir == Dir.E);
+                PlaceWall(tile, dir, level, torchSide);
+                return;
+            }
+
+            Opening opening = _plan.ZoneOfTile(tile) != _plan.ZoneOfTile(next) ? _plan.ZoneOfTile(tile).Openings[(int)dir] : null;
+            if (opening != null && opening.Gimmick)
+            {
+                AddToBlockedWallSlot(opening, tile, dir, t.Level);
+                return;
+            }
+
+            // 같은 구역 안 높이가 다른데 계단으로 이어지지 않은 면: 높은 쪽 가장자리에 난간
+            if (t.Level != n.Level && t.Kind != TileKind.Stairs && n.Kind != TileKind.Stairs && !_plan.CanWalk(tile, dir))
+            {
+                bool tileHigher = t.Level > n.Level;
+                Vector2Int high = tileHigher ? tile : next;
+                Dir toward = tileHigher ? dir : dir.Opposite();
+                Place(_kit.Railing, "Railings", EdgePosition(high, toward, Mathf.Max(t.Level, n.Level)) - toward.World() * 0.3f, toward.Yaw());
+            }
+        }
+
+        // 벽은 모두 같은 높이. 카메라와 플레이어 사이에서 가리는 벽은 OcclusionFader가 반투명하게 만든다.
+        private void PlaceWall(Vector2Int tile, Dir dir, int level, bool torchSide)
+        {
+            Fadeable(Place(_kit.Wall, "Walls", EdgePosition(tile, dir, level), (dir.Yaw() + 180f) % 360f));
+            RecordCorners(tile, dir, level);
+
+            if (torchSide && ++_torchCounter % _rules.TorchEveryWalls == 0)
+            {
+                Vector3 face = TileCenter(tile, level) + dir.World() * (T * 0.5f - WallHalfThickness) + Vector3.up * TorchHeight;
+                Place(_kit.Torch, "Torches", face, dir.Opposite().Yaw(), collider: false);
+            }
+        }
+
+        /// <summary>
+        /// 막힌 벽 기믹(JH27) 자리. 지금은 길을 비워 두고 자리만 표시한다.
+        /// 열린 면 하나에 슬롯 하나를 두고, 열린 면에 걸친 타일들의 가장자리 가운데에 놓는다.
+        /// DungeonKit.GimmickWall에 기믹 프리팹을 넣으면 그 자리에 그대로 생성된다.
+        /// </summary>
+        private void AddToBlockedWallSlot(Opening opening, Vector2Int tile, Dir dir, int level)
+        {
+            Vector3 edge = EdgePosition(tile, dir, level);
+            // 경계는 북·동쪽에서만 처리하므로, 막힌 벽 구역 쪽에서 본 방향이 아니면 뒤집어 진행 방향을 맞춘다
+            Dir forward = _plan.ZoneOfTile(tile).Role == ZoneRole.BlockedWall ? dir : dir.Opposite();
+            if (!_slots.TryGetValue(opening, out (BlockedWallSlot slot, Vector3 sum, int count) entry))
+            {
+                BlockedWallSlot slot = new GameObject($"BlockedWall_{BlockedWalls.Count + 1}").AddComponent<BlockedWallSlot>();
+                slot.transform.SetParent(Group("Gimmicks"), false);
+                slot.Init(forward, opening.Width, T);
+                BlockedWalls.Add(slot);
+                entry = (slot, Vector3.zero, 0);
+            }
+
+            entry.sum += edge;
+            entry.count++;
+            entry.slot.transform.localPosition = entry.sum / entry.count;
+            entry.slot.transform.localRotation = Quaternion.Euler(0f, forward.Yaw(), 0f);
+            _slots[opening] = entry;
+        }
+
+        private void PlaceGimmicks()
+        {
+            if (_kit.GimmickWall == null)
+            {
+                return;
+            }
+
+            foreach (BlockedWallSlot slot in BlockedWalls)
+            {
+                // 기믹 프리팹은 충돌체·상호작용을 스스로 갖고 있으므로 충돌체를 붙이지 않는다
+                Object.Instantiate(_kit.GimmickWall, slot.transform, false);
+            }
+        }
+
+        private static void Fadeable(GameObject instance)
+        {
+            if (instance != null)
+            {
+                instance.AddComponent<FadeableWall>();
+            }
+        }
+
+        private Vector3 EdgePosition(Vector2Int tile, Dir dir, int level) => TileCenter(tile, level) + dir.World() * (T * 0.5f);
+
+        private void RecordCorners(Vector2Int tile, Dir dir, int level)
+        {
+            Vector2Int a;
+            Vector2Int b;
+            switch (dir)
+            {
+                case Dir.N: a = new Vector2Int(tile.x, tile.y + 1); b = new Vector2Int(tile.x + 1, tile.y + 1); break;
+                case Dir.S: a = new Vector2Int(tile.x, tile.y); b = new Vector2Int(tile.x + 1, tile.y); break;
+                case Dir.E: a = new Vector2Int(tile.x + 1, tile.y); b = new Vector2Int(tile.x + 1, tile.y + 1); break;
+                default: a = new Vector2Int(tile.x, tile.y); b = new Vector2Int(tile.x, tile.y + 1); break;
+            }
+
+            bool horizontal = dir.IsVertical();
+            AddCorner(a, horizontal, level);
+            AddCorner(b, horizontal, level);
+        }
+
+        private void AddCorner(Vector2Int vertex, bool horizontal, int level)
+        {
+            _corners.TryGetValue(vertex, out (int h, int v, int level) c);
+            bool first = c.h + c.v == 0;
+            _corners[vertex] = (
+                c.h + (horizontal ? 1 : 0),
+                c.v + (horizontal ? 0 : 1),
+                first ? level : Mathf.Min(c.level, level));
+        }
+
+        // 벽이 꺾이는 꼭짓점과 끝나는 꼭짓점에 기둥을 세워 이음매를 가린다
+        private void BuildCornerPillars()
+        {
+            foreach (KeyValuePair<Vector2Int, (int h, int v, int level)> corner in _corners)
+            {
+                (int h, int v, int level) = corner.Value;
+                bool bend = h > 0 && v > 0;
+                bool end = h + v == 1;
+                if (!bend && !end)
+                {
+                    continue;
+                }
+
+                var position = new Vector3(corner.Key.x * T, level * H, corner.Key.y * T);
+                Fadeable(Place(_kit.WallPillar, "Walls", position, 0f));
+            }
+        }
+
+        private Transform Marker(string name, Vector3 position)
+        {
+            Transform marker = new GameObject(name).transform;
+            marker.SetParent(Group("Markers"), false);
+            marker.localPosition = position;
+            return marker;
+        }
+
+        private GameObject Place(GameObject prefab, string group, Vector3 localPosition, float yaw, bool collider = true)
+        {
+            if (prefab == null)
+            {
+                return null;
+            }
+
+            GameObject instance = Object.Instantiate(prefab, Group(group));
+            instance.transform.localPosition = localPosition;
+            instance.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            if (collider)
+            {
+                // KayKit 메시는 Read/Write가 꺼져 있어 MeshCollider로 런타임 NavMesh를 구우면 메시마다 경고가 나고 빌드에서는 실패한다.
+                // 메시 경계에 맞춘 BoxCollider를 쓴다 (팀 공용 에셋의 임포트 설정은 바꾸지 않는다).
+                foreach (MeshFilter filter in instance.GetComponentsInChildren<MeshFilter>())
+                {
+                    if (filter.GetComponent<Collider>() == null)
+                    {
+                        filter.gameObject.AddComponent<BoxCollider>();
+                    }
+                }
+            }
+
+            return instance;
+        }
+
+        private Transform Group(string name)
+        {
+            if (!_groups.TryGetValue(name, out Transform group))
+            {
+                group = new GameObject(name).transform;
+                group.SetParent(_root, false);
+                _groups[name] = group;
+            }
+
+            return group;
+        }
+    }
+}

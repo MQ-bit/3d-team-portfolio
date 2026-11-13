@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bcecf0c0665249645b6c7b10b8284608, type: 3}
+  m_Name: DungeonKit
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Generation.DungeonKit
+  Floors:
+  - {fileID: 919132149155446097, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
+  - {fileID: 919132149155446097, guid: b499c497249b43c4dbe4e02e4b106d48, type: 3}
+  - {fileID: 919132149155446097, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
+  - {fileID: 919132149155446097, guid: 30372a746eea91442abef630e0d71c43, type: 3}
+  FloorWeights:
+  - 10
+  - 1.5
+  - 0.7
+  - 0.6
+  Wall: {fileID: 919132149155446097, guid: 744d2ad1c47dcf045966b23b77b05dd8, type: 3}
+  WallPillar: {fileID: 919132149155446097, guid: 6a154a1c249e4114db93d1d2c9f029bc, type: 3}
+  GimmickWall: {fileID: 0}
+  EscapeMarker: {fileID: 3242358916127712636, guid: 88022c21b52e33e4e8243a8da5f093cc, type: 3}
+  FoundationFront: {fileID: 919132149155446097, guid: 8c7294ccc4e65be489b6ce53c2ef7888, type: 3}
+  FoundationCorner: {fileID: 919132149155446097, guid: a21bcdc2cc0c0f44ba8f01f9cc8b1310, type: 3}
+  StairsCenter: {fileID: 919132149155446097, guid: 61a8fd7515a086849a5690729027b68a, type: 3}
+  StairsRailPosX: {fileID: 919132149155446097, guid: 5f74d860a0c56ea4892af0207ff70d4f, type: 3}
+  StairsRailNegX: {fileID: 919132149155446097, guid: af4523e01f599114db98b131ef8954d8, type: 3}
+  Railing: {fileID: 919132149155446097, guid: b0d1c944069f08a4d8c533e61bccdb6f, type: 3}
+  Pillar: {fileID: 919132149155446097, guid: 87bd482a1c4781d45bff49fd426575fc, type: 3}
+  Barrier: {fileID: 919132149155446097, guid: 9d9e26458dbcce0468217b3abe32109e, type: 3}
+  Rubble: {fileID: 919132149155446097, guid: 854c1caa120f0a645ab365b5a12b0aea, type: 3}
+  Torch: {fileID: 919132149155446097, guid: 9ed04c2dfe72788419d4045db44a00a1, type: 3}
