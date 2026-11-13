@@ -10672,6 +10672,9 @@ GameObject:
   - component: {fileID: 7000255063562423098}
   - component: {fileID: 7000152754828336186}
   - component: {fileID: 7000107184747558698}
+  - component: {fileID: 7100067070603776780}
+  - component: {fileID: 7100185823187796792}
+  - component: {fileID: 7100243990465861578}
   m_Layer: 0
   m_Name: Mage
   m_TagString: Untagged
@@ -16540,3 +16543,41 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CharacterControl
   _mode: 0
+--- !u!114 &7100067070603776780
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5144194d064f6cd46af68093774f933a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.NavSteering
+--- !u!114 &7100185823187796792
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 77223c7595c59c34e896987764a04b2c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CompanionBrain
+  _class: 1
+  _ownsBody: 0
+--- !u!114 &7100243990465861578
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ac4c59ab60e95b49867d0f0a16475a1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CompanionBody

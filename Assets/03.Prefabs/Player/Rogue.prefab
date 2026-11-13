@@ -23,6 +23,9 @@ GameObject:
   - component: {fileID: 7000046369310217109}
   - component: {fileID: 7000065849594516493}
   - component: {fileID: 7000137715626028632}
+  - component: {fileID: 7100058138247444298}
+  - component: {fileID: 7100009910668238233}
+  - component: {fileID: 7100275002815334302}
   m_Layer: 0
   m_Name: Rogue
   m_TagString: Untagged
@@ -977,3 +980,41 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CharacterControl
   _mode: 0
+--- !u!114 &7100058138247444298
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5144194d064f6cd46af68093774f933a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.NavSteering
+--- !u!114 &7100009910668238233
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 77223c7595c59c34e896987764a04b2c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CompanionBrain
+  _class: 1
+  _ownsBody: 0
+--- !u!114 &7100275002815334302
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ac4c59ab60e95b49867d0f0a16475a1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CompanionBody

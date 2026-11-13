@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BoneBreaker
@@ -42,7 +43,7 @@ namespace BoneBreaker
             }
 
             next.SetMode(ControlMode.Player);
-            MoveParty(previous, target);
+            MoveParty(target);
             FollowWithCamera(target);
 
             if (changed)
@@ -52,37 +53,35 @@ namespace BoneBreaker
 
         // 플레이어 표시(isPlayer)를 옮긴다. 레벨 정보는 조종하는 쪽을 따라가므로 같은 참조를 그대로 넘긴다.
         // shortcut: 레벨·경험치가 캐릭터가 아니라 플레이어(조종하는 쪽)에 붙는다고 가정한다. 기획이 정해지면 바꾼다.
-        private static void MoveParty(GameObject previous, GameObject target)
+        private static void MoveParty(GameObject target)
         {
-            bool hasPrevious = false;
+            // Register가 목록을 바꾸므로 복사본을 순회한다
+            var members = new List<PartyMember>(Party.Members);
             bool hasTarget = false;
-            PartyMember previousMember = default;
             PartyMember targetMember = default;
-            foreach (PartyMember member in Party.Members)
+            ILeveling leveling = null;
+            foreach (PartyMember member in members)
             {
-                if (previous != null && member.Object == previous)
-                {
-                    previousMember = member;
-                    hasPrevious = true;
-                }
-                else if (member.Object == target)
+                if (member.Object == target)
                 {
                     targetMember = member;
                     hasTarget = true;
                 }
+
+                if (member.IsPlayer && leveling == null)
+                    leveling = member.Leveling;
             }
 
-            if (previous == target)
-            {
-                targetMember = previousMember;
-                hasTarget = hasPrevious;
-            }
+            if (leveling == null && hasTarget)
+                leveling = targetMember.Leveling;
 
-            ILeveling leveling = hasPrevious ? previousMember.Leveling : hasTarget ? targetMember.Leveling : null;
-            if (hasPrevious && previous != target)
+            // 플레이어는 한 명만 남긴다 (각 캐릭터가 처음 조종 모드대로 등록돼 여러 명이 플레이어일 수 있다)
+            foreach (PartyMember member in members)
             {
-                Party.Register(new PartyMember(previousMember.Object, previousMember.Class, false,
-                    previousMember.Health, previousMember.Status));
+                if (member.Object != target && member.IsPlayer)
+                {
+                    Party.Register(new PartyMember(member.Object, member.Class, false, member.Health, member.Status));
+                }
             }
 
             ClassType classType = hasTarget
