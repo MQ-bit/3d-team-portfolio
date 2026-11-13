@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 2768474977947768139}
   - component: {fileID: 8863134882820065855}
   - component: {fileID: 6337245023142629924}
+  - component: {fileID: 3337624445697350412}
   m_Layer: 0
   m_Name: Minion
   m_TagString: Untagged
@@ -212,6 +213,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.EnemyHitReaction
   _feel: {fileID: 11400000, guid: 1358170e4971bd2458bc34ff00a0c329, type: 2}
+--- !u!114 &3337624445697350412
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5737067674865004008}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 37a893d1b48887e449fd72092ccadf5f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ComboTracker
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
 --- !u!1001 &212124922144586099
 PrefabInstance:
   m_ObjectHideFlags: 0
