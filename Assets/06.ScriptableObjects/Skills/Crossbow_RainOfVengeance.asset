@@ -24,10 +24,10 @@ MonoBehaviour:
     - 25
   - Key: Radius
     Values:
-    - 2.5
+    - 2
   - Key: Range
     Values:
-    - 10
+    - 12
   - Key: StaggerTime
     Values:
     - 0.5
@@ -46,8 +46,8 @@ MonoBehaviour:
     - 0.6
   - Key: Rows
     Values:
-    - 5
+    - 12
   - Key: RowInterval
     Values:
-    - 0.12
+    - 0.08
   _effectPrefab: {fileID: 0}
