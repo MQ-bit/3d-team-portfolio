@@ -272,6 +272,7 @@ GameObject:
   - component: {fileID: 1144831922}
   - component: {fileID: 1144831921}
   - component: {fileID: 1144831920}
+  - component: {fileID: 1144831924}
   m_Layer: 0
   m_Name: CompanionSystems
   m_TagString: Untagged
@@ -331,6 +332,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1144831924
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1144831919}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c4bef3dd4fb81f64d9d5e2468849eaa7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.EnemyThreatBridge
+  _pool: {fileID: 0}
 --- !u!1 &1177172515
 GameObject:
   m_ObjectHideFlags: 0
@@ -767,6 +781,90 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
+--- !u!1 &1897424435
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1897424438}
+  - component: {fileID: 1897424437}
+  - component: {fileID: 1897424436}
+  m_Layer: 0
+  m_Name: Enemies
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1897424436
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1897424435}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28d19517c111bc848a0a2d89ab0729c3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.SpawnDirector
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+  _pool: {fileID: 1897424437}
+  _pointSettings:
+    MinDistance: 12
+    MaxDistance: 20
+    ViewportMargin: 0.1
+    DirectionWeights: {x: 0.5, y: 0.35, z: 0.15}
+    DirectionSpread: 30
+    SampleRadius: 1.5
+    MaxAttempts: 10
+  _groupSize: {x: 3, y: 5}
+  _refillInterval: 0.5
+  _offscreenDespawnDistance: 30
+  _offscreenDespawnSeconds: 5
+  _offscreenViewportMargin: 0.1
+  _useDebugProgress: 0
+  _debugProgress: 0
+--- !u!114 &1897424437
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1897424435}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96071ae8ff6d3a8458da6ff1d38902a0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.EnemyPool
+  _entries:
+  - Type: 0
+    Prefab: {fileID: 3404034352019733323, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
+    Size: 30
+  - Type: 1
+    Prefab: {fileID: 0}
+    Size: 3
+  - Type: 2
+    Prefab: {fileID: 0}
+    Size: 3
+--- !u!4 &1897424438
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1897424435}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &6635395880824867790
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -852,3 +950,4 @@ SceneRoots:
   - {fileID: 1511981709}
   - {fileID: 1177172518}
   - {fileID: 1144831923}
+  - {fileID: 1897424438}
