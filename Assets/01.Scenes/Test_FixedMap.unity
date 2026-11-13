@@ -212,13 +212,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 876449405}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1313d71224fc48948b96629eb9ee16e2, type: 3}
+  m_Script: {fileID: 11500000, guid: 01910fb699c9ada40baff171f19a88e5, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TempFollowCamera
+  m_EditorClassIdentifier: Assembly-CSharp::QuarterViewCamera
+  _target: {fileID: 0}
   _pitch: 52
   _yaw: 45
   _distance: 20
   _targetHeight: 1
+  _followSharpness: 10
 --- !u!1 &1199516683
 GameObject:
   m_ObjectHideFlags: 0
@@ -248,12 +250,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aa505c433a5b4c8499f4b1f627a002e1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerSpawner
-  _spawnPoint: {fileID: 6313363299164320478}
-  _berserkerPrefab: {fileID: 2731619382034262831, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
-  _crossbowPrefab: {fileID: 2731619382034262831, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
-  _magePrefab: {fileID: 8010647671318529109, guid: 78699664bdf2590418b7a98e8a531213, type: 3}
   _followCamera: {fileID: 876449408}
-  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
 --- !u!4 &1199516685
 Transform:
   m_ObjectHideFlags: 0
@@ -457,11 +454,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 879e1fd81cc7ac44aa4e5c9f6e81b0ed, type: 3}
---- !u!4 &6313363299164320478 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 9186410675347073212, guid: 879e1fd81cc7ac44aa4e5c9f6e81b0ed, type: 3}
-  m_PrefabInstance: {fileID: 6313363299164320477}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

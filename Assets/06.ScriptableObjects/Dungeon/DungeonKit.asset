@@ -25,7 +25,8 @@ MonoBehaviour:
   Wall: {fileID: 919132149155446097, guid: 744d2ad1c47dcf045966b23b77b05dd8, type: 3}
   WallPillar: {fileID: 919132149155446097, guid: 6a154a1c249e4114db93d1d2c9f029bc, type: 3}
   GimmickWall: {fileID: 0}
-  EscapeMarker: {fileID: 3242358916127712636, guid: 88022c21b52e33e4e8243a8da5f093cc, type: 3}
+  EscapeMarker: {fileID: 5944763291269408430, guid: e32bd56c95b6e6b45b990161eb1385c3, type: 3}
+  Jail: {fileID: 3630308908179174505, guid: 8bae5111f08a7534a9db2e5b1b8f070a, type: 3}
   FoundationFront: {fileID: 919132149155446097, guid: 8c7294ccc4e65be489b6ce53c2ef7888, type: 3}
   FoundationCorner: {fileID: 919132149155446097, guid: a21bcdc2cc0c0f44ba8f01f9cc8b1310, type: 3}
   StairsCenter: {fileID: 919132149155446097, guid: 61a8fd7515a086849a5690729027b68a, type: 3}

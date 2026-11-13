@@ -406,13 +406,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 876449405}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1313d71224fc48948b96629eb9ee16e2, type: 3}
+  m_Script: {fileID: 11500000, guid: 01910fb699c9ada40baff171f19a88e5, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TempFollowCamera
+  m_EditorClassIdentifier: Assembly-CSharp::QuarterViewCamera
+  _target: {fileID: 0}
   _pitch: 52
   _yaw: 45
   _distance: 20
   _targetHeight: 1
+  _followSharpness: 10
 --- !u!1001 &1035710324
 PrefabInstance:
   m_ObjectHideFlags: 0
