@@ -16,6 +16,9 @@ public abstract class SkillBehaviour : MonoBehaviour
     private const float MinMotionSpeed = 0.25f;
     private const float MaxMotionSpeed = 4f;
 
+    // 탈진처럼 캐릭터의 모든 스킬을 잠시 막을 때 쓴다 (LockSkills / UnlockSkills)
+    private static readonly System.Collections.Generic.HashSet<GameObject> LockedCasters = new();
+
     [SerializeField] private SkillData _data;
 
     private Coroutine _running;
@@ -27,8 +30,8 @@ public abstract class SkillBehaviour : MonoBehaviour
     /// <summary>시전 시작부터 Run이 끝날 때까지 true. 이 동안 다른 스킬은 시전할 수 없다.</summary>
     public bool IsCasting { get; private set; }
 
-    /// <summary>스킬 자체 조건 (예: 공중이면 불가). 해금·쿨타임은 PlayerSkill이 따로 확인한다.</summary>
-    public virtual bool CanExecute => true;
+    /// <summary>스킬 자체 조건 (예: 공중이면 불가, 탈진으로 잠김). 해금·쿨타임은 PlayerSkill이 따로 확인한다.</summary>
+    public virtual bool CanExecute => !LockedCasters.Contains(gameObject);
 
     /// <summary>소용돌이처럼 유지되는 스킬이면 true. 유지 중에 다시 입력하면 Recast가 호출된다.</summary>
     public virtual bool IsChanneling => false;
@@ -61,6 +64,17 @@ public abstract class SkillBehaviour : MonoBehaviour
         {
             Cancel();
         }
+    }
+
+    /// <summary>caster의 모든 스킬 시전을 막는다. UnlockSkills로 푼다.</summary>
+    public static void LockSkills(GameObject caster)
+    {
+        LockedCasters.Add(caster);
+    }
+
+    public static void UnlockSkills(GameObject caster)
+    {
+        LockedCasters.Remove(caster);
     }
 
     /// <summary>시전. 쿨타임은 이미 시작된 상태로 호출된다.</summary>
