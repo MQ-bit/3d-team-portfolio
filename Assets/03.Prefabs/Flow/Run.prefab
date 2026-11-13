@@ -407,7 +407,7 @@ MonoBehaviour:
   _entries:
   - Type: 0
     Prefab: {fileID: 3404034352019733323, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
-    Size: 30
+    Size: 45
   - Type: 1
     Prefab: {fileID: 0}
     Size: 3
