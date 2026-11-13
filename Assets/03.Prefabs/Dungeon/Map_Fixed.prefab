@@ -83,6 +83,9 @@ MonoBehaviour:
   _startPoint: {fileID: 9186410675347073212}
   _jails:
   - {fileID: 106600804976090014}
+  _jailPoints: []
+  _escapePoint: {fileID: 0}
+  _blockedWallPoints: []
 --- !u!1 &899119789686601225
 GameObject:
   m_ObjectHideFlags: 0
@@ -405,6 +408,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: 07_Corridor_Straight
       objectReference: {fileID: 0}
+    - target: {fileID: 8228268280721090789, guid: 8e28a7e35c807e043b49c3a793925cb9, type: 3}
+      propertyPath: _snapInEditor
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -467,6 +474,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: 03_Corridor_Straight
       objectReference: {fileID: 0}
+    - target: {fileID: 8228268280721090789, guid: 8e28a7e35c807e043b49c3a793925cb9, type: 3}
+      propertyPath: _snapInEditor
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -485,6 +496,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 151103999211664303}
     m_Modifications:
+    - target: {fileID: 215456831032562607, guid: 877673390759c484a84a090fa2110798, type: 3}
+      propertyPath: _snapInEditor
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1014147300648038070, guid: 877673390759c484a84a090fa2110798, type: 3}
       propertyPath: m_Name
       value: 02_Normal
@@ -591,6 +606,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: 09_Corridor_Straight
       objectReference: {fileID: 0}
+    - target: {fileID: 8228268280721090789, guid: 8e28a7e35c807e043b49c3a793925cb9, type: 3}
+      propertyPath: _snapInEditor
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -653,6 +672,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: 01_Corridor_Straight
       objectReference: {fileID: 0}
+    - target: {fileID: 8228268280721090789, guid: 8e28a7e35c807e043b49c3a793925cb9, type: 3}
+      propertyPath: _snapInEditor
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -714,6 +737,10 @@ PrefabInstance:
     - target: {fileID: 7483894254319202324, guid: 8e28a7e35c807e043b49c3a793925cb9, type: 3}
       propertyPath: m_Name
       value: 05_Corridor_Straight
+      objectReference: {fileID: 0}
+    - target: {fileID: 8228268280721090789, guid: 8e28a7e35c807e043b49c3a793925cb9, type: 3}
+      propertyPath: _snapInEditor
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -850,6 +877,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: 08_Corridor_Corner_Left
       objectReference: {fileID: 0}
+    - target: {fileID: 7635852320866182898, guid: 9dcc10c949a873d4e943a735dd305830, type: 3}
+      propertyPath: _snapInEditor
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -915,13 +946,42 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 744d2ad1c47dcf045966b23b77b05dd8, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4349285192493769007}
   m_SourcePrefab: {fileID: 100100000, guid: 744d2ad1c47dcf045966b23b77b05dd8, type: 3}
 --- !u!4 &5186011643673662505 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 744d2ad1c47dcf045966b23b77b05dd8, type: 3}
   m_PrefabInstance: {fileID: 4644006581494100930}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &5526966434477182611 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 744d2ad1c47dcf045966b23b77b05dd8, type: 3}
+  m_PrefabInstance: {fileID: 4644006581494100930}
+  m_PrefabAsset: {fileID: 0}
+--- !u!65 &4349285192493769007
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5526966434477182611}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 4, y: 4, z: 1.0000007}
+  m_Center: {x: 0, y: 2, z: -0.00000032782555}
 --- !u!1001 &5431137023851434749
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1036,6 +1096,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4673798997518414037, guid: 88380145393f52346a8a94c1f2df534d, type: 3}
+      propertyPath: _snapInEditor
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -1101,8 +1165,37 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 744d2ad1c47dcf045966b23b77b05dd8, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3928331186493635024}
   m_SourcePrefab: {fileID: 100100000, guid: 744d2ad1c47dcf045966b23b77b05dd8, type: 3}
+--- !u!1 &7373856002238162549 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 744d2ad1c47dcf045966b23b77b05dd8, type: 3}
+  m_PrefabInstance: {fileID: 7679863486868134692}
+  m_PrefabAsset: {fileID: 0}
+--- !u!65 &3928331186493635024
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7373856002238162549}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 4, y: 4, z: 1.0000007}
+  m_Center: {x: 0, y: 2, z: -0.00000032782555}
 --- !u!4 &7862970882807430351 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 744d2ad1c47dcf045966b23b77b05dd8, type: 3}
@@ -1116,6 +1209,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 151103999211664303}
     m_Modifications:
+    - target: {fileID: 215456831032562607, guid: 877673390759c484a84a090fa2110798, type: 3}
+      propertyPath: _snapInEditor
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1014147300648038070, guid: 877673390759c484a84a090fa2110798, type: 3}
       propertyPath: m_Name
       value: 06_Normal
@@ -1221,6 +1318,10 @@ PrefabInstance:
     - target: {fileID: 1005009375033470616, guid: eed1cb3f5550e264e821bfcac2ddf811, type: 3}
       propertyPath: m_Name
       value: 04_Corridor_Corner
+      objectReference: {fileID: 0}
+    - target: {fileID: 7635852320866182898, guid: eed1cb3f5550e264e821bfcac2ddf811, type: 3}
+      propertyPath: _snapInEditor
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
