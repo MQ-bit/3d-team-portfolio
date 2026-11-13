@@ -30,11 +30,21 @@ public static class SkillKeys
     public const string ExplodeTime = "ExplodeTime";
     public const string DamageTakenMul = "DamageTakenMul";
 
+    // 광전사 R 광폭화
+    public const string GrowStepTime = "GrowStepTime";
+    public const string DamageBonus = "DamageBonus";
+    public const string MaxHpMul = "MaxHpMul";
+    public const string HitboxMul = "HitboxMul";
+    public const string StunTime = "StunTime";
+
     // 쌍석궁
     public const string FirstHitDamage = "FirstHitDamage";
-    public const string BounceDamage = "BounceDamage";
-    public const string Bounces = "Bounces";
-    public const string BounceRadius = "BounceRadius";
+    public const string SplitDamage = "SplitDamage";
+    public const string SplitRadius = "SplitRadius";
+    public const string Waves = "Waves";
+    public const string FallDelay = "FallDelay";
+    public const string Rows = "Rows";
+    public const string RowInterval = "RowInterval";
 
     // 메이지
     public const string MinDamage = "MinDamage";
