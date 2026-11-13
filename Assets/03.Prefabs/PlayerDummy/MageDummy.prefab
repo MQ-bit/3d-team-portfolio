@@ -10956,6 +10956,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ArcaneStormSkill
   _data: {fileID: 11400000, guid: 9206f083c2c4fed48af7f92b76455b9d, type: 2}
   _stormPrefab: {fileID: 6885299699027268566, guid: dd08a8fabaf24ab45ae841bcc589c499, type: 3}
+  _launchOrb: {fileID: 3604553507711704201}
+  _flightSeconds: 0.35
+  _ghostMaterial: {fileID: 2100000, guid: 5850c1bff36c5ea4ba409a76ac8d9bee, type: 2}
+  _ghostColor: {r: 0.03, g: 0.02, b: 0.05, a: 0.8}
+  _ghostSeconds: 0.4
 --- !u!114 &1750482704752700758
 MonoBehaviour:
   m_ObjectHideFlags: 0

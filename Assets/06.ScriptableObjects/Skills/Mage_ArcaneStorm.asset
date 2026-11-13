@@ -28,7 +28,7 @@ MonoBehaviour:
     - 56
   - Key: Duration
     Values:
-    - 2
+    - 1
   - Key: Radius
     Values:
     - 3.5

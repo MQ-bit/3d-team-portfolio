@@ -1286,8 +1286,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 1.1
-      minScalar: 0.6
+      scalar: 0.65
+      minScalar: 0.35
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -11732,7 +11732,7 @@ MonoBehaviour:
   _spinEnd: 900
   _startBands: 2
   _shatterRoot: {fileID: 2393299890494003922}
-  _shatterSpeed: 9
+  _shatterSpeed: 16
 --- !u!1 &4145460629936088010
 GameObject:
   m_ObjectHideFlags: 0
