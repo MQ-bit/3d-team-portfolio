@@ -30,6 +30,10 @@ public static class SkillKeys
     public const string PullSpeed = "PullSpeed";
     public const string KnockbackDistance = "KnockbackDistance";
     public const string KnockbackTime = "KnockbackTime";
+    public const string MinBeams = "MinBeams";
+    public const string MaxBeams = "MaxBeams";
+    public const string MinSweepSpeed = "MinSweepSpeed";
+    public const string MaxSweepSpeed = "MaxSweepSpeed";
     public const string ExplodeTime = "ExplodeTime";
     public const string DamageTakenMul = "DamageTakenMul";
 

@@ -22,9 +22,6 @@ MonoBehaviour:
   - Key: TickDamage
     Values:
     - 6
-  - Key: FirstTargetDamage
-    Values:
-    - 6
   - Key: TickInterval
     Values:
     - 0.25
@@ -37,18 +34,30 @@ MonoBehaviour:
   - Key: Range
     Values:
     - 10
+  - Key: Radius
+    Values:
+    - 8
+  - Key: MinRadius
+    Values:
+    - 1
   - Key: Width
     Values:
     - 0.9
   - Key: Windup
     Values:
     - 0.8
-  - Key: TurnSpeed
+  - Key: MinBeams
     Values:
-    - 150
-  - Key: MoveSpeedMul
+    - 6
+  - Key: MaxBeams
     Values:
-    - 0.4
+    - 8
+  - Key: MinSweepSpeed
+    Values:
+    - 115
+  - Key: MaxSweepSpeed
+    Values:
+    - 130
   - Key: Cooldown
     Values:
     - 22
