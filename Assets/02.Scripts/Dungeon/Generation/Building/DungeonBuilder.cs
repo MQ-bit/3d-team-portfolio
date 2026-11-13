@@ -219,7 +219,7 @@ namespace BoneBreaker.Generation
                     StartPoint = Marker("Start", center);
                     break;
                 case Prop.Jail:
-                    Jails.Add(Marker($"Jail_{Jails.Count + 1}", center));
+                    PlaceJail(tile, t, center);
                     break;
                 case Prop.Escape:
                     Escape = Marker("Escape", center);
@@ -230,6 +230,54 @@ namespace BoneBreaker.Generation
 
                     break;
             }
+        }
+
+        // 감옥 표시는 문 방향으로 돌려 두고, 감옥 프리팹(문이 로컬 +X)을 그 아래에 놓는다.
+        // NavMesh를 굽기 전에 놓아야 감옥 벽이 길 계산에 들어간다 (창살은 프리팹 쪽에서 굽기에서 뺀다)
+        private void PlaceJail(Vector2Int tile, Tile t, Vector3 center)
+        {
+            Transform marker = Marker($"Jail_{Jails.Count + 1}", center);
+            marker.localRotation = Quaternion.Euler(0f, GateDir(tile, t).Yaw() - 90f, 0f);
+            Jails.Add(marker);
+
+            if (_kit.Jail == null)
+            {
+                Debug.LogWarning("[DungeonBuilder] DungeonKit에 감옥 프리팹이 없어 감옥 자리에 표시만 남깁니다. 동료가 나오지 않습니다.");
+                return;
+            }
+
+            Object.Instantiate(_kit.Jail, marker, false);
+        }
+
+        // 감옥 문은 같은 높이로 걸어 나갈 수 있는 이웃 칸 중, 플레이어가 들어오는 쪽(메인 길의 앞 구역)에 가장 가까운 방향으로 낸다
+        private Dir GateDir(Vector2Int tile, Tile t)
+        {
+            Zone zone = _plan.ZoneOfTile(tile);
+            Vector3 toward = Vector3.back;
+            if (zone.MainIndex > 0)
+            {
+                Zone previous = _plan.MainPath[zone.MainIndex - 1];
+                float zoneSize = _rules.ZoneTiles * T;
+                var previousCenter = new Vector3((previous.Cell.x + 0.5f) * zoneSize, 0f, (previous.Cell.y + 0.5f) * zoneSize);
+                Vector3 here = TileCenter(tile, t.Level);
+                toward = new Vector3(previousCenter.x - here.x, 0f, previousCenter.z - here.z).normalized;
+            }
+
+            Dir best = Dir.S;
+            float bestScore = float.MinValue;
+            foreach (Dir dir in Dirs.All)
+            {
+                Vector2Int next = tile + dir.Offset();
+                bool open = _plan.InTiles(next) && _plan.Tiles[next.x, next.y].Walkable && _plan.Tiles[next.x, next.y].Level == t.Level;
+                float score = Vector3.Dot(dir.World(), toward) + (open ? 10f : 0f);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = dir;
+                }
+            }
+
+            return best;
         }
 
         private void BuildEdge(Vector2Int tile, Tile t, Dir dir)

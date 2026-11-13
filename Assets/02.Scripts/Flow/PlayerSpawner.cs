@@ -9,7 +9,8 @@ namespace BoneBreaker
     /// </summary>
     public class PlayerSpawner : MonoBehaviour
     {
-        [SerializeField] private TempFollowCamera _followCamera;
+        [Tooltip("플레이어를 따라갈 카메라. 비워 두면 씬에서 찾는다")]
+        [SerializeField] private QuarterViewCamera _followCamera;
 
         private Health _playerHealth;
 
@@ -21,9 +22,16 @@ namespace BoneBreaker
             Transform point = startPoint != null ? startPoint : transform;
             Player = factory.Create(classType, point.position, point.rotation, classType.ToString());
 
+            if (_followCamera == null)
+            {
+                _followCamera = FindFirstObjectByType<QuarterViewCamera>();
+            }
+
             if (_followCamera != null)
             {
+                // 판 시작 때는 미끄러지지 않고 바로 플레이어를 비춘다
                 _followCamera.SetTarget(Player.transform);
+                _followCamera.Snap(1f);
             }
 
             PartyFactory.Join(Player, classType, true);

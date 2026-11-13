@@ -25,7 +25,7 @@ namespace BoneBreaker
         [SerializeField] private ClassPrefabs _prefabs;
         [SerializeField] private PlayerSpawner _playerSpawner;
         [SerializeField] private CompanionSpawner _companionSpawner;
-        [Tooltip("이 판의 맵. 지금은 Map_Fixed에 붙은 DungeonLayout, 나중엔 생성기가 만든 것")]
+        [Tooltip("이 판의 맵 (Map_Fixed 또는 ProceduralDungeon의 DungeonLayout). 비워 두면 씬에서 찾는다")]
         [SerializeField] private DungeonLayout _layout;
         [Tooltip("사망 후 결과 화면까지 기다리는 시간(초, 실제 시간)")]
         [SerializeField, Min(0f)] private float _gameOverDelay = 1.5f;
@@ -49,6 +49,12 @@ namespace BoneBreaker
 
         private void Start()
         {
+            // 맵 프리팹만 씬에 놓으면 연결 없이 동작하게 한다. 절차적 맵은 생성기가 Awake에서 이미 채워 두었다
+            if (_layout == null)
+            {
+                _layout = FindFirstObjectByType<DungeonLayout>();
+            }
+
             if (_layout == null || _playerSpawner == null || _companionSpawner == null)
             {
                 Debug.LogError($"[GameFlow] {name}: 맵(DungeonLayout)·PlayerSpawner·CompanionSpawner 중 비어 있는 칸이 있어 판을 시작하지 않습니다.", this);
@@ -58,7 +64,7 @@ namespace BoneBreaker
             var factory = new PartyFactory(_prefabs, _config);
             ClassType selected = ClassSelection.Selected;
 
-            // 0. 맵 (JH22: 생성기가 만든 DungeonLayout으로 바뀐다)
+            // 0. 맵 (고정 맵이든 생성 맵이든 같은 DungeonLayout)
             DungeonLayout layout = _layout;
             // 1. 플레이어 (파티 등록까지)
             _playerSpawner.Spawn(selected, layout.StartPoint, factory);

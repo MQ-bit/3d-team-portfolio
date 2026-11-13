@@ -21,8 +21,11 @@ namespace BoneBreaker.Generation
         [Tooltip("막힌 벽 기믹 프리팹 (JH27). 비워 두면 그 자리를 길로 비워 두고 BlockedWallSlot 표시만 남긴다. " +
                  "넣으면 슬롯 위치·방향에 그대로 생성한다 (충돌체·상호작용은 프리팹이 직접 갖는다)")]
         public GameObject GimmickWall;
-        [Tooltip("탈출 지점에 놓는 표시 (탈출 포털 이펙트)")]
+        [Tooltip("탈출 지점에 놓는 프리팹. 탈출 판정(EscapeZone 트리거)과 포털 이펙트를 함께 갖는다")]
         public GameObject EscapeMarker;
+        [Tooltip("감옥 자리에 놓는 감옥 프리팹 (문이 로컬 +X). 비워 두면 표시만 남겨서 동료가 나오지 않는다. " +
+                 "NavMesh를 굽기 전에 놓으므로 감옥 벽이 길 계산에 들어간다")]
+        public GameObject Jail;
 
         [Header("높이")]
         [Tooltip("한 면이 드러난 단상 블록 (앞면 +Z)")]

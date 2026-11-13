@@ -151,15 +151,22 @@ namespace BoneBreaker.Generation
             }
 
             var path = new NavMeshPath();
-            var targets = new System.Collections.Generic.List<Transform>(layout.JailPoints) { layout.EscapePoint };
-            foreach (Transform target in targets)
+            // 감옥은 닫힌 칸이라 문 앞 한 칸(감옥 표시의 +X, 문 방향)까지 갈 수 있는지 본다
+            var targets = new System.Collections.Generic.List<(string name, Vector3 position)>();
+            foreach (Transform jail in layout.JailPoints)
+            {
+                targets.Add((jail.name, jail.position + jail.right * _rules.TileSize));
+            }
+
+            targets.Add((layout.EscapePoint.name, layout.EscapePoint.position));
+            foreach ((string name, Vector3 position) in targets)
             {
                 if (!NavMesh.SamplePosition(layout.StartPoint.position, out NavMeshHit from, 2f, NavMesh.AllAreas)
-                    || !NavMesh.SamplePosition(target.position, out NavMeshHit to, 2f, NavMesh.AllAreas)
+                    || !NavMesh.SamplePosition(position, out NavMeshHit to, 2f, NavMesh.AllAreas)
                     || !NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, path)
                     || path.status != NavMeshPathStatus.PathComplete)
                 {
-                    return $"{target.name}까지 경로 없음";
+                    return $"{name}까지 경로 없음";
                 }
             }
 
