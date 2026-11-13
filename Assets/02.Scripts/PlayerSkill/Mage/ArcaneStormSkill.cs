@@ -19,6 +19,24 @@ public class ArcaneStormSkill : SkillBehaviour
 
     private ArcaneStormArea _storm;
     private float _range;
+    private SpellPreparation _preparation;
+
+    // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
+    protected override bool DeferMotion => _preparation != null;
+
+    protected override void Awake()
+    {
+        base.Awake();
+        _preparation = GetComponent<SpellPreparation>();
+    }
+
+    protected override void OnFinished()
+    {
+        if (_preparation != null)
+        {
+            _preparation.Abort();
+        }
+    }
 
     public override bool IsChanneling => _storm != null && _storm.IsActive;
 
@@ -35,7 +53,8 @@ public class ArcaneStormSkill : SkillBehaviour
         _range = context.Value(SkillKeys.Range);
         Vector3 center = ClampToRange(context.AimPoint, _range);
 
-        yield return new WaitForSeconds(context.Value(SkillKeys.Windup));
+        yield return SpellPreparation.Wait(_preparation, this, context.Value(SkillKeys.Windup),
+                                           () => PlayCastMotion(context));
 
         GameObject go = _stormPrefab != null
             ? Instantiate(_stormPrefab, center + Vector3.up * EffectHeight, Quaternion.identity)

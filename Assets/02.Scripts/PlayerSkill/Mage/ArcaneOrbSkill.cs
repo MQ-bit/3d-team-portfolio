@@ -23,10 +23,29 @@ public class ArcaneOrbSkill : SkillBehaviour
     [SerializeField] private GameObject _explosionPrefab;
 
     private readonly List<IDamageable> _targets = new();
+    private SpellPreparation _preparation;
+
+    // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
+    protected override bool DeferMotion => _preparation != null;
+
+    protected override void Awake()
+    {
+        base.Awake();
+        _preparation = GetComponent<SpellPreparation>();
+    }
+
+    protected override void OnFinished()
+    {
+        if (_preparation != null)
+        {
+            _preparation.Abort();
+        }
+    }
 
     protected override IEnumerator Run(SkillCastContext context)
     {
-        yield return new WaitForSeconds(context.Value(SkillKeys.Windup));
+        yield return SpellPreparation.Wait(_preparation, this, context.Value(SkillKeys.Windup),
+                                           () => PlayCastMotion(context));
 
         Vector3 direction = context.AimPoint - transform.position;
         direction.y = 0f;
