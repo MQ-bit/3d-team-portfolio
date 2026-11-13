@@ -9,7 +9,7 @@ using UnityEngine.InputSystem;
 /// </summary>
 [RequireComponent(typeof(PlayerAnimator), typeof(PlayerMovement), typeof(PlayerAim))]
 [RequireComponent(typeof(CombatEvents))]
-public class BerserkerAttack : MonoBehaviour
+public class BerserkerAttack : MonoBehaviour, IInterruptible
 {
     // 평타 스킬 데이터의 Values 순서가 콤보 번호다 (1타, 2타, 3타)
     private const int ComboCount = 3;
@@ -37,7 +37,8 @@ public class BerserkerAttack : MonoBehaviour
     private PlayerMovement _movement;
     private PlayerAim _aim;
     private ICombatEvents _combatEvents;
-    private bool _heavyRequested;   // 우클릭이 방향을 돌고 있는 중에는 좌클릭 요청이 그것을 덮어쓰지 않게 한다
+    private CharacterControl _control;
+    private bool _heavyRequested;  // 우클릭이 방향을 돌고 있는 중에는 좌클릭 요청이 그것을 덮어쓰지 않게 한다
     private float _basicMoveScale;
     private float _heavyMoveScale;
     private float _comboResetSeconds;
@@ -60,6 +61,7 @@ public class BerserkerAttack : MonoBehaviour
         _movement = GetComponent<PlayerMovement>();
         _aim = GetComponent<PlayerAim>();
         _combatEvents = GetComponent<ICombatEvents>();
+        _control = GetComponent<CharacterControl>();
         _basic = _classStats.GetSkill(SkillSlot.Basic);
         _heavy = _classStats.GetSkill(SkillSlot.Heavy);
 
@@ -95,16 +97,16 @@ public class BerserkerAttack : MonoBehaviour
 
         // 공격은 입력이 오면 먼저 공격 방향으로 돌고, 회전이 끝난 뒤에 시작한다 (PlayerAim.Face의 콜백)
         // 스킬 시전 중에는 평타·강공격 입력을 받지 않는다
-        Mouse mouse = Mouse.current;
-        if (mouse != null && !_animator.IsCastingSkill)
+        ReadAttackInput(out bool heavyPressed, out bool basicHeld);
+        if (!_animator.IsCastingSkill)
         {
             bool isHeavyBusy = _isHeavy && Time.time < _actionEndTime;
-            if (mouse.rightButton.wasPressedThisFrame && !isHeavyBusy && Time.time >= _nextHeavyTime)
+            if (heavyPressed && !isHeavyBusy && Time.time >= _nextHeavyTime)
             {
                 _heavyRequested = true;
                 _aim.Face(_aim.AttackDirection, StartHeavy);
             }
-            else if (!_heavyRequested && !_aim.IsTurning && mouse.leftButton.isPressed && Time.time >= _actionEndTime)
+            else if (!_heavyRequested && !_aim.IsTurning && basicHeld && Time.time >= _actionEndTime)
             {
                 _aim.Face(_aim.AttackDirection, StartBasic);
             }
@@ -115,7 +117,29 @@ public class BerserkerAttack : MonoBehaviour
             SetSlowed(false, 1f);
     }
 
+    // 조종 의도가 있으면 그것을(플레이어든 AI든 같은 경로), 없으면 마우스를 읽는다.
+    // shortcut: CharacterControl이 없는 프리팹은 마우스를 직접 읽는다. 붙이면 마우스 읽기를 지운다.
+    private void ReadAttackInput(out bool heavyPressed, out bool basicHeld)
+    {
+        if (_control != null)
+        {
+            heavyPressed = _control.Intent.HeavyPressed;
+            basicHeld = _control.Intent.BasicHeld;
+            return;
+        }
+
+        Mouse mouse = Mouse.current;
+        heavyPressed = mouse != null && mouse.rightButton.wasPressedThisFrame;
+        basicHeld = mouse != null && mouse.leftButton.isPressed;
+    }
+
     private void OnDisable()
+    {
+        CancelActions();
+    }
+
+    /// <summary>조종이 바뀌거나 꺼질 때: 예약된 타격·방향 요청·이동 감속을 정리한다.</summary>
+    public void CancelActions()
     {
         _aim.CancelFacing();
         _pendingHit = PendingHit.None;

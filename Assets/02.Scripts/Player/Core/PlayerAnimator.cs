@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 /// 파라미터: IsMoving(bool), ComboIndex(int), Attack(trigger), Heavy(trigger), SkillQ/SkillE/SkillR/SkillCancel(trigger), SkillSpeed(float)
 /// </summary>
 [RequireComponent(typeof(Rigidbody), typeof(PlayerMovement), typeof(PlayerAim))]
-public class PlayerAnimator : MonoBehaviour
+public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
 {
     private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
     private static readonly int ComboIndexHash = Animator.StringToHash("ComboIndex");
@@ -28,6 +28,7 @@ public class PlayerAnimator : MonoBehaviour
     private Rigidbody _body;
     private PlayerMovement _movement;
     private PlayerAim _aim;
+    private BoneBreaker.CharacterControl _control;
     private float _nextDodgeTime;
     private int _fullBodyLayer;
     private int _skillLayer;
@@ -56,6 +57,7 @@ public class PlayerAnimator : MonoBehaviour
         _movement = GetComponent<PlayerMovement>();
         _aim = GetComponent<PlayerAim>();
         _teleport = GetComponent<BoneBreaker.MageTeleport>();
+        _control = GetComponent<BoneBreaker.CharacterControl>();
         _fullBodyLayer = _animator.GetLayerIndex("FullBody");
         _skillLayer = _animator.GetLayerIndex("Skill");
     }
@@ -67,8 +69,19 @@ public class PlayerAnimator : MonoBehaviour
         _animator.SetBool(IsMovingHash, horizontalVelocity.sqrMagnitude > MoveSpeedThresholdSqr);
         if (_trail != null)
             _trail.emitting = IsDodging;
-        if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+        // shortcut: CharacterControl이 없는 프리팹(쌍석궁·메이지)은 아직 스페이스를 직접 읽는다. 붙이면 키 읽기를 지운다.
+        bool dodgePressed = _control != null
+            ? _control.Intent.DodgePressed
+            : Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame;
+        if (dodgePressed)
             TryDodge();
+    }
+
+    /// <summary>조종이 바뀔 때: 평타·스킬 모션 요청을 지운다. 회피 쿨타임은 캐릭터 몫이라 그대로 둔다.</summary>
+    public void CancelActions()
+    {
+        CancelAttackAnimation();
+        CancelSkill();
     }
 
     // 입력이 없으면 조준 반대 방향으로 회피한다. 이제 몸은 조준이 아니라 이동 방향을 보므로 조준 방향은 PlayerAim에서 가져온다.

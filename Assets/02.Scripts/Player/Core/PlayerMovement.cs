@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 /// 입력은 Update에서 읽고 속도는 FixedUpdate에서 Rigidbody에 적용한다. 거리·시간 같은 수치는 부르는 쪽(스킬 데이터)이 정한다.
 [DefaultExecutionOrder(-200)]
 [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
-public class PlayerMovement : MonoBehaviour
+public class PlayerMovement : MonoBehaviour, IInterruptible
 {
     // 벽에 닿기 직전에서 멈추도록 남기는 간격
     private const float WallSkin = 0.05f;
@@ -72,6 +72,7 @@ public class PlayerMovement : MonoBehaviour
     private Rigidbody _body;
     private CapsuleCollider _capsule;
     private Camera _camera;
+    private CharacterControl _control;
     private Vector3 _leapVelocity;
     private float _leapRemaining;
 
@@ -95,6 +96,7 @@ public class PlayerMovement : MonoBehaviour
         _body = GetComponent<Rigidbody>();
         _capsule = GetComponent<CapsuleCollider>();
         _camera = Camera.main;
+        _control = GetComponent<CharacterControl>();
     }
 
     private void Update()
@@ -284,8 +286,19 @@ public class PlayerMovement : MonoBehaviour
 
     // ---------------------------------------------------------------- 내부: 입력 이동과 속도 배율
 
+    // 진행 중인 도약을 끊는다 (조종이 바뀔 때). 속도 배율은 건 쪽이 푼다.
+    public void CancelActions()
+    {
+        CancelLeap();
+    }
+
     private Vector3 ReadMoveDirection()
     {
+        // 조종 의도가 있으면 그것을 쓴다 (플레이어든 AI든 같은 경로)
+        // shortcut: CharacterControl이 없는 프리팹(쌍석궁·메이지)은 아직 키보드를 직접 읽는다. 붙이면 이 아래 키 읽기를 지운다.
+        if (_control != null)
+            return Vector3.ClampMagnitude(_control.Intent.Move, 1f);
+
         Keyboard keyboard = Keyboard.current;
         if (_camera == null || keyboard == null)
             return Vector3.zero;

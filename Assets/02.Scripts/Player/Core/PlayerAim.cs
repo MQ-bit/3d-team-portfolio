@@ -12,7 +12,7 @@ using UnityEngine.InputSystem;
 /// </summary>
 [DefaultExecutionOrder(-100)]
 [RequireComponent(typeof(Rigidbody), typeof(PlayerMovement))]
-public class PlayerAim : MonoBehaviour
+public class PlayerAim : MonoBehaviour, IInterruptible
 {
     // 커서가 발밑 0.2m 안이면 조준 입력이 없는 것으로 본다 (방향 떨림 방지)
     private const float MinAimDistanceSqr = 0.04f;
@@ -41,6 +41,7 @@ public class PlayerAim : MonoBehaviour
     private PlayerMovement _movement;
     private Rigidbody _body;
     private Camera _camera;
+    private CharacterControl _control;
 
     private Vector3 _requested;
     private bool _hasRequest;
@@ -81,6 +82,7 @@ public class PlayerAim : MonoBehaviour
         _movement = GetComponent<PlayerMovement>();
         _body = GetComponent<Rigidbody>();
         _camera = Camera.main;
+        _control = GetComponent<CharacterControl>();
         AimDirection = Flat(transform.forward);
     }
 
@@ -164,6 +166,12 @@ public class PlayerAim : MonoBehaviour
         _onFaced = null;
     }
 
+    /// <summary>조종이 바뀔 때: 진행 중인 방향 요청을 버린다.</summary>
+    public void CancelActions()
+    {
+        CancelFacing();
+    }
+
     private void OnDisable()
     {
         CancelFacing();
@@ -208,8 +216,17 @@ public class PlayerAim : MonoBehaviour
 
     private void UpdateAim()
     {
-        Mouse mouse = Mouse.current;
         HasAimInput = false;
+
+        // AI 모드는 마우스 대신 조종 의도의 조준점을 쓴다. 공격 코드는 그대로 AimPoint·AttackDirection만 읽는다.
+        if (_control != null && _control.Mode == ControlMode.AI)
+        {
+            if (_control.Intent.HasAim)
+                ApplyAimPoint(_control.Intent.AimPoint, false, Vector3.up);
+            return;
+        }
+
+        Mouse mouse = Mouse.current;
         if (_camera == null || mouse == null)
             return;
 
@@ -232,6 +249,12 @@ public class PlayerAim : MonoBehaviour
             point = ray.GetPoint(distance);
         }
 
+        ApplyAimPoint(point, hitGround, normal);
+    }
+
+    // 조준점에서 조준 방향과 경사 각도를 구한다. 마우스 레이와 AI 조준점이 같이 쓴다.
+    private void ApplyAimPoint(Vector3 point, bool hitGround, Vector3 normal)
+    {
         AimPoint = point;
         Vector3 toAim = AimPoint - transform.position;
         toAim.y = 0f;
