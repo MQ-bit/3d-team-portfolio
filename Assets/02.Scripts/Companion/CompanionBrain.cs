@@ -27,7 +27,7 @@ namespace BoneBreaker
     /// 큰 상태는 FSM(CompanionState)이 맡고, Active 안에서는 0.2초마다 행동 후보에 점수를 매겨 가장 높은 것을 고른다(Utility).
     /// 핑은 후보 점수에 보너스(또는 감점)를 얹을 뿐이다. 판단 결과는 말풍선으로 플레이어에게 알린다.
     /// </summary>
-    [RequireComponent(typeof(NavMeshAgent), typeof(Health))]
+    [RequireComponent(typeof(Health))]
     public class CompanionBrain : MonoBehaviour, IPingTarget
     {
         private const float ThinkInterval = 0.2f;
@@ -49,6 +49,10 @@ namespace BoneBreaker
         private static float _lastReplyTime;
 
         [SerializeField] private ClassType _class = ClassType.Crossbow;
+
+        [Tooltip("끄면 체력·색·이름·파티 등록과 이동·공격을 Brain이 직접 하지 않고 Body(ICompanionBody)에 맡긴다. 몸이 따로 움직이는 캐릭터(플레이어 프리팹)용")]
+        [SerializeField] private bool _ownsBody = true;
+
         [Tooltip("핑이 없을 때 경고에 반응하는 시각. 판정 시각(돌진 시작·착지) 기준 초 (음수 = 판정 전). 대부분 늦어서 맞고 멀리 있으면 가끔 피한다 (Q6)")]
         [SerializeField] private Vector2 _lateReaction = new Vector2(-0.15f, 0.2f);
 
@@ -57,6 +61,7 @@ namespace BoneBreaker
         private readonly Dictionary<string, float> _alertTimes = new Dictionary<string, float>();
 
         private CompanionProfile _profile;
+        private ICompanionBody _body;
         private NavMeshAgent _agent;
         private Health _health;
         private IStatusReceiver _status;
@@ -89,6 +94,12 @@ namespace BoneBreaker
 
         public static IReadOnlyList<CompanionBrain> All => Registered;
 
+        /// <summary>_ownsBody를 끈 Brain의 몸. 이동과 공격이 여기로 전달된다.</summary>
+        public ICompanionBody Body
+        {
+            set => _body = value;
+        }
+
         public CompanionProfile Profile => _profile;
         public CompanionState State => _state;
         public CompanionAction Action => _action;
@@ -115,6 +126,12 @@ namespace BoneBreaker
         private void Awake()
         {
             _agent = GetComponent<NavMeshAgent>();
+
+            // 몸을 직접 움직이는 Brain만 NavMeshAgent가 필요하다. RequireComponent로 두면 몸을 따로 가진 캐릭터에도 붙어서
+            // 에이전트가 Rigidbody 몸을 NavMesh로 끌어당기므로, 필요할 때만 붙인다.
+            if (_ownsBody && _agent == null)
+                _agent = gameObject.AddComponent<NavMeshAgent>();
+
             _health = GetComponent<Health>();
             _status = GetComponent<IStatusReceiver>();
             _renderer = GetComponentInChildren<Renderer>();
@@ -127,7 +144,8 @@ namespace BoneBreaker
             Registered.Add(this);
             PingBoard.Issued += OnPingIssued;
             PingBoard.Ended += OnPingEnded;
-            Party.Register(new PartyMember(gameObject, _class, false, _health, _status));
+            if (_ownsBody)
+                Party.Register(new PartyMember(gameObject, _class, false, _health, _status));
         }
 
         private void OnDisable()
@@ -135,12 +153,18 @@ namespace BoneBreaker
             Registered.Remove(this);
             PingBoard.Issued -= OnPingIssued;
             PingBoard.Ended -= OnPingEnded;
-            Party.Unregister(gameObject);
+            if (_ownsBody)
+                Party.Unregister(gameObject);
         }
 
         private void ApplyProfile()
         {
             _profile = CompanionProfile.For(_class);
+
+            // 몸을 따로 가진 캐릭터는 체력·색·이름·파티 등록을 건드리지 않는다
+            if (!_ownsBody)
+                return;
+
             if (_health != null)
                 _health.Init(_profile.MaxHp);
 
@@ -189,7 +213,7 @@ namespace BoneBreaker
                 {
                     _state = CompanionState.Downed;
                     StopMoving();
-                    if (_renderer != null)
+                    if (_ownsBody && _renderer != null)
                         _renderer.material.color = Color.gray;
                 }
 
@@ -1052,6 +1076,13 @@ namespace BoneBreaker
             if (_profile.IsRanged && Blocked(me, pos))
                 return;
 
+            // 몸이 따로 있으면 공격 간격·모션·피해는 몸이 정한다
+            if (!_ownsBody)
+            {
+                _body?.Attack(target, pos);
+                return;
+            }
+
             // 핑의 대가: "조심해"는 공격 간격 최대 1.4배, 특수 몬스터 경고 대비(회피 → Brute·Rogue)는 최대 1.25배
             float burden = 0.4f * Mathf.Min(1f, CautionStrength(Time.time)) + 0.25f * AlertStrength(Time.time);
             _nextAttackTime = Time.time + _profile.AttackInterval * (1f + burden);
@@ -1164,6 +1195,12 @@ namespace BoneBreaker
         {
             destination = OutsideAvoidZones(destination);
 
+            if (!_ownsBody)
+            {
+                _body?.MoveTo(destination, urgent);
+                return;
+            }
+
             if (!_agent.isOnNavMesh)
                 return;
 
@@ -1180,6 +1217,9 @@ namespace BoneBreaker
 
         private void StopMoving()
         {
+            if (!_ownsBody)
+                _body?.StopMoving();
+
             if (_agent != null && _agent.isOnNavMesh)
             {
                 _agent.isStopped = true;
