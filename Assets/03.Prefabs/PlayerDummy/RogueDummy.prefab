@@ -300,7 +300,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RainOfVengeanceSkill
   _data: {fileID: 11400000, guid: 2a1eac87e7698e6489e005ad7a5342dd, type: 2}
-  _rainPrefab: {fileID: 4395154316441125088, guid: 38a3770ccd6782e42b33dbc7d9bf4575, type: 3}
+  _rainPrefab: {fileID: 9034755910272041933, guid: a02a596acbec3184f825306bff12871c, type: 3}
+  _armRaiseDegrees: 70
+  _armBoneNames:
+  - upperarm.l
+  - upperarm.r
 --- !u!114 &2099091201723208120
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -41,4 +41,13 @@ MonoBehaviour:
     - 10.8
     - 10.2
     - 9.6
+  - Key: FallDelay
+    Values:
+    - 0.6
+  - Key: Rows
+    Values:
+    - 5
+  - Key: RowInterval
+    Values:
+    - 0.12
   _effectPrefab: {fileID: 0}
