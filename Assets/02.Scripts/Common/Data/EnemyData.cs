@@ -15,6 +15,8 @@ namespace BoneBreaker
         [SerializeField] private float _maxHp = 40f;
         [SerializeField] private float _moveSpeed = 3.5f;
         [SerializeField] private float _detectRange = 10f;
+        [Tooltip("등장 연출 시간(초). 이 동안 무적 (Minion·Rogue 0.8, Brute 1.2)")]
+        [SerializeField] private float _spawnSeconds = 0.8f;
 
         [Header("기본 공격")]
         [SerializeField] private float _attackDamage = 6f;
@@ -22,6 +24,8 @@ namespace BoneBreaker
         [SerializeField] private float _attackRange = 1.5f;
         [SerializeField] private float _attackWindup = 0.4f;
         [SerializeField] private float _attackRecovery = 0.5f;
+        [Tooltip("기본 공격 판정 부채꼴 각도(도) (Minion 90, Brute 100, Rogue 90 — 기획 7.1 범위는 제안)")]
+        [SerializeField, Range(0f, 360f)] private float _attackAngle = 90f;
 
         [Header("특수 스킬 (Brute 돌진 / Rogue 덮치기)")]
         [SerializeField] private float _specialWarning;
@@ -37,6 +41,14 @@ namespace BoneBreaker
         [SerializeField] private float _chargeWidth;
         [Tooltip("Brute 돌진 중 벽 충돌 기절 시간")]
         [SerializeField] private float _wallStunSeconds;
+        [Tooltip("Brute 돌진: 경고 시작 후 방향을 고정하는 시점(초). 가안 0.6 (기획 7.3)")]
+        [SerializeField] private float _chargeAimLockSeconds;
+        [Tooltip("Brute 돌진을 시작하는 최소 거리(m). 최대는 SpecialRange. 가안 3 (기획 7.3)")]
+        [SerializeField] private float _chargeMinRange;
+        [Tooltip("Brute 돌진이 끝난 뒤 숨 고르기 시간(초). 가안 0.8 (기획 7.3)")]
+        [SerializeField] private float _chargeRecoverySeconds;
+        [Tooltip("Brute 돌진 속도 곡선. 0 = 등속, 0.5 = 출발 1.5배 → 끝 0.5배. 평균 속도(ChargeSpeed)·거리·시간은 그대로. 가안 0.5")]
+        [SerializeField, Range(0f, 1f)] private float _chargeEaseOut;
         [Tooltip("Rogue 측면 접근 각도(도). 대상이 바라보는 방향 기준")]
         [SerializeField] private Vector2 _flankAngleRange = new Vector2(100f, 140f);
         [SerializeField] private Vector2 _flankDistanceRange = new Vector2(5f, 7f);
@@ -56,11 +68,13 @@ namespace BoneBreaker
         public float MaxHp => _maxHp;
         public float MoveSpeed => _moveSpeed;
         public float DetectRange => _detectRange;
+        public float SpawnSeconds => _spawnSeconds;
         public float AttackDamage => _attackDamage;
         public float AttackInterval => _attackInterval;
         public float AttackRange => _attackRange;
         public float AttackWindup => _attackWindup;
         public float AttackRecovery => _attackRecovery;
+        public float AttackAngle => _attackAngle;
         public float SpecialWarning => _specialWarning;
         public float SpecialRange => _specialRange;
         public float SpecialDamage => _specialDamage;
@@ -71,6 +85,10 @@ namespace BoneBreaker
         public float ChargeSpeed => _chargeSpeed;
         public float ChargeWidth => _chargeWidth;
         public float WallStunSeconds => _wallStunSeconds;
+        public float ChargeAimLockSeconds => _chargeAimLockSeconds;
+        public float ChargeMinRange => _chargeMinRange;
+        public float ChargeRecoverySeconds => _chargeRecoverySeconds;
+        public float ChargeEaseOut => _chargeEaseOut;
         public Vector2 FlankAngleRange => _flankAngleRange;
         public Vector2 FlankDistanceRange => _flankDistanceRange;
         public float StaggerResistanceBasic => _staggerResistanceBasic;

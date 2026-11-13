@@ -17,23 +17,16 @@ public class ArcaneStormSkill : SkillBehaviour
     private const float EffectHeight = 1.2f;
     private const float DefaultKnockbackTime = 0.3f;
 
-    // 구슬이 날아가며 위로 휘는 높이, 잔상 간격, 터진 뒤 구슬이 돌아오기까지 (연출)
-    private const float FlightArc = 0.8f;
-    private const float GhostInterval = 0.025f;
+    // 터진 뒤 구슬이 마법사 곁으로 돌아오기까지 (연출)
     private const float OrbReturnDelay = 0.4f;
 
     [SerializeField] private ArcaneStormVfx _stormPrefab;
-    [Tooltip("마법사 둘레를 도는 구슬 중 폭풍 자리로 날려 보낼 하나 (비우면 폭풍이 그 자리에 바로 생긴다)")]
-    [SerializeField] private Transform _launchOrb;
-    [SerializeField] private float _flightSeconds = 0.35f;
-    [Tooltip("날아가는 구슬이 남기는 잔상 재질 (쌍석궁 회피 잔상과 같은 알파 재질)")]
-    [SerializeField] private Material _ghostMaterial;
-    [SerializeField] private Color _ghostColor = new(0.04f, 0.03f, 0.05f, 0.5f);
-    [SerializeField] private float _ghostSeconds = 0.3f;
 
     private readonly List<IDamageable> _targets = new();
     private SpellPreparation _preparation;
     private PlayerAim _aim;
+    // 마법사 둘레의 구슬을 폭풍 자리로 날려 보낸다 (없으면 폭풍이 그 자리에 바로 생긴다)
+    private MageOrbLaunch _orbLaunch;
 
     // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
     protected override bool DeferMotion => _preparation != null;
@@ -43,6 +36,7 @@ public class ArcaneStormSkill : SkillBehaviour
         base.Awake();
         _preparation = GetComponent<SpellPreparation>();
         _aim = GetComponent<PlayerAim>();
+        _orbLaunch = GetComponent<MageOrbLaunch>();
     }
 
     protected override void OnFinished()
@@ -68,27 +62,22 @@ public class ArcaneStormSkill : SkillBehaviour
         StartCoroutine(Storm(context, center));
     }
 
-    protected override void OnDisable()
-    {
-        base.OnDisable();
-        ShowLaunchOrb(true);
-    }
-
     private IEnumerator Storm(SkillCastContext context, Vector3 center)
     {
         float buildUp = context.Value(SkillKeys.Duration);
         float radius = context.Value(SkillKeys.Radius);
         Vector3 stormPosition = center + Vector3.up * EffectHeight;
 
-        if (_launchOrb != null && _stormPrefab != null)
+        var launch = new MageOrbLaunch.Launch();
+        if (_orbLaunch != null && _stormPrefab != null)
         {
-            yield return FlyOrb(stormPosition, _stormPrefab.CoreDiameter);
+            yield return _orbLaunch.Fly(stormPosition, _stormPrefab.CoreDiameter * 0.9f, false, launch);
         }
 
         if (_stormPrefab != null)
         {
             ArcaneStormVfx storm = Instantiate(_stormPrefab, stormPosition, Quaternion.identity);
-            storm.Play(buildUp, radius, center.y, _launchOrb != null);
+            storm.Play(buildUp, radius, center.y, launch.Source != null);
         }
 
         yield return new WaitForSeconds(buildUp);
@@ -96,54 +85,9 @@ public class ArcaneStormSkill : SkillBehaviour
 
         // 터지고 나면 날려 보낸 구슬이 마법사 곁에 다시 나타난다
         yield return new WaitForSeconds(OrbReturnDelay);
-        ShowLaunchOrb(true);
-    }
-
-    // 마법사 둘레를 도는 구슬 하나를 숨기고, 같은 모습의 구슬이 검은 잔상을 남기며 폭풍 자리로 날아가 폭풍 구체 크기까지 커진다
-    private IEnumerator FlyOrb(Vector3 target, float targetDiameter)
-    {
-        GameObject flyer = Instantiate(_launchOrb.gameObject, _launchOrb.position, _launchOrb.rotation);
-        // 원본 구슬을 돌리는 컴포넌트는 복제본에서 빼서 제자리를 돌지 않게 한다
-        foreach (MonoBehaviour behaviour in flyer.GetComponents<MonoBehaviour>())
+        if (_orbLaunch != null)
         {
-            behaviour.enabled = false;
-            Destroy(behaviour);
-        }
-
-        ShowLaunchOrb(false);
-        Vector3 start = flyer.transform.position;
-        float startDiameter = _launchOrb.lossyScale.x;
-        float nextGhost = 0f;
-        for (float t = 0f; t < _flightSeconds; t += Time.deltaTime)
-        {
-            float k = Mathf.Clamp01(t / _flightSeconds);
-            float eased = k * k;   // 점점 빨라지며 날아간다
-            // 살짝 위로 휘어 날아간다
-            Vector3 position = Vector3.Lerp(start, target, eased) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * FlightArc);
-            flyer.transform.position = position;
-            flyer.transform.localScale = Vector3.one * Mathf.Lerp(startDiameter, targetDiameter * 0.9f, k * k * k);
-            if (_ghostMaterial != null && t >= nextGhost)
-            {
-                Afterimage.Spawn(flyer.transform, Vector3.zero, _ghostMaterial, _ghostColor, _ghostSeconds);
-                nextGhost = t + GhostInterval;
-            }
-
-            yield return null;
-        }
-
-        Destroy(flyer);
-    }
-
-    private void ShowLaunchOrb(bool visible)
-    {
-        if (_launchOrb == null)
-        {
-            return;
-        }
-
-        foreach (Renderer target in _launchOrb.GetComponentsInChildren<Renderer>(true))
-        {
-            target.enabled = visible;
+            _orbLaunch.Return(launch);
         }
     }
 

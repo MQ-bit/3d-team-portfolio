@@ -16,11 +16,13 @@ MonoBehaviour:
   _maxHp: 40
   _moveSpeed: 3.5
   _detectRange: 10
+  _spawnSeconds: 0.8
   _attackDamage: 6
   _attackInterval: 1
   _attackRange: 1.5
   _attackWindup: 0.4
   _attackRecovery: 0.5
+  _attackAngle: 90
   _specialWarning: 0
   _specialRange: 0
   _specialDamage: 0
@@ -31,6 +33,10 @@ MonoBehaviour:
   _chargeSpeed: 0
   _chargeWidth: 0
   _wallStunSeconds: 0
+  _chargeAimLockSeconds: 0
+  _chargeMinRange: 0
+  _chargeRecoverySeconds: 0
+  _chargeEaseOut: 0
   _flankAngleRange: {x: 0, y: 0}
   _flankDistanceRange: {x: 0, y: 0}
   _staggerResistanceBasic: 0
