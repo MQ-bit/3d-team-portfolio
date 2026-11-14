@@ -6,6 +6,8 @@ using UnityEngine;
 /// </summary>
 public sealed class BerserkerHeavyGroundFx
 {
+    private const float WarmupSeconds = 0.05f;   // 한두 프레임만 보이고 사라진다
+
     private readonly Transform _owner;
     private readonly BerserkerSwingTrail _trail;   // 균열 조각 재질을 도끼 궤적과 같은 것으로 쓴다
     private readonly GameObject _legacyImpactEffect;
@@ -27,6 +29,26 @@ public sealed class BerserkerHeavyGroundFx
         _heat = heat;
         _crackSamples = crackSamples;
         _crackLightSegments = crackLightSegments;
+    }
+
+    /// <summary>
+    /// 처음 쓸 때 생기는 끊김(셰이더·데칼·파티클 준비)을 미리 치른다. 실제 연출을 발밑에 한 번 만들어 한두 프레임 렌더링시킨 뒤 지운다.
+    /// 캐릭터가 생길 때 한 번만 부른다.
+    /// </summary>
+    public void Warmup(Vector3 forward)
+    {
+        if (_dust == null || _crack == null)
+            return;
+
+        Quaternion facing = Quaternion.LookRotation(forward);
+        Vector3 point = _owner.position + forward * 2f;
+        BerserkerHeavyRangeCue cue = BerserkerHeavyRangeCue.Spawn(_owner.position, facing, point, 4f, 120f, 3f, 80f, _trail.Material, preview: false);
+        BerserkerHeavyImpactVfx vfx = BerserkerHeavyImpactVfx.Spawn(point, facing, 3f, 80f,
+            _dust, _crack, _heat, _crackSamples, _crackLightSegments, _trail.Material);
+        if (cue != null)
+            Object.Destroy(cue.gameObject, WarmupSeconds);
+        if (vfx != null)
+            Object.Destroy(vfx.gameObject, WarmupSeconds);
     }
 
     /// <summary>내려치기 직전 범위 예고를 만들거나 갱신한다.</summary>

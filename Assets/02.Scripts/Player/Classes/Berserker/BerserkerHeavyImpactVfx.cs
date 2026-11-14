@@ -20,11 +20,11 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
     private float _started;
     private int _next;
 
-    public static void Spawn(Vector3 origin, Quaternion facing, float distance, float angle,
+    public static BerserkerHeavyImpactVfx Spawn(Vector3 origin, Quaternion facing, float distance, float angle,
         Material dust, Material crack, Material heat, Vector2[] samples, Vector4[] lightSegments, Material light)
     {
         if (dust == null || crack == null)
-            return;
+            return null;
         var root = new GameObject("Berserker spreading ground crack");
         root.transform.SetPositionAndRotation(origin, facing);
         BerserkerHeavyImpactVfx effect = root.AddComponent<BerserkerHeavyImpactVfx>();
@@ -58,6 +58,7 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
         effect.ApplyCrack(0.04f, 1f);
         effect._next = 0;
         Destroy(root, Lifetime);
+        return effect;
     }
 
     private ParticleSystem CreateDust(Material material, bool groundLayer = false)
