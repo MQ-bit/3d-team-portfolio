@@ -34,8 +34,10 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     [SerializeField] private ClassStatsData _classStats;
 
     [Header("연출")]
-    [Tooltip("도끼날 끝에 단 궤적(TrailRenderer). 평타와 대지 베기가 도끼를 휘두르는 동안만 켠다. 비워 두면 궤적 없이 판정만 한다")]
+    [Tooltip("도끼날 끝에 단 TrailRenderer. 직접 켜지 않고 날 중심 위치와 궤적 재질을 얻는 데만 쓴다. 비워 두면 궤적 없이 판정만 한다")]
     [SerializeField] private TrailRenderer[] _axeTrails;
+    [Tooltip("대지 베기 도끼 궤적을 미리 구운 데이터 (Tools/Player/Bake Berserker heavy trail). 비워 두면 매 프레임 직접 그린다")]
+    [SerializeField] private BakedSweepData _heavySweep;
     [Tooltip("대지 베기가 땅을 내려치는 순간 사거리 끝에 띄우는 균열·파편 (VFX_BZ_EarthSlash). 비워 두면 판정만 한다")]
     [SerializeField] private GameObject _heavyImpactEffect;
     [SerializeField] private Material _heavyDustMaterial;
@@ -68,17 +70,7 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     private float _heavyCooldown;
 
     private PendingHit _pendingHit;
-    // 연출 전용: 평타 3타 모두 날 끝보다 바깥에 넓고 밝은 잔상을 그린다.
-    private Vector3[] _trailPositions;
-    private float[] _trailWidths;
-    private float[] _trailLifetimes;
-    private Gradient[] _trailColors;
-    private Gradient _basicTrailColor;
-    private float _trailFrom;
-    private float _trailUntil;     // 이 시각까지(공격 모션이 끝날 때까지) 도끼 궤적을 그린다
-    private bool _trailEmitting;
-    private BladeRibbon _bladeRibbon;
-    private bool _useBladeRibbon;
+    private BerserkerSwingTrail _swingTrail;
     private float _hitTime;
     private float _actionEndTime;
     private float _nextHeavyTime;
@@ -105,44 +97,7 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         _heavyWindup = _heavy.Get(Stat.Windup, 1);
         _heavyRecovery = _heavy.Get(Stat.Recovery, 1);
         _heavyCooldown = _heavy.Get(Stat.Cooldown, 1);
-        CacheTrailAppearance();
-    }
-
-    private void CacheTrailAppearance()
-    {
-        if (_axeTrails == null)
-            return;
-
-        _trailPositions = new Vector3[_axeTrails.Length];
-        _trailWidths = new float[_axeTrails.Length];
-        _trailLifetimes = new float[_axeTrails.Length];
-        _trailColors = new Gradient[_axeTrails.Length];
-        for (int i = 0; i < _axeTrails.Length; i++)
-        {
-            TrailRenderer trail = _axeTrails[i];
-            if (trail == null)
-                continue;
-            _trailPositions[i] = trail.transform.localPosition;
-            _trailWidths[i] = trail.widthMultiplier;
-            _trailLifetimes[i] = trail.time;
-            _trailColors[i] = trail.colorGradient;
-        }
-
-        _basicTrailColor = new Gradient();
-        _basicTrailColor.SetKeys(
-            new[]
-            {
-                new GradientColorKey(new Color(1.6f, 1.35f, 0.85f), 0f),
-                new GradientColorKey(new Color(1.25f, 0.62f, 0.18f), 0.3f),
-                new GradientColorKey(new Color(0.65f, 0.16f, 0.04f), 1f)
-            },
-            new[]
-            {
-                new GradientAlphaKey(0.95f, 0f),
-                new GradientAlphaKey(0.55f, 0.3f),
-                new GradientAlphaKey(0.15f, 0.7f),
-                new GradientAlphaKey(0f, 1f)
-            });
+        _swingTrail = new BerserkerSwingTrail(transform, _axeTrails, _heavySweep);
     }
 
     private void LateUpdate()
@@ -160,16 +115,12 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
                 StrikeHeavy();
         }
 
-        if (_bladeRibbon != null)
-        {
-            bool emitting = _useBladeRibbon && Time.time >= _trailFrom && Time.time < _trailUntil;
-            _bladeRibbon.Update(emitting, Time.time, _basicTrailColor, _trailFrom, _hitTime, _trailUntil);
-        }
+        _swingTrail.Tick(Time.time);
     }
 
     private void OnDestroy()
     {
-        _bladeRibbon?.Dispose();
+        _swingTrail?.Dispose();
         ClearHeavyRangePreview();
     }
 
@@ -179,14 +130,13 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         {
             _pendingHit = PendingHit.None;
             ClearHeavyRangePreview();
-            StopTrail();
+            _swingTrail.Stop();
             _heavyRequested = false;
             _aim.CancelFacing();
             if (_isSlowed) SetSlowed(false, 1f);
             return;
         }
         if (!_aim.IsTurning) _heavyRequested = false;
-        SetTrail(Time.time >= _trailFrom && Time.time < _trailUntil);
         // 공격은 입력이 오면 먼저 공격 방향으로 돌고, 회전이 끝난 뒤에 시작한다 (PlayerAim.Face의 콜백)
         // 스킬 시전 중에는 평타·강공격 입력을 받지 않는다
         // 입력은 조종 의도(Intent)에서만 읽는다: 플레이어(PlayerControl)든 AI(AIControl)든 같은 경로
@@ -224,7 +174,7 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         _aim.CancelFacing();
         _pendingHit = PendingHit.None;
         ClearHeavyRangePreview();
-        StopTrail();
+        _swingTrail?.Stop();
         _heavyRequested = false;
         if (_isSlowed)
             SetSlowed(false, 1f);
@@ -258,9 +208,9 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         _actionEndTime = Time.time + interval;
         // 1·2타는 준비·복귀 동작을 제외하고 도끼가 타격하는 구간에만 잔상을 남긴다.
         if (_swingIndex < 2)
-            StartTrail(_hitTime + interval * 0.14f, _hitTime - interval * 0.16f, emphasize: true);
+            _swingTrail.Begin(_hitTime - interval * 0.16f, _hitTime, _hitTime + interval * 0.14f, heavy: false, _swingIndex);
         else
-            StartTrail(_hitTime + interval * 0.22f, _hitTime - interval * 0.22f, emphasize: true);
+            _swingTrail.Begin(_hitTime - interval * 0.22f, _hitTime, _hitTime + interval * 0.22f, heavy: false, _swingIndex);
         _comboIndex = (_comboIndex + 1) % ComboCount;
         SetSlowed(true, _basicMoveScale);
         _aim.Hold(interval);   // 베는 동안 그 방향을 유지하고, 끝나면 이동 방향으로 돌아간다
@@ -281,68 +231,11 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         _hitTime = Time.time + _heavyWindup;
         _actionEndTime = _hitTime + _heavyRecovery;
         // 준비·도끼를 회수하는 구간은 빼고, 내려찍는 순간에만 한 장의 궤적을 남긴다.
-        StartTrail(_hitTime + 0.06f, Mathf.Max(Time.time, _hitTime - 0.24f), emphasize: true);
+        _swingTrail.Begin(Mathf.Max(Time.time, _hitTime - BerserkerSwingTrail.HeavyLead), _hitTime,
+            _hitTime + BerserkerSwingTrail.HeavyTail, heavy: true, swingIndex: 0);
         _nextHeavyTime = Time.time + _heavyCooldown;   // 쿨타임은 시전을 시작한 순간부터 센다
         SetSlowed(true, _heavyMoveScale);
         _aim.Hold(_heavyWindup + _heavyRecovery);
-    }
-
-    // 새 휘두름을 시작할 때 이전 잔상을 지워 두 공격 사이에 선이 이어지지 않게 한다.
-    private void StartTrail(float until, float from = 0f, bool emphasize = false)
-    {
-        StopTrail();
-        _useBladeRibbon = emphasize;
-        if (emphasize && _bladeRibbon == null && _axeTrails != null && _axeTrails.Length > 0 && _axeTrails[0] != null)
-            _bladeRibbon = new BladeRibbon(transform, _axeTrails[0], _trailPositions[0]);
-        _bladeRibbon?.Clear();
-        _bladeRibbon?.SetLifetime(_isHeavy ? 0.34f : (_swingIndex == 2 ? 0.3f : 0.22f));
-        if (_axeTrails != null)
-        {
-            for (int i = 0; i < _axeTrails.Length; i++)
-            {
-                TrailRenderer trail = _axeTrails[i];
-                if (trail == null)
-                    continue;
-                trail.Clear();
-                // 평타는 도끼 로컬 +Y(손잡이에서 날 방향)로 65cm 연장한다.
-                trail.transform.localPosition = _trailPositions[i] + (emphasize ? Vector3.up * 0.65f : Vector3.zero);
-                trail.widthMultiplier = _trailWidths[i] * (emphasize ? 0.8f : 1f);
-                trail.time = emphasize ? 0.24f : _trailLifetimes[i];
-                trail.colorGradient = emphasize ? _basicTrailColor : _trailColors[i];
-            }
-        }
-        _trailFrom = from;
-        _trailUntil = until;
-        SetTrail(Time.time >= _trailFrom && Time.time < _trailUntil);
-    }
-
-    private void StopTrail()
-    {
-        _trailUntil = 0f;
-        _useBladeRibbon = false;
-        _bladeRibbon?.Clear();
-        SetTrail(false);
-    }
-
-    private void SetTrail(bool on)
-    {
-        if (_useBladeRibbon)
-            on = false;
-        if (on == _trailEmitting)
-            return;
-
-        _trailEmitting = on;
-        if (_axeTrails == null)
-            return;
-
-        foreach (TrailRenderer trail in _axeTrails)
-        {
-            if (trail == null)
-                continue;
-            if (on)
-                trail.Clear();
-            trail.emitting = on;
-        }
     }
 
     // 이펙트 프리팹 루트의 위치·회전은 "앞(+Z)을 보는 캐릭터" 기준으로 만들어져 있다(회전은 Y축 회전만).
@@ -393,22 +286,13 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         }
     }
 
-    private Material HeavyTrailMaterial()
-    {
-        return _axeTrails != null && _axeTrails.Length > 0 && _axeTrails[0] != null
-            ? _axeTrails[0].sharedMaterial : null;
-    }
-
+    // 도끼날 중심을 땅(발 높이)에 내린 지점. 날 TrailRenderer가 없으면 내 위치.
     private Vector3 HeavyImpactPoint()
     {
-        Vector3 point = transform.position;
-        if (_axeTrails != null && _axeTrails.Length > 0 && _axeTrails[0] != null)
-        {
-            Vector3 center = _trailPositions[0];
-            center.x = 0f;
-            point = _axeTrails[0].transform.parent.TransformPoint(center);
-            point.y = transform.position.y;
-        }
+        if (!_swingTrail.TryGetBladeCenter(out Vector3 point))
+            return transform.position;
+
+        point.y = transform.position.y;
         return point;
     }
 
@@ -422,7 +306,7 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         if (_heavyRangePreview == null)
         {
             _heavyRangePreview = BerserkerHeavyRangeCue.Spawn(transform.position, facing, impact,
-                range, _heavy.Get(Stat.Angle, 1), waveRange, _heavy.Get("ShockAngle", 1), HeavyTrailMaterial(), preview: true);
+                range, _heavy.Get(Stat.Angle, 1), waveRange, _heavy.Get("ShockAngle", 1), _swingTrail.Material, preview: true);
         }
         else
         {
@@ -453,13 +337,12 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         float waveDistance = Mathf.Max(0f, range + shockDistance - Vector3.Dot(impactPoint - origin, forward));
         ClearHeavyRangePreview();
         BerserkerHeavyRangeCue.Spawn(origin, Quaternion.LookRotation(forward), impactPoint,
-            range, angle, waveDistance, shockAngle, HeavyTrailMaterial(), preview: false);
+            range, angle, waveDistance, shockAngle, _swingTrail.Material, preview: false);
         if (_heavyDustMaterial != null && _heavyCrackMaterial != null)
         {
             BerserkerHeavyImpactVfx.Spawn(impactPoint, Quaternion.LookRotation(forward),
                 waveDistance, shockAngle, _heavyDustMaterial, _heavyCrackMaterial, _heavyCrackHeatMaterial,
-                _heavyCrackSamples, _heavyCrackLightSegments, _axeTrails != null && _axeTrails.Length > 0 && _axeTrails[0] != null
-                    ? _axeTrails[0].sharedMaterial : null);
+                _heavyCrackSamples, _heavyCrackLightSegments, _swingTrail.Material);
         }
         else
         {
@@ -561,157 +444,4 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         var info = new DamageInfo(amount, gameObject, Team.Player, hitPoint, kind, slot, attackId, castId);
         _combatEvents.Deal(target, in info);
     }
-    // 날의 안쪽·바깥쪽을 매 프레임 함께 기록해 두 줄 대신 한 장의 면을 만든다.
-    private sealed class BladeRibbon
-    {
-        private const int Capacity = 192;
-        private float _lifetime = 0.22f;
-        private readonly float[] _strengths = new float[Capacity];
-        private bool _hasPose;
-        private Vector3 _previousPosition;
-        private Quaternion _previousRotation;
-        private Vector3 _previousScale;
-        private float _previousTime;
-        private readonly Vector3[] _inner = new Vector3[Capacity];
-        private readonly Vector3[] _outer = new Vector3[Capacity];
-        private readonly float[] _times = new float[Capacity];
-        private readonly List<Vector3> _vertices = new(Capacity * 2);
-        private readonly List<Color> _colors = new(Capacity * 2);
-        private readonly List<Vector2> _uvs = new(Capacity * 2);
-        private readonly List<int> _triangles = new((Capacity - 1) * 6);
-        private readonly Transform _blade;
-        private readonly Vector3 _anchor;
-        private readonly GameObject _object;
-        private readonly Mesh _mesh;
-        private int _count;
-
-        public BladeRibbon(Transform owner, TrailRenderer source, Vector3 anchor)
-        {
-            _blade = source.transform.parent;
-            // 기존 양쪽 끝 중 하나의 위치를 중앙으로 옮겨 날 중심을 기준으로 삼는다.
-            _anchor = new Vector3(0f, anchor.y, anchor.z);
-            _object = new GameObject("AxeBladeRibbon");
-            _object.transform.SetParent(owner, false);
-            _mesh = new Mesh { name = "Axe blade sweep" };
-            _mesh.MarkDynamic();
-            _object.AddComponent<MeshFilter>().sharedMesh = _mesh;
-            MeshRenderer renderer = _object.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = source.sharedMaterial;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-        }
-
-        public void Clear()
-        {
-            _count = 0;
-            _hasPose = false;
-            _mesh.Clear();
-        }
-
-        public void SetLifetime(float lifetime)
-        {
-            _lifetime = lifetime;
-        }
-
-        public void Update(bool emitting, float now, Gradient gradient, float from, float hit, float until)
-        {
-            int expired = 0;
-            while (expired < _count && now - _times[expired] >= _lifetime)
-                expired++;
-            if (expired > 0)
-            {
-                _count -= expired;
-                System.Array.Copy(_inner, expired, _inner, 0, _count);
-                System.Array.Copy(_outer, expired, _outer, 0, _count);
-                System.Array.Copy(_times, expired, _times, 0, _count);
-                System.Array.Copy(_strengths, expired, _strengths, 0, _count);
-            }
-
-            if (emitting)
-            {
-                Vector3 position = _blade.position;
-                Quaternion rotation = _blade.rotation;
-                Vector3 scale = _blade.lossyScale;
-                int steps = _hasPose
-                    ? Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(
-                        Quaternion.Angle(_previousRotation, rotation) / 8f,
-                        Vector3.Distance(_previousPosition, position) / 0.1f)), 1, 8)
-                    : 1;
-                for (int step = 1; step <= steps; step++)
-                {
-                    float t = (float)step / steps;
-                    Vector3 samplePosition = _hasPose ? Vector3.Lerp(_previousPosition, position, t) : position;
-                    Quaternion sampleRotation = _hasPose ? Quaternion.Slerp(_previousRotation, rotation, t) : rotation;
-                    Vector3 sampleScale = _hasPose ? Vector3.Lerp(_previousScale, scale, t) : scale;
-                    float sampleTime = _hasPose ? Mathf.Lerp(_previousTime, now, t) : now;
-                    Vector3 inner = samplePosition + sampleRotation * Vector3.Scale(_anchor + Vector3.up * 0.3f, sampleScale);
-                    Vector3 outer = samplePosition + sampleRotation * Vector3.Scale(_anchor + Vector3.up * 0.75f, sampleScale);
-                    if (_count > 0 && (outer - _outer[_count - 1]).sqrMagnitude < 0.0001f)
-                        continue;
-                    if (_count == Capacity)
-                    {
-                        // 고주사율에서도 새 궤적이 끊기지 않도록 가장 오래된 점부터 비운다.
-                        System.Array.Copy(_inner, 1, _inner, 0, Capacity - 1);
-                        System.Array.Copy(_outer, 1, _outer, 0, Capacity - 1);
-                        System.Array.Copy(_times, 1, _times, 0, Capacity - 1);
-                        System.Array.Copy(_strengths, 1, _strengths, 0, Capacity - 1);
-                        _count--;
-                    }
-                    float pulse = sampleTime <= hit
-                        ? Mathf.InverseLerp(from, hit, sampleTime)
-                        : 1f - Mathf.InverseLerp(hit, until, sampleTime);
-                    _strengths[_count] = Mathf.Lerp(0.2f, 1f, Mathf.SmoothStep(0f, 1f, pulse));
-                    _inner[_count] = inner;
-                    _outer[_count] = outer;
-                    _times[_count++] = sampleTime;
-                }
-                _previousPosition = position;
-                _previousRotation = rotation;
-                _previousScale = scale;
-                _previousTime = now;
-                _hasPose = true;
-            }
-            else
-            {
-                _hasPose = false;
-            }
-
-            _vertices.Clear();
-            _colors.Clear();
-            _uvs.Clear();
-            _triangles.Clear();
-            for (int i = 0; i < _count; i++)
-            {
-                float age = Mathf.Clamp01((now - _times[i]) / _lifetime);
-                Vector3 center = (_inner[i] + _outer[i]) * 0.5f;
-                float taper = 1f - age;
-                _vertices.Add(_object.transform.InverseTransformPoint(Vector3.Lerp(center, _inner[i], taper)));
-                _vertices.Add(_object.transform.InverseTransformPoint(Vector3.Lerp(center, _outer[i], taper)));
-                Color color = gradient.Evaluate(age);
-                color.a *= _strengths[i];
-                _colors.Add(color);
-                _colors.Add(color);
-                _uvs.Add(new Vector2(age, 0f));
-                _uvs.Add(new Vector2(age, 1f));
-                if (i == 0)
-                    continue;
-                int v = i * 2;
-                _triangles.Add(v - 2); _triangles.Add(v - 1); _triangles.Add(v);
-                _triangles.Add(v); _triangles.Add(v - 1); _triangles.Add(v + 1);
-            }
-            _mesh.Clear();
-            _mesh.SetVertices(_vertices);
-            _mesh.SetColors(_colors);
-            _mesh.SetUVs(0, _uvs);
-            _mesh.SetTriangles(_triangles, 0);
-            _mesh.RecalculateBounds();
-        }
-
-        public void Dispose()
-        {
-            Object.Destroy(_mesh);
-            Object.Destroy(_object);
-        }
-    }
-
 }
