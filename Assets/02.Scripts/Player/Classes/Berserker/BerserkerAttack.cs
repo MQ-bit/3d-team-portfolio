@@ -102,6 +102,14 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
             _heavyDustMaterial, _heavyCrackMaterial, _heavyCrackHeatMaterial, _heavyCrackSamples, _heavyCrackLightSegments);
     }
 
+    private System.Collections.IEnumerator Start()
+    {
+        // 지면 연출을 한 프레임 렌더링시켜 첫 사용 때의 끊김을 미리 치른다
+        _groundFx.Warmup(FlatForward());
+        yield return null;
+        _groundFx.EndWarmup();
+    }
+
     private void LateUpdate()
     {
         // Animator가 이번 프레임의 날 위치를 갱신한 뒤 판정·지면 연출을 시작한다.

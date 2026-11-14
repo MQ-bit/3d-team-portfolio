@@ -43,6 +43,27 @@ public sealed class BerserkerHeavyGroundFx
             _previewCue.Stop();
     }
 
+    /// <summary>
+    /// 처음 켤 때 드는 렌더링 준비 비용(데칼·파티클·재질)을 미리 치르려고 연출을 발밑에서 한 번 켠다. 한 프레임 렌더링시킨 뒤 EndWarmup으로 끈다.
+    /// </summary>
+    public void Warmup(Vector3 forward)
+    {
+        Quaternion facing = Quaternion.LookRotation(forward);
+        Vector3 point = _owner.position + forward * 2f;
+        if (_impactCue != null)
+            _impactCue.Play(_owner.position, facing, point, 4f, 120f, 3f, 80f, preview: false);
+        if (_impactVfx != null)
+            _impactVfx.Play(point, facing, 3f, 80f);
+    }
+
+    public void EndWarmup()
+    {
+        if (_impactCue != null)
+            _impactCue.Stop();
+        if (_impactVfx != null)
+            _impactVfx.Stop();
+    }
+
     /// <summary>도끼가 땅을 내려친 순간의 연출. 예고는 끄고 실제 균열·먼지를 재생한다.</summary>
     public void PlayImpact(Vector3 forward, Vector3 impactPoint, float range, float angle, float waveDistance, float shockAngle)
     {
