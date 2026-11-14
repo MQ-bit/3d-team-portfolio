@@ -77,7 +77,7 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     private int _comboIndex;
     private int _swingIndex;
     private bool _isHeavy;
-    private BerserkerHeavyRangeCue _heavyRangePreview;
+    private BerserkerHeavyGroundFx _groundFx;
     private bool _isSlowed;
 
     private void Awake()
@@ -98,6 +98,8 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         _heavyRecovery = _heavy.Get(Stat.Recovery, 1);
         _heavyCooldown = _heavy.Get(Stat.Cooldown, 1);
         _swingTrail = new BerserkerSwingTrail(transform, _axeTrails, _heavySweep);
+        _groundFx = new BerserkerHeavyGroundFx(transform, _swingTrail, _heavyImpactEffect,
+            _heavyDustMaterial, _heavyCrackMaterial, _heavyCrackHeatMaterial, _heavyCrackSamples, _heavyCrackLightSegments);
     }
 
     private void LateUpdate()
@@ -121,7 +123,7 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     private void OnDestroy()
     {
         _swingTrail?.Dispose();
-        ClearHeavyRangePreview();
+        _groundFx?.ClearPreview();
     }
 
     private void Update()
@@ -129,7 +131,7 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         if (_aim.IsStopped || _animator.IsDodging || _movement.IsLeaping)
         {
             _pendingHit = PendingHit.None;
-            ClearHeavyRangePreview();
+            _groundFx?.ClearPreview();
             _swingTrail.Stop();
             _heavyRequested = false;
             _aim.CancelFacing();
@@ -173,7 +175,7 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     {
         _aim.CancelFacing();
         _pendingHit = PendingHit.None;
-        ClearHeavyRangePreview();
+        _groundFx?.ClearPreview();
         _swingTrail?.Stop();
         _heavyRequested = false;
         if (_isSlowed)
@@ -238,29 +240,6 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         _aim.Hold(_heavyWindup + _heavyRecovery);
     }
 
-    // 이펙트 프리팹 루트의 위치·회전은 "앞(+Z)을 보는 캐릭터" 기준으로 만들어져 있다(회전은 Y축 회전만).
-    // 그 값을 지금 캐릭터가 보는 방향에 얹어서 땅을 내려친 지점에 띄운다.
-    // 프리팹 루트의 호(입자)는 도끼 궤적과 겹치므로 그리지 않고, 균열·파편만 보이게 한다. 입자 계산은 그대로 두어야 자식이 끝까지 재생된 뒤 정리된다.
-    private void SpawnHeavyImpact(Vector3 impactPoint)
-    {
-        if (_heavyImpactEffect == null)
-            return;
-
-        Transform source = _heavyImpactEffect.transform;
-        var facing = Quaternion.LookRotation(FlatForward());
-        GameObject effect = Instantiate(_heavyImpactEffect, transform.position + facing * source.localPosition, facing * source.localRotation);
-        // 균열·파편은 사거리 끝이 아니라 도끼날이 내려찍은 지점에 둔다.
-        if (effect.transform.childCount > 0)
-        {
-            Transform impact = effect.transform.GetChild(0);
-            float height = impact.position.y - transform.position.y;
-            impact.position = impactPoint + Vector3.up * height;
-            impact.localScale *= 1.2f;
-        }
-        if (effect.TryGetComponent(out ParticleSystemRenderer arc))
-            arc.enabled = false;
-    }
-
     private void StrikeBasic()
     {
         // shortcut: 레벨 성장·패시브·특성 배율은 아직 적용하지 않는다. 데이터의 기본 피해를 그대로 쓴다.
@@ -296,30 +275,18 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         return point;
     }
 
+    // 충격파가 내려친 지점에서 퍼져 나가는 거리: 사거리 + 충격 거리에서 내가 지점까지 이미 간 만큼을 뺀다
+    private float WaveDistance(Vector3 impact)
+    {
+        return Mathf.Max(0f, _heavy.Get(Stat.Range, 1) + _heavy.Get("ShockDistance", 1)
+            - Vector3.Dot(impact - transform.position, FlatForward()));
+    }
+
     private void UpdateHeavyRangePreview()
     {
         Vector3 impact = HeavyImpactPoint();
-        float range = _heavy.Get(Stat.Range, 1);
-        float waveRange = Mathf.Max(0f, range + _heavy.Get("ShockDistance", 1)
-            - Vector3.Dot(impact - transform.position, FlatForward()));
-        var facing = Quaternion.LookRotation(FlatForward());
-        if (_heavyRangePreview == null)
-        {
-            _heavyRangePreview = BerserkerHeavyRangeCue.Spawn(transform.position, facing, impact,
-                range, _heavy.Get(Stat.Angle, 1), waveRange, _heavy.Get("ShockAngle", 1), _swingTrail.Material, preview: true);
-        }
-        else
-        {
-            _heavyRangePreview.SetRange(transform.position, facing, impact,
-                range, _heavy.Get(Stat.Angle, 1), waveRange, _heavy.Get("ShockAngle", 1));
-        }
-    }
-
-    private void ClearHeavyRangePreview()
-    {
-        if (_heavyRangePreview != null)
-            Destroy(_heavyRangePreview.gameObject);
-        _heavyRangePreview = null;
+        _groundFx.UpdatePreview(FlatForward(), impact, _heavy.Get(Stat.Range, 1), _heavy.Get(Stat.Angle, 1),
+            WaveDistance(impact), _heavy.Get("ShockAngle", 1));
     }
 
     private void StrikeHeavy()
@@ -328,26 +295,13 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         float shockDamage = _heavy.Get("ShockDamage", 1);
         float range = _heavy.Get(Stat.Range, 1);
         float angle = _heavy.Get(Stat.Angle, 1);
-        float shockDistance = _heavy.Get("ShockDistance", 1);
         float shockAngle = _heavy.Get("ShockAngle", 1);
 
         Vector3 origin = transform.position;
         Vector3 forward = FlatForward();
         Vector3 impactPoint = HeavyImpactPoint();
-        float waveDistance = Mathf.Max(0f, range + shockDistance - Vector3.Dot(impactPoint - origin, forward));
-        ClearHeavyRangePreview();
-        BerserkerHeavyRangeCue.Spawn(origin, Quaternion.LookRotation(forward), impactPoint,
-            range, angle, waveDistance, shockAngle, _swingTrail.Material, preview: false);
-        if (_heavyDustMaterial != null && _heavyCrackMaterial != null)
-        {
-            BerserkerHeavyImpactVfx.Spawn(impactPoint, Quaternion.LookRotation(forward),
-                waveDistance, shockAngle, _heavyDustMaterial, _heavyCrackMaterial, _heavyCrackHeatMaterial,
-                _heavyCrackSamples, _heavyCrackLightSegments, _swingTrail.Material);
-        }
-        else
-        {
-            SpawnHeavyImpact(impactPoint);
-        }
+        float waveDistance = WaveDistance(impactPoint);
+        _groundFx.PlayImpact(forward, impactPoint, range, angle, waveDistance, shockAngle);
 
         // 시전 하나에 판정 둘(본 타격, 충격파)이다
         int castId = AttackIds.Next();
