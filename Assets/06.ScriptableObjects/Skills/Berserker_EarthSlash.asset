@@ -27,16 +27,16 @@ MonoBehaviour:
     - 12
   - Key: ShockDistance
     Values:
-    - 2
-  - Key: ShockHalfWidth
+    - 2.8
+  - Key: ShockAngle
     Values:
-    - 1
+    - 80
   - Key: Range
     Values:
-    - 3.5
+    - 4.2
   - Key: Angle
     Values:
-    - 120
+    - 140
   - Key: Windup
     Values:
     - 0.73
