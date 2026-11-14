@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 7922455076971413}
   - component: {fileID: 6747907385290374023}
   - component: {fileID: 3792526845473476120}
+  - component: {fileID: 8145073662971137413}
   m_Layer: 0
   m_Name: EscapeZone
   m_TagString: Untagged
@@ -150,3 +151,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2485974289183419053, guid: 88022c21b52e33e4e8243a8da5f093cc, type: 3}
   m_PrefabInstance: {fileID: 2884180262147809340}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &8145073662971137413
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5944763291269408430}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 546e9d7f497d499aa1415c8ef8f69271, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.EscapeHoldout
+  _rules: {fileID: 11400000, guid: 97540363dcf5a424a973e80883cabbce, type: 2}
+  _portal: {fileID: 754738707286411921}
