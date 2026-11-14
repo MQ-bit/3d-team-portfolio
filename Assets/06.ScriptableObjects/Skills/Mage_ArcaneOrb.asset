@@ -47,11 +47,26 @@ MonoBehaviour:
     - 8
   - Key: Range
     Values:
-    - 10
+    - 8
   - Key: Windup
     Values:
-    - 0.2
+    - 0.4
   - Key: Cooldown
     Values:
     - 4
+  - Key: ProjectileSpeed
+    Values:
+    - 3.5
+  - Key: PullRadius
+    Values:
+    - 3.5
+  - Key: PullSpeed
+    Values:
+    - 2.5
+  - Key: TickDamage
+    Values:
+    - 3
+  - Key: TickInterval
+    Values:
+    - 0.5
   _effectPrefab: {fileID: 0}

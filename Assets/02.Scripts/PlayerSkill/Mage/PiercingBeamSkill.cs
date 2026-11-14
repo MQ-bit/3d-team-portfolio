@@ -4,69 +4,113 @@ using BoneBreaker;
 using UnityEngine;
 
 /// <summary>
-/// 메이지 R 관통 광선: Windup 뒤 최대 Duration 동안 길이 Range·폭 Width의 광선을 쏜다.
-/// 광선은 벽에 닿기 전까지 경로의 적을 모두 관통하고, TickInterval마다 TickDamage를 최대 MaxTicks번 준다.
-/// 방향은 커서를 초당 TurnSpeed도까지 따라가고, 시전 중에는 MoveSpeedMul 속도로 움직인다.
-/// 커서는 PlayerAim이 있으면 매 프레임 읽고, 없으면(동료) 시전할 때의 조준 지점을 쓴다.
+/// 메이지 R 관통 광선: 마법 준비(Windup) 뒤 마법사 둘레의 구슬 하나가 조준 지점(메이지 기준 최대 Range)으로 날아가 공중에 멈추고,
+/// 그 자리에서 MinBeams~MaxBeams개의 광선을 사방으로 쏜다. 광선은 구슬에서 바닥까지 비스듬히 내리꽂히고,
+/// 광선마다 다른 동선(BeamPath: 나선·지그재그·꽃잎 고리·늦은 소용돌이·직선 돌진)으로 MinSweepSpeed~MaxSweepSpeed(도/초) 안에서 돌며
+/// Duration 동안 Radius에서 MinRadius까지 모여 들어 바닥을 긋는다.
+/// 벽에 막히면 그 앞까지만 닿는다.
+/// Duration 동안 TickInterval마다(최대 MaxTicks번) 어느 광선에든 닿은 적에게 TickDamage를 준다. 광선 여러 개에 닿아도 틱마다 한 번이다.
+/// 시전이 끝날 때까지 마법사는 제자리에 선다. 연출(광선·그을림 데칼)은 PrismBeamVfx가 맡는다.
 /// </summary>
 public class PiercingBeamSkill : SkillBehaviour
 {
-    private const float BeamHeight = 1f;
-    // 광선 판정 상자의 위아래 반높이 (키 큰 적과 작은 적을 모두 맞히도록 넉넉하게)
-    private const float BeamHalfHeight = 1f;
-    // 광선 이펙트의 기준 길이 (프리팹의 선·불꽃 범위가 이 길이에 맞춰져 있다)
-    private const float EffectLength = 10f;
+    // 구슬이 멈추는 바닥 위 높이, 광선 판정 상자의 위아래 반높이 (연출·판정 여유값)
+    private const float HubHeight = 2.4f;
+    private const float BeamHalfHeight = 1.2f;
+    private const float MinTickInterval = 0.05f;
+    // 다 쓰고 구슬이 사라진 뒤 마법사 곁으로 돌아오기까지 (연출)
+    private const float OrbReturnDelay = 0.3f;
 
-    [SerializeField] private GameObject _beamPrefab;
+    [SerializeField] private PrismBeamVfx _vfxPrefab;
+    [Tooltip("구슬이 광선을 쏘는 동안의 크기(지름, m)")]
+    [SerializeField] private float _hubDiameter = 0.7f;
 
     private readonly List<IDamageable> _targets = new();
+    private readonly HashSet<IDamageable> _tickHits = new();
+    private SpellPreparation _preparation;
     private PlayerAim _aim;
-    private GameObject _beam;
-    private LineRenderer _beamLine;
-    private Transform _beamSparks;
+    private MageOrbLaunch _orbLaunch;
+    private MageOrbLaunch.Launch _launch;
+    private PrismBeamVfx _vfx;
+
+    // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
+    protected override bool DeferMotion => _preparation != null;
 
     protected override void Awake()
     {
         base.Awake();
         _aim = GetComponent<PlayerAim>();
+        _preparation = GetComponent<SpellPreparation>();
+        _orbLaunch = GetComponent<MageOrbLaunch>();
     }
 
+    // 발사 모션은 광선을 쏘는 시간에 맞춘다
     protected override float GetMotionDuration(in SkillCastContext context)
     {
-        return context.Value(SkillKeys.Windup) + context.Value(SkillKeys.Duration);
+        return context.Value(SkillKeys.Duration);
     }
 
     protected override IEnumerator Run(SkillCastContext context)
     {
-        SetMoveSpeedScale(context.Value(SkillKeys.MoveSpeedMul, 1f));
+        SetMoveSpeedScale(0f);
+        Vector3 ground = ClampToRange(context.AimPoint, context.Value(SkillKeys.Range));
+        if (_aim != null && _aim.TryGroundHeight(ground, out float groundY))
+        {
+            ground.y = groundY;
+        }
 
-        yield return new WaitForSeconds(context.Value(SkillKeys.Windup));
+        Vector3 toTarget = ground - transform.position;
+        toTarget.y = 0f;
+        if (_aim != null && toTarget.sqrMagnitude > 0.01f)
+        {
+            _aim.Face(toTarget);
+        }
 
-        Vector3 direction = Flatten(context.AimPoint - transform.position, transform.forward);
-        SpawnBeam();
+        yield return SpellPreparation.Wait(_preparation, this, context.Value(SkillKeys.Windup),
+                                           () => PlayCastMotion(context));
 
+        Vector3 hub = ground + Vector3.up * HubHeight;
+        _launch = new MageOrbLaunch.Launch();
+        if (_orbLaunch != null)
+        {
+            yield return _orbLaunch.Fly(hub, _hubDiameter, true, _launch);
+        }
+
+        BeamPath[] beams = CreateBeams(context);
+        float radius = context.Value(SkillKeys.Radius);
         float duration = context.Value(SkillKeys.Duration);
-        float interval = Mathf.Max(0.05f, context.Value(SkillKeys.TickInterval));
+        float interval = Mathf.Max(MinTickInterval, context.Value(SkillKeys.TickInterval));
         int maxTicks = Mathf.RoundToInt(context.Value(SkillKeys.MaxTicks));
-        float turnRadians = context.Value(SkillKeys.TurnSpeed) * Mathf.Deg2Rad;
-        float nextTickTime = 0f;
-        int ticks = 0;
 
+        if (_vfxPrefab != null)
+        {
+            _vfx = Instantiate(_vfxPrefab, hub, Quaternion.identity);
+            _vfx.Play(beams.Length, _launch.Flyer != null ? _launch.Flyer.transform : null);
+        }
+
+        var ends = new Vector3[beams.Length];
+        float innerRadius = Mathf.Clamp(context.Value(SkillKeys.MinRadius), 0f, radius);
+        float nextTick = 0f;
+        int ticks = 0;
         for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
         {
-            Vector3 aimPoint = _aim != null ? _aim.AimPoint : context.AimPoint;
-            Vector3 desired = Flatten(aimPoint - transform.position, direction);
-            direction = Vector3.RotateTowards(direction, desired, turnRadians * Time.deltaTime, 0f);
-
-            Vector3 origin = transform.position + Vector3.up * BeamHeight;
-            float length = SkillTargeting.GetBlockedDistance(gameObject, origin, direction, context.Value(SkillKeys.Range));
-            PlaceBeam(origin, direction, length);
-
-            if (elapsed >= nextTickTime && (maxTicks <= 0 || ticks < maxTicks))
+            // 광선마다 제 동선(BeamPath)을 따라 바깥(radius)에서 안쪽(innerRadius)으로 모인다
+            float k = Mathf.Clamp01(elapsed / duration);
+            for (int i = 0; i < beams.Length; i++)
             {
-                Tick(context, origin, direction, length);
+                beams[i].Evaluate(elapsed, k, radius, innerRadius, out float angle, out float reach);
+                ends[i] = BeamEnd(ground, hub, angle, reach);
+                if (_vfx != null)
+                {
+                    _vfx.SetBeam(i, hub, ends[i]);
+                }
+            }
+
+            if (elapsed >= nextTick && (maxTicks <= 0 || ticks < maxTicks))
+            {
+                Tick(context, ground, ends);
                 ticks++;
-                nextTickTime += interval;
+                nextTick += interval;
             }
 
             yield return null;
@@ -75,62 +119,112 @@ public class PiercingBeamSkill : SkillBehaviour
 
     protected override void OnFinished()
     {
-        if (_beam != null)
+        if (_preparation != null)
         {
-            Destroy(_beam);
-            _beam = null;
+            _preparation.Abort();
+        }
+
+        if (_vfx != null)
+        {
+            _vfx.Stop();
+            _vfx = null;
+        }
+
+        // 구슬 복제본은 연출이 줄여서 지우고, 원래 구슬은 잠시 뒤 마법사 곁에 다시 나타난다
+        if (_launch != null)
+        {
+            if (_launch.Flyer != null)
+            {
+                Destroy(_launch.Flyer, PrismBeamVfx.HubShrinkSeconds);
+            }
+
+            if (_orbLaunch != null)
+            {
+                StartCoroutine(ReturnOrb(_launch));
+            }
+
+            _launch = null;
         }
     }
 
-    private void Tick(in SkillCastContext context, Vector3 origin, Vector3 direction, float length)
+    private IEnumerator ReturnOrb(MageOrbLaunch.Launch launch)
     {
-        var halfExtents = new Vector3(context.Value(SkillKeys.Width) * 0.5f, BeamHalfHeight, length * 0.5f);
-        SkillTargeting.FindEnemiesInBox(gameObject, origin + direction * (length * 0.5f), halfExtents,
-                                        Quaternion.LookRotation(direction), _targets);
+        yield return new WaitForSeconds(OrbReturnDelay);
+        _orbLaunch.Return(launch);
+    }
 
+    // 광선 수와 각자의 동선을 정한다. 시작 방향은 고르게 나눈 뒤 조금씩 흔들고,
+    // 동선 모양은 섞은 목록에서 차례로 꺼내 이웃한 광선끼리 겹치지 않게 한다
+    private static BeamPath[] CreateBeams(in SkillCastContext context)
+    {
+        int min = Mathf.Max(1, Mathf.RoundToInt(context.Value(SkillKeys.MinBeams, 6f)));
+        int max = Mathf.Max(min, Mathf.RoundToInt(context.Value(SkillKeys.MaxBeams, 8f)));
+        float minSpeed = context.Value(SkillKeys.MinSweepSpeed);
+        float maxSpeed = Mathf.Max(minSpeed, context.Value(SkillKeys.MaxSweepSpeed));
+        var beams = new BeamPath[Random.Range(min, max + 1)];
+        float step = 360f / beams.Length;
+        float offset = Random.Range(0f, 360f);
+
+        var styles = (BeamPath.Style[])System.Enum.GetValues(typeof(BeamPath.Style));
+        for (int i = styles.Length - 1; i > 0; i--)
+        {
+            int j = Random.Range(0, i + 1);
+            (styles[i], styles[j]) = (styles[j], styles[i]);
+        }
+
+        for (int i = 0; i < beams.Length; i++)
+        {
+            float angle = offset + step * i + Random.Range(-step * 0.15f, step * 0.15f);
+            beams[i] = BeamPath.Create(styles[i % styles.Length], angle, minSpeed, maxSpeed);
+        }
+
+        return beams;
+    }
+
+    // 광선이 바닥에 닿는 끝점. 구슬에서 바닥 쪽으로 비스듬히 내리꽂히고, 벽이 있으면 그 앞에서 멈춘다
+    private Vector3 BeamEnd(Vector3 ground, Vector3 hub, float angle, float radius)
+    {
+        Vector3 direction = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
+        Vector3 end = ground + direction * radius;
+        float length = Vector3.Distance(hub, end);
+        float blocked = SkillTargeting.GetBlockedDistance(gameObject, hub, (end - hub) / length, length);
+        return blocked < length ? hub + (end - hub) / length * blocked : end;
+    }
+
+    // 어느 광선에든 닿은 적에게 한 번씩 피해를 준다 (광선은 바닥 위 띠로 본다)
+    private void Tick(in SkillCastContext context, Vector3 ground, Vector3[] ends)
+    {
+        _tickHits.Clear();
+        float halfWidth = context.Value(SkillKeys.Width) * 0.5f;
         float damage = context.Value(SkillKeys.TickDamage);
-        foreach (IDamageable target in _targets)
+        foreach (Vector3 end in ends)
         {
-            SkillDamage.Deal(context, target, damage, DamageKind.SkillTick);
+            Vector3 flat = end - ground;
+            flat.y = 0f;
+            float length = flat.magnitude;
+            if (length < 0.01f)
+            {
+                continue;
+            }
+
+            var halfExtents = new Vector3(halfWidth, BeamHalfHeight, length * 0.5f);
+            Vector3 middle = ground + flat * 0.5f + Vector3.up * BeamHalfHeight;
+            SkillTargeting.FindEnemiesInBox(gameObject, middle, halfExtents, Quaternion.LookRotation(flat), _targets);
+            foreach (IDamageable target in _targets)
+            {
+                if (_tickHits.Add(target))
+                {
+                    SkillDamage.Deal(context, target, damage, DamageKind.SkillTick);
+                }
+            }
         }
     }
 
-    private void SpawnBeam()
+    // 메이지 기준 range 안으로 자르고 메이지 발 높이에 둔다
+    private Vector3 ClampToRange(Vector3 aimPoint, float range)
     {
-        if (_beamPrefab == null)
-        {
-            return;
-        }
-
-        _beam = Instantiate(_beamPrefab);
-        _beamLine = _beam.GetComponentInChildren<LineRenderer>();
-        _beamSparks = _beam.transform.Find("BeamSparks");
-    }
-
-    // 이펙트를 광선 시작점·방향에 맞추고, 벽에 막혀 짧아지면 선과 불꽃 범위도 그 길이로 줄인다
-    private void PlaceBeam(Vector3 origin, Vector3 direction, float length)
-    {
-        if (_beam == null)
-        {
-            return;
-        }
-
-        _beam.transform.SetPositionAndRotation(origin, Quaternion.LookRotation(direction));
-        if (_beamLine != null && _beamLine.positionCount >= 2)
-        {
-            _beamLine.SetPosition(_beamLine.positionCount - 1, Vector3.forward * length);
-        }
-
-        if (_beamSparks != null)
-        {
-            _beamSparks.localPosition = Vector3.forward * (length * 0.5f);
-            _beamSparks.localScale = new Vector3(1f, 1f, length / EffectLength);
-        }
-    }
-
-    private static Vector3 Flatten(Vector3 vector, Vector3 fallback)
-    {
-        vector.y = 0f;
-        return vector.sqrMagnitude > 0.0001f ? vector.normalized : fallback;
+        Vector3 offset = aimPoint - transform.position;
+        offset.y = 0f;
+        return transform.position + Vector3.ClampMagnitude(offset, range);
     }
 }

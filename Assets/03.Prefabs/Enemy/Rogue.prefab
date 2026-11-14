@@ -222,9 +222,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c7ddbe83f720fa145a354c2831e46c18, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.RogueBehaviour
-  _spawnSeconds: 0.8
-  _deathSeconds: 1
-  _attackAngle: 90
+  _deathSeconds: 1.9
+  _deathVfx: {fileID: 2424250678809793789, guid: fd9b8209634aa39438cebe280ebc2bea, type: 3}
+  _deathVfxDelay: 0.6
   _attackTargetMask:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -346,6 +346,15 @@ MonoBehaviour:
   _hitStateName: Hit
   _deathStateName: Death
   _spawnStateName: Spawn
+  _chargeStateName: Charge
+  _upperBodyLayerName: UpperBody
+  _chargeGuardStateName: ChargeGuard
+  _chargeRoarStateName: ChargeRoar
+  _chargeWindupStateName: ChargeWindup
+  _pulledStateName: Pulled
+  _pushedStateName: Pushed
+  _knockStateName: Knocked
+  _knockTimeParamName: KnockTime
   _speedParamName: Speed
   _attackClipName: Melee_Dualwield_Attack_Slice
   _fallbackAttackClipLength: 1
@@ -353,8 +362,39 @@ MonoBehaviour:
   _hitClipName: Hit_B
   _fallbackHitClipLength: 0.9
   _hitPlaybackSpeed: 1.5
+  _pulledClipName: Dodge_Forward
+  _pushedClipName: Dodge_Backward
+  _fallbackDisplaceClipLength: 0.4
+  _hipsBoneName: hips
+  _knockClipName: Skeletons_Awaken_Floor
+  _fallbackKnockClipLength: 2.3
+  _knockStartPoint: 0.5
+  _knockGroundPoint: 0.3
+  _knockRestPoint: 0.1
+  _knockRiseEndPoint: 0.62
+  _knockFallSeconds: 0.35
+  _knockFallEase: 2
+  _knockRisePlaybackSpeed: 1.5
+  _knockKeepLimbsAttached: 0
+  _knockLimbBoneNames:
+  - upperarm.l
+  - upperarm.r
+  - upperleg.l
+  - upperleg.r
+  - handslot.l
+  - handslot.r
   _spawnClipName: Skeletons_Spawn_Ground
   _fallbackSpawnClipLength: 3.6
   _deathClipName: 
   _fallbackDeathClipLength: 1
+  _chargePlaybackSpeed: 2
+  _chargeRoarClipName: Skeletons_Taunt
+  _fallbackChargeRoarClipLength: 1.03
+  _chargeWindupClipName: Crouching
+  _fallbackChargeWindupClipLength: 1.07
+  _chargeLeanDegrees: 25
+  _leanBoneNames:
+  - spine
+  - chest
+  _leanBlendSeconds: 0.08
   _crossFadeSeconds: 0.1

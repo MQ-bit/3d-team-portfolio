@@ -1,0 +1,160 @@
+using System.Collections;
+using BoneBreaker;
+using UnityEngine;
+
+/// <summary>
+/// 마법사 둘레를 도는 구슬을 스킬 지점으로 날려 보낸다 (마력 폭풍 E, 광선 R이 같이 쓴다).
+/// 쉬고 있는 구슬 하나를 숨기고, 같은 모습의 복제본이 검은 잔상을 남기며 살짝 휘어 날아가 targetDiameter까지 커진다.
+/// 다 쓰면 Return으로 원래 구슬을 다시 보이게 한다. 구슬이 모두 나가 있으면 날리지 않고 바로 끝난다.
+/// </summary>
+public class MageOrbLaunch : MonoBehaviour
+{
+    // 날아가며 위로 휘는 높이, 잔상 간격 (연출)
+    private const float FlightArc = 0.8f;
+    private const float GhostInterval = 0.025f;
+
+    /// <summary>날려 보낸 구슬 하나. Flyer는 도착한 뒤 남겨 둔 복제본(keepFlyer일 때)이다.</summary>
+    public class Launch
+    {
+        public Transform Source;
+        public GameObject Flyer;
+    }
+
+    [Tooltip("날려 보낼 수 있는 구슬들 (쉬고 있는 것부터 쓴다)")]
+    [SerializeField] private Transform[] _orbs;
+    [SerializeField] private float _flightSeconds = 0.35f;
+    [Tooltip("날아가는 구슬이 남기는 잔상 재질 (쌍석궁 회피 잔상과 같은 알파 재질)")]
+    [SerializeField] private Material _ghostMaterial;
+    [SerializeField] private Color _ghostColor = new(0.03f, 0.02f, 0.05f, 0.8f);
+    [SerializeField] private float _ghostSeconds = 0.4f;
+
+    private readonly System.Collections.Generic.HashSet<Transform> _away = new();
+
+    /// <summary>날릴 수 있는 구슬이 하나라도 있는지.</summary>
+    public bool CanLaunch
+    {
+        get
+        {
+            if (_orbs == null)
+            {
+                return false;
+            }
+
+            foreach (Transform orb in _orbs)
+            {
+                if (orb != null && !_away.Contains(orb))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    private void OnDisable()
+    {
+        foreach (Transform orb in _away)
+        {
+            SetVisible(orb, true);
+        }
+
+        _away.Clear();
+    }
+
+    /// <summary>
+    /// 구슬 하나를 target으로 날린다. result에 날린 구슬이 담긴다(없으면 Source가 null).
+    /// keepFlyer면 도착한 복제본을 지우지 않고 result.Flyer로 넘긴다 (스킬이 다 쓰고 지운다).
+    /// </summary>
+    public IEnumerator Fly(Vector3 target, float targetDiameter, bool keepFlyer, Launch result)
+    {
+        Transform source = TakeOrb();
+        result.Source = source;
+        if (source == null)
+        {
+            yield break;
+        }
+
+        GameObject flyer = Instantiate(source.gameObject, source.position, source.rotation);
+        // 원본 구슬을 돌리는 컴포넌트는 복제본에서 빼서 제자리를 돌지 않게 한다
+        foreach (MonoBehaviour behaviour in flyer.GetComponents<MonoBehaviour>())
+        {
+            behaviour.enabled = false;
+            Destroy(behaviour);
+        }
+
+        SetVisible(source, false);
+        Vector3 start = flyer.transform.position;
+        float startDiameter = source.lossyScale.x;
+        float nextGhost = 0f;
+        for (float t = 0f; t < _flightSeconds; t += Time.deltaTime)
+        {
+            float k = Mathf.Clamp01(t / _flightSeconds);
+            // 점점 빨라지며 살짝 위로 휘어 날아가고, 도착할 무렵 확 커진다
+            flyer.transform.position = Vector3.Lerp(start, target, k * k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * FlightArc);
+            flyer.transform.localScale = Vector3.one * Mathf.Lerp(startDiameter, targetDiameter, k * k * k);
+            if (_ghostMaterial != null && t >= nextGhost)
+            {
+                Afterimage.Spawn(flyer.transform, Vector3.zero, _ghostMaterial, _ghostColor, _ghostSeconds);
+                nextGhost = t + GhostInterval;
+            }
+
+            yield return null;
+        }
+
+        flyer.transform.position = target;
+        flyer.transform.localScale = Vector3.one * targetDiameter;
+        if (keepFlyer)
+        {
+            result.Flyer = flyer;
+        }
+        else
+        {
+            Destroy(flyer);
+        }
+    }
+
+    /// <summary>날려 보낸 구슬을 마법사 곁에 다시 보이게 한다.</summary>
+    public void Return(Launch launch)
+    {
+        if (launch == null || launch.Source == null)
+        {
+            return;
+        }
+
+        _away.Remove(launch.Source);
+        SetVisible(launch.Source, true);
+        launch.Source = null;
+    }
+
+    private Transform TakeOrb()
+    {
+        if (_orbs == null)
+        {
+            return null;
+        }
+
+        foreach (Transform orb in _orbs)
+        {
+            if (orb != null && _away.Add(orb))
+            {
+                return orb;
+            }
+        }
+
+        return null;
+    }
+
+    private static void SetVisible(Transform orb, bool visible)
+    {
+        if (orb == null)
+        {
+            return;
+        }
+
+        foreach (Renderer target in orb.GetComponentsInChildren<Renderer>(true))
+        {
+            target.enabled = visible;
+        }
+    }
+}

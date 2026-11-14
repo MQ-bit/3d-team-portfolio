@@ -6,6 +6,8 @@ namespace BoneBreaker.Enemy
     /// <summary>
     /// 노릴 대상을 고른다: Party.Members 중 살아 있는 가장 가까운 대상 (HJ08).
     /// 매 프레임 고르지 않고 0.5초마다, 새 후보가 2m 이상 더 가까울 때만 바꿔서 대상이 흔들리지 않게 한다.
+    /// avoidIncapacitated(Brute, 기획 7.4)면 넘어짐·붙잡힘 상태가 아닌 대상을 먼저 고르고, 지금 대상이 무력화되면
+    /// 거리 여유 없이 다른 대상으로 바꾼다. 무력화되지 않은 대상이 없으면 무력화된 대상을 그대로 노린다(공격 여부는 Behaviour가 정한다).
     /// EnemyController가 하나씩 갖는다.
     /// </summary>
     public sealed class TargetSelector
@@ -21,7 +23,7 @@ namespace BoneBreaker.Enemy
         public PartyMember Current { get; private set; }
         public bool HasCurrent { get; private set; }
 
-        public void Tick(Vector3 self, float deltaTime)
+        public void Tick(Vector3 self, float deltaTime, bool avoidIncapacitated)
         {
             // 대상이 쓰러지거나 사라지면 기다리지 않고 바로 다시 고른다
             if (HasCurrent && !IsValid(Current))
@@ -34,7 +36,7 @@ namespace BoneBreaker.Enemy
                 return;
             _timer = RetargetInterval + Random.Range(0f, RetargetJitter);
 
-            if (!TryFindNearest(self, out PartyMember best, out float bestSqr))
+            if (!TryFindNearest(self, avoidIncapacitated, out PartyMember best, out float bestSqr))
             {
                 Drop();     // Clear()를 쓰면 타이머가 0이 되어 대상이 없을 때 매 프레임 스캔한다
                 return;
@@ -44,6 +46,13 @@ namespace BoneBreaker.Enemy
             {
                 Current = best;
                 HasCurrent = true;
+                return;
+            }
+
+            // 지금 대상이 넘어지거나 붙잡혔고 멀쩡한 대상이 있으면 거리와 상관없이 바꾼다
+            if (avoidIncapacitated && IsIncapacitated(Current) && !IsIncapacitated(best))
+            {
+                Current = best;
                 return;
             }
 
@@ -66,11 +75,21 @@ namespace BoneBreaker.Enemy
             HasCurrent = false;
         }
 
-        private static bool TryFindNearest(Vector3 self, out PartyMember best, out float bestSqr)
+        /// <summary>
+        /// 넘어짐·붙잡힘 상태인지. 상태 수신기가 없는 대상(JU12 전)은 무력화되지 않은 것으로 본다.
+        /// </summary>
+        public static bool IsIncapacitated(PartyMember member)
+        {
+            IStatusReceiver status = member.Status;
+            return status != null && (status.Has(StatusType.Knockdown) || status.Has(StatusType.Grabbed));
+        }
+
+        private static bool TryFindNearest(Vector3 self, bool avoidIncapacitated, out PartyMember best, out float bestSqr)
         {
             best = default;
             bestSqr = float.MaxValue;
             bool found = false;
+            bool bestIncapacitated = false;
 
             // foreach 대신 인덱스로 돌아 열거자 할당을 피한다
             IReadOnlyList<PartyMember> members = Party.Members;
@@ -83,10 +102,15 @@ namespace BoneBreaker.Enemy
                 Vector3 offset = member.Object.transform.position - self;
                 offset.y = 0f;
                 float sqr = offset.sqrMagnitude;
-                if (sqr < bestSqr)
+                // 무력화를 피하면: 멀쩡한 대상이 무력화된 대상보다 항상 앞선다. 같은 부류끼리는 가까운 쪽
+                bool incapacitated = avoidIncapacitated && IsIncapacitated(member);
+                bool better = !found
+                    || (incapacitated == bestIncapacitated ? sqr < bestSqr : bestIncapacitated);
+                if (better)
                 {
                     best = member;
                     bestSqr = sqr;
+                    bestIncapacitated = incapacitated;
                     found = true;
                 }
             }

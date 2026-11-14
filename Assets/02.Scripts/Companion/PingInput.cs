@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace BoneBreaker
 {
     /// <summary>
-    /// G 핑 입력과 핑 휠 UI (MG12-2·JU31, 기획 정리 3장 조작).
+    /// 핑 입력과 핑 휠 UI (MG12-2·JU31, 기획 정리 3장 조작). 핑 키는 G·V·왼쪽 Ctrl이고 셋 다 같다 (아래 설명의 G).
     /// G를 누르는 순간 커서 위치가 핑 위치로 고정된다. PingQuickTapSeconds 안에 톡 떼면 휠 없이 공격 핑.
     /// 계속 누르고 있거나 마우스를 움직이면 휠이 뜨고 게임이 느려진다(CombatRulesData.PingWheelTimeScale).
     /// 마우스 방향으로 핑을 고르고 G를 떼면 찍힌다. 휠 가운데에서 떼면 취소. 휠이 열린 동안 Esc 또는 우클릭도 취소.
@@ -15,6 +15,9 @@ namespace BoneBreaker
     {
         // 휠 가운데 취소 영역 (화면 픽셀, UI 배치 값)
         private const float DeadZonePixels = 40f;
+
+        // 핑 키. 셋 다 같은 동작이다 (G가 불편하다는 의견으로 V·왼쪽 Ctrl 추가)
+        private static readonly Key[] PingKeys = { Key.G, Key.V, Key.LeftCtrl };
 
         [Tooltip("톡 누르기 시간, 휠 슬로우 배율과 최대 시간을 읽는다 (06.ScriptableObjects/Rules/CombatRules)")]
         [SerializeField] private CombatRulesData _rules;
@@ -28,6 +31,7 @@ namespace BoneBreaker
         private float _shownAt;
         private Vector2 _wheelCenter;
         private Vector3 _worldPoint;
+        private Key _openKey;
 
         public bool IsOpen => _open;
 
@@ -60,17 +64,20 @@ namespace BoneBreaker
             if (keyboard == null || mouse == null)
                 return;
 
-            bool held = keyboard.gKey.isPressed;
             // 핑 시스템이 없거나 핑을 다 썼으면 휠도 열지 않는다 (슬로우도 걸리지 않음)
             IPingBoard board = Pings.Board;
-            if (!_open && keyboard.gKey.wasPressedThisFrame && board != null && board.CanIssue)
+            if (!_open && TryGetPressedPingKey(keyboard, out Key pressed) && board != null && board.CanIssue)
             {
+                _openKey = pressed;
                 Open(mouse.position.ReadValue());
                 return;
             }
 
             if (!_open)
                 return;
+
+            // 휠을 연 키를 뗄 때 찍는다. 열려 있는 동안 다른 핑 키는 무시한다
+            bool held = keyboard[_openKey].isPressed;
 
             if (keyboard.escapeKey.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)
             {
@@ -102,6 +109,22 @@ namespace BoneBreaker
                     Issue(type);
                 // 휠 가운데에서 떼면 취소
             }
+        }
+
+        // 이번 프레임에 눌린 핑 키. 여럿이면 PingKeys 순서로 첫 번째
+        private static bool TryGetPressedPingKey(Keyboard keyboard, out Key pressed)
+        {
+            foreach (Key key in PingKeys)
+            {
+                if (keyboard[key].wasPressedThisFrame)
+                {
+                    pressed = key;
+                    return true;
+                }
+            }
+
+            pressed = default;
+            return false;
         }
 
         private void Open(Vector2 screen)

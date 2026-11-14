@@ -44,6 +44,28 @@ namespace BoneBreaker
         [SerializeField] private float _relaxSeconds = 15f;
         [SerializeField, Range(0f, 1f)] private float _relaxRatio = 0.3f;
 
+        [Header("스폰 위치 (가안, 적 상세 기획서 9.1)")]
+        [Tooltip("플레이어에게서 떨어진 스폰 거리 범위 (최소, 최대 m)")]
+        [SerializeField] private Vector2 _spawnDistanceRange = new Vector2(12f, 20f);
+        [Tooltip("화면 밖 판정 여유 (뷰포트 비율). 0.1 = 화면보다 10% 더 바깥이어야 스폰")]
+        [SerializeField, Range(0f, 0.5f)] private float _spawnViewportMargin = 0.1f;
+        [Tooltip("앞 / 옆 / 뒤 방향 비중 (11/11 기획: 40 / 30 / 30). 합이 1이 아니어도 비율로 계산")]
+        [SerializeField] private Vector3 _spawnDirectionWeights = new Vector3(0.4f, 0.3f, 0.3f);
+
+        [Header("묶음 스폰 (가안, 적 상세 기획서 6.2·9.3)")]
+        [Tooltip("한 번에 나오는 Minion 수 (최소, 최대)")]
+        [SerializeField] private Vector2Int _groupSizeRange = new Vector2Int(3, 5);
+        [Tooltip("목표 수보다 적을 때 묶음을 보충하는 간격(초)")]
+        [SerializeField, Min(0.05f)] private float _refillInterval = 0.5f;
+
+        [Header("화면 밖 정리 (가안, 적 상세 기획서 5.5)")]
+        [Tooltip("플레이어에게서 이 거리(m)보다 멀고")]
+        [SerializeField] private float _offscreenDespawnDistance = 30f;
+        [Tooltip("화면 밖에 이 시간(초) 넘게 있으면 풀로 돌려보낸다 (처치로 세지 않음)")]
+        [SerializeField] private float _offscreenDespawnSeconds = 5f;
+        [Tooltip("화면 가장자리 여유 (뷰포트 비율). 이만큼 바깥까지는 보이는 것으로 친다")]
+        [SerializeField, Range(0f, 0.5f)] private float _offscreenViewportMargin = 0.1f;
+
         [Header("공격 슬롯")]
         [Tooltip("대상 하나당 동시 공격 Minion 수")]
         [SerializeField] private int _attackSlotsPerTarget = 5;
@@ -64,6 +86,14 @@ namespace BoneBreaker
         public float RelaxSeconds => _relaxSeconds;
         public float RelaxRatio => _relaxRatio;
         public int AttackSlotsPerTarget => _attackSlotsPerTarget;
+        public Vector2 SpawnDistanceRange => _spawnDistanceRange;
+        public float SpawnViewportMargin => _spawnViewportMargin;
+        public Vector3 SpawnDirectionWeights => _spawnDirectionWeights;
+        public Vector2Int GroupSizeRange => _groupSizeRange;
+        public float RefillInterval => _refillInterval;
+        public float OffscreenDespawnDistance => _offscreenDespawnDistance;
+        public float OffscreenDespawnSeconds => _offscreenDespawnSeconds;
+        public float OffscreenViewportMargin => _offscreenViewportMargin;
 
         public SpawnSegment GetSegment(int index)
         {
