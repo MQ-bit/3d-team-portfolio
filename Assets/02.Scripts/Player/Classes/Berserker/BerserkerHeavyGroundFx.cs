@@ -6,89 +6,65 @@ using UnityEngine;
 /// </summary>
 public sealed class BerserkerHeavyGroundFx
 {
-    private const float WarmupSeconds = 0.05f;   // 한두 프레임만 보이고 사라진다
-
     private readonly Transform _owner;
-    private readonly BerserkerSwingTrail _trail;   // 균열 조각 재질을 도끼 궤적과 같은 것으로 쓴다
     private readonly GameObject _legacyImpactEffect;
-    private readonly Material _dust;
-    private readonly Material _crack;
-    private readonly Material _heat;
-    private readonly Vector2[] _crackSamples;
-    private readonly Vector4[] _crackLightSegments;
-    private BerserkerHeavyRangeCue _preview;
+    // 연출 오브젝트는 한 번만 만들어 두고 켜고 끄며 재사용한다 (내려칠 때마다 만들고 지우지 않는다). 재질이 없으면 null.
+    private readonly BerserkerHeavyRangeCue _previewCue;
+    private readonly BerserkerHeavyRangeCue _impactCue;
+    private readonly BerserkerHeavyImpactVfx _impactVfx;
 
     public BerserkerHeavyGroundFx(Transform owner, BerserkerSwingTrail trail, GameObject legacyImpactEffect,
         Material dust, Material crack, Material heat, Vector2[] crackSamples, Vector4[] crackLightSegments)
     {
         _owner = owner;
-        _trail = trail;
         _legacyImpactEffect = legacyImpactEffect;
-        _dust = dust;
-        _crack = crack;
-        _heat = heat;
-        _crackSamples = crackSamples;
-        _crackLightSegments = crackLightSegments;
+        Material cueMaterial = trail.Material;   // 균열 조각 재질을 도끼 궤적과 같은 것으로 쓴다
+        _previewCue = BerserkerHeavyRangeCue.Create(cueMaterial, "Heavy range anticipation");
+        _impactCue = BerserkerHeavyRangeCue.Create(cueMaterial, "Heavy outer crack accents");
+        _impactVfx = BerserkerHeavyImpactVfx.Create(dust, crack, heat, crackSamples, crackLightSegments, cueMaterial);
     }
 
-    /// <summary>
-    /// 처음 쓸 때 생기는 끊김(셰이더·데칼·파티클 준비)을 미리 치른다. 실제 연출을 발밑에 한 번 만들어 한두 프레임 렌더링시킨 뒤 지운다.
-    /// 캐릭터가 생길 때 한 번만 부른다.
-    /// </summary>
-    public void Warmup(Vector3 forward)
+    /// <summary>내려치기 직전 범위 예고를 켜거나 갱신한다.</summary>
+    public void UpdatePreview(Vector3 forward, Vector3 impact, float range, float angle, float waveRange, float shockAngle)
     {
-        if (_dust == null || _crack == null)
+        if (_previewCue == null)
             return;
 
         Quaternion facing = Quaternion.LookRotation(forward);
-        Vector3 point = _owner.position + forward * 2f;
-        BerserkerHeavyRangeCue cue = BerserkerHeavyRangeCue.Spawn(_owner.position, facing, point, 4f, 120f, 3f, 80f, _trail.Material, preview: false);
-        BerserkerHeavyImpactVfx vfx = BerserkerHeavyImpactVfx.Spawn(point, facing, 3f, 80f,
-            _dust, _crack, _heat, _crackSamples, _crackLightSegments, _trail.Material);
-        if (cue != null)
-            Object.Destroy(cue.gameObject, WarmupSeconds);
-        if (vfx != null)
-            Object.Destroy(vfx.gameObject, WarmupSeconds);
-    }
-
-    /// <summary>내려치기 직전 범위 예고를 만들거나 갱신한다.</summary>
-    public void UpdatePreview(Vector3 forward, Vector3 impact, float range, float angle, float waveRange, float shockAngle)
-    {
-        Quaternion facing = Quaternion.LookRotation(forward);
-        if (_preview == null)
-        {
-            _preview = BerserkerHeavyRangeCue.Spawn(_owner.position, facing, impact,
-                range, angle, waveRange, shockAngle, _trail.Material, preview: true);
-        }
+        if (!_previewCue.IsPlaying)
+            _previewCue.Play(_owner.position, facing, impact, range, angle, waveRange, shockAngle, preview: true);
         else
-        {
-            _preview.SetRange(_owner.position, facing, impact, range, angle, waveRange, shockAngle);
-        }
+            _previewCue.SetRange(_owner.position, facing, impact, range, angle, waveRange, shockAngle);
     }
 
     public void ClearPreview()
     {
-        if (_preview != null)
-            Object.Destroy(_preview.gameObject);
-        _preview = null;
+        if (_previewCue != null)
+            _previewCue.Stop();
     }
 
-    /// <summary>도끼가 땅을 내려친 순간의 연출. 예고는 지우고 실제 균열·먼지를 띄운다.</summary>
+    /// <summary>도끼가 땅을 내려친 순간의 연출. 예고는 끄고 실제 균열·먼지를 재생한다.</summary>
     public void PlayImpact(Vector3 forward, Vector3 impactPoint, float range, float angle, float waveDistance, float shockAngle)
     {
         ClearPreview();
         Quaternion facing = Quaternion.LookRotation(forward);
-        BerserkerHeavyRangeCue.Spawn(_owner.position, facing, impactPoint,
-            range, angle, waveDistance, shockAngle, _trail.Material, preview: false);
-        if (_dust != null && _crack != null)
-        {
-            BerserkerHeavyImpactVfx.Spawn(impactPoint, facing, waveDistance, shockAngle,
-                _dust, _crack, _heat, _crackSamples, _crackLightSegments, _trail.Material);
-        }
+        if (_impactCue != null)
+            _impactCue.Play(_owner.position, facing, impactPoint, range, angle, waveDistance, shockAngle, preview: false);
+        if (_impactVfx != null)
+            _impactVfx.Play(impactPoint, facing, waveDistance, shockAngle);
         else
-        {
             SpawnLegacyImpact(forward, impactPoint);
-        }
+    }
+
+    /// <summary>재사용하던 연출 오브젝트를 지운다. 캐릭터가 사라질 때 한 번 부른다.</summary>
+    public void Dispose()
+    {
+        if (_previewCue != null)
+            Object.Destroy(_previewCue.gameObject);
+        if (_impactCue != null)
+            Object.Destroy(_impactCue.gameObject);
+        if (_impactVfx != null)
+            Object.Destroy(_impactVfx.gameObject);
     }
 
     // 이펙트 프리팹 루트의 위치·회전은 "앞(+Z)을 보는 캐릭터" 기준으로 만들어져 있다(회전은 Y축 회전만).

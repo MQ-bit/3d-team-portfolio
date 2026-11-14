@@ -3,12 +3,17 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 // 한 장의 불규칙한 크랙이 타격점에서 전방으로 드러나고 그 위에 먼지가 피어난다.
+// 오브젝트·메시·배열은 Create에서 한 번만 만들고 Play가 다시 시작시킨다 (내려칠 때마다 새로 만들지 않는다).
 public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
 {
     public const float SpreadDuration = 0.36f;
     private const float Lifetime = 1.6f;
+    private const int VerticesPerSegment = 8;
+
     private Vector2[] _samples;
+    private Vector4[] _lightSegments;
     private Mesh _lightMesh;
+    private Vector3[] _lightVertices;
     private Color[] _lightColors;
     private float[] _lightBirths;
     private DecalProjector _crack;
@@ -20,20 +25,16 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
     private float _started;
     private int _next;
 
-    public static BerserkerHeavyImpactVfx Spawn(Vector3 origin, Quaternion facing, float distance, float angle,
-        Material dust, Material crack, Material heat, Vector2[] samples, Vector4[] lightSegments, Material light)
+    /// <summary>효과 오브젝트를 한 번 만들어 꺼 둔다. 재질이 없으면 null.</summary>
+    public static BerserkerHeavyImpactVfx Create(Material dust, Material crack, Material heat,
+        Vector2[] samples, Vector4[] lightSegments, Material light)
     {
         if (dust == null || crack == null)
             return null;
         var root = new GameObject("Berserker spreading ground crack");
-        root.transform.SetPositionAndRotation(origin, facing);
+        root.SetActive(false);
         BerserkerHeavyImpactVfx effect = root.AddComponent<BerserkerHeavyImpactVfx>();
-        effect._started = Time.time;
         effect._samples = samples;
-        float length = Mathf.Max(1.5f, distance);
-        float width = Mathf.Max(1.5f, distance * 1.7f * Mathf.Sin(angle * 0.5f * Mathf.Deg2Rad));
-        effect._size = new Vector2(width, length);
-        effect._waveAngle = angle;
         effect._dust = effect.CreateDust(dust);
         effect._dustLayer = effect.CreateDust(dust, groundLayer: true);
         if (light != null && lightSegments != null)
@@ -55,17 +56,41 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
             effect._heat.pivot = new Vector3(0f, 0f, 0.3f);
             effect._heat.fadeFactor = 0f;
         }
-        effect.ApplyCrack(0.04f, 1f);
-        effect._next = 0;
-        Destroy(root, Lifetime);
         return effect;
+    }
+
+    /// <summary>타격점 origin에서 facing 방향으로 distance·angle 만큼 펼쳐지는 균열을 처음부터 다시 재생한다.</summary>
+    public void Play(Vector3 origin, Quaternion facing, float distance, float angle)
+    {
+        transform.SetPositionAndRotation(origin, facing);
+        _started = Time.time;
+        _next = 0;
+        float length = Mathf.Max(1.5f, distance);
+        float width = Mathf.Max(1.5f, distance * 1.7f * Mathf.Sin(angle * 0.5f * Mathf.Deg2Rad));
+        _size = new Vector2(width, length);
+        _waveAngle = angle;
+        if (_lightMesh != null)
+            LayoutCrackRibbons();
+        ApplyCrack(0.04f, 1f);
+        if (_heat != null)
+            _heat.fadeFactor = 0f;
+        gameObject.SetActive(true);
+        // 켠 뒤에 재생해야 한다 (꺼진 오브젝트의 파티클은 재생되지 않는다). 남아 있던 입자는 지운다.
+        _dust.Clear();
+        _dust.Play();
+        _dustLayer.Clear();
+        _dustLayer.Play();
+    }
+
+    public void Stop()
+    {
+        gameObject.SetActive(false);
     }
 
     private ParticleSystem CreateDust(Material material, bool groundLayer = false)
     {
         var obj = new GameObject(groundLayer ? "Low drifting dust layer" : "Dust over opening cracks");
         obj.transform.SetParent(transform, false);
-        obj.SetActive(false);
         ParticleSystem particles = obj.AddComponent<ParticleSystem>();
         ParticleSystem.MainModule main = particles.main;
         main.playOnAwake = false;
@@ -99,23 +124,54 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
         ParticleSystem.SizeOverLifetimeModule size = particles.sizeOverLifetime;
         size.enabled = true;
         size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.7f, 1f, 1.5f));
-        obj.SetActive(true);
-        particles.Play();
         return particles;
     }
 
+    // 균열 선을 따라가는 빛 리본. UV와 삼각형은 균열 데이터에만 따라 변하지 않아 여기서 한 번만 만들고,
+    // 효과 크기에 따라 달라지는 정점 위치와 생성 시각은 Play마다 LayoutCrackRibbons가 같은 배열에 다시 채운다.
     private void CreateCrackRibbons(Material material, Vector4[] segments)
     {
+        _lightSegments = segments;
         var obj = new GameObject("Continuous light along crack lines");
         obj.transform.SetParent(transform, false);
-        var vertices = new Vector3[segments.Length * 8];
-        var uv = new Vector2[vertices.Length];
+        _lightVertices = new Vector3[segments.Length * VerticesPerSegment];
+        var uv = new Vector2[_lightVertices.Length];
         int[] triangles = new int[segments.Length * 12];
-        _lightColors = new Color[vertices.Length];
+        _lightColors = new Color[_lightVertices.Length];
         _lightBirths = new float[segments.Length];
         for (int i = 0; i < segments.Length; i++)
         {
             Vector4 segment = segments[i];
+            for (int layer = 0; layer < 2; layer++)
+            {
+                int v = i * VerticesPerSegment + layer * 4;
+                // 분절마다 텍스처를 다시 시작하지 않아 점선처럼 끊어지지 않게 한다.
+                uv[v] = new Vector2(0.15f + segment.y * 0.7f, 0f); uv[v + 1] = new Vector2(0.15f + segment.y * 0.7f, 1f);
+                uv[v + 2] = new Vector2(0.15f + segment.w * 0.7f, 0f); uv[v + 3] = new Vector2(0.15f + segment.w * 0.7f, 1f);
+                int t = i * 12 + layer * 6;
+                triangles[t] = v; triangles[t + 1] = v + 1; triangles[t + 2] = v + 2;
+                triangles[t + 3] = v + 2; triangles[t + 4] = v + 1; triangles[t + 5] = v + 3;
+            }
+        }
+        _lightMesh = new Mesh { name = "Crack-following attack ribbons" };
+        _lightMesh.MarkDynamic();
+        _lightMesh.vertices = _lightVertices;
+        _lightMesh.uv = uv;
+        _lightMesh.colors = _lightColors;
+        _lightMesh.triangles = triangles;
+        obj.AddComponent<MeshFilter>().sharedMesh = _lightMesh;
+        MeshRenderer renderer = obj.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = material;
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+    }
+
+    // 지금 효과 크기(_size)와 부채꼴 각도로 리본 정점 위치와 생성 시각을 다시 계산한다.
+    private void LayoutCrackRibbons()
+    {
+        for (int i = 0; i < _lightSegments.Length; i++)
+        {
+            Vector4 segment = _lightSegments[i];
             var a = new Vector2(segment.x, segment.y);
             var b = new Vector2(segment.z, segment.w);
             var from = new Vector3(a.x * _size.x, 0.085f, a.y * _size.y);
@@ -130,31 +186,15 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
                 // 평타와 같은 가산 재질. 넓고 얇은 주황 잔상 안에 금빛 중심을 넣는다.
                 float halfWidth = layer == 0 ? 0.065f : 0.022f;
                 Vector3 lift = Vector3.up * (layer * 0.003f);
-                int v = i * 8 + layer * 4;
-                vertices[v] = from - side * halfWidth + lift;
-                vertices[v + 1] = from + side * halfWidth + lift;
-                vertices[v + 2] = to - side * halfWidth + lift;
-                vertices[v + 3] = to + side * halfWidth + lift;
-                // 분절마다 텍스처를 다시 시작하지 않아 점선처럼 끊어지지 않게 한다.
-                uv[v] = new Vector2(0.15f + a.y * 0.7f, 0f); uv[v + 1] = new Vector2(0.15f + a.y * 0.7f, 1f);
-                uv[v + 2] = new Vector2(0.15f + b.y * 0.7f, 0f); uv[v + 3] = new Vector2(0.15f + b.y * 0.7f, 1f);
-                int t = i * 12 + layer * 6;
-                triangles[t] = v; triangles[t + 1] = v + 1; triangles[t + 2] = v + 2;
-                triangles[t + 3] = v + 2; triangles[t + 4] = v + 1; triangles[t + 5] = v + 3;
+                int v = i * VerticesPerSegment + layer * 4;
+                _lightVertices[v] = from - side * halfWidth + lift;
+                _lightVertices[v + 1] = from + side * halfWidth + lift;
+                _lightVertices[v + 2] = to - side * halfWidth + lift;
+                _lightVertices[v + 3] = to + side * halfWidth + lift;
             }
         }
-        _lightMesh = new Mesh { name = "Crack-following attack ribbons" };
-        _lightMesh.MarkDynamic();
-        _lightMesh.vertices = vertices;
-        _lightMesh.uv = uv;
-        _lightMesh.colors = _lightColors;
-        _lightMesh.triangles = triangles;
+        _lightMesh.SetVertices(_lightVertices);
         _lightMesh.RecalculateBounds();
-        obj.AddComponent<MeshFilter>().sharedMesh = _lightMesh;
-        MeshRenderer renderer = obj.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial = material;
-        renderer.shadowCastingMode = ShadowCastingMode.Off;
-        renderer.receiveShadows = false;
     }
 
     private void UpdateCrackRibbons(float elapsed)
@@ -171,11 +211,11 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
             var core = new Color(1.6f, 1.35f, 0.85f, alpha * 0.95f);
             for (int k = 0; k < 4; k++)
             {
-                _lightColors[i * 8 + k] = edge;
-                _lightColors[i * 8 + 4 + k] = core;
+                _lightColors[i * VerticesPerSegment + k] = edge;
+                _lightColors[i * VerticesPerSegment + 4 + k] = core;
             }
         }
-        _lightMesh.colors = _lightColors;
+        _lightMesh.SetColors(_lightColors);
     }
 
     private void OnDestroy()
@@ -240,6 +280,12 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
         if (_dust == null)
             return;
         float elapsed = Time.time - _started;
+        if (elapsed >= Lifetime)
+        {
+            Stop();
+            return;
+        }
+
         UpdateCrackRibbons(elapsed);
         float reveal = Mathf.Lerp(0.04f, 1f, 1f - Mathf.Pow(1f - Mathf.Clamp01(elapsed / SpreadDuration), 2f));
         while (_samples != null && _next < _samples.Length && SampleReveal(_samples[_next]) <= reveal)

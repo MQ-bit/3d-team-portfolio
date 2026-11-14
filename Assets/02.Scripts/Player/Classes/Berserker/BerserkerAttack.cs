@@ -102,11 +102,6 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
             _heavyDustMaterial, _heavyCrackMaterial, _heavyCrackHeatMaterial, _heavyCrackSamples, _heavyCrackLightSegments);
     }
 
-    private void Start()
-    {
-        _groundFx.Warmup(FlatForward());
-    }
-
     private void LateUpdate()
     {
         // Animator가 이번 프레임의 날 위치를 갱신한 뒤 판정·지면 연출을 시작한다.
@@ -128,7 +123,7 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     private void OnDestroy()
     {
         _swingTrail?.Dispose();
-        _groundFx?.ClearPreview();
+        _groundFx?.Dispose();
     }
 
     private void Update()

@@ -12,25 +12,41 @@ public sealed class BerserkerHeavyRangeCue : MonoBehaviour
     private readonly System.Collections.Generic.List<Vector2> _uv = new();
     private readonly System.Collections.Generic.List<int> _triangles = new();
 
-    public static BerserkerHeavyRangeCue Spawn(Vector3 origin, Quaternion facing, Vector3 impact,
-        float range, float angle, float waveRange, float waveAngle, Material material, bool preview)
+    private const float PreviewSeconds = 0.2f;
+    private const float ImpactSeconds = BerserkerHeavyImpactVfx.SpreadDuration + 0.26f;
+
+    /// <summary>오브젝트와 메시를 한 번 만들어 꺼 둔다. 내려칠 때마다 새로 만들지 않고 Play가 다시 시작시킨다.</summary>
+    public static BerserkerHeavyRangeCue Create(Material material, string name)
     {
         if (material == null)
             return null;
-        var obj = new GameObject(preview ? "Heavy range anticipation" : "Heavy outer crack accents");
-        obj.transform.SetPositionAndRotation(origin, facing);
+        var obj = new GameObject(name);
+        obj.SetActive(false);
         BerserkerHeavyRangeCue cue = obj.AddComponent<BerserkerHeavyRangeCue>();
-        cue._preview = preview;
-        cue._started = Time.time;
         cue._mesh = new Mesh { name = "Broken ground range accents" };
         obj.AddComponent<MeshFilter>().sharedMesh = cue._mesh;
         MeshRenderer renderer = obj.AddComponent<MeshRenderer>();
         renderer.sharedMaterial = material;
         renderer.shadowCastingMode = ShadowCastingMode.Off;
         renderer.receiveShadows = false;
-        cue.SetRange(origin, facing, impact, range, angle, waveRange, waveAngle);
-        Destroy(obj, preview ? 0.2f : BerserkerHeavyImpactVfx.SpreadDuration + 0.26f);
         return cue;
+    }
+
+    public bool IsPlaying => gameObject.activeSelf;
+
+    /// <summary>preview면 내려치기 직전의 옅은 예고, 아니면 내려친 뒤 균열이 도달했을 때의 끝 균열 조각.</summary>
+    public void Play(Vector3 origin, Quaternion facing, Vector3 impact,
+        float range, float angle, float waveRange, float waveAngle, bool preview)
+    {
+        _preview = preview;
+        _started = Time.time;
+        SetRange(origin, facing, impact, range, angle, waveRange, waveAngle);
+        gameObject.SetActive(true);
+    }
+
+    public void Stop()
+    {
+        gameObject.SetActive(false);
     }
 
     public void SetRange(Vector3 origin, Quaternion facing, Vector3 impact,
@@ -46,8 +62,11 @@ public sealed class BerserkerHeavyRangeCue : MonoBehaviour
         _mesh.SetVertices(_vertices);
         _mesh.SetUVs(0, _uv);
         _mesh.SetTriangles(_triangles, 0);
-        _colors = new Color[_vertices.Count];
-        _mesh.colors = _colors;
+        // 색 배열은 정점 수가 같으면 다시 만들지 않는다. 예고는 매 프레임 SetRange를 부른다.
+        if (_colors == null || _colors.Length != _vertices.Count)
+            _colors = new Color[_vertices.Count];
+        System.Array.Clear(_colors, 0, _colors.Length);
+        _mesh.SetColors(_colors);
         _mesh.RecalculateBounds();
     }
 
@@ -108,6 +127,12 @@ public sealed class BerserkerHeavyRangeCue : MonoBehaviour
     private void Update()
     {
         float elapsed = Time.time - _started;
+        if (elapsed >= (_preview ? PreviewSeconds : ImpactSeconds))
+        {
+            Stop();
+            return;
+        }
+
         // 타격 직후 끝이 먼저 번쩍이지 않고, 균열이 도달했을 때만 마지막 잔상을 강조한다.
         float arrival = elapsed - BerserkerHeavyImpactVfx.SpreadDuration;
         float alpha = _preview ? 0.08f + Mathf.Clamp01(elapsed / 0.12f) * 0.08f
@@ -116,7 +141,7 @@ public sealed class BerserkerHeavyRangeCue : MonoBehaviour
             : new Color(1.6f, 1.05f, 0.4f, alpha);
         for (int i = 0; i < _colors.Length; i++)
             _colors[i] = color;
-        _mesh.colors = _colors;
+        _mesh.SetColors(_colors);
     }
 
     private void OnDestroy()
