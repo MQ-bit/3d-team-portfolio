@@ -64,6 +64,7 @@ namespace BoneBreaker
         private ICompanionMotor _motor;
         private Health _health;
         private IStatusReceiver _status;
+        private ISkillCaster _caster;
         private Renderer _renderer;
 
         private CompanionState _state;
@@ -116,12 +117,29 @@ namespace BoneBreaker
         }
 
         /// <summary>
-        /// 숫자 키 동료 스킬 지시 (ICommandable). 아직 동료 몸이 직업 스킬을 쓰지 못해 받지 않는다.
-        /// 직업 프리팹 몸이 ControlIntent를 읽게 되면 동료 스킬(JH19)로 연결한다.
+        /// 숫자 키 동료 스킬 지시 (ICommandable, JH19). 입력 쪽은 CompanionCommands.TryCommand로 부른다.
+        /// 쓸 스킬은 직업 에셋의 동료 스킬 슬롯(ClassStatsData.CompanionSkillSlot)이고, 조준은 지금 치는 적,
+        /// 없으면 탐지 거리 안의 가장 가까운 적이다. 쿨타임·해금·시전 중 확인은 몸의 ISkillCaster(PlayerSkill)가 한다.
+        /// 스킬이 없는 몸(NavAgentMotor 캡슐)이나 플레이어가 조종 중인 몸(뇌가 꺼져 있다)은 받지 않는다.
+        /// shortcut: 기획의 '자리 잡고 쓰기'(쓰기 좋은 위치로 이동 후 시전)는 아직 없고 그 자리에서 바로 쓴다.
         /// </summary>
         public bool TryUseCompanionSkill()
         {
-            return false;
+            if (!enabled || !IsAvailable || _caster == null)
+                return false;
+
+            ClassStatsData stats = _config.GetClass(_class);
+            if (stats == null)
+                return false;
+
+            ICompanionThreat target = CombatRegistry.IsAlive(_attackTarget)
+                ? _attackTarget
+                : NearestThreat(transform.position, DetectRange, true);
+            if (target == null)
+                return false;
+
+            SkillSlot slot = stats.CompanionSkillSlot;
+            return _caster.CanCast(slot) && _caster.TryCast(slot, target.PingTransform.position);
         }
 
         [System.Obsolete("11/11 폐지. 핑을 쓴다")]
@@ -149,6 +167,7 @@ namespace BoneBreaker
 
             _health = GetComponent<Health>();
             _status = GetComponent<IStatusReceiver>();
+            _caster = GetComponent<ISkillCaster>();
             // 몸이 붙인 공격 궤적 선(LineRenderer)이 아니라 몸 자체의 렌더러를 칠한다
             foreach (Renderer candidate in GetComponentsInChildren<Renderer>())
             {
