@@ -39,6 +39,13 @@ MonoBehaviour:
   _chargeEaseOut: 0
   _flankAngleRange: {x: 100, y: 140}
   _flankDistanceRange: {x: 5, y: 7}
+  _pounceAimLockSeconds: 0.5
+  _pounceLeapSeconds: 0.35
+  _pounceCatchRadius: 1.2
+  _pounceMissStumbleSeconds: 1
+  _grabReleaseKnockback: 2
+  _grabReleaseStunSeconds: 1
+  _grabRetreatDistance: 8
   _staggerResistanceBasic: 0
   _staggerResistanceSkill: 0
   _pullImmune: 0

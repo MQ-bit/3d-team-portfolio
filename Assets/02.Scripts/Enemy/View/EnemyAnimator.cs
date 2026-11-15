@@ -38,6 +38,12 @@ namespace BoneBreaker.Enemy
         [SerializeField] private string _knockStateName = "Knocked";
         [Tooltip("넘어짐 상태의 재생 위치(0~1)를 정하는 Float 파라미터 (상태의 Motion Time)")]
         [SerializeField] private string _knockTimeParamName = "KnockTime";
+        [Tooltip("덮치기 도약 중 공중 자세 상태 (Rogue). 컨트롤러에 없으면 직전 자세 그대로 뛴다")]
+        [SerializeField] private string _leapStateName = "Leap";
+        [Tooltip("덮치기가 빗나가 착지하는 상태 (Rogue). 컨트롤러에 없으면 피격 모션을 쓴다")]
+        [SerializeField] private string _landStateName = "Land";
+        [Tooltip("붙잡은 대상을 찌르는 상태 (Rogue). 컨트롤러에 없으면 서 있는다")]
+        [SerializeField] private string _grabStabStateName = "GrabStab";
         [Tooltip("Locomotion 블렌드 트리를 구동하는 Float 파라미터")]
         [SerializeField] private string _speedParamName = "Speed";
 
@@ -109,6 +115,13 @@ namespace BoneBreaker.Enemy
         [Tooltip("돌진 자세(상체 숙이기·막는 자세)로 들어가고 풀리는 데 걸리는 시간(초)")]
         [SerializeField, Min(0.01f)] private float _leanBlendSeconds = 0.08f;
 
+        [Header("Pounce / Grab (Rogue 덮치기·붙잡기)")]
+        [Tooltip("붙잡고 찌르는 클립 이름. 피해 간격에 맞춰 한 번씩 재생한다")]
+        [SerializeField] private string _grabStabClipName = "Melee_Dualwield_Attack_Stab";
+        [SerializeField] private float _fallbackGrabStabClipLength = 1.6f;
+        [Tooltip("찌르기 클립에서 무기가 대상에 닿는 지점(0~1). 피해가 들어가는 순간이 여기와 겹치도록 그만큼 먼저 재생을 시작한다")]
+        [SerializeField, Range(0.05f, 0.95f)] private float _grabStabImpactNormalized = 0.3f;
+
         [Header("Blend (seconds)")]
         [SerializeField] private float _crossFadeSeconds = 0.1f;
 
@@ -148,6 +161,14 @@ namespace BoneBreaker.Enemy
         // 팔다리를 몸에 붙여 둘 본과 기본 위치(부모 기준)
         private Transform[] _knockLimbs;
         private Vector3[] _knockLimbRest;
+
+        private int _stateLeap;
+        private int _stateLand;
+        private int _stateGrabStab;
+        private bool _hasLeapState;
+        private bool _hasLandState;
+        private bool _hasGrabStabState;
+        private float _grabStabClipLength;
 
         private int _upperBodyLayer = -1;
         private int _stateChargeGuard;
@@ -202,6 +223,12 @@ namespace BoneBreaker.Enemy
             _stateKnock = Animator.StringToHash(_knockStateName);
             _paramKnockTime = Animator.StringToHash(_knockTimeParamName);
             _hasKnockState = _animator != null && _animator.HasState(0, _stateKnock);
+            _stateLeap = Animator.StringToHash(_leapStateName);
+            _stateLand = Animator.StringToHash(_landStateName);
+            _stateGrabStab = Animator.StringToHash(_grabStabStateName);
+            _hasLeapState = _animator != null && _animator.HasState(0, _stateLeap);
+            _hasLandState = _animator != null && _animator.HasState(0, _stateLand);
+            _hasGrabStabState = _animator != null && _animator.HasState(0, _stateGrabStab);
             _upperBodyLayer = _animator != null ? _animator.GetLayerIndex(_upperBodyLayerName) : -1;
             _stateChargeGuard = Animator.StringToHash(_chargeGuardStateName);
             _hasChargeGuard = _upperBodyLayer > 0 && _animator.HasState(_upperBodyLayer, _stateChargeGuard);
@@ -236,6 +263,9 @@ namespace BoneBreaker.Enemy
                 : 0f;
             _knockClipLength = _hasKnockState
                 ? FindClipLength(clips, _knockClipName, _fallbackKnockClipLength)
+                : 0f;
+            _grabStabClipLength = _hasGrabStabState
+                ? FindClipLength(clips, _grabStabClipName, _fallbackGrabStabClipLength)
                 : 0f;
             // 사망 클립은 이름을 적었을 때만 시간에 맞춘다 (비어 있으면 0 = 맞추지 않음)
             _deathClipLength = string.IsNullOrEmpty(_deathClipName)
@@ -347,6 +377,67 @@ namespace BoneBreaker.Enemy
             }
 
             _animator.speed = _chargePlaybackSpeed * Mathf.Max(0.1f, paceMultiplier);
+        }
+
+        /// <summary>덮치기 도약: 공중 자세를 튼다. 착지 뒤 다른 재생(착지·찌르기·이동)이 덮어쓴다. 상태가 없으면 아무것도 안 한다.</summary>
+        public void PlayLeap()
+        {
+            if (_isDead || !_hasLeapState)
+            {
+                return;
+            }
+
+            _lockedUntil = 0f;
+            _animator.speed = 1f;
+            Play(_stateLeap);
+        }
+
+        /// <summary>
+        /// 덮치기가 빗나가 착지하는 모션을 원래 속도로 한 번 재생하고 seconds 동안 이동 모션 전환을 막는다.
+        /// 상태가 없으면 false (호출한 쪽이 피격 모션 등으로 대신한다).
+        /// </summary>
+        public bool PlayLand(float seconds)
+        {
+            if (_isDead)
+            {
+                return true;
+            }
+
+            if (!_hasLandState)
+            {
+                return false;
+            }
+
+            _animator.speed = 1f;
+            Play(_stateLand);
+            _lockedUntil = Time.time + Mathf.Max(0f, seconds);
+            return true;
+        }
+
+        /// <summary>
+        /// 붙잡은 대상을 찌르는 모션을 처음부터 한 번 재생한다. 클립 한 번이 periodSeconds(피해 간격)에 끝나는 속도다.
+        /// 피해가 들어가는 순간보다 GetGrabStabLead만큼 먼저 부르면 무기가 닿는 순간이 피해와 겹친다.
+        /// </summary>
+        public void PlayGrabStab(float periodSeconds)
+        {
+            if (_isDead || !_hasGrabStabState || _grabStabClipLength <= 0f || periodSeconds <= 0f)
+            {
+                return;
+            }
+
+            _animator.speed = _grabStabClipLength / periodSeconds;
+            // 같은 상태를 반복하므로 처음부터 다시 틀도록 재생 위치를 직접 준다
+            _chargePoseTarget = 0f;
+            _knockActive = false;
+            _currentState = _stateGrabStab;
+            _animator.CrossFadeInFixedTime(_stateGrabStab, _crossFadeSeconds * 0.5f, 0, 0f);
+            _lockedUntil = Time.time + periodSeconds;
+        }
+
+        /// <summary>PlayGrabStab을 부른 뒤 무기가 닿기까지 걸리는 시간(초). 찌르기 상태가 없으면 0.</summary>
+        public float GetGrabStabLead(float periodSeconds)
+        {
+            return _hasGrabStabState ? Mathf.Max(0f, periodSeconds) * _grabStabImpactNormalized : 0f;
         }
 
         /// <summary>

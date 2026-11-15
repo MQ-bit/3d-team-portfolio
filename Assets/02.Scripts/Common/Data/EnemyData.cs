@@ -52,6 +52,20 @@ namespace BoneBreaker
         [Tooltip("Rogue 측면 접근 각도(도). 대상이 바라보는 방향 기준")]
         [SerializeField] private Vector2 _flankAngleRange = new Vector2(100f, 140f);
         [SerializeField] private Vector2 _flankDistanceRange = new Vector2(5f, 7f);
+        [Tooltip("Rogue 덮치기: 경고 시작 후 착지 지점을 고정하는 시점(초). 경고 시간은 SpecialWarning. 가안 0.5")]
+        [SerializeField] private float _pounceAimLockSeconds;
+        [Tooltip("Rogue 덮치기 도약 시간(초). 가안 0.35")]
+        [SerializeField] private float _pounceLeapSeconds;
+        [Tooltip("Rogue 덮치기 착지 판정 반경(m). 가안 1.2")]
+        [SerializeField] private float _pounceCatchRadius;
+        [Tooltip("Rogue 덮치기가 빗나갔을 때 비틀거리는 시간(초). 가안 1")]
+        [SerializeField] private float _pounceMissStumbleSeconds;
+        [Tooltip("Rogue 붙잡기가 풀렸을 때 튕겨 나가는 거리(m). 가안 2")]
+        [SerializeField] private float _grabReleaseKnockback;
+        [Tooltip("Rogue 붙잡기가 풀린 뒤 기절 시간(초). 가안 1")]
+        [SerializeField] private float _grabReleaseStunSeconds;
+        [Tooltip("Rogue 붙잡기가 풀리고 기절이 끝난 뒤 물러나는 거리(m). 가안 8")]
+        [SerializeField] private float _grabRetreatDistance;
 
         [Header("상태 이상 내성")]
         [Tooltip("기본 공격·강공격 경직 내성. 1 = 경직 무시")]
@@ -91,6 +105,13 @@ namespace BoneBreaker
         public float ChargeEaseOut => _chargeEaseOut;
         public Vector2 FlankAngleRange => _flankAngleRange;
         public Vector2 FlankDistanceRange => _flankDistanceRange;
+        public float PounceAimLockSeconds => _pounceAimLockSeconds;
+        public float PounceLeapSeconds => _pounceLeapSeconds;
+        public float PounceCatchRadius => _pounceCatchRadius;
+        public float PounceMissStumbleSeconds => _pounceMissStumbleSeconds;
+        public float GrabReleaseKnockback => _grabReleaseKnockback;
+        public float GrabReleaseStunSeconds => _grabReleaseStunSeconds;
+        public float GrabRetreatDistance => _grabRetreatDistance;
         public float StaggerResistanceBasic => _staggerResistanceBasic;
         public float StaggerResistanceSkill => _staggerResistanceSkill;
         public bool PullImmune => _pullImmune;
