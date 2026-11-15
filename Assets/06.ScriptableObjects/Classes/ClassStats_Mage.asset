@@ -18,9 +18,9 @@ MonoBehaviour:
   _basic: {fileID: 11400000, guid: 5c83e79d786fd684ca32d53fd6d53ade, type: 2}
   _heavy: {fileID: 11400000, guid: ccec581e3ed588a4fbfa9ff997ab86a1, type: 2}
   _dodge: {fileID: 11400000, guid: 2d4a47ccc72894c41aafb2dcc95b7193, type: 2}
-  _q: {fileID: 11400000, guid: c5e89cd675aabc643a7bf1447bbf440d, type: 2}
+  _q: {fileID: 11400000, guid: 4554258666c5eb044bb6fff62764b412, type: 2}
   _e: {fileID: 11400000, guid: 9206f083c2c4fed48af7f92b76455b9d, type: 2}
-  _r: {fileID: 11400000, guid: 4554258666c5eb044bb6fff62764b412, type: 2}
+  _r: {fileID: 11400000, guid: c5e89cd675aabc643a7bf1447bbf440d, type: 2}
   _passive: {fileID: 11400000, guid: 0e08ce436a26c524394ef68aba71b512, type: 2}
   _companionSkillSlot: 3
   _companionDamageRatio: 0.8

@@ -53,6 +53,11 @@ public static class SkillKeys
     public const string Rows = "Rows";
     public const string RowInterval = "RowInterval";
 
+    // 쌍석궁 R 난사 (기획서에 없는 가안)
+    public const string TimeScale = "TimeScale";         // 시전 중 게임 시간 배율
+    public const string FreezeTime = "FreezeTime";       // 쏘는 순간 모션이 멈추는 시간(실제 시간 초)
+    public const string ReleaseSpeed = "ReleaseSpeed";   // 슬로우가 풀린 뒤의 볼트 속도
+
     // 메이지
     public const string MinDamage = "MinDamage";
     public const string MaxDamage = "MaxDamage";

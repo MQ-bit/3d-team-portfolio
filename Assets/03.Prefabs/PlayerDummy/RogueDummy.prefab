@@ -319,8 +319,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StrafeSkill
   _data: {fileID: 11400000, guid: 3ff1a64783d342448b778aa19142560e, type: 2}
   _strafePrefab: {fileID: 6329106773880987829, guid: 39c4c2b17fc025b43879da5599de446a, type: 3}
-  _boltPrefab: {fileID: 7549836315358109853, guid: 0aa3ac8885e0ee044aad21418a5bdcd8, type: 3}
+  _boltPrefab: {fileID: 5818328963756101981, guid: cb82a90c988d4ca889758d17e3e22158, type: 3}
   _hitPrefab: {fileID: 3020006027622898058, guid: 0db9a576ef69ac6488a752a08d822701, type: 3}
+  _muzzleFlashPrefab: {fileID: 5320577930240959170, guid: 85925435ea79add408040111bbc9e30b, type: 3}
+  _rightMuzzle: {x: 0.7, y: 0.85, z: 1.1}
+  _leftMuzzle: {x: -0.5, y: 0.82, z: 1.2}
+  _ghostMaterial: {fileID: 2100000, guid: 5850c1bff36c5ea4ba409a76ac8d9bee, type: 2}
+  _ghostColor: {r: 0.04, g: 0.03, b: 0.05, a: 0.5}
+  _ghostSeconds: 0.35
+  _flashMaterial: {fileID: 2100000, guid: c31c7fe3020620a4484325713cd96d27, type: 2}
 --- !u!1001 &2695626603271574092
 PrefabInstance:
   m_ObjectHideFlags: 0
