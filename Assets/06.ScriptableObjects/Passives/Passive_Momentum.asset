@@ -22,3 +22,6 @@ MonoBehaviour:
   - Key: ProcInterval
     Values:
     - 2
+  - Key: OrbCapPerCast
+    Values:
+    - 2

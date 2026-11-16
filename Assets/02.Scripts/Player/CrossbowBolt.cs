@@ -67,7 +67,12 @@ public class CrossbowBolt : MonoBehaviour
             transform.position = hit.point;
             if (target != null && _dealsDamage)
             {
-                var info = new DamageInfo(_damage, _attacker, Team.Player, hit.point, DamageKind.Basic, SkillSlot.Basic, _attackId, _castId);
+                // 증오 중첩 배율은 적중 시점에 읽는다 (Deal이 이 적중으로 중첩을 올리기 전 값). 패시브가 없는 직업은 1배다.
+                float damage = _damage;
+                if (_attacker != null && _attacker.TryGetComponent(out RogueHatred hatred))
+                    damage *= hatred.DamageMultiplier;
+
+                var info = new DamageInfo(damage, _attacker, Team.Player, hit.point, DamageKind.Basic, SkillSlot.Basic, _attackId, _castId);
                 _combat.Deal(target, in info);
             }
 
