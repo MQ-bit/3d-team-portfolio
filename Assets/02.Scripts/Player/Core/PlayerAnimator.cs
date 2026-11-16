@@ -61,11 +61,18 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     private static readonly int ReviveTagHash = Animator.StringToHash("Revive");
     private static readonly int AttackTagHash = Animator.StringToHash("Attack");
 
+    // 넘어짐·붙잡힘: KnockdownFall(쓰러짐) → KnockdownLie(누워 버둥, 반복) → 풀리면 KnockdownGetUp. 세 상태 모두 태그 Down.
+    private static readonly int KnockdownFallState = Animator.StringToHash("FullBody.KnockdownFall");
+    private static readonly int KnockdownGetUpState = Animator.StringToHash("FullBody.KnockdownGetUp");
+    private static readonly int DownTagHash = Animator.StringToHash("Down");
+
     // 연출 값: 연속으로 맞아도 모션이 계속 처음부터 다시 시작하지 않게 하는 최소 간격(초)
     private const float HitReactCooldown = 0.5f;
 
     private BoneBreaker.Health _health;
+    private BoneBreaker.IStatusReceiver _status;
     private bool _dead;
+    private bool _down;
     private bool _started;
     private float _nextHitTime;
     private int _hitIndex;
@@ -78,7 +85,10 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
 
     /// <summary>쓰러져 있거나 피격·쓰러짐·일어나는 모션이 몸 전체를 쓰는 중인가. 발 IK처럼 몸 자세를 보정하는 연출이 물러나는 데 쓴다.</summary>
     public bool IsReacting => _dead || (_fullBodyLayer >= 0 &&
-        (FullBodyTagIs(HitTagHash) || FullBodyTagIs(DeathTagHash) || FullBodyTagIs(ReviveTagHash)));
+        (FullBodyTagIs(HitTagHash) || FullBodyTagIs(DeathTagHash) || FullBodyTagIs(ReviveTagHash) || FullBodyTagIs(DownTagHash)));
+
+    /// <summary>넘어짐·붙잡힘이 걸려 있는 동안 true. 일어나는 모션이 끝나기 전에도 false가 된다.</summary>
+    public bool IsDown => _down;
 
     public bool IsDodging => (_teleport != null && _teleport.IsTeleporting) || _fullBodyLayer >= 0 &&
         (_animator.GetCurrentAnimatorStateInfo(_fullBodyLayer).tagHash == DodgeTagHash ||
@@ -104,10 +114,18 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
             _health.Died += OnDied;
             _health.Revived += OnRevived;
         }
+
+        // 상태 수신기가 없는 프리팹은 넘어짐 모션만 빠진다
+        _status = GetComponent<BoneBreaker.IStatusReceiver>();
+        if (_status != null)
+            _status.StatusChanged += OnStatusChanged;
     }
 
     private void OnDestroy()
     {
+        if (_status != null)
+            _status.StatusChanged -= OnStatusChanged;
+
         if (_health == null)
             return;
 
@@ -142,7 +160,7 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     // 맞았을 때: 공격·스킬·회피 중이거나 실제로 깎인 피해가 없으면(무적 등) 재생하지 않는다. 조작 중인 동작이 우선이다
     private void OnDamaged(BoneBreaker.DamageInfo info, BoneBreaker.DamageResult result)
     {
-        if (_dead || result.FinalAmount <= 0f || Time.time < _nextHitTime || _fullBodyLayer < 0)
+        if (_dead || _down || result.FinalAmount <= 0f || Time.time < _nextHitTime || _fullBodyLayer < 0)
             return;
         if (IsDodging || IsCastingSkill || IsAttackMotionPlaying())
             return;
@@ -160,14 +178,47 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     private void OnDied()
     {
         _dead = true;
+        _down = false;   // 쓰러진 자세는 Death가 맡는다
         _deathController = _animator.runtimeAnimatorController;
+        StopActions();
+        _animator.SetBool(IsMovingHash, false);
+        if (_fullBodyLayer >= 0 && _animator.HasState(_fullBodyLayer, DeathState))
+            _animator.Play(DeathState, _fullBodyLayer, 0f);
+    }
+
+    // 예약된 타격·스킬·연출을 모두 끊는다 (죽거나 넘어지면 이후에 타격이 들어가지 않게)
+    private void StopActions()
+    {
         foreach (BoneBreaker.IInterruptible interruptible in GetComponents<BoneBreaker.IInterruptible>())
             interruptible.CancelActions();
         if (TryGetComponent(out PlayerSkill skill))
             skill.CancelChannel();   // 지속 시전 중인 스킬을 끊는다 (스킬 코드는 IInterruptible이 아니다)
-        _animator.SetBool(IsMovingHash, false);
-        if (_fullBodyLayer >= 0 && _animator.HasState(_fullBodyLayer, DeathState))
-            _animator.Play(DeathState, _fullBodyLayer, 0f);
+    }
+
+    // 넘어짐·붙잡힘이 걸리면 쓰러지고, 둘 다 풀리면 일어난다. 죽음이 우선이다
+    private void OnStatusChanged(BoneBreaker.StatusType type, bool isOn)
+    {
+        if (type != BoneBreaker.StatusType.Knockdown && type != BoneBreaker.StatusType.Grabbed)
+            return;
+
+        bool down = _status.Has(BoneBreaker.StatusType.Knockdown) || _status.Has(BoneBreaker.StatusType.Grabbed);
+        if (down == _down)
+            return;
+
+        // 사망으로 수신기가 전부 풀릴 때 일어나는 모션이 Death를 덮지 않게 한다 (Died 순서와 상관없이 체력으로 본다)
+        if (_dead || (_health != null && !_health.IsAlive))
+            return;
+
+        _down = down;
+        if (down)
+        {
+            StopActions();
+            _animator.SetBool(IsMovingHash, false);
+        }
+
+        int state = down ? KnockdownFallState : KnockdownGetUpState;
+        if (_fullBodyLayer >= 0 && _animator.HasState(_fullBodyLayer, state))
+            _animator.Play(state, _fullBodyLayer, 0f);
     }
 
     // 되살아났을 때(구출·리스폰): Revive가 있으면 일어나는 모션을, 없으면 FullBody를 비워 서 있는 자세로 돌아간다
@@ -236,7 +287,7 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     // shortcut: 무적(IDamageModifier)은 아직 없다.
     private void TryDodge()
     {
-        if (_dead || _dodge == null || _fullBodyLayer < 0 || IsDodging || Time.time < _nextDodgeTime)
+        if (_dead || _down || _dodge == null || _fullBodyLayer < 0 || IsDodging || Time.time < _nextDodgeTime)
             return;
 
         Vector3 direction = _movement.HasMoveInput ? _movement.MoveDirection : -_aim.AttackDirection;
