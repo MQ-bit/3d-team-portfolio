@@ -82,6 +82,8 @@ namespace BoneBreaker
         [SerializeField, Range(0f, 1f)] private float _staggerResistanceSkill;
         [SerializeField] private bool _pullImmune;
         [SerializeField] private bool _knockbackImmune;
+        [Tooltip("넘어짐 면역 (스킬이 상태 수신기에 거는 Knockdown을 받지 않는다). Brute true (11/16 사용자 결정)")]
+        [SerializeField] private bool _knockdownImmune;
 
         [Header("공격 슬롯")]
         [SerializeField] private bool _usesAttackSlot = true;
@@ -128,6 +130,7 @@ namespace BoneBreaker
         public float StaggerResistanceSkill => _staggerResistanceSkill;
         public bool PullImmune => _pullImmune;
         public bool KnockbackImmune => _knockbackImmune;
+        public bool KnockdownImmune => _knockdownImmune;
         public bool UsesAttackSlot => _usesAttackSlot;
 
         /// <summary>공격 종류에 따른 경직 내성. SkillTick은 경직 자체를 만들지 않으므로 1을 돌려준다.</summary>

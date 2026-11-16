@@ -53,4 +53,5 @@ MonoBehaviour:
   _staggerResistanceSkill: 0
   _pullImmune: 0
   _knockbackImmune: 0
+  _knockdownImmune: 0
   _usesAttackSlot: 0
