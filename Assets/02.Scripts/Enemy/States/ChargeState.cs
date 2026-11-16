@@ -294,7 +294,7 @@ namespace BoneBreaker.Enemy
         private bool TryApplyHitStatus(Collider collider)
         {
             IStatusReceiver status = collider.GetComponentInParent<IStatusReceiver>();
-            // TODO(JU12·MG): 플레이어·동료에 상태 수신기가 아직 없다. 없으면 피해가 들어간 것만으로 맞은 것으로 보고 멈춘다.
+            // TODO(MG): 플레이어 프리팹에 상태 수신기(StatusReceiver)가 아직 안 붙었다. 없으면 피해가 들어간 것만으로 맞은 것으로 보고 멈춘다.
             // 수신기가 붙으면 아래 Apply → TryGet 확인 경로로 자동 전환된다
             if (status == null)
                 return true;
