@@ -31,6 +31,7 @@ GameObject:
   - component: {fileID: 3640143015019696804}
   - component: {fileID: 378988100771529521}
   - component: {fileID: 340144943660800788}
+  - component: {fileID: 920060000000000102}
   m_Layer: 0
   m_Name: Rogue
   m_TagString: Untagged
@@ -1108,3 +1109,16 @@ MonoBehaviour:
   _ghostColor: {r: 0.04, g: 0.03, b: 0.05, a: 0.5}
   _ghostSeconds: 0.35
   _flashMaterial: {fileID: 2100000, guid: c31c7fe3020620a4484325713cd96d27, type: 2}
+--- !u!114 &920060000000000102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5997de88964e935499e063357468519f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _passive: {fileID: 11400000, guid: 362225f67d0dbb24b80405e3ac2fb4e4, type: 2}
