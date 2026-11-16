@@ -20,14 +20,32 @@ public class DebugManager : MonoBehaviour
     /// <summary>설정이 바뀌었을 때. 구독자는 정적 프로퍼티를 다시 읽는다.</summary>
     public static event Action Changed;
 
-    /// <summary>스킬 쿨타임을 적용하는지. 출시 빌드이거나 DebugManager가 없으면 항상 true.</summary>
-    public static bool ApplyCooldown => Instance == null || Instance._applyCooldown;
+    /// <summary>스킬 쿨타임을 적용하는지. 출시 빌드이거나 DebugManager가 없으면 항상 true. 씬이 강제하면(ForceCooldown) 설정과 상관없이 true.</summary>
+    public static bool ApplyCooldown => Instance == null || Instance._applyCooldown || ForceCooldown;
+
+    /// <summary>
+    /// 씬이 디버그 설정을 무시하고 쿨타임을 켤 때 쓴다 (본 게임 씬 Dungeon의 ForceSkillCooldown).
+    /// 저장하지 않으므로 그 씬을 벗어나면 각자의 디버그 설정으로 돌아간다.
+    /// </summary>
+    public static bool ForceCooldown { get; private set; }
+
+    public static void SetForceCooldown(bool isOn)
+    {
+        if (ForceCooldown == isOn)
+        {
+            return;
+        }
+
+        ForceCooldown = isOn;
+        Changed?.Invoke();
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
         Instance = null;
         Changed = null;
+        ForceCooldown = false;
     }
 
     // 씬에 직접 둔 DebugManager가 없으면 만든다. 출시 빌드에서는 만들지 않는다

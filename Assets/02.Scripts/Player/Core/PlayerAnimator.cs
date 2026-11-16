@@ -66,6 +66,7 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
 
     private BoneBreaker.Health _health;
     private bool _dead;
+    private bool _started;
     private float _nextHitTime;
     private int _hitIndex;
 
@@ -117,9 +118,16 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
 
     private void OnEnable()
     {
-        // 꺼져 있는 동안 쓰러졌다면 켜질 때 쓰러진 자세로 맞춘다
-        if (_health != null && !_health.IsAlive && !_dead)
+        // 꺼져 있는 동안 쓰러졌다면 켜질 때 쓰러진 자세로 맞춘다.
+        // 처음 켜질 때(생성 직후)는 검사하지 않는다: Health.Awake보다 먼저 불리면 체력이 아직 0으로 읽혀,
+        // 살아 있는데 쓰러짐(_dead)이 켜지고 회피가 막히며 컨트롤러 교체(광폭화 해제) 때 쓰러진 자세가 재생됐다
+        if (_started && _health != null && !_health.IsAlive && !_dead)
             OnDied();
+    }
+
+    private void Start()
+    {
+        _started = true;
     }
 
     // 컨트롤러가 바뀌면(광폭화) AttackSpeed 파라미터 유무도 다시 본다. 없는 파라미터에 SetFloat하면 경고가 난다

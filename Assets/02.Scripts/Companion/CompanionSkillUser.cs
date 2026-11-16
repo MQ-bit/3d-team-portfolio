@@ -124,8 +124,7 @@ namespace BoneBreaker
                 return;
 
             _thinkTimer = ThinkInterval;
-            if (!TryAutoCast(SkillSlot.Q))
-                TryAutoCast(SkillSlot.E);
+            TryAutoCast();
         }
 
         // ---------------------------------------------------------------- 궁극기 (JH19-1~3)
@@ -140,10 +139,26 @@ namespace BoneBreaker
             }
 
             SkillData skill = Stats.GetSkill(UltimateSlot);
-            bool inPlace = InCastPosition(skill, center) && IsSafeToCast();
-            if (inPlace || Time.time >= _setupDeadline)
+            bool safe = IsSafeToCast();
+            if (InCastPosition(skill, center) && safe)
             {
                 CastUltimate();
+                return;
+            }
+
+            // 시간이 다 되면 그 자리에서 쓴다. 단, 지금 쓰면 위험하면(붙은 적, 낮은 체력) 쿨타임을 쓰지 않고 취소한다
+            if (Time.time >= _setupDeadline)
+            {
+                if (safe)
+                {
+                    CastUltimate();
+                }
+                else
+                {
+                    Say("지금은 위험해!", SpeechKind.Unable);
+                    _settingUp = false;
+                }
+
                 return;
             }
 
@@ -207,45 +222,61 @@ namespace BoneBreaker
 
         // ---------------------------------------------------------------- Q·E 스스로 쓰기 (JH19-4)
 
-        private bool TryAutoCast(SkillSlot slot)
+        // Q·E 중 지금 쓸 수 있는 것을 둘 다 따져, 더 많은 적을 맞히는 쪽을 쓴다.
+        // 같으면 쿨타임이 긴(무거운) 스킬을 먼저 써서, 짧은 스킬만 계속 쓰고 긴 스킬은 묵히는 일을 막는다
+        private void TryAutoCast()
         {
+            float now = Time.time;
+            if (now < _selfNextCast || now - _partyLastCast < Data.SkillPartyGap || !IsSafeToCast())
+                return;
+
+            bool hasQ = EvaluateAutoCast(SkillSlot.Q, out Vector3 qCenter, out int qCount, out float qCooldown);
+            bool hasE = EvaluateAutoCast(SkillSlot.E, out Vector3 eCenter, out int eCount, out float eCooldown);
+            if (!hasQ && !hasE)
+                return;
+
+            bool useE = hasE && (!hasQ || eCount > qCount || (eCount == qCount && eCooldown > qCooldown));
+            SkillSlot slot = useE ? SkillSlot.E : SkillSlot.Q;
+            if (!_caster.TryCast(slot, useE ? eCenter : qCenter))
+                return;
+
+            _selfNextCast = now + Data.SkillSelfGap;
+            MarkCast();
+        }
+
+        /// <summary>그 슬롯을 지금 쓸 수 있고 범위 안에 적이 기준 수 이상이면 true. 조준점·맞힐 적 수·쿨타임을 돌려준다.</summary>
+        private bool EvaluateAutoCast(SkillSlot slot, out Vector3 center, out int count, out float cooldown)
+        {
+            center = transform.position;
+            count = 0;
+            cooldown = 0f;
             if (slot == UltimateSlot)
                 return false;
 
-            float now = Time.time;
-            if (now < _selfNextCast || now - _partyLastCast < Data.SkillPartyGap)
-                return false;
-
             SkillData skill = Stats.GetSkill(slot);
-            if (skill == null || !_caster.CanCast(slot) || !IsSafeToCast())
+            if (skill == null || !_caster.CanCast(slot))
                 return false;
 
+            cooldown = skill.Get(Stat.Cooldown, 1);
             float range = Range(skill);
             float radius = AreaRadius(skill);
             Vector3 me = transform.position;
-            Vector3 center;
-            int count;
 
             // 뇌가 치고 있는 적(공격 핑 대상 포함)이 범위 안이고 무리가 충분하면 그쪽을 노린다
             ICompanionThreat focus = _brain.AttackTarget;
             if (range > 0f && CombatRegistry.IsAlive(focus)
-                && CombatRegistry.FlatSqr(focus.PingTransform.position - me) <= range * range
-                && CombatRegistry.CountNear(focus.PingTransform.position, radius) >= Data.SkillMinTargets)
+                && CombatRegistry.FlatSqr(focus.PingTransform.position - me) <= range * range)
             {
-                center = focus.PingTransform.position;
-                count = Data.SkillMinTargets;
-            }
-            else if (!FindCrowd(me, range, radius, out center, out count))
-            {
-                return false;
+                int focusCount = CombatRegistry.CountNear(focus.PingTransform.position, radius);
+                if (focusCount >= Data.SkillMinTargets)
+                {
+                    center = focus.PingTransform.position;
+                    count = focusCount;
+                    return true;
+                }
             }
 
-            if (count < Data.SkillMinTargets || !_caster.TryCast(slot, center))
-                return false;
-
-            _selfNextCast = now + Data.SkillSelfGap;
-            MarkCast();
-            return true;
+            return FindCrowd(me, range, radius, out center, out count) && count >= Data.SkillMinTargets;
         }
 
         // ---------------------------------------------------------------- 공용
@@ -255,9 +286,21 @@ namespace BoneBreaker
             _partyLastCast = Time.time;
         }
 
-        // 마법 준비 중 피격되면 시전이 취소되는 메이지는 붙은 적이 있으면 미룬다 (11/16 결정: 피격 취소 유지)
+        // 살아남는 게 먼저다: 물러나거나 경고를 피하는 중, 또는 체력이 물러날 기준 아래면 스킬을 미룬다 (원거리 직업).
+        // 마법 준비 중 피격되면 시전이 취소되고 관통 광선·마력 구체는 쓰는 동안 제자리에 묶이므로,
+        // 메이지는 가까이 붙은 적이 없을 때만 쓴다 (11/16 결정: 피격 취소 유지)
         private bool IsSafeToCast()
         {
+            CompanionProfile profile = _brain.Profile;
+            if (profile == null || !profile.IsRanged)
+                return true;
+
+            if (_brain.Action == CompanionAction.Retreat || _brain.Action == CompanionAction.Dodge)
+                return false;
+
+            if (_brain.Health != null && _brain.Health.Ratio < profile.RetreatHpRatio)
+                return false;
+
             return _brain.Class != ClassType.Mage
                    || CombatRegistry.CountNear(transform.position, Data.CasterSafeDistance) == 0;
         }
