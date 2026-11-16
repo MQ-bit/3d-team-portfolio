@@ -21,11 +21,11 @@ MonoBehaviour:
   _stats:
   - Key: Damage
     Values:
-    - 40
-    - 44
-    - 48
-    - 52
-    - 56
+    - 60
+    - 66
+    - 72
+    - 78
+    - 84
   - Key: Duration
     Values:
     - 1
@@ -37,7 +37,7 @@ MonoBehaviour:
     - 8
   - Key: Windup
     Values:
-    - 0.6
+    - 0.3
   - Key: KnockbackDistance
     Values:
     - 4
@@ -46,5 +46,9 @@ MonoBehaviour:
     - 0.3
   - Key: Cooldown
     Values:
-    - 12
+    - 15
+    - 14.4
+    - 13.8
+    - 13.2
+    - 12.6
   _effectPrefab: {fileID: 0}
