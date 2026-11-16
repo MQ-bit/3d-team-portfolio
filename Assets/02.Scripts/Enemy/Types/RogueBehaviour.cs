@@ -13,10 +13,18 @@ namespace BoneBreaker.Enemy
     /// </summary>
     public sealed class RogueBehaviour : EnemyBehaviour
     {
+        [Header("구출 (동료가 잡혔을 때 플레이어 F)")]
+        [Tooltip("플레이어가 F로 동료를 구출할 때 트는 발차기 클립 (Melee_Unarmed_Attack_Kick). 비우면 누르는 즉시 풀린다")]
+        [SerializeField] private AnimationClip _rescueKickClip;
+        [Tooltip("발차기 클립에서 발이 가장 멀리 뻗는 지점(0~1). 이 순간 동료가 풀린다. Melee_Unarmed_Attack_Kick은 0.48")]
+        [SerializeField, Range(0f, 1f)] private float _rescueKickImpact = 0.48f;
+
         private EnemyController _controller;
         private FlankState _flankState;
         private float _nextPounceTime;
 
+        public AnimationClip RescueKickClip => _rescueKickClip;
+        public float RescueKickImpact => _rescueKickImpact;
         public PounceState PounceState { get; private set; }
         public GrabState GrabState { get; private set; }
         public RogueRecoverState RecoverState { get; private set; }

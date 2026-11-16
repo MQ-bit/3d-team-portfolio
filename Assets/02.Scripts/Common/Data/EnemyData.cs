@@ -47,8 +47,8 @@ namespace BoneBreaker
         [SerializeField] private float _chargeMinRange;
         [Tooltip("Brute 돌진이 끝난 뒤 숨 고르기 시간(초). 가안 0.8 (기획 7.3)")]
         [SerializeField] private float _chargeRecoverySeconds;
-        [Tooltip("Brute 돌진에 넘어진 플레이어가 저절로 일어나기까지 시간(초). 동료는 플레이어가 F로 일으켜 줄 때까지 누워 있다. 0이면 풀릴 때까지. 가안 2 (11/16 기획)")]
-        [SerializeField] private float _chargeKnockdownPlayerSeconds;
+        [Tooltip("Brute 돌진에 넘어진 대상(플레이어·동료)이 저절로 일어나기까지 시간(초). 0이면 풀릴 때까지. 가안 2 (11/16 기획)")]
+        [SerializeField] private float _chargeKnockdownSeconds;
         [Tooltip("Brute 돌진 속도 곡선. 0 = 등속, 0.5 = 출발 1.5배 → 끝 0.5배. 평균 속도(ChargeSpeed)·거리·시간은 그대로. 가안 0.5")]
         [SerializeField, Range(0f, 1f)] private float _chargeEaseOut;
         [Tooltip("Rogue 측면 접근 각도(도). 대상이 바라보는 방향 기준")]
@@ -110,7 +110,7 @@ namespace BoneBreaker
         public float ChargeAimLockSeconds => _chargeAimLockSeconds;
         public float ChargeMinRange => _chargeMinRange;
         public float ChargeRecoverySeconds => _chargeRecoverySeconds;
-        public float ChargeKnockdownPlayerSeconds => _chargeKnockdownPlayerSeconds;
+        public float ChargeKnockdownSeconds => _chargeKnockdownSeconds;
         public float ChargeEaseOut => _chargeEaseOut;
         public Vector2 FlankAngleRange => _flankAngleRange;
         public Vector2 FlankDistanceRange => _flankDistanceRange;

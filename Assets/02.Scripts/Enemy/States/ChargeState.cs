@@ -290,50 +290,21 @@ namespace BoneBreaker.Enemy
             return false;
         }
 
-        // 맞은 대상에게 넘어뜨림을 건다. 걸렸으면 true. (11/16 기획)
-        // 플레이어: ChargeKnockdownPlayerSeconds 뒤 저절로 일어난다.
-        // 동료: 플레이어가 F로 일으켜 줄 때까지(RescuePoint) 누워 있다. 건 쪽(Source)을 비워 두어 내가 죽어도 풀리지 않게 한다
-        //       (StatusReceiver는 건 쪽이 사라지면 지속시간 0 효과를 푼다).
+        // 맞은 대상에게 넘어뜨림을 건다. 걸렸으면 true.
+        // 플레이어·동료 모두 ChargeKnockdownSeconds 뒤 저절로 일어난다 (11/16 기획, 구출 없음)
         private bool TryApplyHitStatus(Collider collider)
         {
             IStatusReceiver status = collider.GetComponentInParent<IStatusReceiver>();
             // TODO(MG): 플레이어 프리팹에 상태 수신기(StatusReceiver)가 아직 안 붙었다. 없으면 피해가 들어간 것만으로 맞은 것으로 보고 멈춘다.
-            // 수신기가 붙으면 아래 Apply → 확인 경로로 자동 전환된다
+            // 수신기가 붙으면 아래 Apply → TryGet 확인 경로로 자동 전환된다
             if (status == null)
                 return true;
 
             GameObject self = _controller.gameObject;
-            if (!TryFindMember(status, out PartyMember member) || member.IsPlayer)
-            {
-                float seconds = member.IsPlayer ? Mathf.Max(0f, _controller.Data.ChargeKnockdownPlayerSeconds) : 0f;
-                status.Apply(new StatusEffect(_hitStatus, seconds, 0f, self, null, DamageKind.Skill));
-                // Apply가 void라 걸렸는지 직접 확인한다. 다른 적이 건 같은 상태와 구분하려고 Source를 본다
-                return status.TryGet(_hitStatus, out StatusEffect effect) && effect.Source == self;
-            }
-
-            // 동료: 건 쪽 없이 건다. 이미 넘어져 있던 동료에게는 돌진하지 않으므로(PickSpecialState) Has로 확인한다
-            status.Apply(new StatusEffect(_hitStatus, 0f, 0f, null, null, DamageKind.Skill));
-            if (!status.Has(_hitStatus))
-                return false;
-
-            RescuePoint.Watch(member);
-            return true;
-        }
-
-        // 상태 수신기의 주인인 파티원을 찾는다 (파티원은 목록이 있으니 물리 쿼리로 찾지 않는다)
-        private static bool TryFindMember(IStatusReceiver status, out PartyMember member)
-        {
-            foreach (PartyMember candidate in Party.Members)
-            {
-                if (candidate.Status == status)
-                {
-                    member = candidate;
-                    return true;
-                }
-            }
-
-            member = default;
-            return false;
+            float seconds = Mathf.Max(0f, _controller.Data.ChargeKnockdownSeconds);
+            status.Apply(new StatusEffect(_hitStatus, seconds, 0f, self, null, DamageKind.Skill));
+            // Apply가 void라 걸렸는지 직접 확인한다. 다른 적이 건 같은 상태와 구분하려고 Source를 본다
+            return status.TryGet(_hitStatus, out StatusEffect effect) && effect.Source == self;
         }
 
         private void ShowTelegraph()

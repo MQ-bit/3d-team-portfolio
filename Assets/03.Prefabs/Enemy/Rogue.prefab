@@ -231,6 +231,8 @@ MonoBehaviour:
   _attackTargetMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  _rescueKickClip: {fileID: 4422042881024832256, guid: 5b85c322c06f9e7429d6c8d3930fef69, type: 3}
+  _rescueKickImpact: 0.48
 --- !u!114 &8719334572889174297
 MonoBehaviour:
   m_ObjectHideFlags: 0

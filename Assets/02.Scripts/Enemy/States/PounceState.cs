@@ -232,8 +232,8 @@ namespace BoneBreaker.Enemy
 
             if (TryFindVictim(out PartyMember victim) && TryGrab(victim))
             {
-                // 동료가 잡혔으면 플레이어가 F로 구출할 수 있게 지점을 띄운다 (플레이어는 연타로 빠져나온다)
-                RescuePoint.Watch(victim);
+                // 동료가 잡혔으면 플레이어가 F(발차기)로 구출할 수 있게 지점을 띄운다 (플레이어는 연타로 빠져나온다)
+                RescuePoint.Watch(victim, _behaviour.RescueKickClip, _behaviour.RescueKickImpact);
                 _behaviour.GrabState.Prepare(victim);
                 _controller.ChangeState(_behaviour.GrabState);
                 return;

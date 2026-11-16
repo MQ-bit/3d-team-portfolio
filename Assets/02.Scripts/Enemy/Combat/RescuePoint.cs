@@ -4,8 +4,9 @@ using UnityEngine;
 namespace BoneBreaker.Enemy
 {
     /// <summary>
-    /// 적에게 넘어지거나 붙잡힌 동료 위에 뜨는 F 상호작용 지점 (일으키기·구출, 11/16 기획).
-    /// 기존 PlayerInteraction(F)이 Interactable 레이어 트리거로 찾아 Interact를 부르면, 동료의 넘어짐·붙잡힘을 지운다.
+    /// Rogue에게 붙잡힌 동료 위에 뜨는 F 상호작용 지점 (구출, 11/16 기획). 넘어짐(Brute)은 2초 뒤 저절로 풀려 지점을 띄우지 않는다.
+    /// 기존 PlayerInteraction(F)이 Interactable 레이어 트리거로 찾아 Interact를 부르면, 플레이어가 동료 쪽으로 발차기를 하고
+    /// 발이 닿는 순간 동료의 붙잡힘(·넘어짐)을 지운다 (RescueKickPose). 발차기 클립이 없으면 바로 지운다.
     /// 붙잡힘이 지워지면 붙잡고 있던 Rogue(GrabState)는 대상의 해제를 받아 떨어져 나간다.
     /// 동료가 다른 이유로 풀리거나(Rogue 사망 등) 죽으면 지점도 사라진다.
     /// 지점은 적 상태(돌진·덮치기)가 Watch로 요청하고 정적 목록에서 재사용한다. 플레이어는 대상이 아니다 (시간·연타로 풀린다).
@@ -24,6 +25,10 @@ namespace BoneBreaker.Enemy
 
         private PartyMember _victim;
         private bool _isWatching;
+        private AnimationClip _kickClip;
+        private float _kickImpact;
+        // 발차기가 진행 중인지 (발이 닿기 전 다시 누르지 못하게)
+        private bool _isKicking;
 
         public string Prompt => _isWatching && _victim.Status != null && _victim.Status.Has(StatusType.Grabbed)
             ? RescuePrompt
@@ -38,8 +43,11 @@ namespace BoneBreaker.Enemy
             Points.Clear();
         }
 
-        /// <summary>동료가 적에게 넘어지거나 붙잡혔을 때 부른다. 플레이어·이미 지점이 있는 동료는 무시한다.</summary>
-        public static void Watch(PartyMember victim)
+        /// <summary>
+        /// 동료가 적에게 붙잡혔을 때 부른다. 플레이어·이미 지점이 있는 동료는 무시한다.
+        /// kickClip = 구출할 때 플레이어가 트는 발차기, kickImpact = 발이 닿는 지점(0~1).
+        /// </summary>
+        public static void Watch(PartyMember victim, AnimationClip kickClip, float kickImpact)
         {
             if (victim.Object == null || victim.IsPlayer || victim.Status == null || victim.Health == null)
                 return;
@@ -63,12 +71,12 @@ namespace BoneBreaker.Enemy
 
             if (free == null)
                 free = Create();
-            free.Begin(victim);
+            free.Begin(victim, kickClip, kickImpact);
         }
 
         public bool CanInteract(GameObject user)
         {
-            return _isWatching && Party.HasPlayer && user == Party.Player.Object
+            return _isWatching && !_isKicking && Party.HasPlayer && user == Party.Player.Object
                 && _victim.Health != null && _victim.Health.IsAlive && IsIncapacitated();
         }
 
@@ -77,9 +85,21 @@ namespace BoneBreaker.Enemy
             if (!CanInteract(user))
                 return;
 
-            // 붙잡힘을 지우면 Rogue가 대상의 해제를 받아 떨어져 나간다. 지점은 해제 알림을 받아 스스로 사라진다.
-            // 첫 Remove의 알림에서 End가 _victim을 비우므로 수신기를 먼저 잡아 둔다
-            IStatusReceiver status = _victim.Status;
+            // 발이 닿는 순간 푼다. 클립이 없거나 발차기를 틀 수 없으면 바로 푼다
+            PartyMember victim = _victim;
+            _isKicking = RescueKickPose.TryPlay(user, victim.Object.transform, _kickClip, _kickImpact, () => Free(victim));
+            if (!_isKicking)
+                Free(victim);
+        }
+
+        // 붙잡힘을 지우면 Rogue가 대상의 해제를 받아 떨어져 나간다. 지점은 해제 알림을 받아 스스로 사라진다.
+        // 발차기 도중 대상이 이미 풀렸거나 죽었으면 아무 일도 하지 않는다
+        private static void Free(PartyMember victim)
+        {
+            IStatusReceiver status = victim.Status;
+            if (status == null || victim.Health == null || !victim.Health.IsAlive)
+                return;
+
             status.Remove(StatusType.Grabbed);
             status.Remove(StatusType.Knockdown);
         }
@@ -102,10 +122,13 @@ namespace BoneBreaker.Enemy
             return point;
         }
 
-        private void Begin(PartyMember victim)
+        private void Begin(PartyMember victim, AnimationClip kickClip, float kickImpact)
         {
             _victim = victim;
             _isWatching = true;
+            _isKicking = false;
+            _kickClip = kickClip;
+            _kickImpact = kickImpact;
             _victim.Status.StatusChanged += OnVictimStatusChanged;
             _victim.Health.Died += OnVictimDied;
             FollowVictim();
@@ -117,6 +140,7 @@ namespace BoneBreaker.Enemy
             if (!_isWatching)
                 return;
             _isWatching = false;
+            _isKicking = false;
 
             if (_victim.Status != null)
                 _victim.Status.StatusChanged -= OnVictimStatusChanged;

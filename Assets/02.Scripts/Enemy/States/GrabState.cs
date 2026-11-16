@@ -8,7 +8,8 @@ namespace BoneBreaker.Enemy
     /// Rogue 붙잡기 (HJ15, 설계서 5-6). PounceState가 붙잡힘을 건 뒤 Prepare로 대상을 넘기고 들어온다.
     /// 쓰러진 대상 위에 올라타(11/16, 재욱님 Enemy_Pounce_Pin. 클립이 없는 프리팹은 곁에 서서) 1초마다 피해(EnemyData.SpecialDamagePerSecond, SkillTick)를 준다. 경직·밀림으로 풀리지 않는다.
     /// 풀리는 길은 전부 Release 하나로 모인다:
-    /// 대상의 붙잡힘 해제(플레이어 연타·동료 F 구출 RescuePoint), 동료가 잡혔을 때 플레이어가 나를 때림(구출), 대상 사망, 플레이어 부활, 내 사망·풀 반환(Exit).
+    /// 대상의 붙잡힘 해제(플레이어는 연타, 동료는 플레이어의 F 구출 발차기 RescuePoint), 대상 사망, 플레이어 부활, 내 사망·풀 반환(Exit).
+    /// 나를 때려도 풀리지 않는다 (11/16 기획, F로만 구출).
     /// 내가 건 붙잡힘만 지운다 (Remove는 그 종류 전체를 지우므로 Source를 먼저 확인한다).
     /// </summary>
     public sealed class GrabState : IEnemyState
@@ -30,8 +31,7 @@ namespace BoneBreaker.Enemy
 
         private enum ReleaseReason
         {
-            MashedFree,     // 대상이 스스로 풀려남 (플레이어 연타)
-            Rescued,        // 플레이어가 나를 때려 풀어 줌
+            MashedFree,     // 대상의 붙잡힘이 풀림 (플레이어 연타, 동료는 F 구출)
             TargetDied,
             TargetLost,     // 대상이 사라졌거나 내 붙잡힘이 아니게 됨
             Reset,          // 플레이어 부활
@@ -118,7 +118,6 @@ namespace BoneBreaker.Enemy
 
             _victim.Status.StatusChanged += OnVictimStatusChanged;
             _victim.Health.Died += OnVictimDied;
-            _controller.Health.Damaged += OnDamaged;
             GameEvents.PlayerRespawned += OnPlayerRespawned;
         }
 
@@ -281,11 +280,10 @@ namespace BoneBreaker.Enemy
             // 구독 해제를 가장 먼저 한다. 아래 Remove가 StatusChanged를 올려도 다시 들어오지 않는다
             _victim.Status.StatusChanged -= OnVictimStatusChanged;
             _victim.Health.Died -= OnVictimDied;
-            _controller.Health.Damaged -= OnDamaged;
             GameEvents.PlayerRespawned -= OnPlayerRespawned;
             EndPin();
 
-            bool needRemove = reason == ReleaseReason.Rescued || reason == ReleaseReason.Reset
+            bool needRemove = reason == ReleaseReason.Reset
                 || reason == ReleaseReason.Interrupted;
             if (needRemove && IsHoldingVictim())
                 _victim.Status.Remove(_grabStatus);
@@ -302,7 +300,7 @@ namespace BoneBreaker.Enemy
             if (reason == ReleaseReason.Interrupted)
                 return;
 
-            if (reason == ReleaseReason.MashedFree || reason == ReleaseReason.Rescued)
+            if (reason == ReleaseReason.MashedFree)
             {
                 _behaviour.RecoverState.PrepareReleased(victimPosition);
                 _controller.ChangeState(_behaviour.RecoverState);
@@ -329,19 +327,6 @@ namespace BoneBreaker.Enemy
         private void OnVictimDied()
         {
             Release(ReleaseReason.TargetDied);
-        }
-
-        // 동료가 붙잡혔을 때 플레이어의 공격이 나에게 실제로 들어가면 동료가 풀린다 (구출).
-        // 플레이어가 붙잡혔으면 공격으로는 풀리지 않는다. 플레이어는 연타(대상의 붙잡힘 해제)로만 빠져나온다.
-        // 동료는 플레이어를 구출하지 않는다 (11/16 사용자 결정)
-        private void OnDamaged(DamageInfo info, DamageResult result)
-        {
-            if (!result.Accepted || result.FinalAmount <= 0f || !Party.HasPlayer)
-                return;
-
-            GameObject player = Party.Player.Object;
-            if (info.Attacker == player && _victim.Object != player)
-                Release(ReleaseReason.Rescued);
         }
 
         private void OnPlayerRespawned()
