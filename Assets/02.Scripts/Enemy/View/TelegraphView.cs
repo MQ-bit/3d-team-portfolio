@@ -3,9 +3,10 @@ using UnityEngine;
 namespace BoneBreaker.Enemy
 {
     /// <summary>
-    /// 바닥 경고 표시 (기획 7.3·10장). 지금은 Brute 돌진 경로 직사각형만 그린다 (Rogue 착지 원은 HJ16에서 추가).
-    /// 바닥에 눕힌 Quad 두 장: 전체 경로(옅게) + 적 발밑에서부터 차오르는 부분. 방향이 고정되면 차오른 부분이 진하게 깜빡인다.
-    /// 언제 보이고 숨길지는 상태(ChargeState)가 정한다: 경고 동안 매 프레임 ShowRect, 끝나거나 끊기면 Hide.
+    /// 바닥 경고 표시 (기획 7.3·10장). Brute 돌진 경로 직사각형(ShowRect)과 Rogue 착지 원(ShowCircle, HJ16).
+    /// 바닥에 눕힌 도형 두 장: 전체 범위(옅게) + 차오르는 부분. 직사각형은 적 발밑에서 앞으로, 원은 가운데서 바깥으로 차오른다.
+    /// 방향·지점이 고정되면 차오른 부분이 진하게 깜빡인다.
+    /// 언제 보이고 숨길지는 상태(ChargeState·PounceState)가 정한다: 경고 동안 매 프레임 Show…, 끝나거나 끊기면 Hide.
     /// 색·투명도·깜빡임은 연출 값이라 여기 둔다. 폭·길이는 부르는 쪽이 EnemyData에서 읽어 넘긴다.
     /// </summary>
     [DisallowMultipleComponent]
@@ -14,6 +15,8 @@ namespace BoneBreaker.Enemy
         // 바닥과 같은 높이면 깜빡인다(Z-fighting). 차오르는 부분은 그 위에 조금 더 띄운다
         private const float GroundOffset = 0.03f;
         private const float FillOffset = 0.005f;
+        // 원 둘레를 나누는 조각 수. 쿼터뷰 크기(반지름 1~2m)에서 모서리가 보이지 않을 만큼
+        private const int CircleSegments = 48;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
         [Tooltip("반투명 Unlit 머티리얼 (M_Enemy_Telegraph). 색은 아래 값으로 덮어쓴다")]
@@ -37,6 +40,14 @@ namespace BoneBreaker.Enemy
         private MaterialPropertyBlock _block;
         private bool _wasLocked;
         private float _lockedTime;
+        // 지금 그리는 도형 (도형이 바뀔 때만 메시·회전을 바꾼다)
+        private bool _isCircle;
+        private Mesh _quadMesh;
+        private MeshFilter _areaFilter;
+        private MeshFilter _fillFilter;
+
+        // 반지름 1, 위를 보는 원. 모든 TelegraphView가 함께 쓴다
+        private static Mesh _circleMesh;
 
         public bool IsVisible => _root != null && _root.gameObject.activeSelf;
 
@@ -52,8 +63,9 @@ namespace BoneBreaker.Enemy
             _block = new MaterialPropertyBlock();
             _root = new GameObject("Telegraph").transform;
             _root.SetParent(transform, false);
-            _areaQuad = CreateQuad("Area", out _areaRenderer, 0);
-            _fillQuad = CreateQuad("Fill", out _fillRenderer, 1);
+            _quadMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+            _areaQuad = CreateQuad("Area", out _areaRenderer, out _areaFilter, 0);
+            _fillQuad = CreateQuad("Fill", out _fillRenderer, out _fillFilter, 1);
             _root.gameObject.SetActive(false);
         }
 
@@ -80,6 +92,7 @@ namespace BoneBreaker.Enemy
 
             if (!_root.gameObject.activeSelf)
                 _root.gameObject.SetActive(true);
+            SetShape(false);
 
             // 부모(적) 회전·크기와 상관없이 월드 기준으로 놓는다
             _root.SetPositionAndRotation(origin + Vector3.up * GroundOffset, Quaternion.LookRotation(direction));
@@ -88,21 +101,37 @@ namespace BoneBreaker.Enemy
             _fillQuad.gameObject.SetActive(fillLength > 0.001f);
             PlaceQuad(_fillQuad, width, fillLength, FillOffset);
 
-            if (locked && !_wasLocked)
-                _lockedTime = 0f;
-            _wasLocked = locked;
+            ApplyAlpha(locked);
+        }
 
-            float fillAlpha = _fillAlpha;
-            if (locked)
+        /// <summary>
+        /// 원을 그린다 (경고 동안 매 프레임 부른다).
+        /// center = 원 가운데(바닥), fill = 0~1 (가운데서부터 차오른 반지름 비율), locked = 지점 고정 뒤(진하게 깜빡임).
+        /// </summary>
+        public void ShowCircle(Vector3 center, float radius, float fill, bool locked)
+        {
+            if (_root == null)
+                return;
+
+            if (radius <= 0f)
             {
-                // 고정 순간 가장 진하게 시작해서 깜빡인다. timeScale을 따른다(전술 휠 0.3배에 같이 느려짐)
-                _lockedTime += Time.deltaTime;
-                float wave = 0.5f + 0.5f * Mathf.Cos(_lockedTime * _blinkPerSecond * 2f * Mathf.PI);
-                fillAlpha = Mathf.Lerp(_lockedAlphaMin, _lockedAlphaMax, wave);
+                Hide();
+                return;
             }
 
-            SetAlpha(_areaRenderer, _areaAlpha);
-            SetAlpha(_fillRenderer, fillAlpha);
+            if (!_root.gameObject.activeSelf)
+                _root.gameObject.SetActive(true);
+            SetShape(true);
+
+            _root.SetPositionAndRotation(center + Vector3.up * GroundOffset, Quaternion.identity);
+            _areaQuad.localPosition = Vector3.zero;
+            _areaQuad.localScale = new Vector3(radius, 1f, radius);
+            float fillRadius = radius * Mathf.Clamp01(fill);
+            _fillQuad.gameObject.SetActive(fillRadius > 0.001f);
+            _fillQuad.localPosition = new Vector3(0f, FillOffset, 0f);
+            _fillQuad.localScale = new Vector3(Mathf.Max(fillRadius, 0.0001f), 1f, Mathf.Max(fillRadius, 0.0001f));
+
+            ApplyAlpha(locked);
         }
 
         public void Hide()
@@ -112,13 +141,73 @@ namespace BoneBreaker.Enemy
                 _root.gameObject.SetActive(false);
         }
 
-        private Transform CreateQuad(string quadName, out MeshRenderer meshRenderer, int sortingOrder)
+        // 전체 범위와 차오른 부분의 투명도. 고정 순간 가장 진하게 시작해서 깜빡인다
+        private void ApplyAlpha(bool locked)
+        {
+            if (locked && !_wasLocked)
+                _lockedTime = 0f;
+            _wasLocked = locked;
+
+            float fillAlpha = _fillAlpha;
+            if (locked)
+            {
+                // timeScale을 따른다(전술 휠 0.3배에 같이 느려짐)
+                _lockedTime += Time.deltaTime;
+                float wave = 0.5f + 0.5f * Mathf.Cos(_lockedTime * _blinkPerSecond * 2f * Mathf.PI);
+                fillAlpha = Mathf.Lerp(_lockedAlphaMin, _lockedAlphaMax, wave);
+            }
+
+            SetAlpha(_areaRenderer, _areaAlpha);
+            SetAlpha(_fillRenderer, fillAlpha);
+        }
+
+        // 직사각형(눕힌 Quad)과 원(처음부터 위를 보는 메시)을 바꾼다
+        private void SetShape(bool circle)
+        {
+            if (_isCircle == circle && _areaFilter.sharedMesh != null)
+                return;
+            _isCircle = circle;
+
+            Mesh mesh = circle ? GetCircleMesh() : _quadMesh;
+            Quaternion rotation = circle ? Quaternion.identity : Quaternion.Euler(90f, 0f, 0f);
+            _areaFilter.sharedMesh = mesh;
+            _fillFilter.sharedMesh = mesh;
+            _areaQuad.localRotation = rotation;
+            _fillQuad.localRotation = rotation;
+        }
+
+        private static Mesh GetCircleMesh()
+        {
+            if (_circleMesh != null)
+                return _circleMesh;
+
+            var vertices = new Vector3[CircleSegments + 1];
+            int[] triangles = new int[CircleSegments * 3];
+            vertices[0] = Vector3.zero;
+            for (int i = 0; i < CircleSegments; i++)
+            {
+                float angle = i * 2f * Mathf.PI / CircleSegments;
+                vertices[i + 1] = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                // 위에서 내려다볼 때 시계 방향이어야 앞면이다 (각도가 커지면 위에서 보기에 반시계라 뒤 꼭짓점을 먼저 둔다)
+                triangles[i * 3] = 0;
+                triangles[i * 3 + 1] = (i + 1) % CircleSegments + 1;
+                triangles[i * 3 + 2] = i + 1;
+            }
+
+            _circleMesh = new Mesh { name = "TelegraphCircle", vertices = vertices, triangles = triangles };
+            _circleMesh.RecalculateNormals();
+            _circleMesh.RecalculateBounds();
+            return _circleMesh;
+        }
+
+        private Transform CreateQuad(string quadName, out MeshRenderer meshRenderer, out MeshFilter meshFilter, int sortingOrder)
         {
             var quad = new GameObject(quadName);
             quad.transform.SetParent(_root, false);
             // 기본 Quad는 XY 평면에 -Z를 본다. X축 90도로 눕히면 위를 보고, 로컬 Y가 앞(진행 방향)이 된다
             quad.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            quad.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+            meshFilter = quad.AddComponent<MeshFilter>();
+            meshFilter.sharedMesh = _quadMesh;
             meshRenderer = quad.AddComponent<MeshRenderer>();
             meshRenderer.sharedMaterial = _material;
             meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

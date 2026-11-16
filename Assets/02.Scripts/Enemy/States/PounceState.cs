@@ -28,6 +28,7 @@ namespace BoneBreaker.Enemy
 
         private readonly EnemyController _controller;
         private readonly RogueBehaviour _behaviour;
+        private readonly TelegraphView _telegraph;     // 없으면 표시 없이 덮치기만 한다
         private readonly float _warning;
         private readonly float _aimLockAt;
         private readonly float _leapSeconds;
@@ -45,10 +46,11 @@ namespace BoneBreaker.Enemy
         private float _leapDuration;
         private float _peakHeight;
 
-        public PounceState(EnemyController controller, RogueBehaviour behaviour)
+        public PounceState(EnemyController controller, RogueBehaviour behaviour, TelegraphView telegraph)
         {
             _controller = controller;
             _behaviour = behaviour;
+            _telegraph = telegraph;
 
             EnemyData data = controller.Data;
             _warning = Mathf.Max(0f, data.SpecialWarning);
@@ -88,11 +90,14 @@ namespace BoneBreaker.Enemy
 
             if (_aimLockAt <= 0f)
                 _phase = Phase.Locked;
+            ShowTelegraph();
         }
 
         public void Tick(float deltaTime)
         {
             _elapsed += deltaTime;
+            // 경고부터 착지까지 붙잡히는 원을 보여 준다 (HJ16). 고정 전에는 대상을 따라가고, 고정 뒤에는 그 자리에서 깜빡인다
+            ShowTelegraph();
 
             switch (_phase)
             {
@@ -121,6 +126,9 @@ namespace BoneBreaker.Enemy
 
         public void Exit()
         {
+            if (_telegraph != null)
+                _telegraph.Hide();
+
             // 공중에서 끊겼으면(사망·풀 반환) 지나던 자리의 바닥에 내려 두고 에이전트를 다시 켠다
             if (_isAirborne)
             {
@@ -209,8 +217,16 @@ namespace BoneBreaker.Enemy
             return _leapDuration > 0f ? Mathf.Clamp01(_leapElapsed / _leapDuration) : 1f;
         }
 
+        private void ShowTelegraph()
+        {
+            if (_telegraph != null)
+                _telegraph.ShowCircle(_center, _catchRadius, WarningProgress, IsLocked);
+        }
+
         private void Land()
         {
+            if (_telegraph != null)
+                _telegraph.Hide();
             _isAirborne = false;
             _controller.Motor.Warp(_landing);
 

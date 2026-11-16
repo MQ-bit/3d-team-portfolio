@@ -34,7 +34,8 @@ namespace BoneBreaker.Enemy
         protected override void BuildSpecialStates(EnemyController controller)
         {
             _controller = controller;
-            PounceState = new PounceState(controller, this);
+            // 착지 원 경고(HJ16)는 없어도 덮치기는 동작한다 (프리팹에 TelegraphView가 빠진 경우)
+            PounceState = new PounceState(controller, this, GetComponent<TelegraphView>());
             GrabState = new GrabState(controller, this);
             RecoverState = new RogueRecoverState(controller);
         }
