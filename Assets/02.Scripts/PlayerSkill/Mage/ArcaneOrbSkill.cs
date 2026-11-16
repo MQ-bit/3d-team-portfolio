@@ -81,7 +81,7 @@ public class ArcaneOrbSkill : SkillBehaviour
         pull.SetTickDamage(cast, cast.Value(SkillKeys.TickDamage), cast.Value(SkillKeys.TickInterval));
 
         // 조작 중인 캐릭터가 쏜 구체만 카메라가 따라간다 (동료가 쏜 구체는 화면을 뺏지 않는다)
-        bool focusCamera = Movement != null && Movement.isActiveAndEnabled;
+        bool focusCamera = TryGetComponent(out PlayerSkill caster) && caster.IsControlled;
         Transform orbTransform = orb.transform;
         if (focusCamera)
         {
