@@ -10677,6 +10677,7 @@ GameObject:
   - component: {fileID: 3973707409989914542}
   - component: {fileID: 7095201353227825789}
   - component: {fileID: 5664671382029193590}
+  - component: {fileID: 920120000000000001}
   m_Layer: 0
   m_Name: MageDummy
   m_TagString: Untagged
@@ -10851,6 +10852,18 @@ MonoBehaviour:
   _kind: 0
   _maxHp: 140
   _config: {fileID: 0}
+--- !u!114 &920120000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3c1e09d12dc4acab248b9aca7081773, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.StatusReceiver
 --- !u!114 &7232830255668952883
 MonoBehaviour:
   m_ObjectHideFlags: 0
