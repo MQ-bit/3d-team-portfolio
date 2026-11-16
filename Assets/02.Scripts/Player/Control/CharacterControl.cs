@@ -19,6 +19,7 @@ namespace BoneBreaker
 
         private PlayerControl _player;
         private AIControl _ai;
+        private IHealth _health;
 
         /// <summary>켜져 있는 모든 조종 대상. 조종 전환이 씬을 뒤지지 않고 나머지를 AI로 돌릴 때 쓴다.</summary>
         public static IReadOnlyList<CharacterControl> All => Registered;
@@ -30,6 +31,7 @@ namespace BoneBreaker
         {
             _player = GetComponent<PlayerControl>();
             _ai = GetComponent<AIControl>();
+            _health = GetComponent<IHealth>();
             ActiveSource?.Begin();
         }
 
@@ -57,7 +59,9 @@ namespace BoneBreaker
         private void Update()
         {
             IControlSource source = ActiveSource;
-            Intent = source != null ? source.Read() : default;
+            // 쓰러진 동안에는 입력을 비운다: 이동·공격·회피·스킬이 나가지 않는다 (되살아나면 다시 읽는다)
+            bool dead = _health != null && !_health.IsAlive;
+            Intent = source != null && !dead ? source.Read() : default;
         }
 
         /// <summary>조종을 바꾼다. 진행 중인 행동은 정리하고 새 소스는 깨끗한 상태로 시작한다.</summary>
