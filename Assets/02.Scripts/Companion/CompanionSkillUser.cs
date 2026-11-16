@@ -1,0 +1,330 @@
+using UnityEngine;
+
+namespace BoneBreaker
+{
+    /// <summary>
+    /// 동료의 스킬 사용 (JH19-1~4, 동료 AI·핑 구현 명세 10장, 11/13 확정·11/16 결정).
+    /// - Q·E (JH19-4): 스킬 범위 안에 적이 기준 수 이상 모이면 스스로 쓴다. 한 동료는 Q·E 사이, 동료끼리는 스킬 사이에 간격을 둔다.
+    /// - 궁극기 (JH19-1~3): 숫자 키 지시(CompanionBrain.TryUseCompanionSkill)를 받으면 '간다!'로 대답하고,
+    ///   쓰기 좋은 자리로 간 뒤 쓴다. 자리 잡는 중 같은 키를 다시 누르면 바로 쓰고, 칠 적이 없으면 취소한다.
+    /// 자리를 잡는 동안(IsSettingUp)은 뇌가 이동을 이 컴포넌트에 넘긴다. 시전·쿨타임·해금 확인은 몸의 ISkillCaster(PlayerSkill)가 한다.
+    /// 수치는 CompanionData(가안)와 SkillData(사거리·반경)에서 읽는다. 스킬이 있는 몸이면 뇌가 Awake에서 붙인다.
+    /// </summary>
+    [RequireComponent(typeof(CompanionBrain))]
+    public class CompanionSkillUser : MonoBehaviour
+    {
+        // 판단 주기(초). 뇌의 판단 주기와 같다
+        private const float ThinkInterval = 0.2f;
+
+        // 사거리 끝까지 붙지 않고 이 비율 안쪽에서 쓴다 (조준점이 조금 움직여도 닿게)
+        private const float RangeSlack = 0.85f;
+
+        // 자리로 갈 때 사거리의 이 비율 지점을 목표로 걷는다
+        private const float ApproachRatio = 0.7f;
+
+        // 범위 반경을 SkillData에서 찾을 때 보는 이름 (재설계로 스킬마다 이름이 다르다)
+        private static readonly string[] AreaKeys = { Stat.Radius, "SplitRadius", "PullRadius", "MaxRadius" };
+
+        // 동료끼리 스킬 간격: 마지막으로 어느 동료든 스킬을 쓴 시각
+        private static float _partyLastCast = float.NegativeInfinity;
+
+        private CompanionBrain _brain;
+        private ISkillCaster _caster;
+        private ICompanionMotor _motor;
+
+        private float _thinkTimer;
+        private float _selfNextCast;
+        private bool _settingUp;
+        private float _setupDeadline;
+
+        /// <summary>궁극기를 쓰려고 자리를 잡는 중. 이 동안 뇌는 이동하지 않고 Q·E도 쓰지 않는다.</summary>
+        public bool IsSettingUp => _settingUp;
+
+        private CompanionData Data => _brain.Config.Companion;
+        private ClassStatsData Stats => _brain.Config.GetClass(_brain.Class);
+        private SkillSlot UltimateSlot => Stats != null ? Stats.CompanionSkillSlot : SkillSlot.R;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _partyLastCast = float.NegativeInfinity;
+        }
+
+        private void Awake()
+        {
+            _brain = GetComponent<CompanionBrain>();
+            _caster = GetComponent<ISkillCaster>();
+            TryGetComponent(out _motor);
+        }
+
+        private void OnDisable()
+        {
+            _settingUp = false;
+        }
+
+        /// <summary>
+        /// 숫자 키 궁극기 지시. 받아들였으면 true. 쿨타임·해금 전·넘어짐·붙잡힘이면 회색 말풍선으로 거절하고 쿨타임을 쓰지 않는다.
+        /// </summary>
+        public bool TryCommandUltimate()
+        {
+            // 플레이어가 조종 중인 몸(뇌가 꺼져 있다)이나 쓰러진 동료는 대답하지 않는다
+            if (!_brain.enabled || _caster == null || Stats == null || _brain.Health == null || !_brain.Health.IsAlive)
+                return false;
+
+            if (!_brain.IsAvailable)
+            {
+                Say("지금은 못 써!", SpeechKind.Unable);
+                return false;
+            }
+
+            if (_settingUp)
+                return CastUltimate();
+
+            SkillSlot slot = UltimateSlot;
+            if (!_caster.CanCast(slot))
+            {
+                Say("아직 못 써!", SpeechKind.Unable);
+                return false;
+            }
+
+            if (!FindUltimateCenter(out _))
+            {
+                Say("칠 게 없어!", SpeechKind.Unable);
+                return false;
+            }
+
+            _settingUp = true;
+            _setupDeadline = Time.time + Data.UltSetupSeconds;
+            Say("간다!", SpeechKind.Accept);
+            return true;
+        }
+
+        private void Update()
+        {
+            if (!_brain.enabled || _caster == null || _motor == null || Stats == null)
+            {
+                _settingUp = false;
+                return;
+            }
+
+            if (!_brain.IsAvailable)
+            {
+                _settingUp = false;
+                return;
+            }
+
+            if (_settingUp)
+            {
+                UpdateSetup();
+                return;
+            }
+
+            _thinkTimer -= Time.deltaTime;
+            if (_thinkTimer > 0f)
+                return;
+
+            _thinkTimer = ThinkInterval;
+            if (!TryAutoCast(SkillSlot.Q))
+                TryAutoCast(SkillSlot.E);
+        }
+
+        // ---------------------------------------------------------------- 궁극기 (JH19-1~3)
+
+        private void UpdateSetup()
+        {
+            if (!FindUltimateCenter(out Vector3 center))
+            {
+                Say("칠 게 없어!", SpeechKind.Unable);
+                _settingUp = false;
+                return;
+            }
+
+            SkillData skill = Stats.GetSkill(UltimateSlot);
+            bool inPlace = InCastPosition(skill, center) && IsSafeToCast();
+            if (inPlace || Time.time >= _setupDeadline)
+            {
+                CastUltimate();
+                return;
+            }
+
+            // 위험 경고를 피하는 중이면 뇌가 움직인다 (CompanionBrain.Execute)
+            if (_brain.Action == CompanionAction.Dodge)
+                return;
+
+            _motor.MoveTo(ApproachPoint(skill, center), true);
+        }
+
+        private bool CastUltimate()
+        {
+            _settingUp = false;
+            SkillSlot slot = UltimateSlot;
+            if (!FindUltimateCenter(out Vector3 center))
+            {
+                Say("칠 게 없어!", SpeechKind.Unable);
+                return false;
+            }
+
+            if (!_caster.CanCast(slot) || !_caster.TryCast(slot, center))
+            {
+                Say("아직 못 써!", SpeechKind.Unable);
+                return false;
+            }
+
+            _motor.Stop();
+            MarkCast();
+            return true;
+        }
+
+        // 궁극기를 노릴 무리: 탐지 거리 안의 적 중 범위 안에 가장 많이 모인 곳 (자리를 잡으러 갈 수 있으므로 사거리 밖도 본다)
+        private bool FindUltimateCenter(out Vector3 center)
+        {
+            SkillData skill = Stats.GetSkill(UltimateSlot);
+            float reach = Mathf.Max(Data.DetectRange, Range(skill));
+            return FindCrowd(transform.position, reach, AreaRadius(skill), out center, out int count) && count > 0;
+        }
+
+        private bool InCastPosition(SkillData skill, Vector3 center)
+        {
+            float range = Range(skill);
+            float limit = range > 0f ? range * RangeSlack : AreaRadius(skill);
+            return CombatRegistry.FlatSqr(center - transform.position) <= limit * limit;
+        }
+
+        // 사거리가 있으면 무리에서 사거리의 70% 떨어진 지점(지금 있는 쪽), 없으면(광폭화) 무리 안으로
+        private Vector3 ApproachPoint(SkillData skill, Vector3 center)
+        {
+            float range = Range(skill);
+            if (range <= 0f)
+                return center;
+
+            Vector3 away = transform.position - center;
+            away.y = 0f;
+            if (away.sqrMagnitude < 0.01f)
+                return transform.position;
+
+            return center + away.normalized * (range * ApproachRatio);
+        }
+
+        // ---------------------------------------------------------------- Q·E 스스로 쓰기 (JH19-4)
+
+        private bool TryAutoCast(SkillSlot slot)
+        {
+            if (slot == UltimateSlot)
+                return false;
+
+            float now = Time.time;
+            if (now < _selfNextCast || now - _partyLastCast < Data.SkillPartyGap)
+                return false;
+
+            SkillData skill = Stats.GetSkill(slot);
+            if (skill == null || !_caster.CanCast(slot) || !IsSafeToCast())
+                return false;
+
+            float range = Range(skill);
+            float radius = AreaRadius(skill);
+            Vector3 me = transform.position;
+            Vector3 center;
+            int count;
+
+            // 뇌가 치고 있는 적(공격 핑 대상 포함)이 범위 안이고 무리가 충분하면 그쪽을 노린다
+            ICompanionThreat focus = _brain.AttackTarget;
+            if (range > 0f && CombatRegistry.IsAlive(focus)
+                && CombatRegistry.FlatSqr(focus.PingTransform.position - me) <= range * range
+                && CombatRegistry.CountNear(focus.PingTransform.position, radius) >= Data.SkillMinTargets)
+            {
+                center = focus.PingTransform.position;
+                count = Data.SkillMinTargets;
+            }
+            else if (!FindCrowd(me, range, radius, out center, out count))
+            {
+                return false;
+            }
+
+            if (count < Data.SkillMinTargets || !_caster.TryCast(slot, center))
+                return false;
+
+            _selfNextCast = now + Data.SkillSelfGap;
+            MarkCast();
+            return true;
+        }
+
+        // ---------------------------------------------------------------- 공용
+
+        private void MarkCast()
+        {
+            _partyLastCast = Time.time;
+        }
+
+        // 마법 준비 중 피격되면 시전이 취소되는 메이지는 붙은 적이 있으면 미룬다 (11/16 결정: 피격 취소 유지)
+        private bool IsSafeToCast()
+        {
+            return _brain.Class != ClassType.Mage
+                   || CombatRegistry.CountNear(transform.position, Data.CasterSafeDistance) == 0;
+        }
+
+        /// <summary>
+        /// from에서 reach 안의 적을 중심 후보로, 반경 radius 안에 적이 가장 많은 곳을 고른다 (같으면 가까운 쪽).
+        /// reach가 0이면(사거리 없는 스킬: 소용돌이) 자기 위치가 중심이다.
+        /// shortcut: 직사각형(화살비)·직선 범위도 원으로 어림한다. 적은 동시 25마리 안팎이라 이중 반복으로 충분하다.
+        /// </summary>
+        private static bool FindCrowd(Vector3 from, float reach, float radius, out Vector3 center, out int count)
+        {
+            if (reach <= 0f)
+            {
+                center = from;
+                count = CombatRegistry.CountNear(from, radius);
+                return count > 0;
+            }
+
+            center = from;
+            count = 0;
+            float bestDistance = float.MaxValue;
+            float reachSqr = reach * reach;
+            foreach (ICompanionThreat threat in CombatRegistry.Threats)
+            {
+                if (!CombatRegistry.IsAlive(threat))
+                    continue;
+
+                Vector3 position = threat.PingTransform.position;
+                float distance = CombatRegistry.FlatSqr(position - from);
+                if (distance > reachSqr)
+                    continue;
+
+                int near = CombatRegistry.CountNear(position, radius);
+                if (near > count || (near == count && distance < bestDistance))
+                {
+                    count = near;
+                    center = position;
+                    bestDistance = distance;
+                }
+            }
+
+            return count > 0;
+        }
+
+        private static float Range(SkillData skill)
+        {
+            return skill != null ? skill.Get(Stat.Range, 1) : 0f;
+        }
+
+        private float AreaRadius(SkillData skill)
+        {
+            if (skill != null)
+            {
+                foreach (string key in AreaKeys)
+                {
+                    float value = skill.Get(key, 1);
+                    if (value > 0f)
+                        return value;
+                }
+            }
+
+            return Data.CrowdRadius;
+        }
+
+        private void Say(string line, SpeechKind kind)
+        {
+            SpeechBubbles.Say(transform, line, kind);
+        }
+    }
+}

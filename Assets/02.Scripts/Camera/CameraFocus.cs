@@ -36,7 +36,9 @@ public static class CameraFocus
 
         _target = null;
         QuarterViewCamera rig = Object.FindFirstObjectByType<QuarterViewCamera>();
-        PlayerMovement controlled = FindControlled();
+        // 조종 구조에서는 조작하지 않는 캐릭터도 PlayerMovement가 켜져 있으므로 파티가 아는 조종 캐릭터를 먼저 쓴다
+        GameObject party = BoneBreaker.PartyControl.Controlled;
+        PlayerMovement controlled = party != null ? party.GetComponent<PlayerMovement>() : FindControlled();
         if (rig != null && controlled != null)
         {
             rig.SetTarget(controlled.transform);

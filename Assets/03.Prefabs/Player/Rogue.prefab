@@ -26,6 +26,11 @@ GameObject:
   - component: {fileID: 7100058138247444298}
   - component: {fileID: 7100009910668238233}
   - component: {fileID: 7100275002815334302}
+  - component: {fileID: 2429422587561713657}
+  - component: {fileID: 1295533724734824813}
+  - component: {fileID: 3640143015019696804}
+  - component: {fileID: 378988100771529521}
+  - component: {fileID: 340144943660800788}
   m_Layer: 0
   m_Name: Rogue
   m_TagString: Untagged
@@ -1019,3 +1024,87 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9ac4c59ab60e95b49867d0f0a16475a1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CompanionBody
+--- !u!114 &2429422587561713657
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 458ac0c1d556e0541b7dd2950d6ffab8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SkillCooldowns
+  _ignoreCooldownInEditor: 1
+--- !u!114 &1295533724734824813
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c14aec9f3f3cf54fa0da31dc76e3ce5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSkill
+  _skillQ: {fileID: 0}
+  _skillE: {fileID: 0}
+  _skillR: {fileID: 0}
+--- !u!114 &3640143015019696804
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b1745a0ccda4684cb7a8daf721be94e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HungeringBoltSkill
+  _data: {fileID: 11400000, guid: ab3116db68f771146a021816f20697b2, type: 2}
+  _arrowPrefab: {fileID: 5697197492386996177, guid: aa2e23c54e55c94448ca7f701f7f280a, type: 3}
+  _splitScale: 0.6
+--- !u!114 &378988100771529521
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bdaaf313c396bc747a159e69854d1596, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RainOfVengeanceSkill
+  _data: {fileID: 11400000, guid: 2a1eac87e7698e6489e005ad7a5342dd, type: 2}
+  _rainPrefab: {fileID: 9034755910272041933, guid: a02a596acbec3184f825306bff12871c, type: 3}
+  _armRaiseDegrees: 70
+  _armBoneNames:
+  - upperarm.l
+  - upperarm.r
+--- !u!114 &340144943660800788
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e6816fd259c4480409f7821bb8398b36, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StrafeSkill
+  _data: {fileID: 11400000, guid: 3ff1a64783d342448b778aa19142560e, type: 2}
+  _strafePrefab: {fileID: 6329106773880987829, guid: 39c4c2b17fc025b43879da5599de446a, type: 3}
+  _boltPrefab: {fileID: 5818328963756101981, guid: cb82a90c988d4ca889758d17e3e22158, type: 3}
+  _hitPrefab: {fileID: 3020006027622898058, guid: 0db9a576ef69ac6488a752a08d822701, type: 3}
+  _muzzleFlashPrefab: {fileID: 5320577930240959170, guid: 85925435ea79add408040111bbc9e30b, type: 3}
+  _rightMuzzle: {x: 0.7, y: 0.85, z: 1.1}
+  _leftMuzzle: {x: -0.5, y: 0.82, z: 1.2}
+  _ghostMaterial: {fileID: 2100000, guid: 5850c1bff36c5ea4ba409a76ac8d9bee, type: 2}
+  _ghostColor: {r: 0.04, g: 0.03, b: 0.05, a: 0.5}
+  _ghostSeconds: 0.35
+  _flashMaterial: {fileID: 2100000, guid: c31c7fe3020620a4484325713cd96d27, type: 2}

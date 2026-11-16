@@ -25,6 +25,7 @@ GameObject:
   - component: {fileID: 2556505190271262544}
   - component: {fileID: 6575768955440584474}
   - component: {fileID: 2099091201723208120}
+  - component: {fileID: 920120000000000001}
   m_Layer: 0
   m_Name: RogueDummy
   m_TagString: Untagged
@@ -244,6 +245,18 @@ MonoBehaviour:
   _kind: 0
   _maxHp: 160
   _config: {fileID: 0}
+--- !u!114 &920120000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3c1e09d12dc4acab248b9aca7081773, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.StatusReceiver
 --- !u!114 &1987944085030258301
 MonoBehaviour:
   m_ObjectHideFlags: 0

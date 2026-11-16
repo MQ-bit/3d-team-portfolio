@@ -5,8 +5,9 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Q·E·R 스킬 발동 (ISkillCaster). 조작 중인 캐릭터일 때만 Q·E·R 키를 읽는다.
-/// 한 씬에 플레이어가 여럿이면(Tab 전환) 조작하지 않는 캐릭터는 PlayerMovement가 꺼져 있으므로, 그 캐릭터는 키를 무시한다.
+/// Q·E·R 스킬 발동 (ISkillCaster). CharacterControl이 있으면 그 Intent의 Q·E·R 플래그를 읽는다.
+/// 키보드는 PlayerControl(플레이어 모드)이 Intent에 넣으므로, 한 씬에 플레이어가 여럿이어도(Tab 전환) 조작하지 않는 캐릭터는 키를 받지 않는다.
+/// CharacterControl이 없는 캐릭터(더미)는 예전처럼 키보드를 직접 읽고, 조작 여부는 PlayerMovement가 켜져 있는지로 본다.
 /// 여기서는 해금·쿨타임 확인과 쿨타임 시작만 하고, 실제 동작은 슬롯에 연결한 SkillBehaviour가 한다.
 /// </summary>
 [RequireComponent(typeof(SkillCooldowns), typeof(PlayerAim))]
@@ -22,12 +23,14 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
     private SkillCooldowns _cooldowns;
     private PlayerAim _aim;
     private PlayerMovement _movement;
+    private CharacterControl _control;
     private ISkillBook _skillBook;
     private ITraitRunner _traitRunner;
     private PlayerAnimator _animator;
 
-    /// <summary>지금 플레이어가 조작하는 캐릭터인지. 조작하지 않는 캐릭터는 PlayerMovement가 꺼져 있다.</summary>
-    public bool IsControlled => isActiveAndEnabled && (_movement == null || _movement.enabled);
+    /// <summary>지금 플레이어가 조작하는 캐릭터인지. CharacterControl이 있으면 모드(Player)로, 없으면 PlayerMovement가 켜져 있는지로 본다.</summary>
+    public bool IsControlled => isActiveAndEnabled
+        && (_control != null ? _control.Mode == ControlMode.Player : _movement == null || _movement.enabled);
 
     /// <summary>스킬의 직업. 슬롯에 연결한 스킬 데이터에서 읽는다 (HUD가 직업별 아이콘을 고를 때 쓴다).</summary>
     public ClassType ClassType
@@ -60,6 +63,7 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
         _cooldowns = GetComponent<SkillCooldowns>();
         _aim = GetComponent<PlayerAim>();
         _movement = GetComponent<PlayerMovement>();
+        _control = GetComponent<CharacterControl>();
         _skillBook = GetComponent<ISkillBook>();
         _traitRunner = GetComponent<ITraitRunner>();
         _animator = GetComponent<PlayerAnimator>();
@@ -75,6 +79,30 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
 
     private void Update()
     {
+        // 조종 구조(CharacterControl)가 있으면 Intent만 읽는다. 키보드는 PlayerControl이, AI는 AIControl이 Intent에 넣는다
+        if (_control != null)
+        {
+            ControlIntent intent = _control.Intent;
+            Vector3 aimPoint = intent.HasAim ? intent.AimPoint : _aim.AimPoint;
+            if (intent.SkillQPressed)
+            {
+                TryCast(SkillSlot.Q, aimPoint);
+            }
+
+            if (intent.SkillEPressed)
+            {
+                TryCast(SkillSlot.E, aimPoint);
+            }
+
+            if (intent.SkillRPressed)
+            {
+                TryCast(SkillSlot.R, aimPoint);
+            }
+
+            return;
+        }
+
+        // CharacterControl이 없는 캐릭터(더미)는 예전처럼 키보드를 직접 읽는다
         Keyboard keyboard = Keyboard.current;
         if (keyboard == null || !IsControlled)
         {

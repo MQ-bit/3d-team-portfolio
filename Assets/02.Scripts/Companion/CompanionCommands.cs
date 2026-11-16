@@ -12,11 +12,12 @@ namespace BoneBreaker
         /// <summary>
         /// slot번째 동료에게 동료 스킬을 쓰라고 지시한다. 지시가 들어갔으면 true.
         /// 그 슬롯에 동료가 없거나, 쓰러졌거나, 쿨타임이거나, 노릴 적이 없으면 false.
+        /// 넘어짐·붙잡힘·쿨타임 거절은 동료가 회색 말풍선으로 알리므로 여기서 걸러내지 않는다.
         /// </summary>
         public static bool TryCommand(int slot)
         {
             ICommandable companion = Find(slot);
-            return companion != null && companion.IsAvailable && companion.TryUseCompanionSkill();
+            return companion != null && companion.TryUseCompanionSkill();
         }
 
         private static ICommandable Find(int slot)
