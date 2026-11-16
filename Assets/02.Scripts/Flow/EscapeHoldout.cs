@@ -161,11 +161,11 @@ namespace BoneBreaker
             var canvasObject = new GameObject("EscapeHoldoutCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
             canvasObject.transform.SetParent(transform, false);
 
-            var canvas = canvasObject.GetComponent<Canvas>();
+            Canvas canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = _sortingOrder;
 
-            var scaler = canvasObject.GetComponent<CanvasScaler>();
+            CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
@@ -173,14 +173,14 @@ namespace BoneBreaker
             var textObject = new GameObject("Countdown", typeof(RectTransform), typeof(Text), typeof(Outline));
             textObject.transform.SetParent(canvasObject.transform, false);
 
-            var rect = textObject.GetComponent<RectTransform>();
+            RectTransform rect = textObject.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(0.5f, 1f);
             rect.anchorMax = new Vector2(0.5f, 1f);
             rect.pivot = new Vector2(0.5f, 1f);
             rect.anchoredPosition = _offset;
             rect.sizeDelta = new Vector2(800f, _fontSize * 1.5f);
 
-            var text = textObject.GetComponent<Text>();
+            Text text = textObject.GetComponent<Text>();
             text.font = _font != null ? _font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.fontSize = _fontSize;
             text.fontStyle = FontStyle.Bold;

@@ -363,7 +363,7 @@ public class StrafeSkill : SkillBehaviour
             return;
         }
 
-        Quaternion rotation = Quaternion.LookRotation(direction);
+        var rotation = Quaternion.LookRotation(direction);
         if (Body != null)
         {
             Body.rotation = rotation;

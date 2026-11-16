@@ -30,7 +30,7 @@ public sealed class BerserkerHeavyGroundFx
         if (_previewCue == null)
             return;
 
-        Quaternion facing = Quaternion.LookRotation(forward);
+        var facing = Quaternion.LookRotation(forward);
         if (!_previewCue.IsPlaying)
             _previewCue.Play(_owner.position, facing, impact, range, angle, waveRange, shockAngle, preview: true);
         else
@@ -48,7 +48,7 @@ public sealed class BerserkerHeavyGroundFx
     /// </summary>
     public void Warmup(Vector3 forward)
     {
-        Quaternion facing = Quaternion.LookRotation(forward);
+        var facing = Quaternion.LookRotation(forward);
         Vector3 point = _owner.position + forward * 2f;
         if (_impactCue != null)
             _impactCue.Play(_owner.position, facing, point, 4f, 120f, 3f, 80f, preview: false);
@@ -68,7 +68,7 @@ public sealed class BerserkerHeavyGroundFx
     public void PlayImpact(Vector3 forward, Vector3 impactPoint, float range, float angle, float waveDistance, float shockAngle)
     {
         ClearPreview();
-        Quaternion facing = Quaternion.LookRotation(forward);
+        var facing = Quaternion.LookRotation(forward);
         if (_impactCue != null)
             _impactCue.Play(_owner.position, facing, impactPoint, range, angle, waveDistance, shockAngle, preview: false);
         if (_impactVfx != null)
@@ -97,7 +97,7 @@ public sealed class BerserkerHeavyGroundFx
             return;
 
         Transform source = _legacyImpactEffect.transform;
-        Quaternion facing = Quaternion.LookRotation(forward);
+        var facing = Quaternion.LookRotation(forward);
         GameObject effect = Object.Instantiate(_legacyImpactEffect, _owner.position + facing * source.localPosition, facing * source.localRotation);
         // 균열·파편은 사거리 끝이 아니라 도끼날이 내려찍은 지점에 둔다.
         if (effect.transform.childCount > 0)
