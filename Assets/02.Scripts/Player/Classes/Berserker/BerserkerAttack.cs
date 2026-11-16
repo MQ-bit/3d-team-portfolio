@@ -113,8 +113,6 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     private void LateUpdate()
     {
         // Animator가 이번 프레임의 날 위치를 갱신한 뒤 판정·지면 연출을 시작한다.
-        if (_pendingHit == PendingHit.Heavy && Time.time < _hitTime && Time.time >= _hitTime - 0.12f)
-            UpdateHeavyRangePreview();
         if (_pendingHit != PendingHit.None && Time.time >= _hitTime)
         {
             PendingHit hit = _pendingHit;
@@ -139,7 +137,6 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         if (_aim.IsStopped || _animator.IsDodging || _movement.IsLeaping)
         {
             _pendingHit = PendingHit.None;
-            _groundFx?.ClearPreview();
             _swingTrail.Stop();
             _heavyRequested = false;
             _aim.CancelFacing();
@@ -183,7 +180,6 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     {
         _aim.CancelFacing();
         _pendingHit = PendingHit.None;
-        _groundFx?.ClearPreview();
         _swingTrail?.Stop();
         _heavyRequested = false;
         if (_isSlowed)
@@ -290,13 +286,6 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
             - Vector3.Dot(impact - transform.position, FlatForward()));
     }
 
-    private void UpdateHeavyRangePreview()
-    {
-        Vector3 impact = HeavyImpactPoint();
-        _groundFx.UpdatePreview(FlatForward(), impact, _heavy.Get(Stat.Range, 1), _heavy.Get(Stat.Angle, 1),
-            WaveDistance(impact), _heavy.Get("ShockAngle", 1));
-    }
-
     private void StrikeHeavy()
     {
         float damage = _heavy.Get(Stat.Damage, 1);
@@ -309,7 +298,7 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         Vector3 forward = FlatForward();
         Vector3 impactPoint = HeavyImpactPoint();
         float waveDistance = WaveDistance(impactPoint);
-        _groundFx.PlayImpact(forward, impactPoint, range, angle, waveDistance, shockAngle);
+        _groundFx.PlayImpact(forward, impactPoint, waveDistance, shockAngle);
 
         // 시전 하나에 판정 둘(본 타격, 충격파)이다
         int castId = AttackIds.Next();
