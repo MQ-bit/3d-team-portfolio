@@ -83,6 +83,10 @@ namespace BoneBreaker
         private float _thinkTimer;
         private float _committedAt;
         private float _nextAttackTime;
+        private float _nextHeavyTime;
+        private float _nextDodgeTime;
+        private SkillData _heavySkill;  // 강공격(우클릭) 사거리·쿨타임. 직업 에셋에 없으면 null
+        private SkillData _dodgeSkill;  // 회피(Space) 쿨타임. 직업 에셋에 없으면 null
         private Vector3 _firingSpot;
         private float _firingSpotTime;
         private Ping _pendingResume;
@@ -209,7 +213,10 @@ namespace BoneBreaker
             if (_config == null)
                 return;
 
-            _profile = CompanionProfile.Create(_class, _config.Companion, _config.GetClass(_class));
+            ClassStatsData stats = _config.GetClass(_class);
+            _profile = CompanionProfile.Create(_class, _config.Companion, stats);
+            _heavySkill = stats != null ? stats.GetSkill(SkillSlot.Heavy) : null;
+            _dodgeSkill = stats != null ? stats.GetSkill(SkillSlot.Dodge) : null;
             if (_profile == null)
             {
                 Debug.LogError($"[CompanionBrain] {name}: {_class} 동료 수치(CompanionData 직업별 성격 또는 ClassStats)가 없어 동료 뇌를 끕니다.", this);
@@ -955,6 +962,9 @@ namespace BoneBreaker
             {
                 case CompanionAction.Follow:
                     MoveTo(FollowPoint(playerPos));
+                    // 플레이어와 너무 멀어졌으면 회피로 거리를 빨리 줄인다
+                    if (_state == CompanionState.CatchUp)
+                        TryDodgeRoll();
                     TryAttack(NearestThreat(me, _motor.AttackRange));
                     break;
 
@@ -1013,6 +1023,9 @@ namespace BoneBreaker
                         }
 
                         MoveTo(_retreatPoint, _retreatUrgent);
+                        // 회피 핑 구역 안에 있거나, 체력이 낮은데 적에게 둘러싸였으면 회피로 빠져나간다
+                        if (_retreatUrgent || _inDanger)
+                            TryDodgeRoll();
                         if (_profile.IsRanged)
                             TryAttack(NearestThreat(me, _motor.AttackRange, true));
                         break;
@@ -1027,6 +1040,7 @@ namespace BoneBreaker
 
                     // 회피 핑이 있으면 급하게(빠르게) 피하고, 스스로 알아챈 경우는 평소 속도로 피한다
                     MoveTo(PickDodgePoint(me), _dodgeAlerted);
+                    TryDodgeRoll();
                     break;
             }
         }
@@ -1055,6 +1069,8 @@ namespace BoneBreaker
                     Vector3 back = me - targetPos;
                     back.y = 0f;
                     MoveTo(me + back.normalized * 3f);
+                    // 원거리 직업은 적이 바짝 붙으면 회피로 거리를 벌린다
+                    TryDodgeRoll();
                 }
                 else
                 {
@@ -1123,8 +1139,43 @@ namespace BoneBreaker
 
             // 핑의 대가: "조심해"는 공격 간격 최대 1.4배, 특수 몬스터 경고 대비(회피 → Brute·Rogue)는 최대 1.25배
             float burden = 0.4f * Mathf.Min(1f, CautionStrength(Time.time)) + 0.25f * AlertStrength(Time.time);
+
+            // 강공격(우클릭)은 쿨타임이 돌아왔고 강공격 사거리 안이면 평타 대신 쓴다. 쿨타임은 직업 에셋의 강공격 값과 같다
+            // (실제 쿨타임은 몸의 직업 공격 코드가 다시 확인하므로, 뇌 쪽 시계가 조금 어긋나도 입력이 무시될 뿐이다)
+            if (TryHeavyAttack(target, dist))
+            {
+                _nextAttackTime = Time.time + _profile.AttackInterval * (1f + burden);
+                return;
+            }
+
             if (_motor.TryBasic(target))
                 _nextAttackTime = Time.time + _profile.AttackInterval * (1f + burden);
+        }
+
+        private bool TryHeavyAttack(ICompanionThreat target, float dist)
+        {
+            if (_heavySkill == null || Time.time < _nextHeavyTime)
+                return false;
+
+            float range = _heavySkill.Get(Stat.Range, 1);
+            if (range > 0f && dist > range)
+                return false;
+
+            if (!_motor.TryHeavy(target))
+                return false;
+
+            _nextHeavyTime = Time.time + _heavySkill.Get(Stat.Cooldown, 1);
+            return true;
+        }
+
+        // 위험 경고를 피하는 중이면 회피(Space)로 빠져나간다. 몸은 지금 걷는 방향(경고 밖)으로 구른다
+        private void TryDodgeRoll()
+        {
+            if (_dodgeSkill == null || Time.time < _nextDodgeTime)
+                return;
+
+            if (_motor.TryDodge())
+                _nextDodgeTime = Time.time + _dodgeSkill.Get(Stat.Cooldown, 1);
         }
 
         private static bool Blocked(Vector3 from, Vector3 to)
