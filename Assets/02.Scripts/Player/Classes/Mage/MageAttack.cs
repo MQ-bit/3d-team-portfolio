@@ -41,6 +41,16 @@ namespace BoneBreaker
 
         public float HeavyCooldownRemaining => Mathf.Max(0f, _nextHeavy - Time.time);
 
+        /// <summary>충격파 쿨은 ISkillCooldowns에 등록되지 않고 여기서 센다. 여세가 쓴다. 실제로 줄어든 초를 돌려준다.</summary>
+        public float ReduceHeavyCooldown(float seconds)
+        {
+            float amount = Mathf.Min(seconds, HeavyCooldownRemaining);
+            if (amount <= 0f)
+                return 0f;
+            _nextHeavy -= amount;
+            return amount;
+        }
+
         private void Awake()
         {
             _movement = GetComponent<PlayerMovement>();

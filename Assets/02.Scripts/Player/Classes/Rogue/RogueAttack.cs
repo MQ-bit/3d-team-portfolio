@@ -6,13 +6,16 @@ using UnityEngine;
 /// - 좌클릭: 좌클릭을 누르는 동안 평타 간격마다 좌우 석궁이 번갈아 쏜다. 0.08초 뒤에, 입력 순간 고정한 조준점을 향해 모이게 쏜다.
 /// - 우클릭: 준비 0.18초 뒤에 입력 순간 고정한 방향의 부채꼴 안의 적마다 한 번씩 피해를 준다. 볼트 여러 발은 연출이고 판정은 부채꼴 한 번이다.
 /// 우클릭 시전 중에는 새 좌클릭 발사가 멈춘다. 회피로 준비 동작이 끊기면 판정·볼트가 생기지 않는다(이미 나간 볼트는 이어진다).
-/// shortcut: 피해에 패시브·특성·레벨 배율은 적용하지 않는다. 벽 뒤 적을 걸러내지 않는다(광전사 강공격과 같다).
+/// 평타 볼트 피해의 증오(RogueHatred) 배율은 볼트가 적중 시점에 곱한다.
+/// shortcut: 피해에 특성·레벨 배율은 적용하지 않는다. 벽 뒤 적을 걸러내지 않는다(광전사 강공격과 같다).
 
 [RequireComponent(typeof(PlayerAnimator), typeof(PlayerMovement), typeof(PlayerAim))]
 [RequireComponent(typeof(CombatEvents))]
 public class RogueAttack : MonoBehaviour, IInterruptible
 {
     private const string IntervalKey = "Interval";
+    // 평타 공격 속도 배율. 실제 간격 = Interval / 배율. 에셋 값만 바꿔 밸런스를 조절한다 (없으면 1배)
+    private const string AttackSpeedMulKey = "AttackSpeedMul";
 
     // 평타 모션 한 주기(Shoot 상태 속도 1일 때): 사격 클립 1.6초의 1/4. 공속이 빨라져 간격이 이보다 짧아지면 그 비율만큼 모션을 빠르게 재생한다.
     // shortcut: 간격 하한을 두지 않았다. 0.2초 아래로는 모션이 뭉개지므로 공속 특성이 들어올 때 하한을 정한다.
@@ -104,7 +107,6 @@ public class RogueAttack : MonoBehaviour, IInterruptible
             _hasAttackSpeed |= parameter.nameHash == AttackSpeedHash;
 
         _basic = _classStats.GetSkill(SkillSlot.Basic);
-        _interval = _basic.Get(IntervalKey, 1);
         _moveScale = _basic.Get(Stat.MoveSpeedMul, 1, 1f);
         _damage = _basic.Get(Stat.Damage, 1);
         _range = _basic.Get(Stat.Range, 1);
@@ -198,6 +200,9 @@ public class RogueAttack : MonoBehaviour, IInterruptible
     {
         if (_animator.IsCastingSkill)   // 방향을 도는 사이에 스킬이 시작됐으면 버린다
             return;
+
+        // 간격은 쏠 때마다 읽는다: 에디터에서 에셋의 AttackSpeedMul을 바꾸면 바로 반영된다
+        _interval = _basic.Get(IntervalKey, 1) / Mathf.Max(_basic.Get(AttackSpeedMulKey, 1, 1f), 0.01f);
 
         // 공속이 빨라 간격이 모션 한 주기보다 짧아지면 그만큼 빠르게 재생한다 (모션을 새로 굽지 않는다)
         float speed = ClipCycleSeconds / _interval;

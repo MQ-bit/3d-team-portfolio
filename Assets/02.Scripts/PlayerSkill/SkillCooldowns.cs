@@ -22,12 +22,6 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
         public readonly Dictionary<object, float> RateMultipliers = new();
     }
 
-#if UNITY_EDITOR
-    // 에디터에서 스킬을 반복 테스트할 때 쿨타임을 쓰지 않는다. 빌드에는 이 필드와 분기가 들어가지 않는다.
-    [Tooltip("에디터 플레이 중에는 쿨타임과 충전을 소모하지 않는다 (빌드에는 영향 없음). 쿨타임 UI를 확인할 때는 끈다.")]
-    [SerializeField] private bool _ignoreCooldownInEditor = true;
-#endif
-
     private readonly Dictionary<SkillSlot, SlotState> _slots = new();
 
     private ISkillBook _skillBook;
@@ -39,6 +33,16 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
     {
         _skillBook = GetComponent<ISkillBook>();
         _traitRunner = GetComponent<ITraitRunner>();
+    }
+
+    private void OnEnable()
+    {
+        DebugManager.Changed += OnDebugSettingsChanged;
+    }
+
+    private void OnDisable()
+    {
+        DebugManager.Changed -= OnDebugSettingsChanged;
     }
 
     private void Update()
@@ -94,12 +98,11 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
 
     public void StartCooldown(SkillSlot slot)
     {
-#if UNITY_EDITOR
-        if (_ignoreCooldownInEditor)
+        // 개발 중 DebugManager에서 쿨타임 적용을 끄면 쿨타임과 충전을 소모하지 않는다 (출시 빌드에서는 항상 적용)
+        if (!DebugManager.ApplyCooldown)
         {
             return;
         }
-#endif
 
         if (!_slots.TryGetValue(slot, out SlotState state))
         {
@@ -194,6 +197,20 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
         else
         {
             state.RateMultipliers[source] = multiplier;
+        }
+    }
+
+    // 쿨타임 적용을 끈 순간 돌고 있던 쿨타임이 남아 스킬이 막히지 않게 모두 채운다
+    private void OnDebugSettingsChanged()
+    {
+        if (DebugManager.ApplyCooldown)
+        {
+            return;
+        }
+
+        foreach (SkillSlot slot in _slots.Keys)
+        {
+            ResetCooldown(slot);
         }
     }
 
