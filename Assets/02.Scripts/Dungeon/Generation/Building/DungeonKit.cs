@@ -46,6 +46,9 @@ namespace BoneBreaker.Generation
         public GameObject Barrier;
         [Tooltip("기준점이 +X 끝에 있고 -X로 4m 뻗는 잔해")]
         public GameObject Rubble;
+        [Tooltip("벽걸이 횃불 (불빛 포함). 북·동쪽 벽에 MapRules.TorchEveryWalls마다 단다")]
         public GameObject Torch;
+        [Tooltip("세우는 화로 (불빛 포함). 횃불이 닿지 않는 어두운 곳의 벽가에 MapRules.LightSpacing 간격으로 채운다. 비우면 놓지 않는다")]
+        public GameObject Brazier;
     }
 }

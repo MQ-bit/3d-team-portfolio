@@ -34,7 +34,7 @@ MonoBehaviour:
   GimmickOpeningWidth: 2
   PlatformStairs: 2
   MinOpenRatio: 0.6
-  LowCameraSideWalls: 1
-  CameraSideWallScale: 0.3
+  BorderErosion: 0.35
   TorchEveryWalls: 4
+  LightSpacing: 9
   MaxAttempts: 30
