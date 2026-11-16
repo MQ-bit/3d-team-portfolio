@@ -108,6 +108,17 @@ namespace BoneBreaker
             return true;
         }
 
+        // 캡슐 몸에는 강공격·회피가 없다. 뇌는 false를 받으면 쿨타임을 쓰지 않는다
+        public bool TryHeavy(ICompanionThreat target)
+        {
+            return false;
+        }
+
+        public bool TryDodge()
+        {
+            return false;
+        }
+
         private void Deal(ICompanionThreat target, Vector3 point, int castId)
         {
             var info = new DamageInfo(_profile.AttackDamage, gameObject, Team.Player, point,

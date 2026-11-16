@@ -22,5 +22,11 @@ namespace BoneBreaker
 
         /// <summary>대상에게 기본 공격 한 번. 거리·공격 간격·시야 판단은 뇌가 이미 했다. 실행했으면 true.</summary>
         bool TryBasic(ICompanionThreat target);
+
+        /// <summary>대상 쪽으로 강공격(우클릭) 한 번. 쿨타임 판단은 뇌가 했다. 강공격이 없는 몸이면 false.</summary>
+        bool TryHeavy(ICompanionThreat target);
+
+        /// <summary>지금 걷는 방향으로 회피(Space) 한 번. 쿨타임 판단은 뇌가 했다. 회피가 없는 몸이면 false.</summary>
+        bool TryDodge();
     }
 }
