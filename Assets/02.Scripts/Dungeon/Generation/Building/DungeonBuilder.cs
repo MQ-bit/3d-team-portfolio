@@ -11,6 +11,8 @@ namespace BoneBreaker.Generation
     {
         private const float TorchHeight = 2.6f;
         private const float WallHalfThickness = 0.5f;
+        // 화로를 벽면에서 띄우는 거리 (화로 받침이 벽에 묻히지 않을 만큼)
+        private const float BrazierWallGap = 0.5f;
 
         private readonly MapPlan _plan;
         private readonly MapRules _rules;
@@ -22,6 +24,8 @@ namespace BoneBreaker.Generation
         private readonly Dictionary<Vector2Int, (int h, int v, int level)> _corners = new Dictionary<Vector2Int, (int, int, int)>();
         private readonly Dictionary<Opening, (BlockedWallSlot slot, Vector3 sum, int count)> _slots = new Dictionary<Opening, (BlockedWallSlot, Vector3, int)>();
         private int _torchCounter;
+        // 지금까지 놓은 불빛 위치 (횃불·화로). 화로는 여기서 LightSpacing 이상 떨어진 곳에만 놓는다
+        private readonly List<Vector3> _lights = new List<Vector3>();
 
         public readonly List<Transform> Jails = new List<Transform>();
         public readonly List<BlockedWallSlot> BlockedWalls = new List<BlockedWallSlot>();
@@ -65,6 +69,7 @@ namespace BoneBreaker.Generation
 
             BuildCornerPillars();
             PlaceGimmicks();
+            PlaceBraziers();
         }
 
         public Vector3 TileCenter(Vector2Int tile, int level) => new Vector3((tile.x + 0.5f) * T, level * H, (tile.y + 0.5f) * T);
@@ -330,6 +335,7 @@ namespace BoneBreaker.Generation
             {
                 Vector3 face = TileCenter(tile, level) + dir.World() * (T * 0.5f - WallHalfThickness) + Vector3.up * TorchHeight;
                 Place(_kit.Torch, "Torches", face, dir.Opposite().Yaw(), collider: false);
+                _lights.Add(face);
             }
         }
 
@@ -434,6 +440,84 @@ namespace BoneBreaker.Generation
             marker.SetParent(Group("Markers"), false);
             marker.localPosition = position;
             return marker;
+        }
+
+        /// <summary>
+        /// 횃불이 닿지 않는 어두운 곳을 화로로 채운다. 벽에 붙은 빈 바닥 칸을 무작위 순서로 보면서,
+        /// 이미 놓인 불빛과 LightSpacing 이상 떨어진 칸에만 벽 쪽으로 붙여 세운다. 길 가운데는 막지 않는다.
+        /// </summary>
+        private void PlaceBraziers()
+        {
+            if (_kit.Brazier == null)
+            {
+                return;
+            }
+
+            var candidates = new List<(Vector2Int tile, Dir wall)>();
+            for (int x = 0; x < _plan.TilesX; x++)
+            {
+                for (int y = 0; y < _plan.TilesY; y++)
+                {
+                    var tile = new Vector2Int(x, y);
+                    Tile t = _plan.Tiles[x, y];
+                    if (t.Kind == TileKind.Floor && t.Prop == Prop.None && TryFindWall(tile, out Dir wall))
+                    {
+                        candidates.Add((tile, wall));
+                    }
+                }
+            }
+
+            // 시드 기반으로 섞어서 같은 시드면 같은 자리에 놓인다
+            for (int i = candidates.Count - 1; i > 0; i--)
+            {
+                int j = _rng.Next(i + 1);
+                (candidates[i], candidates[j]) = (candidates[j], candidates[i]);
+            }
+
+            float spacingSqr = _rules.LightSpacing * _rules.LightSpacing;
+            foreach ((Vector2Int tile, Dir wall) in candidates)
+            {
+                int level = _plan.Tiles[tile.x, tile.y].Level;
+                Vector3 position = TileCenter(tile, level) + wall.World() * (T * 0.5f - WallHalfThickness - BrazierWallGap);
+                if (IsNearLight(position, spacingSqr))
+                {
+                    continue;
+                }
+
+                Place(_kit.Brazier, "Braziers", position, _rng.Next(4) * 90f);
+                _lights.Add(position);
+            }
+        }
+
+        // 칸을 둘러싼 벽 하나 (카메라를 향해 잘 보이는 북·동쪽 벽을 먼저 고른다)
+        private bool TryFindWall(Vector2Int tile, out Dir wall)
+        {
+            foreach (Dir dir in new[] { Dir.N, Dir.E, Dir.S, Dir.W })
+            {
+                Vector2Int next = tile + dir.Offset();
+                bool neighborWalkable = _plan.InTiles(next) && _plan.Tiles[next.x, next.y].Walkable;
+                if (!neighborWalkable || !_plan.IsOpenEdge(tile, dir))
+                {
+                    wall = dir;
+                    return true;
+                }
+            }
+
+            wall = default;
+            return false;
+        }
+
+        private bool IsNearLight(Vector3 position, float spacingSqr)
+        {
+            foreach (Vector3 light in _lights)
+            {
+                if ((light - position).sqrMagnitude < spacingSqr)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private GameObject Place(GameObject prefab, string group, Vector3 localPosition, float yaw, bool collider = true)

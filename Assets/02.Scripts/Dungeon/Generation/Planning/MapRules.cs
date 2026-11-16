@@ -57,6 +57,8 @@ namespace BoneBreaker.Generation
         [Header("장식")]
         [Tooltip("북·동쪽 벽 몇 칸마다 횃불을 다는지")]
         [Min(1)] public int TorchEveryWalls = 4;
+        [Tooltip("가안. 화로를 놓을 때 다른 불빛(횃불·화로)과 떨어져야 하는 최소 거리(m). 작을수록 밝고 불빛이 많아진다")]
+        [Min(2f)] public float LightSpacing = 9f;
 
         [Header("재시도 (3.10)")]
         [Min(1)] public int MaxAttempts = 30;
