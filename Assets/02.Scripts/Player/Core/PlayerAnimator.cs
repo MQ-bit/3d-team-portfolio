@@ -16,6 +16,7 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     private static readonly int SkillRHash = Animator.StringToHash("SkillR");
     private static readonly int SkillCancelHash = Animator.StringToHash("SkillCancel");
     private static readonly int SkillSpeedHash = Animator.StringToHash("SkillSpeed");
+    private static readonly int AttackSpeedHash = Animator.StringToHash("AttackSpeed");
 
     // 이 속도(m/s)보다 느리면 멈춘 것으로 본다
     private const float MoveSpeedThresholdSqr = 0.25f;
@@ -32,6 +33,7 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     private int _fullBodyLayer;
     private int _skillLayer;
     private BoneBreaker.MageTeleport _teleport;
+    private bool _hasAttackSpeed;   // 컨트롤러에 AttackSpeed(float)가 있는가. 없으면 속도 인자는 무시한다
 
     private const int NoRequest = -10;   // 요청이 없는 상태 (프레임 번호와 겹치지 않게 충분히 작은 값)
     private int _skillRequestFrame = NoRequest;
@@ -59,6 +61,8 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
         _control = GetComponent<BoneBreaker.CharacterControl>();
         _fullBodyLayer = _animator.GetLayerIndex("FullBody");
         _skillLayer = _animator.GetLayerIndex("Skill");
+        foreach (AnimatorControllerParameter parameter in _animator.parameters)
+            _hasAttackSpeed |= parameter.nameHash == AttackSpeedHash && parameter.type == AnimatorControllerParameterType.Float;
     }
 
     private void Update()
@@ -105,6 +109,15 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
         if (IsDodging) return;
         _animator.SetInteger(ComboIndexHash, comboIndex);
         _animator.SetTrigger(AttackHash);
+    }
+
+    /// <summary>평타 모션을 speed배속으로 재생한다 (컨트롤러의 AttackSpeed). 직업이 평타 간격에 모션 길이를 맞출 때 쓴다.</summary>
+    public void PlayAttack(int comboIndex, float speed)
+    {
+        if (IsDodging) return;
+        if (_hasAttackSpeed)
+            _animator.SetFloat(AttackSpeedHash, speed);
+        PlayAttack(comboIndex);
     }
 
     public void CancelAttackAnimation()

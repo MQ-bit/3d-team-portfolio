@@ -13,12 +13,17 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     // 평타 스킬 데이터의 Values 순서가 콤보 번호다 (1타, 2타, 3타)
     private const int ComboCount = 3;
     private const string IntervalKey = "Interval";
+    // 평타 공격 속도 배율. 실제 간격 = Interval / 배율. 에셋 값만 바꿔 밸런스를 조절한다 (없으면 1배)
+    private const string AttackSpeedMulKey = "AttackSpeedMul";
 
     // 직전 행동이 끝난 뒤 이 시간(초) 안에 다시 누르지 않으면 콤보가 처음(1타)으로 돌아간다
     private const string ComboResetKey = "ComboResetTime";
 
     // 각 타의 판정 시점: 손이 가장 빠르게 움직이는 지점의 시작 간격 대비 비율 (모션 속도 분석 값, 모션에 묶여 있어 코드에 둔다)
     private static readonly float[] BasicHitTimeRatios = { 0.45f, 0.45f, 0.50f };
+
+    // 각 타 모션 클립의 원래 길이(초, 배속 1). 평타 간격(Interval)에 맞춰 모션을 줄이는 배속 = 클립 길이 / 간격 (애니메이션 클립 길이라 코드에 둔다)
+    private static readonly float[] BasicClipSeconds = { 1.00f, 1.63f, 2.40f };
 
     // shortcut: 범위 안 콜라이더가 32개를 넘으면 넘친 만큼은 맞지 않는다. 레이어 마스크로 지형을 거르면 줄어든다. 적이 이만큼 몰리면 늘린다.
     private const int MaxOverlapCount = 32;
@@ -208,8 +213,8 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
 
         _isHeavy = false;
         _swingIndex = _comboIndex;
-        float interval = _basic.Get(IntervalKey, _swingIndex + 1);
-        _animator.PlayAttack(_swingIndex);
+        float interval = _basic.Get(IntervalKey, _swingIndex + 1) / Mathf.Max(_basic.Get(AttackSpeedMulKey, 1, 1f), 0.01f);
+        _animator.PlayAttack(_swingIndex, BasicClipSeconds[_swingIndex] / Mathf.Max(interval, 0.01f));
 
         _pendingHit = PendingHit.Basic;
         _hitTime = Time.time + interval * BasicHitTimeRatios[_swingIndex];
