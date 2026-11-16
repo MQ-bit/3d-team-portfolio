@@ -188,10 +188,17 @@ public class LeapSlamSkill : SkillBehaviour
         float staggerTime = context.Value(SkillKeys.StaggerTime);
 
         SkillTargeting.FindEnemies(gameObject, center, context.Value(SkillKeys.Radius), _targets);
+        bool hit = false;
         foreach (IDamageable target in _targets)
         {
-            SkillDamage.Deal(context, target, damage, DamageKind.Skill);
+            hit |= SkillDamage.Deal(context, target, damage, DamageKind.Skill).Accepted;
             SkillDamage.ApplyStagger(context, target, staggerTime);
+        }
+
+        // 적중했을 때만 카메라가 아래로 쿵 내려앉는다
+        if (hit)
+        {
+            CameraShake.Play(ShakeKind.LeapSlam, gameObject, center, Vector3.down);
         }
     }
 }
