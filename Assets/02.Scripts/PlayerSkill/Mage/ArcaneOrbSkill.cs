@@ -26,6 +26,8 @@ public class ArcaneOrbSkill : SkillBehaviour
     private const float ExplosionHeight = 0.6f;
     // 구체가 터진 뒤 카메라가 그 자리에 머무는 시간 (연출)
     private const float CameraHoldSeconds = 0.4f;
+    // 사거리 끝에서 터진 구체의 비행 거리가 스텝 오차로 조금 모자라도 최대 거리로 본다 (판정 여유값)
+    private const float ShakeDistanceMargin = 0.05f;
 
     [SerializeField] private GameObject _orbPrefab;
     [SerializeField] private GameObject _explosionPrefab;
@@ -139,9 +141,18 @@ public class ArcaneOrbSkill : SkillBehaviour
         }
 
         SkillTargeting.FindEnemies(context.Caster, center, radius, _targets);
+        bool hit = false;
         foreach (IDamageable target in _targets)
         {
-            SkillDamage.Deal(context, target, damage, DamageKind.Skill);
+            hit |= SkillDamage.Deal(context, target, damage, DamageKind.Skill).Accepted;
+        }
+
+        // 최대 강화 거리(MaxDistance)까지 날아간 구체가 적중했을 때만 카메라를 흔든다
+        if (hit && traveled >= context.Value(SkillKeys.MaxDistance) - ShakeDistanceMargin)
+        {
+            Vector3 flight = context.Caster != null ? center - context.Caster.transform.position : Vector3.zero;
+            flight.y = 0f;
+            CameraShake.Play(ShakeKind.ArcaneOrb, context.Caster, center, flight);
         }
     }
 

@@ -238,6 +238,12 @@ public class BerserkSkill : SkillBehaviour
         {
             Instantiate(_burstPrefab, transform.position, Quaternion.identity);
         }
+
+        // 변신하는 순간에만 카메라가 낮게 울린다 (복귀 때는 흔들지 않는다)
+        if (effects && large)
+        {
+            CameraShake.Play(ShakeKind.BerserkBurst, gameObject, transform.position, Vector3.zero);
+        }
     }
 
     // ---------------------------------------------------------------- 강화
@@ -309,8 +315,15 @@ public class BerserkSkill : SkillBehaviour
         var bonus = new DamageInfo(report.Result.FinalAmount * _damageBonus, gameObject, report.Info.AttackerTeam,
                                    report.Info.HitPoint, report.Info.Kind, report.Info.Slot, AttackIds.Next(), report.Info.CastId);
         _dealingBonus = true;
-        CombatEvents.Deal(report.Target, in bonus);
+        bool hit = CombatEvents.Deal(report.Target, in bonus).Accepted;
         _dealingBonus = false;
+
+        if (hit)
+        {
+            Vector3 strike = report.Info.HitPoint - transform.position;
+            strike.y = 0f;
+            CameraShake.Play(ShakeKind.BerserkBonusHit, gameObject, report.Info.HitPoint, strike);
+        }
     }
 
     // ---------------------------------------------------------------- 탈진

@@ -117,7 +117,7 @@ namespace BoneBreaker
             if (!isIndefinite && duration <= 0f)
                 return;
 
-            Entry entry = new Entry
+            var entry = new Entry
             {
                 Effect = isIndefinite
                     ? effect
