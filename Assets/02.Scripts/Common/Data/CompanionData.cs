@@ -31,8 +31,8 @@ namespace BoneBreaker
         [SerializeField] private float _skillPartyGap = 1f;
         [Tooltip("가안. 범위 반경이 없는 스킬(광폭화 등)에서 무리로 셀 반경 (m)")]
         [SerializeField] private float _crowdRadius = 3f;
-        [Tooltip("가안. 마법 준비 중 피격되면 취소되는 직업(메이지)은 이 거리 안에 적이 있으면 스킬을 미룬다 (m)")]
-        [SerializeField] private float _casterSafeDistance = 2f;
+        [Tooltip("가안. 마법 준비 중 피격되면 취소되고 시전 중 제자리에 묶이는 직업(메이지)은 이 거리 안에 적이 있으면 스킬을 미룬다 (m)")]
+        [SerializeField] private float _casterSafeDistance = 4f;
 
         [Tooltip("직업별 동료 성격 (기획 정리 3.4·4.5). 체력·이동 속도·피해는 ClassStatsData에서 읽는다")]
         [SerializeField]
