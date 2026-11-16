@@ -1221,14 +1221,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WhirlwindSkill
   _data: {fileID: 11400000, guid: 14ad4759cc71a1d45b79d53de2e3e99b, type: 2}
-  _tornadoPrefab: {fileID: 0}
-  _drainPrefab: {fileID: 0}
-  _ghostMaterial: {fileID: 0}
-  _weapons: []
-  _weaponGlowMaterial: {fileID: 0}
+  _tornadoPrefab: {fileID: 3988420958341647691, guid: 7074e80c7ef9b144c9bd4f9003a89f7f, type: 3}
+  _drainPrefab: {fileID: 3936610821585323533, guid: 8a80a96750130734ea8547333a4be38f, type: 3}
+  _ghostMaterial: {fileID: 2100000, guid: b924cc9bb7af71f4c8ebce483e25b652, type: 2}
+  _weapons:
+  - {fileID: 7917364326521525699}
+  _weaponGlowMaterial: {fileID: 2100000, guid: 65e74250e7b053a4083300831cb59223, type: 2}
   _spinDegreesPerSecond: 1080
   _bloodPerHit: 6
-  _model: {fileID: 0}
+  _model: {fileID: 6583157455172094327}
 --- !u!114 &1323589460361799249
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1238,10 +1239,17 @@ MonoBehaviour:
   m_GameObject: {fileID: 2731619382034262831}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6669e7edd678e1f4ab4de5d2f5be94b0, type: 3}
+  m_Script: {fileID: 11500000, guid: 90f8817ec9b3a38438866e53c1581284, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JudgmentStormSkill
+  m_EditorClassIdentifier: Assembly-CSharp::BerserkSkill
   _data: {fileID: 11400000, guid: 880cfa546619d7d4fa0272e4a5308620, type: 2}
+  _model: {fileID: 6583157455172094327}
+  _largeModelPrefab: {fileID: 4899664886495108750, guid: 17e5c674358006d488d0927d02bb72f6, type: 3}
+  _largeController: {fileID: 22100000, guid: d537f38eb85bf214bbe4262d1fdd8fb1, type: 2}
+  _afterimageMaterial: {fileID: 2100000, guid: 1c40f69a1bd637c44b9472fb8ceddbc9, type: 2}
+  _burstPrefab: {fileID: 5351077697360272060, guid: 110a425eca026424382786e43fec83b2, type: 3}
+  _stunPrefab: {fileID: 8143958474764236380, guid: 9235f20befe44164bbd99d55f174ff56, type: 3}
+  _stunEffectHeight: 2.6
 --- !u!114 &6244503256819322138
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7130,5 +7138,10 @@ PrefabInstance:
 --- !u!4 &9055344895446068908 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 1cab824435418914382262da29fa5ce5, type: 3}
+  m_PrefabInstance: {fileID: 8800514476241111367}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &7917364326521525699 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -7511558181221131132, guid: 1cab824435418914382262da29fa5ce5, type: 3}
   m_PrefabInstance: {fileID: 8800514476241111367}
   m_PrefabAsset: {fileID: 0}

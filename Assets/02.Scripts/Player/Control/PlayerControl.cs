@@ -6,6 +6,7 @@ namespace BoneBreaker
     /// <summary>
     /// 플레이어 모드의 입력 소스. 키보드·마우스를 읽어 ControlIntent를 만든다.
     /// 이동은 카메라 기준 WASD, 조준점은 PlayerAim이 구한 값을 쓴다. 실행 코드는 키를 읽지 않고 이 Intent만 읽는다.
+    /// 숫자 키 1·2는 동료 지시(CompanionCommands)로 바로 넘긴다.
     /// </summary>
     public class PlayerControl : MonoBehaviour, IControlSource
     {
@@ -38,6 +39,12 @@ namespace BoneBreaker
                 intent.SkillQPressed = keyboard.qKey.wasPressedThisFrame;
                 intent.SkillEPressed = keyboard.eKey.wasPressedThisFrame;
                 intent.SkillRPressed = keyboard.rKey.wasPressedThisFrame;
+
+                // 숫자 키 동료 지시: 파티 단위 지시라 Intent에 싣지 않고 창구로 바로 넘긴다. 결과 표시는 하지 않는다
+                if (keyboard.digit1Key.wasPressedThisFrame)
+                    CompanionCommands.TryCommand(0);
+                if (keyboard.digit2Key.wasPressedThisFrame)
+                    CompanionCommands.TryCommand(1);
             }
 
             if (mouse != null)

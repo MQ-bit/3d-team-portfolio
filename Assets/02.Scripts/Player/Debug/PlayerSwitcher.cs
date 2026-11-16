@@ -59,15 +59,5 @@ public class PlayerSwitcher : MonoBehaviour
 
         // 조종 전환(모드, 파티 등록, 카메라)은 PartyControl이 한다
         BoneBreaker.PartyControl.SwitchTo(chosen.gameObject);
-        foreach (PlayerMovement player in players)
-            SetSkillInput(player.gameObject, player == chosen);
-    }
-
-    // PlayerSkill(Q·E·R)은 키보드를 직접 읽고 IsControlled를 컴포넌트가 켜져 있는지로 판단한다 (다른 팀원 코드).
-    // 조종하지 않는 캐릭터는 이것만 꺼서 Q·E·R과 HUD가 조종 캐릭터만 따르게 한다. PlayerSkill이 Intent를 읽게 되면 지운다.
-    private static void SetSkillInput(GameObject player, bool enabled)
-    {
-        if (player.TryGetComponent(out PlayerSkill skill))
-            skill.enabled = enabled;
     }
 }
