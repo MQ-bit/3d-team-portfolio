@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -5,7 +6,7 @@ namespace BoneBreaker.Enemy
 {
     /// <summary>
     /// Rogue 붙잡기 (HJ15, 설계서 5-6). PounceState가 붙잡힘을 건 뒤 Prepare로 대상을 넘기고 들어온다.
-    /// 대상 곁에 붙어 1초마다 피해(EnemyData.SpecialDamagePerSecond, SkillTick)를 준다. 경직·밀림으로 풀리지 않는다.
+    /// 쓰러진 대상 위에 올라타(11/16, 재욱님 Enemy_Pounce_Pin. 클립이 없는 프리팹은 곁에 서서) 1초마다 피해(EnemyData.SpecialDamagePerSecond, SkillTick)를 준다. 경직·밀림으로 풀리지 않는다.
     /// 풀리는 길은 전부 Release 하나로 모인다:
     /// 대상의 붙잡힘 해제(연타), 플레이어가 나를 때림(구출), 대상 사망, 플레이어 부활, 내 사망·풀 반환(Exit).
     /// 내가 건 붙잡힘만 지운다 (Remove는 그 종류 전체를 지우므로 Source를 먼저 확인한다).
@@ -14,7 +15,15 @@ namespace BoneBreaker.Enemy
     {
         // 초당 피해를 이 간격으로 한 번씩 준다
         private const float TickSeconds = 1f;
-        // 대상과 두는 거리(연출 값). 0.9·1.3m에서는 찌를 때 숙이면서 두 모델의 머리가 겹쳐 보였다 (11/16 스크린샷 확인)
+        // 올라탈 때 대상 발밑 기준 내 위치(뒤·위)와 옮겨 붙는 데 걸리는 시간. 연출 값.
+        // 대상은 뒤로 쓰러지므로(Player_Knockdown_Fall) 몸통이 발밑 뒤쪽에 있다. 그 위에서 머리 쪽을 보고 앉는다 (11/16 사진으로 맞춤)
+        // shortcut: 광전사 누운 자세에 맞춘 값이다. 몸집이 많이 다른 파티원이 생기면 대상별 값을 받아야 한다
+        private const float PinBack = 0.35f;
+        private const float PinUp = 0.22f;
+        private const float PinAttachSeconds = 0.3f;
+        // 풀릴 때 대상 발밑에서 머리 쪽으로 이만큼 떨어진 자리에 내려선다. 몸이 겹친 채 충돌을 되살리면 대상이 밀려나므로 두 몸 반지름 합보다 크게 둔다
+        private const float PinReleaseBack = 1f;
+        // 매달리지 못할 때(애니메이션 없음) 대상과 두는 거리(연출 값). 0.9·1.3m에서는 찌를 때 숙이면서 두 모델의 머리가 겹쳐 보였다 (11/16 스크린샷 확인)
         private const float HoldDistance = 1.6f;
         // 풀린 자리 근처에서 걸을 수 있는 곳을 찾는 반경
         private const float NavMeshSampleRadius = 2f;
@@ -41,6 +50,15 @@ namespace BoneBreaker.Enemy
         // 이번 피해 간격의 찌르기 모션을 이미 시작했는지
         private bool _stabStarted;
         private Vector3 _holdDirection;
+        // 올라타는 방식인지 (false면 곁에 서서 찌른다)
+        private bool _isPinning;
+        private float _attachElapsed;
+        private Vector3 _attachFromPosition;
+        private Quaternion _attachFromRotation;
+        // 올라탄 동안 대상과 몸이 겹치므로 서로 밀어내지 않게 충돌을 끈 짝
+        private readonly List<Collider> _bodyColliders = new List<Collider>();
+        private readonly List<Collider> _ignoredColliders = new List<Collider>();
+        private readonly List<Collider> _colliderBuffer = new List<Collider>();
 
         public GrabState(EnemyController controller, RogueBehaviour behaviour)
         {
@@ -48,6 +66,14 @@ namespace BoneBreaker.Enemy
             _behaviour = behaviour;
             _damagePerSecond = Mathf.Max(0f, controller.Data.SpecialDamagePerSecond);
             _grabStatus = controller.Data.SpecialStatus;
+
+            controller.GetComponentsInChildren(true, _colliderBuffer);
+            foreach (Collider body in _colliderBuffer)
+            {
+                if (!body.isTrigger)
+                    _bodyColliders.Add(body);
+            }
+            _colliderBuffer.Clear();
         }
 
         // 경직은 붙잡기를 풀지 않는다 (설계서 4장)
@@ -81,6 +107,15 @@ namespace BoneBreaker.Enemy
             _controller.Motor.Disable();
             _controller.Anim.SetMoveSpeed(0f);
 
+            _isPinning = _controller.Anim.PlayGrabPin();
+            if (_isPinning)
+            {
+                _attachElapsed = 0f;
+                _attachFromPosition = _controller.transform.position;
+                _attachFromRotation = _controller.transform.rotation;
+                IgnoreVictimCollisions();
+            }
+
             _victim.Status.StatusChanged += OnVictimStatusChanged;
             _victim.Health.Died += OnVictimDied;
             _controller.Health.Damaged += OnDamaged;
@@ -105,8 +140,15 @@ namespace BoneBreaker.Enemy
             }
 
             Vector3 victimPosition = victimObject.transform.position;
-            _controller.transform.position = victimPosition + _holdDirection * HoldDistance;
-            _controller.transform.rotation = Quaternion.LookRotation(-_holdDirection);
+            if (_isPinning)
+            {
+                FollowOnTop(victimObject.transform, deltaTime);
+            }
+            else
+            {
+                _controller.transform.position = victimPosition + _holdDirection * HoldDistance;
+                _controller.transform.rotation = Quaternion.LookRotation(-_holdDirection);
+            }
 
             _tickElapsed += deltaTime;
             // 무기가 닿는 순간이 피해와 겹치게, 닿기까지 걸리는 시간만큼 먼저 찌르기 모션을 시작한다
@@ -138,6 +180,91 @@ namespace BoneBreaker.Enemy
             _controller.Motor.Warp(position);
         }
 
+        // 쓰러진 대상의 몸통 위에서 머리 쪽을 보고 앉는다. 대상이 돌면 따라 돈다. 처음 잠깐은 착지한 자리에서 몸 위로 옮겨 붙는다
+        private void FollowOnTop(Transform victim, float deltaTime)
+        {
+            Vector3 forward = victim.forward;
+            forward.y = 0f;
+            forward = forward.sqrMagnitude > 0.0001f ? forward.normalized : -_holdDirection;
+
+            Vector3 position = victim.position - forward * PinBack + Vector3.up * PinUp;
+            var rotation = Quaternion.LookRotation(-forward);
+
+            if (_attachElapsed < PinAttachSeconds)
+            {
+                _attachElapsed += deltaTime;
+                float t = Mathf.SmoothStep(0f, 1f, _attachElapsed / PinAttachSeconds);
+                position = Vector3.Lerp(_attachFromPosition, position, t);
+                rotation = Quaternion.Slerp(_attachFromRotation, rotation, t);
+            }
+
+            _controller.transform.SetPositionAndRotation(position, rotation);
+        }
+
+        private void IgnoreVictimCollisions()
+        {
+            _victim.Object.GetComponentsInChildren(_colliderBuffer);
+            foreach (Collider other in _colliderBuffer)
+            {
+                if (other.isTrigger || !other.enabled)
+                    continue;
+
+                foreach (Collider body in _bodyColliders)
+                {
+                    if (body.enabled && body.gameObject.activeInHierarchy)
+                        Physics.IgnoreCollision(body, other, true);
+                }
+                _ignoredColliders.Add(other);
+            }
+            _colliderBuffer.Clear();
+        }
+
+        private void RestoreVictimCollisions()
+        {
+            foreach (Collider other in _ignoredColliders)
+            {
+                // 파괴됐거나 꺼진 콜라이더는 무시 설정이 이미 풀려 있다 (꺼진 콜라이더에 부르면 Unity가 에러를 낸다)
+                if (other == null || !other.enabled || !other.gameObject.activeInHierarchy)
+                    continue;
+
+                foreach (Collider body in _bodyColliders)
+                {
+                    if (body != null && body.enabled && body.gameObject.activeInHierarchy)
+                        Physics.IgnoreCollision(body, other, false);
+                }
+            }
+            _ignoredColliders.Clear();
+        }
+
+        // 올라탄 자세를 풀고 대상 머리 쪽 바닥에 내려선다
+        private void EndPin()
+        {
+            if (!_isPinning)
+                return;
+            _isPinning = false;
+
+            _controller.Anim.StopGrabPin();
+
+            Vector3 facing = _controller.transform.forward;
+            facing.y = 0f;
+            if (facing.sqrMagnitude > 0.0001f)
+            {
+                facing.Normalize();
+                _controller.transform.rotation = Quaternion.LookRotation(facing);
+                if (_victim.Object != null)
+                {
+                    // 대상 머리 쪽(내가 보던 쪽)으로 내려선다. 벽이 있으면 벽 앞까지만 (벽 속에 내려서면 Exit의 NavMesh 찾기가 벽 너머를 고를 수 있다)
+                    Vector3 from = _victim.Object.transform.position;
+                    Vector3 to = from + facing * PinReleaseBack;
+                    if (EnemyMotor.RaycastWall(from, to, NavMesh.AllAreas, out NavMeshHit wall))
+                        to = wall.position;
+                    _controller.transform.position = to;
+                }
+            }
+
+            RestoreVictimCollisions();
+        }
+
         /// <summary>상태 전환 없이 꺼질 때(씬 정리 등) RogueBehaviour가 부른다. 붙잡고 있으면 놓고 구독을 푼다.</summary>
         public void Abort()
         {
@@ -156,6 +283,7 @@ namespace BoneBreaker.Enemy
             _victim.Health.Died -= OnVictimDied;
             _controller.Health.Damaged -= OnDamaged;
             GameEvents.PlayerRespawned -= OnPlayerRespawned;
+            EndPin();
 
             bool needRemove = reason == ReleaseReason.Rescued || reason == ReleaseReason.Reset
                 || reason == ReleaseReason.Interrupted;

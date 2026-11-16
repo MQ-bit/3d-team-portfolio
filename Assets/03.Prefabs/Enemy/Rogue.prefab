@@ -377,6 +377,11 @@ MonoBehaviour:
   _pushedStateName: Pushed
   _knockStateName: Knocked
   _knockTimeParamName: KnockTime
+  _leapStateName: Leap
+  _landStateName: Land
+  _grabStabStateName: GrabStab
+  _pounceWindupStateName: PounceWindup
+  _grabPinStateName: GrabPin
   _speedParamName: Speed
   _attackClipName: Melee_Dualwield_Attack_Slice
   _fallbackAttackClipLength: 1
@@ -419,4 +424,7 @@ MonoBehaviour:
   - spine
   - chest
   _leanBlendSeconds: 0.08
+  _grabStabClipName: Melee_Dualwield_Attack_Stab
+  _fallbackGrabStabClipLength: 1.6
+  _grabStabImpactNormalized: 0.3
   _crossFadeSeconds: 0.1

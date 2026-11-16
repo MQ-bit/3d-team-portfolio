@@ -84,8 +84,8 @@ namespace BoneBreaker.Enemy
             _center = _controller.transform.position;
             _landing = _center;
             _controller.Motor.Stop();
-            // 전용 클립이 없어 웅크림(돌진 경고와 같은 상태)을 경고 시간에 맞춰 쓴다. 컨트롤러에 없으면 서 있는다
-            _controller.Anim.PlayChargeWindup(_warning);
+            // 웅크리고 팔을 뒤로 당긴 자세로 경고 시간 동안 버틴다 (Enemy_Pounce_Windup). 없으면 돌진 웅크림으로 대신한다
+            _controller.Anim.PlayPounceWindup(_warning);
             Aim();
 
             if (_aimLockAt <= 0f)
