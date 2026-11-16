@@ -35,6 +35,8 @@ MonoBehaviour:
   - Key: Angle
     Values:
     - 110
+    - 110
+    - 360
   - Key: MoveSpeedMul
     Values:
     - 0.75

@@ -6,7 +6,8 @@ using UnityEngine;
 /// - 좌클릭: 좌클릭을 누르는 동안 평타 간격마다 좌우 석궁이 번갈아 쏜다. 0.08초 뒤에, 입력 순간 고정한 조준점을 향해 모이게 쏜다.
 /// - 우클릭: 준비 0.18초 뒤에 입력 순간 고정한 방향의 부채꼴 안의 적마다 한 번씩 피해를 준다. 볼트 여러 발은 연출이고 판정은 부채꼴 한 번이다.
 /// 우클릭 시전 중에는 새 좌클릭 발사가 멈춘다. 회피로 준비 동작이 끊기면 판정·볼트가 생기지 않는다(이미 나간 볼트는 이어진다).
-/// shortcut: 피해에 패시브·특성·레벨 배율은 적용하지 않는다. 벽 뒤 적을 걸러내지 않는다(광전사 강공격과 같다).
+/// 평타 볼트 피해의 증오(RogueHatred) 배율은 볼트가 적중 시점에 곱한다.
+/// shortcut: 피해에 특성·레벨 배율은 적용하지 않는다. 벽 뒤 적을 걸러내지 않는다(광전사 강공격과 같다).
 
 [RequireComponent(typeof(PlayerAnimator), typeof(PlayerMovement), typeof(PlayerAim))]
 [RequireComponent(typeof(CombatEvents))]

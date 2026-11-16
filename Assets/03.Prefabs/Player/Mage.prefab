@@ -10683,6 +10683,7 @@ GameObject:
   - component: {fileID: 4260039195748249707}
   - component: {fileID: 1957140952922894193}
   - component: {fileID: 3967038008698199408}
+  - component: {fileID: 920060000000000103}
   m_Layer: 0
   m_Name: Mage
   m_TagString: Untagged
@@ -21551,3 +21552,16 @@ ParticleSystemRenderer:
   m_MeshWeighting1: 1
   m_MeshWeighting2: 1
   m_MeshWeighting3: 1
+--- !u!114 &920060000000000103
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8bde3290a5ed774bab35480f236db43, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _passive: {fileID: 11400000, guid: 0e08ce436a26c524394ef68aba71b512, type: 2}
