@@ -8,7 +8,7 @@ using UnityEngine;
 /// </summary>
 public class UI_SkillBar : MonoBehaviour
 {
-    // 조작 캐릭터를 못 찾았을 때 다시 찾는 간격
+    // 조작 캐릭터를 다시 확인하는 간격
     private const float SearchInterval = 0.25f;
 
     [Tooltip("조작 중인 캐릭터를 못 찾을 때 보여 줄 직업")]
@@ -18,7 +18,7 @@ public class UI_SkillBar : MonoBehaviour
     [SerializeField] private SkillCooldowns _cooldowns;
     [SerializeField] private UI_SkillSlot[] _slots;
 
-    private PlayerSkill _current;
+    private GameObject _current;
     private float _nextSearchTime;
 
     private void Start()
@@ -37,23 +37,35 @@ public class UI_SkillBar : MonoBehaviour
         FollowControlled();
     }
 
-    // 조작 캐릭터가 바뀌었으면 그 캐릭터의 아이콘과 쿨타임으로 바꾼다
+    // 조작 캐릭터가 바뀌었으면 그 캐릭터의 아이콘과 쿨타임으로 바꾼다.
+    // 조작 캐릭터는 Party의 플레이어다 (조종 전환은 PartyControl이 Party의 플레이어 표시를 옮긴다). Party에는 이벤트가 없어서 주기적으로 다시 읽는다.
     private void FollowControlled()
     {
-        if ((_current != null && _current.IsControlled) || Time.unscaledTime < _nextSearchTime)
+        if (Time.unscaledTime < _nextSearchTime)
         {
             return;
         }
 
+        _nextSearchTime = Time.unscaledTime + SearchInterval;
+        if (Party.HasPlayer && Party.Player.Object != null)
+        {
+            PartyMember player = Party.Player;
+            if (player.Object != _current)
+            {
+                _current = player.Object;
+                Show(FindClass(player.Class), player.Object.GetComponent<SkillCooldowns>());
+            }
+
+            return;
+        }
+
+        // Party에 플레이어가 아직 없으면(등록 전) 키 입력을 읽는 PlayerSkill을 대신 쓴다
         var controlled = PlayerSkill.FindControlled();
-        if (controlled == null)
+        if (controlled != null && controlled.gameObject != _current)
         {
-            _nextSearchTime = Time.unscaledTime + SearchInterval;
-            return;
+            _current = controlled.gameObject;
+            Show(FindClass(controlled.ClassType), controlled.Cooldowns);
         }
-
-        _current = controlled;
-        Show(FindClass(controlled.ClassType), controlled.Cooldowns);
     }
 
     private void Show(ClassStatsData classStats, SkillCooldowns cooldowns)

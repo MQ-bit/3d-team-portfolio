@@ -65,6 +65,7 @@ namespace BoneBreaker
         private Health _health;
         private IStatusReceiver _status;
         private ISkillCaster _caster;
+        private CompanionSkillUser _skills;
         private Renderer _renderer;
 
         private CompanionState _state;
@@ -94,6 +95,7 @@ namespace BoneBreaker
         private float FollowDistance => _config.Companion.FollowDistance;
         private float CatchUpDistance => _config.Companion.CatchUpDistance;
 
+        public GameConfig Config => _config;
         public CompanionProfile Profile => _profile;
         public ClassType Class => _class;
         public CompanionState State => _state;
@@ -117,14 +119,16 @@ namespace BoneBreaker
         }
 
         /// <summary>
-        /// 숫자 키 동료 스킬 지시 (ICommandable, JH19). 입력 쪽은 CompanionCommands.TryCommand로 부른다.
-        /// 쓸 스킬은 직업 에셋의 동료 스킬 슬롯(ClassStatsData.CompanionSkillSlot)이고, 조준은 지금 치는 적,
-        /// 없으면 탐지 거리 안의 가장 가까운 적이다. 쿨타임·해금·시전 중 확인은 몸의 ISkillCaster(PlayerSkill)가 한다.
+        /// 숫자 키 동료 궁극기 지시 (ICommandable, JH19-1~3). 입력 쪽은 CompanionCommands.TryCommand로 부른다.
+        /// 쓸 스킬은 직업 에셋의 동료 스킬 슬롯(ClassStatsData.CompanionSkillSlot, 11/16 결정: 세 직업 모두 R)이다.
+        /// 스킬이 있는 몸이면 CompanionSkillUser가 '자리 잡고 쓰기'와 거절 말풍선을 맡는다.
         /// 스킬이 없는 몸(NavAgentMotor 캡슐)이나 플레이어가 조종 중인 몸(뇌가 꺼져 있다)은 받지 않는다.
-        /// shortcut: 기획의 '자리 잡고 쓰기'(쓰기 좋은 위치로 이동 후 시전)는 아직 없고 그 자리에서 바로 쓴다.
         /// </summary>
         public bool TryUseCompanionSkill()
         {
+            if (_skills != null)
+                return _skills.TryCommandUltimate();
+
             if (!enabled || !IsAvailable || _caster == null)
                 return false;
 
@@ -168,6 +172,10 @@ namespace BoneBreaker
             _health = GetComponent<Health>();
             _status = GetComponent<IStatusReceiver>();
             _caster = GetComponent<ISkillCaster>();
+            // 스킬이 있는 몸(직업 프리팹)이면 동료 스킬 사용(JH19)을 붙인다. 프리팹을 고치지 않도록 여기서 붙인다
+            if (_caster != null && !TryGetComponent(out _skills))
+                _skills = gameObject.AddComponent<CompanionSkillUser>();
+
             // 몸이 붙인 공격 궤적 선(LineRenderer)이 아니라 몸 자체의 렌더러를 칠한다
             foreach (Renderer candidate in GetComponentsInChildren<Renderer>())
             {
@@ -935,6 +943,10 @@ namespace BoneBreaker
 
         private void Execute()
         {
+            // 궁극기 자리를 잡는 동안은 CompanionSkillUser가 움직인다. 위험 경고를 피할 때만 뇌가 움직인다
+            if (_skills != null && _skills.IsSettingUp && _action != CompanionAction.Dodge)
+                return;
+
             Vector3 me = transform.position;
             Transform player = Party.HasPlayer ? Party.Player.Object.transform : null;
             Vector3 playerPos = player != null ? player.position : me;

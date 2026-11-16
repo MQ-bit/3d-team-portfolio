@@ -53,7 +53,7 @@ MonoBehaviour:
     - 0.4
   - Key: Cooldown
     Values:
-    - 4
+    - 22
   - Key: ProjectileSpeed
     Values:
     - 3.5
