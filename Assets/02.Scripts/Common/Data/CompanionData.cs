@@ -20,6 +20,20 @@ namespace BoneBreaker
         [SerializeField] private float[] _engageDistanceByTactic = { 2f, 5f, 3f };
         [Tooltip("복수의 화살비 조준 사거리")]
         [SerializeField] private float _rainAimRange = 10f;
+        [Header("동료 스킬 (JH19, 동료 AI·핑 구현 명세 10장)")]
+        [Tooltip("가안. 숫자 키 궁극기 지시를 받고 쓰기 좋은 자리로 가는 최대 시간(초). 넘기면 그 자리에서 쓴다")]
+        [SerializeField] private float _ultSetupSeconds = 3f;
+        [Tooltip("가안. Q·E를 스스로 쓰는 최소 적 수 (스킬 범위 안). 1마리에는 광역 스킬을 쓰지 않는다")]
+        [SerializeField] private int _skillMinTargets = 3;
+        [Tooltip("가안. 한 동료가 Q·E 사이에 두는 간격(초)")]
+        [SerializeField] private float _skillSelfGap = 2f;
+        [Tooltip("가안. 동료끼리 스킬 사이에 두는 간격(초)")]
+        [SerializeField] private float _skillPartyGap = 1f;
+        [Tooltip("가안. 범위 반경이 없는 스킬(광폭화 등)에서 무리로 셀 반경 (m)")]
+        [SerializeField] private float _crowdRadius = 3f;
+        [Tooltip("가안. 마법 준비 중 피격되면 취소되는 직업(메이지)은 이 거리 안에 적이 있으면 스킬을 미룬다 (m)")]
+        [SerializeField] private float _casterSafeDistance = 2f;
+
         [Tooltip("직업별 동료 성격 (기획 정리 3.4·4.5). 체력·이동 속도·피해는 ClassStatsData에서 읽는다")]
         [SerializeField]
         private CompanionClassProfile[] _classProfiles =
@@ -54,6 +68,12 @@ namespace BoneBreaker
         [System.Obsolete("전술은 11/11 폐지됐다. 물러나는 체력 기준은 동료 AI 작업에서 직업별 값으로 옮긴다")]
         public float DefensiveHpRatio => _defensiveHpRatio;
         public float RainAimRange => _rainAimRange;
+        public float UltSetupSeconds => _ultSetupSeconds;
+        public int SkillMinTargets => _skillMinTargets;
+        public float SkillSelfGap => _skillSelfGap;
+        public float SkillPartyGap => _skillPartyGap;
+        public float CrowdRadius => _crowdRadius;
+        public float CasterSafeDistance => _casterSafeDistance;
 
         /// <summary>직업별 동료 성격. 없는 직업이면 false.</summary>
         public bool TryGetProfile(ClassType classType, out CompanionClassProfile profile)
