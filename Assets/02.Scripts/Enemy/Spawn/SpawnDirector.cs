@@ -130,6 +130,10 @@ namespace BoneBreaker.Enemy
                 if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, GroupSampleRadius, NavMesh.AllAreas))
                     continue;
 
+                // 기준점에서 NavMesh로 곧장 이어지지 않는 자리(창살 너머 감옥 안, 벽 너머)는 버린다
+                if (NavMesh.Raycast(anchor, hit.position, out _, NavMesh.AllAreas))
+                    continue;
+
                 if (_finder.IsInDistanceRange(hit.position, playerPosition))
                     return hit.position;
             }
