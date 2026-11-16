@@ -38,6 +38,16 @@ namespace BoneBreaker.Enemy
         [SerializeField] private string _knockStateName = "Knocked";
         [Tooltip("넘어짐 상태의 재생 위치(0~1)를 정하는 Float 파라미터 (상태의 Motion Time)")]
         [SerializeField] private string _knockTimeParamName = "KnockTime";
+        [Tooltip("덮치기 도약 중 공중 자세 상태 (Rogue). 컨트롤러에 없으면 직전 자세 그대로 뛴다")]
+        [SerializeField] private string _leapStateName = "Leap";
+        [Tooltip("덮치기가 빗나가 착지하는 상태 (Rogue). 컨트롤러에 없으면 피격 모션을 쓴다")]
+        [SerializeField] private string _landStateName = "Land";
+        [Tooltip("붙잡은 대상을 찌르는 상태 (Rogue). 컨트롤러에 없으면 서 있는다")]
+        [SerializeField] private string _grabStabStateName = "GrabStab";
+        [Tooltip("덮치기 경고 동안 웅크리는 상태 (Rogue, Enemy_Pounce_Windup). 컨트롤러에 없으면 돌진 웅크림으로 대신한다")]
+        [SerializeField] private string _pounceWindupStateName = "PounceWindup";
+        [Tooltip("쓰러진 대상 위에 올라타 내려찍는 상태 (Rogue, Enemy_Pounce_Pin 반복). 컨트롤러에 없으면 곁에 서서 찌른다")]
+        [SerializeField] private string _grabPinStateName = "GrabPin";
         [Tooltip("Locomotion 블렌드 트리를 구동하는 Float 파라미터")]
         [SerializeField] private string _speedParamName = "Speed";
 
@@ -109,6 +119,13 @@ namespace BoneBreaker.Enemy
         [Tooltip("돌진 자세(상체 숙이기·막는 자세)로 들어가고 풀리는 데 걸리는 시간(초)")]
         [SerializeField, Min(0.01f)] private float _leanBlendSeconds = 0.08f;
 
+        [Header("Pounce / Grab (Rogue 덮치기·붙잡기)")]
+        [Tooltip("붙잡고 찌르는 클립 이름. 피해 간격에 맞춰 한 번씩 재생한다")]
+        [SerializeField] private string _grabStabClipName = "Melee_Dualwield_Attack_Stab";
+        [SerializeField] private float _fallbackGrabStabClipLength = 1.6f;
+        [Tooltip("찌르기 클립에서 무기가 대상에 닿는 지점(0~1). 피해가 들어가는 순간이 여기와 겹치도록 그만큼 먼저 재생을 시작한다")]
+        [SerializeField, Range(0.05f, 0.95f)] private float _grabStabImpactNormalized = 0.3f;
+
         [Header("Blend (seconds)")]
         [SerializeField] private float _crossFadeSeconds = 0.1f;
 
@@ -148,6 +165,22 @@ namespace BoneBreaker.Enemy
         // 팔다리를 몸에 붙여 둘 본과 기본 위치(부모 기준)
         private Transform[] _knockLimbs;
         private Vector3[] _knockLimbRest;
+
+        private int _stateLeap;
+        private int _stateLand;
+        private int _stateGrabStab;
+        private bool _hasLeapState;
+        private bool _hasLandState;
+        private bool _hasGrabStabState;
+        private float _grabStabClipLength;
+
+        // 덮치기 웅크림·올라타 내려찍기 (재욱님 Enemy_Pounce 클립, 11/16)
+        private int _statePounceWindup;
+        private int _stateGrabPin;
+        private bool _hasPounceWindup;
+        private bool _hasGrabPin;
+        // 올라타 내려찍는 중인지 (클립이 스스로 반복하며 내려찍으므로 피해 간격마다 다시 틀지 않는다)
+        private bool _isPinning;
 
         private int _upperBodyLayer = -1;
         private int _stateChargeGuard;
@@ -202,9 +235,19 @@ namespace BoneBreaker.Enemy
             _stateKnock = Animator.StringToHash(_knockStateName);
             _paramKnockTime = Animator.StringToHash(_knockTimeParamName);
             _hasKnockState = _animator != null && _animator.HasState(0, _stateKnock);
+            _stateLeap = Animator.StringToHash(_leapStateName);
+            _stateLand = Animator.StringToHash(_landStateName);
+            _stateGrabStab = Animator.StringToHash(_grabStabStateName);
+            _hasLeapState = _animator != null && _animator.HasState(0, _stateLeap);
+            _hasLandState = _animator != null && _animator.HasState(0, _stateLand);
+            _hasGrabStabState = _animator != null && _animator.HasState(0, _stateGrabStab);
             _upperBodyLayer = _animator != null ? _animator.GetLayerIndex(_upperBodyLayerName) : -1;
             _stateChargeGuard = Animator.StringToHash(_chargeGuardStateName);
             _hasChargeGuard = _upperBodyLayer > 0 && _animator.HasState(_upperBodyLayer, _stateChargeGuard);
+            _statePounceWindup = Animator.StringToHash(_pounceWindupStateName);
+            _stateGrabPin = Animator.StringToHash(_grabPinStateName);
+            _hasPounceWindup = _animator != null && _animator.HasState(0, _statePounceWindup);
+            _hasGrabPin = _animator != null && _animator.HasState(0, _stateGrabPin);
             FindLeanBones();
             FindKnockLimbs();
             _hips = FindChild(_hipsBoneName);
@@ -236,6 +279,9 @@ namespace BoneBreaker.Enemy
                 : 0f;
             _knockClipLength = _hasKnockState
                 ? FindClipLength(clips, _knockClipName, _fallbackKnockClipLength)
+                : 0f;
+            _grabStabClipLength = _hasGrabStabState
+                ? FindClipLength(clips, _grabStabClipName, _fallbackGrabStabClipLength)
                 : 0f;
             // 사망 클립은 이름을 적었을 때만 시간에 맞춘다 (비어 있으면 0 = 맞추지 않음)
             _deathClipLength = string.IsNullOrEmpty(_deathClipName)
@@ -316,6 +362,29 @@ namespace BoneBreaker.Enemy
         }
 
         /// <summary>
+        /// 덮치기 경고: 웅크리고 팔을 뒤로 당긴 자세로 들어가 seconds 동안 그대로 버틴다 (클립 0.5초는 원래 속도, 끝 자세 유지).
+        /// 컨트롤러에 상태가 없으면 돌진 웅크림을 seconds에 맞춰 튼다.
+        /// </summary>
+        public void PlayPounceWindup(float seconds)
+        {
+            if (_isDead)
+            {
+                return;
+            }
+
+            if (!_hasPounceWindup)
+            {
+                PlayChargeWindup(seconds);
+                return;
+            }
+
+            _animator.SetFloat(_paramSpeed, 0f);
+            _animator.speed = 1f;
+            Play(_statePounceWindup);
+            _lockedUntil = Time.time + Mathf.Max(0f, seconds);
+        }
+
+        /// <summary>
         /// 돌진 달리기를 재생하고 상체를 숙인다 (ChargeState가 돌진을 시작할 때). 끝나면 SetMoveSpeed가 Locomotion으로 되돌린다.
         /// 컨트롤러에 Charge 상태가 없으면 Locomotion을 빠르게 튼다.
         /// </summary>
@@ -347,6 +416,131 @@ namespace BoneBreaker.Enemy
             }
 
             _animator.speed = _chargePlaybackSpeed * Mathf.Max(0.1f, paceMultiplier);
+        }
+
+        /// <summary>덮치기 도약: 공중 자세를 튼다. 착지 뒤 다른 재생(착지·찌르기·이동)이 덮어쓴다. 상태가 없으면 아무것도 안 한다.</summary>
+        public void PlayLeap()
+        {
+            if (_isDead || !_hasLeapState)
+            {
+                return;
+            }
+
+            _lockedUntil = 0f;
+            _animator.speed = 1f;
+            Play(_stateLeap);
+        }
+
+        /// <summary>
+        /// 덮치기가 빗나가 착지하는 모션을 원래 속도로 한 번 재생하고 seconds 동안 이동 모션 전환을 막는다.
+        /// 상태가 없으면 false (호출한 쪽이 피격 모션 등으로 대신한다).
+        /// </summary>
+        public bool PlayLand(float seconds)
+        {
+            if (_isDead)
+            {
+                return true;
+            }
+
+            if (!_hasLandState)
+            {
+                return false;
+            }
+
+            _animator.speed = 1f;
+            Play(_stateLand);
+            _lockedUntil = Time.time + Mathf.Max(0f, seconds);
+            return true;
+        }
+
+        /// <summary>
+        /// 붙잡은 대상을 찌르는 모션을 처음부터 한 번 재생한다. 클립 한 번이 periodSeconds(피해 간격)에 끝나는 속도다.
+        /// 피해가 들어가는 순간보다 GetGrabStabLead만큼 먼저 부르면 무기가 닿는 순간이 피해와 겹친다.
+        /// </summary>
+        public void PlayGrabStab(float periodSeconds)
+        {
+            if (_isDead || periodSeconds <= 0f)
+            {
+                return;
+            }
+
+            // 올라타 있으면 내려찍기 클립이 계속 반복 중이다
+            if (_isPinning)
+            {
+                return;
+            }
+
+            if (!_hasGrabStabState || _grabStabClipLength <= 0f)
+            {
+                return;
+            }
+
+            _animator.speed = _grabStabClipLength / periodSeconds;
+            // 같은 상태를 반복하므로 처음부터 다시 틀도록 재생 위치를 직접 준다
+            _chargePoseTarget = 0f;
+            _knockActive = false;
+            _currentState = _stateGrabStab;
+            _animator.CrossFadeInFixedTime(_stateGrabStab, _crossFadeSeconds * 0.5f, 0, 0f);
+            _lockedUntil = Time.time + periodSeconds;
+        }
+
+        /// <summary>
+        /// 쓰러진 대상 위에 올라타 양팔로 번갈아 내려찍는 모션을 반복한다. StopGrabPin까지 유지한다.
+        /// 컨트롤러에 상태가 없으면 false (호출한 쪽이 곁에 서서 찌르는 방식으로 대신한다).
+        /// </summary>
+        public bool PlayGrabPin()
+        {
+            if (_isDead || !_hasGrabPin)
+            {
+                return false;
+            }
+
+            _animator.SetFloat(_paramSpeed, 0f);
+            _animator.speed = 1f;
+            Play(_stateGrabPin);
+            _isPinning = true;
+            // 풀릴 때까지 이동 모션으로 돌아가지 않는다
+            _lockedUntil = float.PositiveInfinity;
+            return true;
+        }
+
+        /// <summary>
+        /// 남은 재생 잠금(공격·피격 모션 등)을 풀어, 다음 SetMoveSpeed부터 바로 이동 모션으로 넘어가게 한다.
+        /// 걷기 시작하는 상태가 직전 모션 위에서 미끄러지지 않게 부른다.
+        /// </summary>
+        public void ReleaseLock()
+        {
+            if (!_isDead)
+            {
+                _lockedUntil = 0f;
+            }
+        }
+
+        /// <summary>올라타 내려찍기를 끝낸다. 다음 재생(튕김·이동)이 이어받는다.</summary>
+        public void StopGrabPin()
+        {
+            if (!_isPinning)
+            {
+                return;
+            }
+
+            _isPinning = false;
+            _animator.speed = 1f;
+            if (!_isDead)
+            {
+                _lockedUntil = 0f;
+            }
+        }
+
+        /// <summary>PlayGrabStab을 부른 뒤 무기가 닿기까지 걸리는 시간(초). 찌르기 상태가 없으면 0.</summary>
+        public float GetGrabStabLead(float periodSeconds)
+        {
+            if (_isPinning)
+            {
+                return 0f;
+            }
+
+            return _hasGrabStabState ? Mathf.Max(0f, periodSeconds) * _grabStabImpactNormalized : 0f;
         }
 
         /// <summary>
@@ -473,6 +667,7 @@ namespace BoneBreaker.Enemy
             _currentState = _stateLocomotion;
             _chargePoseTarget = 0f;
             _chargePose = 0f;
+            _isPinning = false;
             _animator.Rebind();
             _animator.Update(0f);
             _animator.speed = 1f;
@@ -500,8 +695,9 @@ namespace BoneBreaker.Enemy
 
         private void Play(int stateHash)
         {
-            // 다른 동작으로 바뀌면 돌진 자세를 푼다 (PlayCharge가 다시 켠다)
+            // 다른 동작으로 바뀌면 돌진 자세·올라타기를 푼다 (PlayCharge·PlayGrabPin이 다시 켠다)
             _chargePoseTarget = 0f;
+            _isPinning = false;
             // 넘어짐 도중 사망 등 다른 동작이 오면 재생 위치 조종을 멈춘다
             _knockActive = stateHash == _stateKnock;
             _currentState = stateHash;

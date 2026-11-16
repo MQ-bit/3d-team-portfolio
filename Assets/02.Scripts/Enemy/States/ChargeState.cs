@@ -291,16 +291,18 @@ namespace BoneBreaker.Enemy
         }
 
         // 맞은 대상에게 넘어뜨림을 건다. 걸렸으면 true.
+        // 플레이어·동료 모두 ChargeKnockdownSeconds 뒤 저절로 일어난다 (11/16 기획, 구출 없음)
         private bool TryApplyHitStatus(Collider collider)
         {
             IStatusReceiver status = collider.GetComponentInParent<IStatusReceiver>();
-            // TODO(JU12·MG): 플레이어·동료에 상태 수신기가 아직 없다. 없으면 피해가 들어간 것만으로 맞은 것으로 보고 멈춘다.
+            // TODO(MG): 플레이어 프리팹에 상태 수신기(StatusReceiver)가 아직 안 붙었다. 없으면 피해가 들어간 것만으로 맞은 것으로 보고 멈춘다.
             // 수신기가 붙으면 아래 Apply → TryGet 확인 경로로 자동 전환된다
             if (status == null)
                 return true;
 
             GameObject self = _controller.gameObject;
-            status.Apply(new StatusEffect(_hitStatus, 0f, 0f, self, null, DamageKind.Skill));
+            float seconds = Mathf.Max(0f, _controller.Data.ChargeKnockdownSeconds);
+            status.Apply(new StatusEffect(_hitStatus, seconds, 0f, self, null, DamageKind.Skill));
             // Apply가 void라 걸렸는지 직접 확인한다. 다른 적이 건 같은 상태와 구분하려고 Source를 본다
             return status.TryGet(_hitStatus, out StatusEffect effect) && effect.Source == self;
         }

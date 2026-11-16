@@ -36,6 +36,7 @@ MonoBehaviour:
   _chargeAimLockSeconds: 0.6
   _chargeMinRange: 3
   _chargeRecoverySeconds: 0.8
+  _chargeKnockdownSeconds: 2
   _chargeEaseOut: 0.5
   _flankAngleRange: {x: 0, y: 0}
   _flankDistanceRange: {x: 0, y: 0}

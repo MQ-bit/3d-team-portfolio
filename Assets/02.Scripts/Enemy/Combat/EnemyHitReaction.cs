@@ -3,9 +3,10 @@ using UnityEngine;
 namespace BoneBreaker.Enemy
 {
     /// <summary>
-    /// 맞은 쪽이 거는 일반·연계 경직 (설계서 5-2). 시간은 GameFeelData(0.2 / 연계 0.4초), 내성은 EnemyData에서 읽는다.
+    /// 맞은 쪽이 거는 일반·연계 경직 (설계서 5-2). 시간은 GameFeelData(0.2 / 연계 0.4초).
     /// 거부·무적(피해 0)·처치·주기 피해(SkillTick)는 경직 없음.
-    /// 스킬 고유 경직은 스킬 코드가 IStatusReceiver로 따로 건다 (JU12 수신기가 생기면 적에게도 적용된다).
+    /// 내성은 여기서 곱하지 않는다. EnemyController가 상태 수신기 필터에서 공격 종류(Kind)로 한 번만 곱한다.
+    /// 스킬 고유 경직은 스킬 코드가 상태 수신기에 직접 걸고, 같은 필터를 지난다 (내성이 두 번 곱해지지 않는다).
     /// </summary>
     [RequireComponent(typeof(EnemyController), typeof(Health))]
     public class EnemyHitReaction : MonoBehaviour
@@ -46,9 +47,7 @@ namespace BoneBreaker.Enemy
                 return;
 
             float seconds = result.ComboCount >= 2 ? _feel.ComboStaggerSeconds : _feel.NormalStaggerSeconds;
-            // Brute처럼 내성이 있으면 줄어든다 (1이면 경직 없음)
-            seconds *= 1f - _controller.Data.GetStaggerResistance(info.Kind);
-            _controller.Stagger(seconds);
+            _controller.Stagger(seconds, info.Attacker, info.Kind);
         }
     }
 }

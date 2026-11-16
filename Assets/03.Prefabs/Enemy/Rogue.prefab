@@ -84,7 +84,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: b5fd11d82c506314aa9daf60d716d382, type: 3}
       propertyPath: m_LocalRotation.w
-      value: -0.00000004371139
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: b5fd11d82c506314aa9daf60d716d382, type: 3}
       propertyPath: m_LocalRotation.x
@@ -92,7 +92,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: b5fd11d82c506314aa9daf60d716d382, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: b5fd11d82c506314aa9daf60d716d382, type: 3}
       propertyPath: m_LocalRotation.z
@@ -204,6 +204,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5737067674865004008, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
       insertIndex: -1
       addedObject: {fileID: 9026698945503084200}
+    - targetCorrespondingSourceObject: {fileID: 5737067674865004008, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8719334572889174297}
   m_SourcePrefab: {fileID: 100100000, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
 --- !u!1 &1176137449848607740 stripped
 GameObject:
@@ -228,6 +231,27 @@ MonoBehaviour:
   _attackTargetMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  _rescueKickClip: {fileID: 4422042881024832256, guid: 5b85c322c06f9e7429d6c8d3930fef69, type: 3}
+  _rescueKickImpact: 0.48
+--- !u!114 &8719334572889174297
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1176137449848607740}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96e551c66a5dda24f84ad03d33c0d308, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.TelegraphView
+  _material: {fileID: 2100000, guid: 8787dccc02d64d7489c0cf922776ad57, type: 2}
+  _color: {r: 0.95, g: 0.15, b: 0.1, a: 1}
+  _areaAlpha: 0.25
+  _fillAlpha: 0.5
+  _lockedAlphaMin: 0.6
+  _lockedAlphaMax: 0.9
+  _blinkPerSecond: 6
 --- !u!4 &9008462337901461328 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2506304476201025860, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
@@ -355,6 +379,11 @@ MonoBehaviour:
   _pushedStateName: Pushed
   _knockStateName: Knocked
   _knockTimeParamName: KnockTime
+  _leapStateName: Leap
+  _landStateName: Land
+  _grabStabStateName: GrabStab
+  _pounceWindupStateName: PounceWindup
+  _grabPinStateName: GrabPin
   _speedParamName: Speed
   _attackClipName: Melee_Dualwield_Attack_Slice
   _fallbackAttackClipLength: 1
@@ -397,4 +426,7 @@ MonoBehaviour:
   - spine
   - chest
   _leanBlendSeconds: 0.08
+  _grabStabClipName: Melee_Dualwield_Attack_Stab
+  _fallbackGrabStabClipLength: 1.6
+  _grabStabImpactNormalized: 0.3
   _crossFadeSeconds: 0.1
