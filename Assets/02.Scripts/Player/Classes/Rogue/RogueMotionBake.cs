@@ -75,7 +75,12 @@ public class RogueMotionBake : MonoBehaviour
 
     private readonly float[] _kickStart = { -10f, -10f };
     private readonly float[] _kickLength = { 0.35f, 0.35f };
+    private static readonly int DeathTagHash = Animator.StringToHash("Death");
+    private static readonly int ReviveTagHash = Animator.StringToHash("Revive");
+
     private PlayerAnimator _animator;
+    private Animator _model;
+    private int _fullBodyLayer = -1;
     private float _weight = 1f;
     private float _fanStart = -100f;
 
@@ -103,12 +108,38 @@ public class RogueMotionBake : MonoBehaviour
     private void Awake()
     {
         _animator = GetComponent<PlayerAnimator>();
+        _model = GetComponentInChildren<Animator>();
+        if (_model != null)
+            _fullBodyLayer = _model.GetLayerIndex("FullBody");
     }
 
     private void LateUpdate()
     {
-        _weight = Mathf.MoveTowards(_weight, _animator.IsDodging ? 0f : 1f, Time.deltaTime / BlendSeconds);
+        // 피격·사망·부활: FullBody 모션이 이미 자세를 통째로 바꿔 놓았으니 보정을 바로 끈다(서서히 빼면 그 자세 위에 보정이 한동안 얹힌다)
+        if (_animator.IsDead || _animator.IsHitReacting || IsDeathOrReviveMotion())
+            _weight = 0f;
+        else
+            _weight = Mathf.MoveTowards(_weight, _animator.IsDodging ? 0f : 1f, Time.deltaTime / BlendSeconds);
+
         Apply(Time.time);
+    }
+
+    // 쓰러지는 중·누워 있는 중·일어나는 중(태그 Death·Revive). Revive는 PlayerAnimator가 노출하지 않아 FullBody 레이어를 직접 본다.
+    // 되살아난 직후 한 프레임은 IsDead가 이미 false인데 상태 정보가 아직 Death라서 이 검사가 그 틈을 메운다.
+    private bool IsDeathOrReviveMotion()
+    {
+        if (_fullBodyLayer < 0)
+            return false;
+
+        int current = _model.GetCurrentAnimatorStateInfo(_fullBodyLayer).tagHash;
+        if (current == DeathTagHash || current == ReviveTagHash)
+            return true;
+
+        if (!_model.IsInTransition(_fullBodyLayer))
+            return false;
+
+        int next = _model.GetNextAnimatorStateInfo(_fullBodyLayer).tagHash;
+        return next == DeathTagHash || next == ReviveTagHash;
     }
 
     /// <summary>time 시각의 반동과 숨쉬기를 지금 애니메이션 포즈 위에 얹는다. LateUpdate와 굽기 도구(RogueShootBaker)가 같이 쓴다.</summary>

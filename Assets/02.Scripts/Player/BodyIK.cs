@@ -81,7 +81,8 @@ public class BodyIK : MonoBehaviour
     /// <summary>지금 애니메이션 포즈 위에 다리 보정을 얹는다. deltaTime이 크면 부드러움 없이 목표에 바로 닿는다(시험용).</summary>
     public void Apply(float deltaTime)
     {
-        bool fullBody = _animator.IsDodging || _movement.IsLeaping;
+        // 회피·도약처럼 몸 전체 모션을 쓰는 동안(피격·쓰러짐·일어남 포함) 발·골반·척추 보정을 푼다
+        bool fullBody = _animator.IsDodging || _movement.IsLeaping || _animator.IsReacting;
         _weight = Mathf.MoveTowards(_weight, fullBody ? 0f : 1f, deltaTime / BlendSeconds);
         if (_weight <= 0f || !TryGround(transform.position, out float rootGround, out _))
             return;
