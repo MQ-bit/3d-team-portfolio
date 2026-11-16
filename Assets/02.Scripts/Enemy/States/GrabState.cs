@@ -8,7 +8,7 @@ namespace BoneBreaker.Enemy
     /// Rogue 붙잡기 (HJ15, 설계서 5-6). PounceState가 붙잡힘을 건 뒤 Prepare로 대상을 넘기고 들어온다.
     /// 쓰러진 대상 위에 올라타(11/16, 재욱님 Enemy_Pounce_Pin. 클립이 없는 프리팹은 곁에 서서) 1초마다 피해(EnemyData.SpecialDamagePerSecond, SkillTick)를 준다. 경직·밀림으로 풀리지 않는다.
     /// 풀리는 길은 전부 Release 하나로 모인다:
-    /// 대상의 붙잡힘 해제(연타), 플레이어가 나를 때림(구출), 대상 사망, 플레이어 부활, 내 사망·풀 반환(Exit).
+    /// 대상의 붙잡힘 해제(플레이어 연타·동료 F 구출 RescuePoint), 동료가 잡혔을 때 플레이어가 나를 때림(구출), 대상 사망, 플레이어 부활, 내 사망·풀 반환(Exit).
     /// 내가 건 붙잡힘만 지운다 (Remove는 그 종류 전체를 지우므로 Source를 먼저 확인한다).
     /// </summary>
     public sealed class GrabState : IEnemyState
