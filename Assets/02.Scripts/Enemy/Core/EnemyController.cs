@@ -213,7 +213,7 @@ namespace BoneBreaker.Enemy
         /// </summary>
         public void Knockdown(float lieSeconds, Vector3 sourcePosition)
         {
-            if (!_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanStagger)
+            if (_data.KnockdownImmune || !_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanStagger)
                 return;
 
             Vector3 toSource = sourcePosition - transform.position;
@@ -261,7 +261,7 @@ namespace BoneBreaker.Enemy
         /// 경직: 지금 끊길 수 있는 상태(CanStagger)일 때만 받고, 다른 쪽이 건 경직은 EnemyData 내성(SourceKind)을 곱한다.
         /// 받으면 여기서 바로 경직 상태로 넘어가거나 늘린다. 수신기는 이미 경직 중일 때 다시 걸려도 StatusChanged를 보내지 않으므로
         /// 이벤트 대신 여기서 처리해야 연장을 놓치지 않는다.
-        /// 넘어짐: 시간이 정해진 것만 받는다 (0 = 풀릴 때까지는 적에게 의미가 없다). 받으면 넘어짐 상태로 간다.
+        /// 넘어짐: 시간이 정해진 것만 받는다 (0 = 풀릴 때까지는 적에게 의미가 없다). 넘어짐 면역(EnemyData.KnockdownImmune)이면 거부. 받으면 넘어짐 상태로 간다.
         /// 붙잡힘: 적은 붙잡히지 않는다. 둔화·표식: 그대로 받는다 (둔화는 EnemyMotor가 MoveSpeedMultiplier로 읽는다).
         /// </summary>
         public bool Filter(in StatusEffect effect, ref float duration)
@@ -275,7 +275,8 @@ namespace BoneBreaker.Enemy
                     return true;
 
                 case StatusType.Knockdown:
-                    if (effect.Duration <= 0f || !_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanStagger)
+                    // 넘어짐 면역(Brute)이거나 시간이 없거나(0 = 풀릴 때까지) 지금 끊길 수 없으면 받지 않는다
+                    if (_data.KnockdownImmune || effect.Duration <= 0f || !_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanStagger)
                         return false;
                     Knockdown(duration, effect.Source != null ? effect.Source.transform.position : transform.position);
                     return true;
