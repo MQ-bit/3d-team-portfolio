@@ -27,11 +27,11 @@ namespace BoneBreaker.Enemy
             }
         }
 
-        [Tooltip("종류별 프리팹과 최대 동시 수 (설계서 7장: Minion 30, Brute 3, Rogue 3). 최대 수만큼 미리 만든다.")]
+        [Tooltip("종류별 프리팹과 최대 동시 수. 최대 수만큼 미리 만든다. 사망 연출(1.9초) 중인 적도 자리를 차지하므로 Minion은 목표 수(최대 25) + 동시에 타는 수를 넉넉히 둔다 (11/13: 30 → 45, 설계서 원안 30)")]
         [SerializeField]
         private PoolEntry[] _entries =
         {
-            new PoolEntry(EnemyType.Minion, 30),
+            new PoolEntry(EnemyType.Minion, 45),
             new PoolEntry(EnemyType.Brute, 3),
             new PoolEntry(EnemyType.Rogue, 3),
         };
@@ -124,6 +124,23 @@ namespace BoneBreaker.Enemy
             {
                 Despawn(enemy);
             }
+        }
+
+        /// <summary>
+        /// 살아 있는 수 (사망 연출 중인 적 제외). 목표 수를 채울 때는 이걸 쓴다: 사망 연출(1.9초) 동안 죽은 적을 세면 보충이 늦어진다.
+        /// 풀에서 꺼낸 수(사망 연출 포함)는 ActiveCount.
+        /// </summary>
+        public int AliveCount(EnemyType type)
+        {
+            int count = 0;
+            for (int i = 0; i < _active.Count; i++)
+            {
+                EnemyController enemy = _active[i];
+                if (_origin[enemy] == type && enemy.Health.IsAlive)
+                    count++;
+            }
+
+            return count;
         }
 
         public int ActiveCount(EnemyType type)

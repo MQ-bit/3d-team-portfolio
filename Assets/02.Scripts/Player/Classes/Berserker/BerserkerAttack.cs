@@ -23,12 +23,36 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     // shortcut: 범위 안 콜라이더가 32개를 넘으면 넘친 만큼은 맞지 않는다. 레이어 마스크로 지형을 거르면 줄어든다. 적이 이만큼 몰리면 늘린다.
     private const int MaxOverlapCount = 32;
 
+    // 벽 뒤 판정: 가슴 높이에서 대상까지 선을 쏜다. 피해를 받는 대상(적·동료)은 가리지 않는 것으로 본다
+    private const float SightHeight = 1f;
+
+    // shortcut: 선 위 콜라이더가 8개를 넘으면 넘친 만큼은 가림 판정에서 빠진다. 벽 둘 이상을 사이에 두는 경우가 드물다고 본다. 늘려야 하면 늘린다.
+    private const int MaxSightHits = 8;
+
     private enum PendingHit { None, Basic, Heavy }
 
     [SerializeField] private ClassStatsData _classStats;
 
+    [Header("연출")]
+    [Tooltip("도끼날 끝에 단 TrailRenderer. 직접 켜지 않고 날 중심 위치와 궤적 재질을 얻는 데만 쓴다. 비워 두면 궤적 없이 판정만 한다")]
+    [SerializeField] private TrailRenderer[] _axeTrails;
+    [Tooltip("대지 베기 도끼 궤적을 미리 구운 데이터 (Tools/Player/Bake Berserker heavy trail). 비워 두면 매 프레임 직접 그린다")]
+    [SerializeField] private BakedSweepData _heavySweep;
+    [Tooltip("대지 베기가 땅을 내려치는 순간 사거리 끝에 띄우는 균열·파편 (VFX_BZ_EarthSlash). 비워 두면 판정만 한다")]
+    [SerializeField] private GameObject _heavyImpactEffect;
+    [SerializeField] private Material _heavyDustMaterial;
+    [SerializeField] private Material _heavyCrackMaterial;
+    [SerializeField] private Material _heavyCrackHeatMaterial;
+    [Tooltip("크랙 텍스처의 균열 픽셀에서 추출한 위치. x는 중심 기준, y는 전방 진행 비율")]
+    [SerializeField] private Vector2[] _heavyCrackSamples;
+    [SerializeField] private Vector4[] _heavyCrackLightSegments;
+
+    [Tooltip("대지 베기가 벽 뒤 적을 거를 때 가림으로 보는 레이어. 레이어 배정이 끝나면 Ground·Environment로 좁힌다")]
+    [SerializeField] private LayerMask _sightMask = ~0;
+
     private readonly Collider[] _overlaps = new Collider[MaxOverlapCount];
     private readonly HashSet<IDamageable> _hitTargets = new();
+    private readonly RaycastHit[] _sightHits = new RaycastHit[MaxSightHits];
 
     private SkillData _basic;
     private SkillData _heavy;
@@ -46,12 +70,14 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     private float _heavyCooldown;
 
     private PendingHit _pendingHit;
+    private BerserkerSwingTrail _swingTrail;
     private float _hitTime;
     private float _actionEndTime;
     private float _nextHeavyTime;
     private int _comboIndex;
     private int _swingIndex;
     private bool _isHeavy;
+    private BerserkerHeavyGroundFx _groundFx;
     private bool _isSlowed;
 
     private void Awake()
@@ -71,19 +97,24 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         _heavyWindup = _heavy.Get(Stat.Windup, 1);
         _heavyRecovery = _heavy.Get(Stat.Recovery, 1);
         _heavyCooldown = _heavy.Get(Stat.Cooldown, 1);
+        _swingTrail = new BerserkerSwingTrail(transform, _axeTrails, _heavySweep);
+        _groundFx = new BerserkerHeavyGroundFx(transform, _swingTrail, _heavyImpactEffect,
+            _heavyDustMaterial, _heavyCrackMaterial, _heavyCrackHeatMaterial, _heavyCrackSamples, _heavyCrackLightSegments);
     }
 
-    private void Update()
+    private System.Collections.IEnumerator Start()
     {
-        if (_aim.IsStopped || _animator.IsDodging || _movement.IsLeaping)
-        {
-            _pendingHit = PendingHit.None;
-            _heavyRequested = false;
-            _aim.CancelFacing();
-            if (_isSlowed) SetSlowed(false, 1f);
-            return;
-        }
-        if (!_aim.IsTurning) _heavyRequested = false;
+        // 지면 연출을 한 프레임 렌더링시켜 첫 사용 때의 끊김을 미리 치른다
+        _groundFx.Warmup(FlatForward());
+        yield return null;
+        _groundFx.EndWarmup();
+    }
+
+    private void LateUpdate()
+    {
+        // Animator가 이번 프레임의 날 위치를 갱신한 뒤 판정·지면 연출을 시작한다.
+        if (_pendingHit == PendingHit.Heavy && Time.time < _hitTime && Time.time >= _hitTime - 0.12f)
+            UpdateHeavyRangePreview();
         if (_pendingHit != PendingHit.None && Time.time >= _hitTime)
         {
             PendingHit hit = _pendingHit;
@@ -94,12 +125,36 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
                 StrikeHeavy();
         }
 
+        _swingTrail.Tick(Time.time);
+    }
+
+    private void OnDestroy()
+    {
+        _swingTrail?.Dispose();
+        _groundFx?.Dispose();
+    }
+
+    private void Update()
+    {
+        if (_aim.IsStopped || _animator.IsDodging || _movement.IsLeaping)
+        {
+            _pendingHit = PendingHit.None;
+            _groundFx?.ClearPreview();
+            _swingTrail.Stop();
+            _heavyRequested = false;
+            _aim.CancelFacing();
+            if (_isSlowed) SetSlowed(false, 1f);
+            return;
+        }
+        if (!_aim.IsTurning) _heavyRequested = false;
         // 공격은 입력이 오면 먼저 공격 방향으로 돌고, 회전이 끝난 뒤에 시작한다 (PlayerAim.Face의 콜백)
         // 스킬 시전 중에는 평타·강공격 입력을 받지 않는다
         // 입력은 조종 의도(Intent)에서만 읽는다: 플레이어(PlayerControl)든 AI(AIControl)든 같은 경로
         bool heavyPressed = _control.Intent.HeavyPressed;
         bool basicHeld = _control.Intent.BasicHeld;
-        if (!_animator.IsCastingSkill)
+        // 해당 프레임의 타격을 LateUpdate에서 처리하기 전에 다음 모션이 덮어쓰지 않게 한다.
+        bool hitDue = _pendingHit != PendingHit.None && Time.time >= _hitTime;
+        if (!_animator.IsCastingSkill && !hitDue)
         {
             bool isHeavyBusy = _isHeavy && Time.time < _actionEndTime;
             if (heavyPressed && !isHeavyBusy && Time.time >= _nextHeavyTime)
@@ -128,6 +183,8 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     {
         _aim.CancelFacing();
         _pendingHit = PendingHit.None;
+        _groundFx?.ClearPreview();
+        _swingTrail?.Stop();
         _heavyRequested = false;
         if (_isSlowed)
             SetSlowed(false, 1f);
@@ -159,6 +216,11 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         _pendingHit = PendingHit.Basic;
         _hitTime = Time.time + interval * BasicHitTimeRatios[_swingIndex];
         _actionEndTime = Time.time + interval;
+        // 1·2타는 준비·복귀 동작을 제외하고 도끼가 타격하는 구간에만 잔상을 남긴다.
+        if (_swingIndex < 2)
+            _swingTrail.Begin(_hitTime - interval * 0.16f, _hitTime, _hitTime + interval * 0.14f, heavy: false, _swingIndex);
+        else
+            _swingTrail.Begin(_hitTime - interval * 0.22f, _hitTime, _hitTime + interval * 0.22f, heavy: false, _swingIndex);
         _comboIndex = (_comboIndex + 1) % ComboCount;
         SetSlowed(true, _basicMoveScale);
         _aim.Hold(interval);   // 베는 동안 그 방향을 유지하고, 끝나면 이동 방향으로 돌아간다
@@ -178,6 +240,9 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         _pendingHit = PendingHit.Heavy;
         _hitTime = Time.time + _heavyWindup;
         _actionEndTime = _hitTime + _heavyRecovery;
+        // 준비·도끼를 회수하는 구간은 빼고, 내려찍는 순간에만 한 장의 궤적을 남긴다.
+        _swingTrail.Begin(Mathf.Max(Time.time, _hitTime - BerserkerSwingTrail.HeavyLead), _hitTime,
+            _hitTime + BerserkerSwingTrail.HeavyTail, heavy: true, swingIndex: 0);
         _nextHeavyTime = Time.time + _heavyCooldown;   // 쿨타임은 시전을 시작한 순간부터 센다
         SetSlowed(true, _heavyMoveScale);
         _aim.Hold(_heavyWindup + _heavyRecovery);
@@ -208,29 +273,56 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         }
     }
 
+    // 도끼날 중심을 땅(발 높이)에 내린 지점. 날 TrailRenderer가 없으면 내 위치.
+    private Vector3 HeavyImpactPoint()
+    {
+        if (!_swingTrail.TryGetBladeCenter(out Vector3 point))
+            return transform.position;
+
+        point.y = transform.position.y;
+        return point;
+    }
+
+    // 충격파가 내려친 지점에서 퍼져 나가는 거리: 사거리 + 충격 거리에서 내가 지점까지 이미 간 만큼을 뺀다
+    private float WaveDistance(Vector3 impact)
+    {
+        return Mathf.Max(0f, _heavy.Get(Stat.Range, 1) + _heavy.Get("ShockDistance", 1)
+            - Vector3.Dot(impact - transform.position, FlatForward()));
+    }
+
+    private void UpdateHeavyRangePreview()
+    {
+        Vector3 impact = HeavyImpactPoint();
+        _groundFx.UpdatePreview(FlatForward(), impact, _heavy.Get(Stat.Range, 1), _heavy.Get(Stat.Angle, 1),
+            WaveDistance(impact), _heavy.Get("ShockAngle", 1));
+    }
+
     private void StrikeHeavy()
     {
         float damage = _heavy.Get(Stat.Damage, 1);
         float shockDamage = _heavy.Get("ShockDamage", 1);
         float range = _heavy.Get(Stat.Range, 1);
         float angle = _heavy.Get(Stat.Angle, 1);
-        float shockDistance = _heavy.Get("ShockDistance", 1);
-        float shockHalfWidth = _heavy.Get("ShockHalfWidth", 1);
+        float shockAngle = _heavy.Get("ShockAngle", 1);
+
+        Vector3 origin = transform.position;
+        Vector3 forward = FlatForward();
+        Vector3 impactPoint = HeavyImpactPoint();
+        float waveDistance = WaveDistance(impactPoint);
+        _groundFx.PlayImpact(forward, impactPoint, range, angle, waveDistance, shockAngle);
 
         // 시전 하나에 판정 둘(본 타격, 충격파)이다
         int castId = AttackIds.Next();
         int mainAttackId = AttackIds.Next();
         int shockAttackId = AttackIds.Next();
 
-        Vector3 origin = transform.position;
-        Vector3 forward = FlatForward();
-        int count = Gather(origin, range + shockDistance);
+        int count = Gather(origin, Mathf.Max(range, Vector3.Distance(origin, impactPoint) + waveDistance));
 
         // 본 타격을 먼저 처리해야 한 적이 두 번 맞지 않는다 (둘 다 닿으면 피해가 큰 본 타격만)
         for (int i = 0; i < count; i++)
         {
             if (TryGetTarget(_overlaps[i], origin, out IDamageable target, out Vector3 toTarget, out Vector3 hitPoint)
-                && IsInFan(toTarget, forward, range, angle) && _hitTargets.Add(target))
+                && IsInFan(toTarget, forward, range, angle) && !IsBehindWall(origin, hitPoint) && _hitTargets.Add(target))
             {
                 Deal(target, damage, hitPoint, DamageKind.Heavy, SkillSlot.Heavy, mainAttackId, castId);
             }
@@ -241,13 +333,33 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
             if (!TryGetTarget(_overlaps[i], origin, out IDamageable target, out Vector3 toTarget, out Vector3 hitPoint))
                 continue;
 
-            // 본 타격 사거리 바로 바깥에서 충격파 거리만큼, 좌우 폭 안
-            float along = Vector3.Dot(toTarget, forward);
-            float side = (toTarget - forward * along).magnitude;
-            bool inShock = along > range && along <= range + shockDistance && side <= shockHalfWidth;
-            if (inShock && _hitTargets.Add(target))
+            // 본 타격에 맞은 대상은 중복 제외하고, 찍은 지점에서 퍼지는 부채꼴을 검사한다.
+            Vector3 fromImpact = hitPoint - impactPoint;
+            fromImpact.y = 0f;
+            bool inShock = IsInFan(fromImpact, forward, waveDistance, shockAngle);
+            if (inShock && !IsBehindWall(origin, hitPoint) && _hitTargets.Add(target))
                 Deal(target, shockDamage, hitPoint, DamageKind.Heavy, SkillSlot.Heavy, shockAttackId, castId);
         }
+    }
+
+    // 나(발 위치)에서 대상까지 가슴 높이로 선을 쏴서, 피해를 받지 않는 콜라이더(벽·소품)가 사이에 있으면 가려진 것으로 본다
+    private bool IsBehindWall(Vector3 origin, Vector3 targetPoint)
+    {
+        Vector3 from = origin + Vector3.up * SightHeight;
+        Vector3 delta = targetPoint + Vector3.up * SightHeight - from;
+        float distance = delta.magnitude;
+        if (distance < 0.01f)
+            return false;
+
+        int count = Physics.RaycastNonAlloc(from, delta / distance, _sightHits, distance, _sightMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            Collider hit = _sightHits[i].collider;
+            if (!hit.transform.IsChildOf(transform) && hit.GetComponentInParent<IDamageable>() == null)
+                return true;
+        }
+
+        return false;
     }
 
     private Vector3 FlatForward()

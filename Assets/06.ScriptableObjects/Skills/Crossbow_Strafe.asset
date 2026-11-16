@@ -21,21 +21,33 @@ MonoBehaviour:
   _stats:
   - Key: Damage
     Values:
-    - 8
-    - 8.8
-    - 9.6
-  - Key: Duration
+    - 80
+    - 88
+    - 96
+  - Key: MaxTicks
     Values:
-    - 3
+    - 20
   - Key: TickInterval
     Values:
     - 0.2
+  - Key: FreezeTime
+    Values:
+    - 0.1
+  - Key: TimeScale
+    Values:
+    - 0.2
+  - Key: ProjectileSpeed
+    Values:
+    - 4
+  - Key: ReleaseSpeed
+    Values:
+    - 80
   - Key: Range
     Values:
     - 7
   - Key: MoveSpeedMul
     Values:
-    - 0.8
+    - 0
   - Key: Cooldown
     Values:
     - 18

@@ -307,6 +307,7 @@ Transform:
   - {fileID: 7727932149473217403}
   - {fileID: 845973343643925503}
   - {fileID: 4201215799073859679}
+  - {fileID: 7496815942908544480}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6862088882407598083
@@ -407,7 +408,7 @@ MonoBehaviour:
   _entries:
   - Type: 0
     Prefab: {fileID: 3404034352019733323, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
-    Size: 30
+    Size: 45
   - Type: 1
     Prefab: {fileID: 0}
     Size: 3
@@ -601,6 +602,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: ResultCanvas
       objectReference: {fileID: 0}
+    - target: {fileID: 3027134895063479146, guid: 475376ef467d281478f135c564bd74ab, type: 3}
+      propertyPath: _boneCounter
+      value: 
+      objectReference: {fileID: 6793252630718447888}
+    - target: {fileID: 3027134895063479146, guid: 475376ef467d281478f135c564bd74ab, type: 3}
+      propertyPath: _runStats
+      value: 
+      objectReference: {fileID: 5913566017675900166}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -611,3 +620,61 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 2578300798045253198, guid: 475376ef467d281478f135c564bd74ab, type: 3}
   m_PrefabInstance: {fileID: 5258189725234881845}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1679997912260778611
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7496815942908544480}
+  - component: {fileID: 6793252630718447888}
+  - component: {fileID: 5913566017675900166}
+  m_Layer: 0
+  m_Name: RunRecord
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7496815942908544480
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1679997912260778611}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3970184104871906769}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6793252630718447888
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1679997912260778611}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba5801b96c7d498cb4f1dd16b8b712b1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.BoneCounter
+--- !u!114 &5913566017675900166
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1679997912260778611}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0062ec68f3174b0c81aa1e9fb7961ab2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.RunStats
+  _flow: {fileID: 7135501121098598373}

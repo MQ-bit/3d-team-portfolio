@@ -165,7 +165,7 @@ namespace BoneBreaker.Enemy
 
             Vector3 from = transform.position;
             Vector3 to = from + direction.normalized * distance;
-            if (NavMesh.Raycast(from, to, out NavMeshHit hit, _agent.areaMask))
+            if (RaycastWall(from, to, _agent.areaMask, out NavMeshHit hit))
                 to = hit.position;
 
             Vector3 offset = to - from;
@@ -183,6 +183,47 @@ namespace BoneBreaker.Enemy
 
             _displaceVelocity = offset / duration;
             _displaceRemaining = duration;
+        }
+
+        /// <summary>
+        /// 돌진 한 프레임: 경로 추적 없이 direction으로 distance만큼 바로 옮긴다 (Stop 뒤에 부른다).
+        /// 둔화·상태 배율을 곱하지 않는다 (설계서 5-3: Brute 돌진 속도는 Slow 무시).
+        /// NavMesh 가장자리(벽·장애물)에 막히면 그 앞까지만 가고 false를 돌려준다. moved = 실제로 간 수평 거리.
+        /// </summary>
+        public bool DashStep(Vector3 direction, float distance, out float moved)
+        {
+            moved = 0f;
+            if (!_agent.enabled || !_agent.isOnNavMesh || distance <= 0f)
+                return true;
+
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.0001f)
+                return true;
+
+            Vector3 from = transform.position;
+            Vector3 to = from + direction.normalized * distance;
+            bool blocked = RaycastWall(from, to, _agent.areaMask, out NavMeshHit hit);
+            if (blocked)
+                to = hit.position;
+
+            Vector3 offset = to - from;
+            offset.y = 0f;
+            _agent.Move(offset);
+            moved = offset.magnitude;
+            return !blocked;
+        }
+
+        /// <summary>
+        /// NavMesh.Raycast에서 실제 가장자리(벽·장애물)에 막힌 경우만 true.
+        /// 선이 NavMesh 꼭짓점을 정확히 지나면 벽이 아닌데도 hit(normal = 0)이 나오므로 그 경우는 막히지 않은 것으로 본다
+        /// (11/13 확인: x = 0 직선이 원점 꼭짓점에서 normal (0,0,0)으로 막힘).
+        /// </summary>
+        public static bool RaycastWall(Vector3 from, Vector3 to, int areaMask, out NavMeshHit hit)
+        {
+            if (!NavMesh.Raycast(from, to, out hit, areaMask))
+                return false;
+
+            return hit.normal.sqrMagnitude > 0.25f;
         }
 
         public void Resume()
