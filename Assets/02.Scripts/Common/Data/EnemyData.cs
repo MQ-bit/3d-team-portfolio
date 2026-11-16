@@ -52,6 +52,12 @@ namespace BoneBreaker
         [Tooltip("Rogue 측면 접근 각도(도). 대상이 바라보는 방향 기준")]
         [SerializeField] private Vector2 _flankAngleRange = new Vector2(100f, 140f);
         [SerializeField] private Vector2 _flankDistanceRange = new Vector2(5f, 7f);
+        [Tooltip("Rogue 덮치기를 시작하는 최소 거리(m). 최대는 SpecialRange. 이보다 가까우면 기본 공격만 한다. 가안 3 (11/16 사용자 결정, 최대 SpecialRange 10)")]
+        [SerializeField] private float _pounceMinRange;
+        [Tooltip("Rogue 덮치기 대기시간이 끝났는데 대상이 최소 거리보다 가까우면, 대상에게서 이 거리까지 물러난 뒤 바로 덮친다(m). 가안 6")]
+        [SerializeField] private float _pounceBackoffDistance;
+        [Tooltip("Rogue가 덮치기 전에 걸어서 물러나는 속도(m/s). 가안 2.5")]
+        [SerializeField] private float _pounceBackoffSpeed;
         [Tooltip("Rogue 덮치기: 경고 시작 후 착지 지점을 고정하는 시점(초). 경고 시간은 SpecialWarning. 가안 0.5")]
         [SerializeField] private float _pounceAimLockSeconds;
         [Tooltip("Rogue 덮치기 도약 시간(초). 가안 0.35")]
@@ -105,6 +111,9 @@ namespace BoneBreaker
         public float ChargeEaseOut => _chargeEaseOut;
         public Vector2 FlankAngleRange => _flankAngleRange;
         public Vector2 FlankDistanceRange => _flankDistanceRange;
+        public float PounceMinRange => _pounceMinRange;
+        public float PounceBackoffDistance => _pounceBackoffDistance;
+        public float PounceBackoffSpeed => _pounceBackoffSpeed;
         public float PounceAimLockSeconds => _pounceAimLockSeconds;
         public float PounceLeapSeconds => _pounceLeapSeconds;
         public float PounceCatchRadius => _pounceCatchRadius;

@@ -434,6 +434,18 @@ namespace BoneBreaker.Enemy
             _lockedUntil = Time.time + periodSeconds;
         }
 
+        /// <summary>
+        /// 남은 재생 잠금(공격·피격 모션 등)을 풀어, 다음 SetMoveSpeed부터 바로 이동 모션으로 넘어가게 한다.
+        /// 걷기 시작하는 상태가 직전 모션 위에서 미끄러지지 않게 부른다.
+        /// </summary>
+        public void ReleaseLock()
+        {
+            if (!_isDead)
+            {
+                _lockedUntil = 0f;
+            }
+        }
+
         /// <summary>PlayGrabStab을 부른 뒤 무기가 닿기까지 걸리는 시간(초). 찌르기 상태가 없으면 0.</summary>
         public float GetGrabStabLead(float periodSeconds)
         {

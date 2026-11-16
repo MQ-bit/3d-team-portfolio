@@ -13,8 +13,12 @@ namespace BoneBreaker.Enemy
     {
         // 조준 중 회전 속도(도/초). 기본 공격 예비 동작(AttackState)·돌진 조준과 같은 값
         private const float AimTurnSpeed = 540f;
-        // 도약 최고 높이(m). 연출 값
-        private const float PeakHeight = 1.2f;
+        // 도약 최고 높이(m) = 수평 거리 × 비율, 최소·최대로 자른다. 멀리 뛸수록 높이 솟는다. 연출 값
+        private const float PeakHeightPerMeter = 0.35f;
+        private const float MinPeakHeight = 0.8f;
+        private const float MaxPeakHeight = 2.2f;
+        // 가까이 뛸 때 도약 시간이 이보다 짧아지지 않게 한다(초). 연출 값
+        private const float MinLeapSeconds = 0.3f;
         // 대상 발밑에서 이만큼 앞에 내려선다. 붙잡기(GrabState.HoldDistance)와 같은 거리라 붙잡을 때 자리가 튀지 않는다
         private const float LandingStandoff = 1.6f;
         // 착지 지점 근처에서 걸을 수 있는 자리를 찾는 반경
@@ -37,6 +41,9 @@ namespace BoneBreaker.Enemy
         private Vector3 _center;
         private Vector3 _start;
         private Vector3 _landing;
+        // 이번 도약의 시간·최고 높이. 거리에 따라 BeginLeap에서 정한다
+        private float _leapDuration;
+        private float _peakHeight;
 
         public PounceState(EnemyController controller, RogueBehaviour behaviour)
         {
@@ -167,6 +174,16 @@ namespace BoneBreaker.Enemy
             if (direction.sqrMagnitude > 0.0001f)
                 _controller.transform.rotation = Quaternion.LookRotation(direction);
 
+            // 높이를 거리에 비례시키고 시간은 높이의 제곱근에 비례시켜(던진 물체처럼) 가까우면 낮고 짧게, 멀면 높고 길게 뛴다.
+            // PounceLeapSeconds는 가장 멀리(SpecialRange에서 착지 여유만큼 뺀 거리) 뛸 때의 시간이다
+            float travel = direction.magnitude;
+            float maxTravel = Mathf.Max(0.01f, _controller.Data.SpecialRange - LandingStandoff);
+            _peakHeight = Mathf.Clamp(travel * PeakHeightPerMeter, MinPeakHeight, MaxPeakHeight);
+            float maxPeak = Mathf.Clamp(maxTravel * PeakHeightPerMeter, MinPeakHeight, MaxPeakHeight);
+            _leapDuration = _leapSeconds > 0f
+                ? Mathf.Max(Mathf.Min(MinLeapSeconds, _leapSeconds), _leapSeconds * Mathf.Sqrt(_peakHeight / maxPeak))
+                : 0f;
+
             // 에이전트가 켜져 있으면 공중 위치를 NavMesh로 되돌린다. 착지 때 Warp로 다시 켠다
             _controller.Motor.Disable();
             _controller.Anim.PlayLeap();
@@ -184,12 +201,12 @@ namespace BoneBreaker.Enemy
 
             // t = 0.5에서 최고 높이, 0과 1에서 바닥
             var flat = Vector3.Lerp(_start, _landing, t);
-            _controller.transform.position = flat + Vector3.up * (4f * PeakHeight * t * (1f - t));
+            _controller.transform.position = flat + Vector3.up * (4f * _peakHeight * t * (1f - t));
         }
 
         private float LeapProgress()
         {
-            return _leapSeconds > 0f ? Mathf.Clamp01(_leapElapsed / _leapSeconds) : 1f;
+            return _leapDuration > 0f ? Mathf.Clamp01(_leapElapsed / _leapDuration) : 1f;
         }
 
         private void Land()
