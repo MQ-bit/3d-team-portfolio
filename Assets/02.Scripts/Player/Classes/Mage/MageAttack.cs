@@ -1,14 +1,16 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace BoneBreaker
 {
     /// <summary>MG11: 한 시전의 세 탄은 같은 CastId, 서로 다른 AttackId를 사용한다.</summary>
-    [DefaultExecutionOrder(-50)]
+    [DefaultExecutionOrder(ControlOrder.MageAttack)]
     [RequireComponent(typeof(PlayerMovement), typeof(PlayerAim), typeof(PlayerAnimator))]
-    public class MageAttack : MonoBehaviour
+    public class MageAttack : MonoBehaviour, IInterruptible
     {
+        // shortcut: 충격파 범위 안 콜라이더가 이 수를 넘으면 넘친 만큼은 맞지 않는다. 적이 이만큼 몰릴 일이 생기면 늘린다.
+        private const int MaxOverlapCount = 64;
+
         [SerializeField] private ClassStatsData _classStats;
         [SerializeField] private CrossbowBolt _projectilePrefab;
         [SerializeField] private Material _shockwaveEffectMaterial;
@@ -20,6 +22,7 @@ namespace BoneBreaker
         private ICombatEvents _combat;
         private IHealth _health;
         private IStatusReceiver _status;
+        private CharacterControl _control;
         private SkillData _basic;
         private Vector3 _target;
         private float _nextShot;
@@ -33,6 +36,7 @@ namespace BoneBreaker
         private float _nextHeavy;
         private Vector3 _heavyTarget;
         private readonly HashSet<IDamageable> _heavyHits = new();
+        private readonly Collider[] _heavyOverlaps = new Collider[MaxOverlapCount];
         private MageShockwaveEffect _shockwaveEffect;
 
         public float HeavyCooldownRemaining => Mathf.Max(0f, _nextHeavy - Time.time);
@@ -45,9 +49,15 @@ namespace BoneBreaker
             _combat = GetComponent<ICombatEvents>();
             _health = GetComponent<IHealth>();
             _status = GetComponent<IStatusReceiver>();
+            _control = GetComponent<CharacterControl>();
             _basic = _classStats.GetSkill(SkillSlot.Basic);
             _heavy = _classStats.GetSkill(SkillSlot.Heavy);
         }
+
+        // 입력은 조종 의도(Intent)에서만 읽는다: 플레이어(PlayerControl)든 AI(AIControl)든 같은 경로
+        private bool HeavyPressed => _control.Intent.HeavyPressed;
+
+        private bool BasicHeld => _control.Intent.BasicHeld;
 
         private bool Blocked => _aim.IsStopped || (_health != null && !_health.IsAlive) ||
             (_status != null && (_status.Has(StatusType.Grabbed) || _status.Has(StatusType.Knockdown)));
@@ -63,7 +73,7 @@ namespace BoneBreaker
             if (_animator.IsCastingSkill && _heavyPending)
                 CancelAttack();
 
-            if (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame)
+            if (HeavyPressed)
                 TryShockwave(_aim.HasAimInput ? _aim.AimPoint : transform.position);
 
             if (_heavyPending)
@@ -90,8 +100,7 @@ namespace BoneBreaker
             if (Time.time >= _nextShot)
                 _movement.ClearSpeedScale(this);
 
-            if (!_turning && !_pending && !_animator.IsCastingSkill && Time.time >= _nextShot &&
-                Mouse.current != null && Mouse.current.leftButton.isPressed)
+            if (!_turning && !_pending && !_animator.IsCastingSkill && Time.time >= _nextShot && BasicHeld)
             {
                 Vector3 direction = _aim.AttackDirection;
                 Vector3 offset = _aim.HasAimInput ? _aim.AimPoint - transform.position : direction * _basic.Get(Stat.Range, 1);
@@ -137,10 +146,11 @@ namespace BoneBreaker
             int castId = AttackIds.Next();
             int attackId = AttackIds.Next();
             _heavyHits.Clear();
-            // 고정 크기 버퍼로 적이 누락되지 않도록 시전당 한 번 할당한다.
-            foreach (Collider overlap in Physics.OverlapSphere(_heavyTarget, _heavy.Get(Stat.Radius, 1),
-                         ~0, QueryTriggerInteraction.Collide))
+            int count = Physics.OverlapSphereNonAlloc(_heavyTarget, _heavy.Get(Stat.Radius, 1), _heavyOverlaps,
+                ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
             {
+                Collider overlap = _heavyOverlaps[i];
                 IDamageable target = overlap.GetComponentInParent<IDamageable>();
                 if (target == null || target.Team == Team.Player || !target.IsAlive || !_heavyHits.Add(target))
                     continue;
@@ -178,8 +188,7 @@ namespace BoneBreaker
         private void StartAttack()
         {
             _turning = false;
-            if (Blocked || _animator.IsDodging || _animator.IsCastingSkill ||
-                Mouse.current == null || !Mouse.current.leftButton.isPressed)
+            if (Blocked || _animator.IsDodging || _animator.IsCastingSkill || !BasicHeld)
             {
                 return;
             }
@@ -214,6 +223,12 @@ namespace BoneBreaker
                 projectile.Launch(_combat, gameObject, delta.normalized, _basic.Get("ProjectileSpeed", 1),
                     delta.magnitude + _basic.Get("DespawnAllowance", 1), _basic.Get(Stat.Damage, 1), AttackIds.Next(), castId);
             }
+        }
+
+        /// <summary>조종이 바뀔 때: 예약된 발사·충격파와 이동 감속을 정리한다.</summary>
+        public void CancelActions()
+        {
+            CancelAttack();
         }
 
         public void CancelAttack()

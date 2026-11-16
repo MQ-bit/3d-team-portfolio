@@ -14,6 +14,10 @@ namespace BoneBreaker
         [SerializeField] private ClassType _classType;
         [SerializeField] private float _maxHp = 250f;
         [SerializeField] private float _moveSpeed = 5f;
+        [Tooltip("공격·스킬 방향을 맞출 때의 회전 속도 (도/초)")]
+        [SerializeField, Min(90f)] private float _turnSpeed = 1440f;
+        [Tooltip("걸으며 방향을 바꿀 때의 회전 속도 (도/초). 낮을수록 몸이 천천히 돈다")]
+        [SerializeField, Min(90f)] private float _moveTurnSpeed = 900f;
         [SerializeField] private SkillData _basic;
         [SerializeField] private SkillData _heavy;
         [SerializeField] private SkillData _dodge;
@@ -30,6 +34,8 @@ namespace BoneBreaker
         public ClassType ClassType => _classType;
         public float MaxHp => _maxHp;
         public float MoveSpeed => _moveSpeed;
+        public float TurnSpeed => _turnSpeed;
+        public float MoveTurnSpeed => _moveTurnSpeed;
         public PassiveData Passive => _passive;
         public SkillSlot CompanionSkillSlot => _companionSkillSlot;
         public float CompanionDamageRatio => _companionDamageRatio;

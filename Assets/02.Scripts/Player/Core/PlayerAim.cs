@@ -10,9 +10,9 @@ using UnityEngine.InputSystem;
 ///   Hold 시간 동안 그 방향을 유지하고, 끝나면 이동 입력이 있을 때 이동 방향으로 다시 돈다(FR-06).
 /// 마우스 커서가 가리키는 바닥 지점(AimPoint)은 계속 구해 둔다. 볼트 발사처럼 지점이 필요한 곳에서 쓴다.
 /// </summary>
-[DefaultExecutionOrder(-100)]
+[DefaultExecutionOrder(ControlOrder.Aim)]
 [RequireComponent(typeof(Rigidbody), typeof(PlayerMovement))]
-public class PlayerAim : MonoBehaviour
+public class PlayerAim : MonoBehaviour, IInterruptible
 {
     // 커서가 발밑 0.2m 안이면 조준 입력이 없는 것으로 본다 (방향 떨림 방지)
     private const float MinAimDistanceSqr = 0.04f;
@@ -27,24 +27,21 @@ public class PlayerAim : MonoBehaviour
     private const float FlatNormalY = 0.99f;
 
     private const float GroundRayLength = 200f;
+    // shortcut: 커서 레이가 8개를 넘는 콜라이더를 지나면 가장 가까운 바닥이 빠질 수 있다(NonAlloc은 가까운 순을 보장하지 않는다). 지형이 겹겹이 쌓이면 늘린다.
     private const int MaxHits = 8;
     private static readonly RaycastHit[] Hits = new RaycastHit[MaxHits];
 
     // 콜백이 없는 방향 요청의 기본 유지 시간. 회전 대기 중에는 시간 초과로 공격을 버리지 않는다.
     private const float RequestTimeout = 0.5f;
 
-    // shortcut: 수치를 인스펙터 값으로 둔다. MG17에서 ClassStatsData를 읽도록 바꾼다. 기획에서 회전 속도와 시간 상한을 정하면 이 값을 바꾼다.
-    [SerializeField] private float _turnSpeed = 1440f;
-
-    [Tooltip("이동 방향을 바라볼 때의 회전 속도 (도/초). 낮을수록 방향을 바꿀 때 몸이 천천히 돈다")]
-    [SerializeField, Min(90f)] private float _moveTurnSpeed = 900f;
-
+    // 회전 속도(공격 방향 맞추기, 이동 방향 바라보기)는 직업 데이터(ClassStatsData)에서 읽는다
     [Tooltip("바라보는 방향과 목표 방향의 차이가 이 각도 이하면 회전 완료로 본다")]
     [SerializeField, Range(0.5f, 30f)] private float _facingTolerance = 5f;
 
     private PlayerMovement _movement;
     private Rigidbody _body;
     private Camera _camera;
+    private CharacterControl _control;
 
     private Vector3 _requested;
     private bool _hasRequest;
@@ -85,6 +82,7 @@ public class PlayerAim : MonoBehaviour
         _movement = GetComponent<PlayerMovement>();
         _body = GetComponent<Rigidbody>();
         _camera = Camera.main;
+        _control = GetComponent<CharacterControl>();
         AimDirection = Flat(transform.forward);
     }
 
@@ -122,7 +120,7 @@ public class PlayerAim : MonoBehaviour
 
         var look = Quaternion.LookRotation(target);
         // 공격·스킬 때 방향을 맞추는 회전은 빠르게, 걸으며 방향을 바꾸는 회전은 부드럽게
-        float turnSpeed = _hasRequest ? _turnSpeed : _moveTurnSpeed;
+        float turnSpeed = _hasRequest ? _movement.ClassStats.TurnSpeed : _movement.ClassStats.MoveTurnSpeed;
         _body.MoveRotation(Quaternion.RotateTowards(_body.rotation, look, turnSpeed * Time.fixedDeltaTime));
     }
 
@@ -166,6 +164,12 @@ public class PlayerAim : MonoBehaviour
     {
         _hasRequest = false;
         _onFaced = null;
+    }
+
+    /// <summary>조종이 바뀔 때: 진행 중인 방향 요청을 버린다.</summary>
+    public void CancelActions()
+    {
+        CancelFacing();
     }
 
     private void OnDisable()
@@ -212,8 +216,17 @@ public class PlayerAim : MonoBehaviour
 
     private void UpdateAim()
     {
-        Mouse mouse = Mouse.current;
         HasAimInput = false;
+
+        // AI 모드는 마우스 대신 조종 의도의 조준점을 쓴다. 공격 코드는 그대로 AimPoint·AttackDirection만 읽는다.
+        if (_control != null && _control.Mode == ControlMode.AI)
+        {
+            if (_control.Intent.HasAim)
+                ApplyAimPoint(_control.Intent.AimPoint, false, Vector3.up);
+            return;
+        }
+
+        Mouse mouse = Mouse.current;
         if (_camera == null || mouse == null)
             return;
 
@@ -236,6 +249,12 @@ public class PlayerAim : MonoBehaviour
             point = ray.GetPoint(distance);
         }
 
+        ApplyAimPoint(point, hitGround, normal);
+    }
+
+    // 조준점에서 조준 방향과 경사 각도를 구한다. 마우스 레이와 AI 조준점이 같이 쓴다.
+    private void ApplyAimPoint(Vector3 point, bool hitGround, Vector3 normal)
+    {
         AimPoint = point;
         Vector3 toAim = AimPoint - transform.position;
         toAim.y = 0f;

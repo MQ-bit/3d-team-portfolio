@@ -11,7 +11,8 @@ public class CrossbowBolt : MonoBehaviour
     // 볼트 굵기(충돌 판정 반경)
     private const float Radius = 0.12f;
 
-    private const int MaxHits = 8;
+    // shortcut: 한 걸음에 닿는 콜라이더가 이 수를 넘으면 가장 가까운 것이 빠질 수 있다(NonAlloc은 가까운 순을 보장하지 않는다). 적이 이만큼 몰리면 늘린다.
+    private const int MaxHits = 16;
     private static readonly RaycastHit[] Hits = new RaycastHit[MaxHits];
 
     // 적이나 벽에 닿은 자리에 만든다 (임시 파티클, 에셋이 오면 교체). 비어 있으면 연출만 빠진다.
