@@ -203,13 +203,16 @@ namespace BoneBreaker.Enemy
             Release(ReleaseReason.TargetDied);
         }
 
-        // 플레이어의 공격이 나에게 실제로 들어가면 붙잡힌 대상이 풀린다 (동료 구출)
+        // 동료가 붙잡혔을 때 플레이어의 공격이 나에게 실제로 들어가면 동료가 풀린다 (구출).
+        // 플레이어가 붙잡혔으면 공격으로는 풀리지 않는다. 플레이어는 연타(대상의 붙잡힘 해제)로만 빠져나온다.
+        // 동료는 플레이어를 구출하지 않는다 (11/16 사용자 결정)
         private void OnDamaged(DamageInfo info, DamageResult result)
         {
             if (!result.Accepted || result.FinalAmount <= 0f || !Party.HasPlayer)
                 return;
 
-            if (info.Attacker == Party.Player.Object)
+            GameObject player = Party.Player.Object;
+            if (info.Attacker == player && _victim.Object != player)
                 Release(ReleaseReason.Rescued);
         }
 
