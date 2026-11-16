@@ -12,7 +12,7 @@ namespace BoneBreaker.Enemy
     /// 공격 슬롯(AttackSlotManager)은 EnemyData.UsesAttackSlot인 종류만 쓰고, 여기서 갖고 반납한다.
     /// </summary>
     [RequireComponent(typeof(Health), typeof(EnemyMotor))]
-    public class EnemyController : MonoBehaviour, IDisplaceable
+    public class EnemyController : MonoBehaviour, IDisplaceable, IStatusFilter
     {
         private static readonly StatusType[] AllStatusTypes = (StatusType[])Enum.GetValues(typeof(StatusType));
 
@@ -74,7 +74,7 @@ namespace BoneBreaker.Enemy
             _motor = GetComponent<EnemyMotor>();
             _behaviour = GetComponent<EnemyBehaviour>();
             _scatter = GetComponent<BoneScatter>();
-            _status = GetComponent<IStatusReceiver>();      // JU12 전에는 없다
+            _status = GetComponent<IStatusReceiver>();      // StatusReceiver (Minion 프리팹, Brute·Rogue는 Variant로 함께)
             // 프리팹에서 켜져 있던 콜라이더만 사망·스폰 때 껐다 켠다 (일부러 꺼 둔 무기 판정 등은 건드리지 않는다)
             foreach (Collider target in GetComponentsInChildren<Collider>(true))
             {
@@ -209,11 +209,11 @@ namespace BoneBreaker.Enemy
         /// 넘어뜨린다: 쓰러지고 lieSeconds 동안 누워 있다가 일어나 Chase로 간다. 그동안 경직·끌림을 받지 않는다.
         /// 경직이 들어갈 수 있는 상태(CanStagger)에서만 넘어진다 (등장·사망·돌진·공격 판정 뒤에는 무시).
         /// 넘어짐 모션은 뒤로 넘어지므로, sourcePosition(넘어뜨린 쪽) 을 바라보게 돌려 그 반대쪽으로 눕는다.
-        /// 아직 부르는 스킬이 없다 (적은 넘어짐을 받지 않는다는 기획에서 바뀐 부분, 거는 쪽 정해지면 연결).
+        /// 스킬이 상태 수신기에 넘어짐(시간 있음)을 걸면 Filter가 이걸 부른다 (적은 넘어짐을 받지 않는다는 기획에서 바뀐 부분).
         /// </summary>
         public void Knockdown(float lieSeconds, Vector3 sourcePosition)
         {
-            if (!_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanStagger)
+            if (_data.KnockdownImmune || !_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanStagger)
                 return;
 
             Vector3 toSource = sourcePosition - transform.position;
@@ -229,16 +229,81 @@ namespace BoneBreaker.Enemy
         }
 
         /// <summary>
-        /// 경직을 건다. 경직을 거는 유일한 입구다 (EnemyHitReaction 등).
-        /// 죽었거나 지금 상태가 끊길 수 없으면(등장·공격 판정 뒤 등) 무시하고, 이미 경직 중이면 긴 쪽으로 늘린다.
+        /// 내가 나에게 거는 경직 (끌림·밀림 동안 공격하지 않게 묶어 두기). 내성을 적용하지 않는다.
         /// </summary>
         public void Stagger(float seconds)
         {
-            if (seconds <= 0f || !_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanStagger)
+            Stagger(seconds, gameObject, DamageKind.Basic);
+        }
+
+        /// <summary>
+        /// 경직을 건다 (EnemyHitReaction의 일반·연계 경직, 내가 나에게 거는 경직).
+        /// 상태 수신기가 있으면 수신기에 걸고, 받을지·내성·상태 전환은 Filter가 한다 (스킬이 수신기에 직접 거는 경직과 같은 길).
+        /// 수신기가 없으면 같은 규칙으로 바로 전환한다.
+        /// </summary>
+        public void Stagger(float seconds, GameObject source, DamageKind kind)
+        {
+            if (seconds <= 0f)
                 return;
 
-            // TODO(JU12): StatusReceiver가 생기면 여기서 _status.Apply(Stagger)로 걸고,
-            // StatusChanged(Stagger)를 받아 아래 전환을 한다. 스킬 경직(수신기로 직접 들어옴)도 그때 같은 길로 들어온다
+            if (_status != null)
+            {
+                _status.Apply(new StatusEffect(StatusType.Stagger, seconds, 0f, source, null, kind));
+                return;
+            }
+
+            if (TryResolveStagger(source, kind, ref seconds))
+                EnterStagger(seconds);
+        }
+
+        /// <summary>
+        /// 상태 수신기가 받기 전에 묻는다 (IStatusFilter, 설계서 5-3).
+        /// 경직: 지금 끊길 수 있는 상태(CanStagger)일 때만 받고, 다른 쪽이 건 경직은 EnemyData 내성(SourceKind)을 곱한다.
+        /// 받으면 여기서 바로 경직 상태로 넘어가거나 늘린다. 수신기는 이미 경직 중일 때 다시 걸려도 StatusChanged를 보내지 않으므로
+        /// 이벤트 대신 여기서 처리해야 연장을 놓치지 않는다.
+        /// 넘어짐: 시간이 정해진 것만 받는다 (0 = 풀릴 때까지는 적에게 의미가 없다). 넘어짐 면역(EnemyData.KnockdownImmune)이면 거부. 받으면 넘어짐 상태로 간다.
+        /// 붙잡힘: 적은 붙잡히지 않는다. 둔화·표식: 그대로 받는다 (둔화는 EnemyMotor가 MoveSpeedMultiplier로 읽는다).
+        /// </summary>
+        public bool Filter(in StatusEffect effect, ref float duration)
+        {
+            switch (effect.Type)
+            {
+                case StatusType.Stagger:
+                    if (!TryResolveStagger(effect.Source, effect.SourceKind, ref duration))
+                        return false;
+                    EnterStagger(duration);
+                    return true;
+
+                case StatusType.Knockdown:
+                    // 넘어짐 면역(Brute)이거나 시간이 없거나(0 = 풀릴 때까지) 지금 끊길 수 없으면 받지 않는다
+                    if (_data.KnockdownImmune || effect.Duration <= 0f || !_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanStagger)
+                        return false;
+                    Knockdown(duration, effect.Source != null ? effect.Source.transform.position : transform.position);
+                    return true;
+
+                case StatusType.Grabbed:
+                    return false;
+
+                default:
+                    return true;
+            }
+        }
+
+        // 경직을 받을 수 있는지, 받으면 몇 초인지. 죽었거나 지금 상태가 끊길 수 없으면(등장·공격 판정 뒤 등) false.
+        // 내가 나에게 건 경직이 아니면 내성을 곱한다 (Brute 기본 공격 내성 1 = 경직 없음)
+        private bool TryResolveStagger(GameObject source, DamageKind kind, ref float seconds)
+        {
+            if (!_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanStagger)
+                return false;
+
+            if (source != gameObject)
+                seconds *= 1f - _data.GetStaggerResistance(kind);
+            return seconds > 0f;
+        }
+
+        // 경직 상태로 넘어간다. 이미 경직 중이면 긴 쪽으로 늘리고 피격 모션을 다시 보인다
+        private void EnterStagger(float seconds)
+        {
             StaggerState stagger = _behaviour.StaggerState;
             if (_fsm.Current == stagger)
             {

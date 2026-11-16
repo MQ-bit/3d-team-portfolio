@@ -131,6 +131,7 @@ namespace BoneBreaker
             _aim.CancelFacing();
             _animator.CancelSkill();
             _animator.CancelAttackAnimation();
+            _animator.CancelHitReaction();   // 순간이동은 FullBody 모션이 없어서 피격 모션이 도착 뒤까지 이어지지 않게 끊는다
             return true;
         }
 

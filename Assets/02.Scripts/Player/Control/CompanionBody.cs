@@ -31,7 +31,10 @@ namespace BoneBreaker
         private bool _hasGoal;
         private Vector3 _goal;
         private float _attackUntil;
+        private float _aimUntil;
         private Vector3 _attackPoint;
+        private bool _heavyRequested;   // 다음 Intent에 우클릭을 한 번 싣는다
+        private bool _dodgeRequested;   // 다음 Intent에 Space를 한 번 싣는다
 
         private void Awake()
         {
@@ -72,12 +75,19 @@ namespace BoneBreaker
                 Move = _hasGoal ? _steering.Steer(_goal, ArriveDistance) : Vector3.zero,
             };
 
-            if (Time.time < _attackUntil)
+            if (Time.time < _aimUntil)
             {
                 intent.HasAim = true;
                 intent.AimPoint = _attackPoint;
-                intent.BasicHeld = true;
             }
+
+            intent.BasicHeld = Time.time < _attackUntil;
+
+            // Pressed는 AIControl이 한 번 읽으면 지우므로, 여기서도 한 번만 싣는다
+            intent.HeavyPressed = _heavyRequested;
+            intent.DodgePressed = _dodgeRequested;
+            _heavyRequested = false;
+            _dodgeRequested = false;
 
             _ai.SetIntent(intent);
         }
@@ -127,7 +137,25 @@ namespace BoneBreaker
         public bool TryBasic(ICompanionThreat target)
         {
             _attackUntil = Time.time + AttackHoldSeconds;
+            _aimUntil = _attackUntil;
             _attackPoint = target.PingTransform.position;
+            return true;
+        }
+
+        // 우클릭 한 번. 직업 공격 코드가 조준점 쪽으로 돌고 나서 시작하므로 조준은 평타와 같은 시간 동안 유지한다
+        public bool TryHeavy(ICompanionThreat target)
+        {
+            _attackUntil = 0f;
+            _aimUntil = Time.time + AttackHoldSeconds;
+            _attackPoint = target.PingTransform.position;
+            _heavyRequested = true;
+            return true;
+        }
+
+        // Space 한 번. 회피 방향은 이번 Intent의 이동 방향(뇌가 고른 경고 밖 지점 쪽)이다
+        public bool TryDodge()
+        {
+            _dodgeRequested = true;
             return true;
         }
 
@@ -136,6 +164,9 @@ namespace BoneBreaker
         {
             _hasGoal = false;
             _attackUntil = 0f;
+            _aimUntil = 0f;
+            _heavyRequested = false;
+            _dodgeRequested = false;
             if (_steering != null)
                 _steering.Stop();
             if (_movement != null)
