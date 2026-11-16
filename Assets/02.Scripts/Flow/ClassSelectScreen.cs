@@ -5,29 +5,29 @@ using UnityEngine.UI;
 
 namespace BoneBreaker
 {
-    /// <summary>직업 카드에 보일 그림과 한 줄 소개. 수치·스킬은 GameConfig의 직업 데이터에서 읽는다.</summary>
+    /// <summary>직업 카드에 보일 그림과 글. 이름은 GameConfig의 동료 데이터(직업 표시 이름)에서 읽는다.</summary>
     [System.Serializable]
     public struct ClassCardInfo
     {
         public ClassType Class;
         public Sprite Portrait;
-        [Tooltip("카드의 한 줄 소개 (예: 근접 · 적진 돌파)")]
-        public string Role;
+        [Tooltip("포지션 (예: 근접 딜러)")]
+        public string Position;
+        [Tooltip("특징 한 줄")]
+        public string Feature;
     }
 
     /// <summary>
-    /// 직업 선택 화면. 직업 카드 세 장을 직업 데이터(GameConfig)와 HUD 에셋으로 만들고, 카드를 누르면 선택을 저장하고 던전 씬을 불러온다.
-    /// 카드의 스킬 이름·아이콘·체력·이동 속도는 데이터에서 읽으므로 스킬이 바뀌어도 화면을 고치지 않아도 된다.
+    /// 직업 선택 화면. 직업 카드 세 장(초상화·이름·포지션·특징)을 HUD 에셋으로 만들고, 카드를 누르면 선택을 저장하고 던전 씬을 불러온다.
     /// UI는 이 컴포넌트가 붙은 Canvas 아래에 실행할 때 만든다 (배치·크기는 연출 값).
     /// </summary>
     public class ClassSelectScreen : MonoBehaviour
     {
         // 연출 값 (기준 해상도 1920×1080)
         private const float CardWidth = 440f;
-        private const float CardHeight = 690f;
+        private const float CardHeight = 540f;
         private const float CardSpacing = 56f;
-        private const float PortraitSize = 190f;
-        private const float IconSize = 54f;
+        private const float PortraitSize = 250f;
         private const float HoverScale = 1.05f;
 
         private static readonly Color TextColor = new Color(0.93f, 0.9f, 0.82f);
@@ -37,7 +37,7 @@ namespace BoneBreaker
 
         [Tooltip("선택 후 불러올 던전 씬 이름 (Build Settings에 들어 있어야 한다)")]
         [SerializeField] private string _dungeonSceneName = "Dungeon";
-        [Tooltip("직업 수치와 스킬(이름·아이콘)을 읽는다")]
+        [Tooltip("직업 표시 이름을 읽는다")]
         [SerializeField] private GameConfig _config;
         [SerializeField] private ClassCardInfo[] _cards = System.Array.Empty<ClassCardInfo>();
 
@@ -45,8 +45,6 @@ namespace BoneBreaker
         [SerializeField] private Sprite _background;
         [SerializeField] private Sprite _cardFrame;
         [SerializeField] private Sprite _cardPanel;
-        [SerializeField] private Sprite _portraitFrame;
-        [SerializeField] private Sprite _iconFrame;
 
         private Font _font;
         private bool _selected;
@@ -103,21 +101,18 @@ namespace BoneBreaker
             for (int i = 0; i < count; i++)
             {
                 float x = -total * 0.5f + CardWidth * 0.5f + i * (CardWidth + CardSpacing);
-                BuildCard(root, _cards[i], new Vector2(x, -70f));
+                BuildCard(root, _cards[i], new Vector2(x, -60f));
             }
         }
 
         private void BuildCard(RectTransform root, ClassCardInfo info, Vector2 position)
         {
-            ClassStatsData stats = _config != null ? _config.GetClass(info.Class) : null;
-
             Image frame = CreateImage("Card_" + info.Class, root, _cardFrame, FrameColor);
             Place(frame.rectTransform, new Vector2(0.5f, 0.5f), position, new Vector2(CardWidth, CardHeight));
             frame.raycastTarget = true;   // 카드 전체가 버튼
 
             Image panel = CreateImage("Panel", frame.rectTransform, _cardPanel, Color.white);
             Stretch(panel.rectTransform, 10f);
-            panel.raycastTarget = false;
 
             Button button = frame.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
@@ -127,63 +122,22 @@ namespace BoneBreaker
 
             RectTransform card = frame.rectTransform;
 
-            Image ring = CreateImage("PortraitFrame", card, _portraitFrame, FrameColor);
-            Place(ring.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -40f - PortraitSize * 0.5f), new Vector2(PortraitSize + 24f, PortraitSize + 24f));
             Image portrait = CreateImage("Portrait", card, info.Portrait, Color.white);
             portrait.preserveAspect = true;
             Place(portrait.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -40f - PortraitSize * 0.5f), new Vector2(PortraitSize, PortraitSize));
 
-            string displayName = stats != null && _config.Companion != null && _config.Companion.TryGetProfile(info.Class, out CompanionClassProfile profile)
+            string displayName = _config != null && _config.Companion != null && _config.Companion.TryGetProfile(info.Class, out CompanionClassProfile profile)
                 ? profile.DisplayName
                 : info.Class.ToString();
-            Text name = CreateText("Name", card, displayName, 44, TextColor, FontStyle.Bold);
-            Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -290f), new Vector2(CardWidth - 40f, 56f));
+            Text name = CreateText("Name", card, displayName, 46, TextColor, FontStyle.Bold);
+            Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -340f), new Vector2(CardWidth - 40f, 60f));
 
-            Text role = CreateText("Role", card, info.Role, 24, SubTextColor, FontStyle.Normal);
-            Place(role.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -334f), new Vector2(CardWidth - 40f, 32f));
+            Text positionText = CreateText("Position", card, info.Position, 26, FrameHoverColor, FontStyle.Normal);
+            Place(positionText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -390f), new Vector2(CardWidth - 40f, 34f));
 
-            if (stats == null)
-                return;
-
-            Text numbers = CreateText("Stats", card, $"체력 {stats.MaxHp:0}   ·   이동 {stats.MoveSpeed:0.0}", 22, SubTextColor, FontStyle.Normal);
-            Place(numbers.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -370f), new Vector2(CardWidth - 40f, 30f));
-
-            float y = -420f;
-            if (stats.Passive != null)
-            {
-                AddSkillRow(card, "패시브", stats.Passive.Icon, stats.Passive.DisplayName, y);
-                y -= IconSize + 10f;
-            }
-
-            AddSkillRow(card, "Q", stats.GetSkill(SkillSlot.Q), y);
-            y -= IconSize + 10f;
-            AddSkillRow(card, "E", stats.GetSkill(SkillSlot.E), y);
-            y -= IconSize + 10f;
-            AddSkillRow(card, "R", stats.GetSkill(SkillSlot.R), y);
-        }
-
-        private void AddSkillRow(RectTransform card, string key, SkillData skill, float y)
-        {
-            if (skill != null)
-                AddSkillRow(card, key, skill.Icon, skill.DisplayName, y);
-        }
-
-        private void AddSkillRow(RectTransform card, string key, Sprite icon, string skillName, float y)
-        {
-            const float left = 44f;
-            Image iconFrame = CreateImage("IconFrame_" + key, card, _iconFrame, FrameColor);
-            PlaceLeft(iconFrame.rectTransform, new Vector2(left, y), new Vector2(IconSize, IconSize));
-            Image image = CreateImage("Icon_" + key, iconFrame.rectTransform, icon, Color.white);
-            image.preserveAspect = true;
-            Stretch(image.rectTransform, 5f);
-
-            Text keyText = CreateText("Key_" + key, card, key, 20, FrameHoverColor, FontStyle.Bold);
-            keyText.alignment = TextAnchor.MiddleLeft;
-            PlaceLeft(keyText.rectTransform, new Vector2(left + IconSize + 16f, y), new Vector2(80f, IconSize));
-
-            Text nameText = CreateText("SkillName_" + key, card, skillName, 24, TextColor, FontStyle.Normal);
-            nameText.alignment = TextAnchor.MiddleLeft;
-            PlaceLeft(nameText.rectTransform, new Vector2(left + IconSize + 96f, y), new Vector2(CardWidth - IconSize - 160f, IconSize));
+            Text feature = CreateText("Feature", card, info.Feature, 21, SubTextColor, FontStyle.Normal);
+            feature.horizontalOverflow = HorizontalWrapMode.Wrap;
+            Place(feature.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -445f), new Vector2(CardWidth - 24f, 60f));
         }
 
         // ---------------------------------------------------------------- UI 도우미
@@ -230,15 +184,6 @@ namespace BoneBreaker
             rect.anchorMin = anchor;
             rect.anchorMax = anchor;
             rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
-        }
-
-        private static void PlaceLeft(RectTransform rect, Vector2 position, Vector2 size)
-        {
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 0.5f);
             rect.anchoredPosition = position;
             rect.sizeDelta = size;
         }

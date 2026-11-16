@@ -156,18 +156,21 @@ MonoBehaviour:
   _cards:
   - Class: 0
     Portrait: {fileID: 21300000, guid: 227e88d15e1ce664482207b2090427ea, type: 3}
-    Role: "\uADFC\uC811 \xB7 \uC801\uC9C4 \uB3CC\uD30C"
+    Position: "\uADFC\uC811 \uB51C\uB7EC"
+    Feature: "\uC801\uC9C4 \uD55C\uAC00\uC6B4\uB370\uB85C \uB6F0\uC5B4\uB4E4\uC5B4
+      \uD729\uC4F4\uB2E4"
   - Class: 1
     Portrait: {fileID: 21300000, guid: 2100aeeef1bf9f849984477261f61604, type: 3}
-    Role: "\uC6D0\uAC70\uB9AC \xB7 \uC5F0\uC0AC \uACAC\uC81C"
+    Position: "\uC6D0\uAC70\uB9AC \uB51C\uB7EC"
+    Feature: "\uAC70\uB9AC\uB97C \uBC8C\uB9AC\uBA70 \uC274 \uC0C8 \uC5C6\uC774 \uC3D8\uC544\uBD99\uC778\uB2E4"
   - Class: 2
     Portrait: {fileID: 21300000, guid: 73b3e45d82c0c1841af4a633512cc377, type: 3}
-    Role: "\uC6D0\uAC70\uB9AC \xB7 \uAD11\uC5ED \uB9C8\uBC95"
+    Position: "\uC6D0\uAC70\uB9AC \uAD11\uC5ED \uB51C\uB7EC"
+    Feature: "\uBAA8\uC778 \uC801\uC744 \uB9C8\uBC95\uC73C\uB85C \uD55C \uBC88\uC5D0
+      \uC4F8\uC5B4\uB0B8\uB2E4"
   _background: {fileID: 0}
   _cardFrame: {fileID: 21300000, guid: 4a025bc0fbcee7d4083d5fdf0ec7fb1a, type: 3}
   _cardPanel: {fileID: 21300000, guid: 940e7ce9da13a08459832f67eabb81de, type: 3}
-  _portraitFrame: {fileID: 21300000, guid: 3af5024e4d3a2314eb290a591ff5dcd5, type: 3}
-  _iconFrame: {fileID: 21300000, guid: 4a025bc0fbcee7d4083d5fdf0ec7fb1a, type: 3}
 --- !u!114 &499773319
 MonoBehaviour:
   m_ObjectHideFlags: 0
