@@ -7,6 +7,7 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// 테스트 전용: 피격·사망·부활 모션을 키로 바로 확인하게 하는 도구. 테스트 씬(Test_PlayerReaction)에 하나 둔다.
 /// H 피격 / J 연속 피격(0.15초 간격 3번, 연속 피격 간격 제한 확인) / K 사망 / L 쓰러진 캐릭터 전원 부활 / T 슬로모션.
+/// N 넘어짐, B 붙잡힘: 누를 때마다 켜고 끈다(켜면 쓰러져 누워 있고, 끄면 일어난다). 둘 다 꺼져야 일어난다.
 /// 대상은 지금 조종 중인 캐릭터다. Tab으로 전환해 직업별로 확인한다. 화면에는 캐릭터마다 체력과 FullBody 레이어 상태를 보여 준다.
 /// 정식 씬에는 두지 않는다.
 /// </summary>
@@ -16,7 +17,10 @@ public class ReactionTestOverlay : MonoBehaviour
     [SerializeField, Min(1f)] private float _hitDamage = 10f;
     [SerializeField, Min(0.01f)] private float _slowScale = 0.3f;
 
-    private static readonly string[] StateNames = { "Empty", "HitA", "HitB", "Death", "DeathPose", "Revive" };
+    private static readonly string[] StateNames =
+    {
+        "Empty", "HitA", "HitB", "Death", "DeathPose", "Revive", "KnockdownFall", "KnockdownLie", "KnockdownGetUp"
+    };
     private static readonly Dictionary<int, string> StateByHash = BuildStateTable();
 
     private bool _slow;
@@ -65,6 +69,16 @@ public class ReactionTestOverlay : MonoBehaviour
             ReviveAll();
         }
 
+        if (keyboard.nKey.wasPressedThisFrame)
+        {
+            ToggleStatus(PartyControl.Controlled, StatusType.Knockdown);
+        }
+
+        if (keyboard.bKey.wasPressedThisFrame)
+        {
+            ToggleStatus(PartyControl.Controlled, StatusType.Grabbed);
+        }
+
         if (keyboard.tKey.wasPressedThisFrame)
         {
             _slow = !_slow;
@@ -90,6 +104,24 @@ public class ReactionTestOverlay : MonoBehaviour
         {
             Hit(target);
             yield return new WaitForSeconds(0.15f);
+        }
+    }
+
+    // 지속시간 0 = 풀 때까지 유지. 건 쪽(Source)이 없어서 자동으로 풀리지 않는다
+    private static void ToggleStatus(GameObject target, StatusType type)
+    {
+        if (target == null || !target.TryGetComponent(out IStatusReceiver status))
+        {
+            return;
+        }
+
+        if (status.Has(type))
+        {
+            status.Remove(type);
+        }
+        else
+        {
+            status.Apply(new StatusEffect(type, 0f, 0f, null));
         }
     }
 
@@ -119,7 +151,7 @@ public class ReactionTestOverlay : MonoBehaviour
 
         GameObject controlled = PartyControl.Controlled;
         GUI.Label(new Rect(10, 150, 1400, 26),
-            $"모션 확인 — 대상: {(controlled != null ? controlled.name : "없음")}   (Tab 캐릭터 전환 / H 피격 / J 연속 피격 / K 사망 / L 부활 / T 슬로모션{(_slow ? " ON" : "")})");
+            $"모션 확인 — 대상: {(controlled != null ? controlled.name : "없음")}   (Tab 캐릭터 전환 / H 피격 / J 연속 피격 / K 사망 / L 부활 / N 넘어짐 / B 붙잡힘 / T 슬로모션{(_slow ? " ON" : "")})");
 
         float y = 178f;
         foreach (CharacterControl character in CharacterControl.All)
