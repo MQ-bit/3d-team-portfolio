@@ -13,6 +13,8 @@ GameObject:
   - component: {fileID: 8389140990827983197}
   - component: {fileID: 4435826463962153809}
   - component: {fileID: 2953927982413486850}
+  - component: {fileID: 707633389750655390}
+  - component: {fileID: 6182387168075845619}
   m_Layer: 0
   m_Name: GameFeel
   m_TagString: Untagged
@@ -106,3 +108,67 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HitFlash
   _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
   _flashMaterial: {fileID: 2100000, guid: c31c7fe3020620a4484325713cd96d27, type: 2}
+--- !u!114 &707633389750655390
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7400ffce18774d4581832f1309e1dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CameraShaker
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+  _presets:
+  - Kind: 0
+    Amplitude: 0.1
+    Frequency: 22
+    KickRatio: 0.6
+    MinInterval: 0.25
+  - Kind: 1
+    Amplitude: 0.35
+    Frequency: 18
+    KickRatio: 0.7
+    MinInterval: 0
+  - Kind: 2
+    Amplitude: 0.22
+    Frequency: 9
+    KickRatio: 0
+    MinInterval: 0
+  - Kind: 3
+    Amplitude: 0.08
+    Frequency: 24
+    KickRatio: 0.6
+    MinInterval: 0.15
+  - Kind: 4
+    Amplitude: 0.3
+    Frequency: 12
+    KickRatio: 0.4
+    MinInterval: 0
+  - Kind: 5
+    Amplitude: 0.45
+    Frequency: 14
+    KickRatio: 0.8
+    MinInterval: 0
+  - Kind: 6
+    Amplitude: 0.25
+    Frequency: 30
+    KickRatio: 0.6
+    MinInterval: 0
+  _companionScale: 0.5
+  _fullDistance: 6
+  _zeroDistance: 14
+--- !u!114 &6182387168075845619
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 636c009ea58ca6640b2723365d95e5ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerHitFeedback
