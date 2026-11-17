@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_Indicator_Ground
+  m_Shader: {fileID: 4800000, guid: 11e6a2ebbe6f67c429fe0cff90bcf421, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _NoiseTex:
+        m_Texture: {fileID: 2800000, guid: e551505b95c7b394eb01d6b7cfbbeef0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _CrackStrength: 0.6
+    - _EdgeRough: 0.09
+    - _InnerFade: 1.2
+    - _NoiseScale: 2.5
+    - _OutlineAlpha: 0.45
+    - _OutlineWidth: 0.06
+    m_Colors:
+    - _Alphas: {r: 0.2, g: 0.45, b: 0.85, a: 0.6}
+    - _BoxCenter: {r: 0, g: 0, b: 0, a: 0}
+    - _Color: {r: 1, g: 0.19999996, b: 0.09999997, a: 1}
+    - _Dims: {r: 1, g: 1, b: 2, a: 2}
+    - _Shape: {r: 1, g: 0, b: 0.12, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
