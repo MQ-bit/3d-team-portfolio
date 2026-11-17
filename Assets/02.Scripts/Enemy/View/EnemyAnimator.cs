@@ -24,12 +24,14 @@ namespace BoneBreaker.Enemy
         [SerializeField] private string _chargeStateName = "Charge";
         [Tooltip("상체 전용 레이어 (Avatar Mask로 spine 아래만). 돌진 중에만 무게를 1로 올린다. 없으면 상체 자세 없이 달린다")]
         [SerializeField] private string _upperBodyLayerName = "UpperBody";
-        [Tooltip("상체 레이어에서 돌진 중 재생할 상태 (도끼를 앞으로 막아 든 자세)")]
+        [Tooltip("상체 레이어에서 돌진 중 재생할 상태 (도끼를 앞으로 막아 든 자세). 비우면 막는 자세 없이 달리기 클립 그대로")]
         [SerializeField] private string _chargeGuardStateName = "ChargeGuard";
         [Tooltip("돌진 경고 앞부분(조준) 포효 상태 (Brute). 컨트롤러에 없으면 웅크림으로 대신한다")]
         [SerializeField] private string _chargeRoarStateName = "ChargeRoar";
         [Tooltip("돌진 경고 뒷부분(방향 고정) 웅크림 상태 (Brute). 컨트롤러에 없으면 서 있는다")]
         [SerializeField] private string _chargeWindupStateName = "ChargeWindup";
+        [Tooltip("돌진 뒤 숨 고르기 상태 (Brute, 몸을 일으키며 복귀). 컨트롤러에 없으면 서 있는다")]
+        [SerializeField] private string _chargeRecoverStateName = "ChargeRecover";
         [Tooltip("끌려갈 때(몸 앞쪽으로 이동) 상태. 컨트롤러에 없으면 피격 모션을 쓴다")]
         [SerializeField] private string _pulledStateName = "Pulled";
         [Tooltip("밀려날 때(몸 뒤쪽으로 이동) 상태. 컨트롤러에 없으면 피격 모션을 쓴다")]
@@ -112,6 +114,9 @@ namespace BoneBreaker.Enemy
         [Tooltip("웅크림 클립 이름. 방향 고정 시간에 맞춰 한 번 재생한다")]
         [SerializeField] private string _chargeWindupClipName = "Crouching";
         [SerializeField] private float _fallbackChargeWindupClipLength = 1.07f;
+        [Tooltip("숨 고르기 클립 이름. 숨 고르기 시간에 맞춰 한 번 재생한다")]
+        [SerializeField] private string _chargeRecoverClipName = "Enemy_Headbutt_Hit";
+        [SerializeField] private float _fallbackChargeRecoverClipLength = 0.6f;
         [Tooltip("돌진 중 상체를 앞으로 숙이는 각도(도). 아래 본들에 나눠서 애니메이션 위에 덧붙인다")]
         [SerializeField, Range(0f, 60f)] private float _chargeLeanDegrees = 25f;
         [Tooltip("숙일 본 이름 (모델 자식에서 찾는다). 없으면 숙이지 않는다")]
@@ -143,6 +148,9 @@ namespace BoneBreaker.Enemy
         private int _stateChargeRoar;
         private bool _hasChargeRoarState;
         private float _chargeRoarClipLength;
+        private int _stateChargeRecover;
+        private bool _hasChargeRecoverState;
+        private float _chargeRecoverClipLength;
 
         private int _statePulled;
         private int _statePushed;
@@ -228,6 +236,8 @@ namespace BoneBreaker.Enemy
             _hasChargeWindupState = _animator != null && _animator.HasState(0, _stateChargeWindup);
             _stateChargeRoar = Animator.StringToHash(_chargeRoarStateName);
             _hasChargeRoarState = _animator != null && _animator.HasState(0, _stateChargeRoar);
+            _stateChargeRecover = Animator.StringToHash(_chargeRecoverStateName);
+            _hasChargeRecoverState = _animator != null && _animator.HasState(0, _stateChargeRecover);
             _statePulled = Animator.StringToHash(_pulledStateName);
             _statePushed = Animator.StringToHash(_pushedStateName);
             _hasPulledState = _animator != null && _animator.HasState(0, _statePulled);
@@ -270,6 +280,9 @@ namespace BoneBreaker.Enemy
                 : 0f;
             _chargeRoarClipLength = _hasChargeRoarState
                 ? FindClipLength(clips, _chargeRoarClipName, _fallbackChargeRoarClipLength)
+                : 0f;
+            _chargeRecoverClipLength = _hasChargeRecoverState
+                ? FindClipLength(clips, _chargeRecoverClipName, _fallbackChargeRecoverClipLength)
                 : 0f;
             _pulledClipLength = _hasPulledState
                 ? FindClipLength(clips, _pulledClipName, _fallbackDisplaceClipLength)
@@ -358,6 +371,15 @@ namespace BoneBreaker.Enemy
         public void PlayChargeWindup(float seconds)
         {
             if (!PlayTimed(_hasChargeWindupState, _stateChargeWindup, _chargeWindupClipLength, seconds))
+                SetMoveSpeed(0f);
+        }
+
+        /// <summary>
+        /// 돌진 뒤 숨 고르기: 몸을 일으키는 복귀 동작을 seconds에 맞춰 한 번 재생한다. 상태가 없으면 서 있는다.
+        /// </summary>
+        public void PlayChargeRecover(float seconds)
+        {
+            if (!PlayTimed(_hasChargeRecoverState, _stateChargeRecover, _chargeRecoverClipLength, seconds))
                 SetMoveSpeed(0f);
         }
 

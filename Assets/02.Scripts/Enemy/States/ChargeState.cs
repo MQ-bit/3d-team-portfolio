@@ -380,7 +380,7 @@ namespace BoneBreaker.Enemy
             _phase = Phase.Recover;
             _elapsed = 0f;
             _controller.Motor.Stop();
-            _controller.Anim.SetMoveSpeed(0f);
+            _controller.Anim.PlayChargeRecover(_recovery);
         }
 
         private static Vector3 Flatten(Vector3 vector)
