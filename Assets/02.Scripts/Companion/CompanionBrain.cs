@@ -33,15 +33,9 @@ namespace BoneBreaker
     [RequireComponent(typeof(Health))]
     public class CompanionBrain : MonoBehaviour, IPingTarget, ICommandable
     {
-        private const float ThinkInterval = 0.2f;
-        private const float Inertia = 0.1f;
-        private const float RetreatInertia = 0.25f;
-        private const float MinCommitSeconds = 0.5f;
+        // 말풍선 연출 값 (판단에는 쓰지 않는다). 판단 수치는 CompanionData에서 읽는다
         private const float AlertCooldown = 10f;
         private const float TiredAlertRange = 8f;      // 이 안에 적이 있을 때만 "버거워!"
-        private const float AvoidBuffer = 1.5f;        // 회피 핑 반경 바깥으로 이만큼 더 떨어져 있으려 한다
-        private const float RetreatStep = 4f;          // 물러날 지점을 고를 때 내다보는 거리
-        private const float RetreatRepickSeconds = 0.25f;
 
         private static readonly List<CompanionBrain> Registered = new List<CompanionBrain>();
         private static readonly HashSet<ICompanionThreat> AnnouncedThreats = new HashSet<ICompanionThreat>();
@@ -98,6 +92,7 @@ namespace BoneBreaker
         private float DetectRange => _config.Companion.DetectRange;
         private float FollowDistance => _config.Companion.FollowDistance;
         private float CatchUpDistance => _config.Companion.CatchUpDistance;
+        private CompanionData Data => _config.Companion;
 
         public GameConfig Config => _config;
         public CompanionProfile Profile => _profile;
@@ -289,7 +284,7 @@ namespace BoneBreaker
             float playerDistance = PlayerDistance();
             if (_state == CompanionState.Active && playerDistance > CatchUpDistance)
                 _state = CompanionState.CatchUp;
-            else if (_state == CompanionState.CatchUp && playerDistance < FollowDistance + 1f)
+            else if (_state == CompanionState.CatchUp && playerDistance < FollowDistance + Data.CatchUpStopMargin)
                 _state = CompanionState.Active;
 
             return true;
@@ -391,7 +386,7 @@ namespace BoneBreaker
 
         private void Think(bool force)
         {
-            _thinkTimer = ThinkInterval;
+            _thinkTimer = Data.ThinkInterval;
             if (_state == CompanionState.CatchUp)
             {
                 SetAction(CompanionAction.Follow, null);
@@ -407,30 +402,31 @@ namespace BoneBreaker
             float now = Time.time;
             Vector3 me = transform.position;
             float hp = _health.Ratio;
-            int enemiesNearMe = CombatRegistry.CountNear(me, 3f);
+            int enemiesNearMe = CombatRegistry.CountNear(me, Data.NearEnemyRadius);
             Transform player = Party.HasPlayer ? Party.Player.Object.transform : null;
             Vector3 playerPos = player != null ? player.position : me;
-            ICompanionThreat playerTarget = CombatRegistry.PlayerTarget();
+            ICompanionThreat playerTarget = CombatRegistry.PlayerTarget(Data);
             _isStayer = ShouldStayWithPlayer(playerPos);
 
             _candidates.Clear();
 
             // 따라가기
             float followScore = 0.15f + 0.6f * Mathf.Clamp01((PlayerDistance() - FollowDistance) / 9f)
-                + (CombatRegistry.CountNear(me, 8f) == 0 ? 0.25f : 0f);
+                + (CombatRegistry.CountNear(me, Data.CalmRadius) == 0 ? 0.25f : 0f);
             _candidates.Add(new Candidate { Action = CompanionAction.Follow, Score = followScore, Label = "따라가기" });
 
             // 물러나기 (생존 우선, Q1): 기준 체력 아래에서 적에게 둘러싸이면 핑 보너스를 1/5로 줄이고 물러나기가 이긴다
             // "조심해" 핑을 받으면 물러나는 체력 기준이 20%p 올라가고, 적에게 붙으면 미리 거리를 벌린다
             float caution = CautionStrength(now);
-            float retreatHp = _profile.RetreatHpRatio + (caution > 0f ? 0.2f : 0f);
-            _inDanger = hp < retreatHp && enemiesNearMe >= 2;
+            float retreatHp = _profile.RetreatHpRatio + (caution > 0f ? Data.CautionRetreatHpBonus : 0f);
+            _inDanger = hp < retreatHp && enemiesNearMe >= Data.RetreatMinEnemies;
             float retreat = _inDanger ? 1.2f : 0.35f * (1f - hp) * Mathf.Min(1f, enemiesNearMe / 4f);
             retreat += caution * 0.6f * Mathf.Clamp01(enemiesNearMe / 2f);
             // 회피 핑: 반경 안이면 거의 무조건 빠지고, 반경 바깥 AvoidBuffer 안에서도 미리 거리를 벌린다.
             // 경계에서 들어갔다 나왔다 떨지 않도록, 새로 물러나기 시작하는 건 버퍼의 안쪽 절반부터, 이미 물러나는 중이면 버퍼 끝까지 계속한다
             bool retreating = _action == CompanionAction.Retreat;
-            float startBand = retreating ? AvoidBuffer : AvoidBuffer * 0.5f;
+            float avoidBuffer = Data.AvoidBuffer;
+            float startBand = retreating ? avoidBuffer : avoidBuffer * 0.5f;
             foreach (Ping ping in PingBoard.Active)
             {
                 if (ping.Rule.AvoidRadius <= 0f || !RespondsTo(ping))
@@ -438,7 +434,7 @@ namespace BoneBreaker
 
                 float gap = Mathf.Sqrt(CombatRegistry.FlatSqr(me - ping.Position)) - ping.Rule.AvoidRadius;
                 if (gap < startBand)
-                    retreat += PingStrength(ping, now) * Mathf.Lerp(1.3f, 0.6f, Mathf.Clamp01(gap / AvoidBuffer));
+                    retreat += PingStrength(ping, now) * Mathf.Lerp(1.3f, 0.6f, Mathf.Clamp01(gap / avoidBuffer));
             }
 
             _candidates.Add(new Candidate { Action = CompanionAction.Retreat, Score = retreat, Label = "물러나기" });
@@ -460,9 +456,9 @@ namespace BoneBreaker
                     score += 0.15f;
                 if (threat.GrabbedTarget != null)
                     score += 0.6f;
-                if (threat.CurrentTarget == gameObject && dist < 4f)
+                if (threat.CurrentTarget == gameObject && dist < Data.TargetedByRange)
                     score += 0.15f;
-                if (threat == playerTarget && (threat.IsSpecial || threat.Health.Ratio < 0.35f))
+                if (threat == playerTarget && (threat.IsSpecial || threat.Health.Ratio < Data.ComboTargetHpRatio))
                     score += 0.2f;   // 가끔 알아서 연계 (Q7)
 
                 score = ApplyPingsToAttack(threat, pos, score, playerTarget, now);
@@ -489,7 +485,7 @@ namespace BoneBreaker
                 if (rule.Anchor != PingAnchor.None && rule.AnchorBonus > 0f)
                 {
                     Vector3 anchor = AnchorPoint(ping, playerPos);
-                    float risk = _profile.EntersCrowd ? CombatRegistry.Risk(anchor, _health.Current) * _profile.RiskScale : 0f;
+                    float risk = _profile.EntersCrowd ? CombatRegistry.Risk(anchor, _health.Current, Data) * _profile.RiskScale : 0f;
                     float score = rule.AnchorBonus * strength * (1f - 0.8f * Mathf.Min(1f, risk));
                     if (_isStayer)
                         score *= 0.5f;
@@ -594,7 +590,7 @@ namespace BoneBreaker
                 {
                     focused = true;
                     // 근접은 적진이면 끌어당기는 힘이 줄고(광전사는 k=0.4라 대부분 들어감), 원거리는 사격 위치로 바꿔 그대로 따른다
-                    float risk = _profile.EntersCrowd ? CombatRegistry.Risk(pos, _health.Current) * _profile.RiskScale : 0f;
+                    float risk = _profile.EntersCrowd ? CombatRegistry.Risk(pos, _health.Current, Data) * _profile.RiskScale : 0f;
                     bonus += rule.FocusBonus * strength * (1f - 0.8f * Mathf.Min(1f, risk));
                 }
 
@@ -626,7 +622,7 @@ namespace BoneBreaker
                 Candidate c = _candidates[i];
                 float score = c.Score;
                 if (!force && IsCurrent(c))
-                    score += c.Action == CompanionAction.Retreat ? RetreatInertia : Inertia;   // 물러나기는 한번 시작하면 조금 더 끝까지
+                    score += c.Action == CompanionAction.Retreat ? Data.RetreatInertia : Data.ActionInertia;   // 물러나기는 한번 시작하면 조금 더 끝까지
 
                 if (score > bestScore)
                 {
@@ -647,7 +643,7 @@ namespace BoneBreaker
             Candidate best = _candidates[bestIndex];
             bool changing = !IsCurrent(best);
             // 피하는 행동으로 바꿀 때는 최소 유지 시간을 기다리지 않는다
-            if (changing && !force && now - _committedAt < MinCommitSeconds && _action != CompanionAction.Dodge && best.Action != CompanionAction.Retreat)
+            if (changing && !force && now - _committedAt < Data.MinCommitSeconds && _action != CompanionAction.Dodge && best.Action != CompanionAction.Retreat)
                 return;
 
             SetAction(best.Action, best.Threat);
@@ -731,10 +727,10 @@ namespace BoneBreaker
             return strength;
         }
 
-        /// <summary>"조심해"를 받은 원거리 동료는 1.5m 더 떨어져서 싸운다 (대가가 눈에 보이게).</summary>
+        /// <summary>"조심해"를 받은 원거리 동료는 CautionBackoff만큼 더 떨어져서 싸운다 (대가가 눈에 보이게).</summary>
         private float CautionBackoff()
         {
-            return _profile.IsRanged ? 1.5f * Mathf.Min(1f, CautionStrength(Time.time)) : 0f;
+            return _profile.IsRanged ? Data.CautionBackoff * Mathf.Min(1f, CautionStrength(Time.time)) : 0f;
         }
 
         private float EngageDistance()
@@ -776,18 +772,18 @@ namespace BoneBreaker
                     {
                         Vector3 toPing = target - playerPos;
                         toPing.y = 0f;
-                        return playerPos + Vector3.ClampMagnitude(toPing * 0.4f, 5f);
+                        return playerPos + Vector3.ClampMagnitude(toPing * Data.BetweenRatio, Data.BetweenMaxDistance);
                     }
                 case PingAnchor.Behind:
                     {
                         Transform t = ping.Target.PingTransform;
-                        return t.position - t.forward * 2.2f + t.right * (_profile.IsRanged ? 1.5f : 0f);
+                        return t.position - t.forward * Data.BehindDistance + t.right * (_profile.IsRanged ? Data.BehindSideOffset : 0f);
                     }
                 case PingAnchor.Front:
                     {
                         Vector3 toPlayer = playerPos - target;
                         toPlayer.y = 0f;
-                        float distance = _profile.IsRanged ? EngageDistance() : 1.8f;
+                        float distance = _profile.IsRanged ? EngageDistance() : Data.FrontMeleeDistance;
                         return target + (toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : Vector3.forward) * distance;
                     }
                 default:
@@ -798,10 +794,10 @@ namespace BoneBreaker
         private bool ShouldStayWithPlayer(Vector3 playerPos)
         {
             Ping action = PingBoard.ActionPing();
-            if (action == null || !Party.HasPlayer || CombatRegistry.CountNear(playerPos, 3f) < 3)
+            if (action == null || !Party.HasPlayer || CombatRegistry.CountNear(playerPos, Data.StayThreatRadius) < Data.StayMinEnemies)
                 return false;
 
-            if (CombatRegistry.FlatSqr(action.Position - playerPos) < 36f)
+            if (CombatRegistry.FlatSqr(action.Position - playerPos) < Data.StayPingDistance * Data.StayPingDistance)
                 return false;
 
             // 가장 플레이어에 가까운 동료 한 명만 남는다
@@ -912,7 +908,7 @@ namespace BoneBreaker
             if (ping.Type != PingType.Attack && ping.Type != PingType.Defend)
                 return false;
 
-            float risk = CombatRegistry.Risk(ping.Position, _health.Current) * _profile.RiskScale;
+            float risk = CombatRegistry.Risk(ping.Position, _health.Current, Data) * _profile.RiskScale;
             return _profile.EntersCrowd ? CombatRegistry.CountNear(ping.Position, 4f) >= 4 : risk >= 0.6f;
         }
 
@@ -974,7 +970,7 @@ namespace BoneBreaker
 
                 case CompanionAction.MoveHold:
                     {
-                        ICompanionThreat target = NearestThreatTo(_holdPoint, _holdLeash + 1f);
+                        ICompanionThreat target = NearestThreatTo(_holdPoint, _holdLeash + Data.HoldEngageMargin);
                         bool inside = CombatRegistry.FlatSqr(me - _holdPoint) <= _holdLeash * _holdLeash;
                         if (target != null && inside)
                         {
@@ -998,7 +994,7 @@ namespace BoneBreaker
                             break;
                         }
 
-                        ICompanionThreat target = NearestThreatTo(_guardTarget.position, 4f);
+                        ICompanionThreat target = NearestThreatTo(_guardTarget.position, Data.GuardEngageRadius);
                         if (target != null)
                         {
                             _attackTarget = target;
@@ -1008,7 +1004,7 @@ namespace BoneBreaker
                         {
                             Vector3 offset = (me - _guardTarget.position);
                             offset.y = 0f;
-                            MoveTo(_guardTarget.position + (offset.sqrMagnitude > 0.01f ? offset.normalized : Vector3.back) * 2f);
+                            MoveTo(_guardTarget.position + (offset.sqrMagnitude > 0.01f ? offset.normalized : Vector3.back) * Data.GuardDistance);
                         }
 
                         break;
@@ -1019,7 +1015,7 @@ namespace BoneBreaker
                         if (Time.time >= _retreatRepickTime)
                         {
                             _retreatPoint = PickRetreatPoint(me, playerPos, out _retreatUrgent);
-                            _retreatRepickTime = Time.time + RetreatRepickSeconds;
+                            _retreatRepickTime = Time.time + Data.RetreatRepickSeconds;
                         }
 
                         MoveTo(_retreatPoint, _retreatUrgent);
@@ -1057,18 +1053,19 @@ namespace BoneBreaker
             if (_profile.IsRanged)
             {
                 // 사격 위치: 대상 주변 교전 거리 원 위 8곳 중 위험이 낮고 다른 동료와 겹치지 않는 곳 (기획 정리 4.5)
-                if (Time.time >= _firingSpotTime || CombatRegistry.FlatSqr(_firingSpot - targetPos) > (EngageDistance() + 2f) * (EngageDistance() + 2f))
+                float drift = EngageDistance() + Data.FiringSpotDrift;
+                if (Time.time >= _firingSpotTime || CombatRegistry.FlatSqr(_firingSpot - targetPos) > drift * drift)
                 {
                     _firingSpot = PickFiringSpot(targetPos, me);
-                    _firingSpotTime = Time.time + 1f;
+                    _firingSpotTime = Time.time + Data.FiringSpotRepickSeconds;
                 }
 
                 float dist = Mathf.Sqrt(CombatRegistry.FlatSqr(targetPos - me));
-                if (dist < 3f + CautionBackoff())
+                if (dist < Data.RangedMinDistance + CautionBackoff())
                 {
                     Vector3 back = me - targetPos;
                     back.y = 0f;
-                    MoveTo(me + back.normalized * 3f);
+                    MoveTo(me + back.normalized * Data.RangedBackStep);
                     // 원거리 직업은 적이 바짝 붙으면 회피로 거리를 벌린다
                     TryDodgeRoll();
                 }
@@ -1090,6 +1087,7 @@ namespace BoneBreaker
         {
             Vector3 best = targetPos + (me - targetPos).normalized * EngageDistance();
             float bestCost = float.MaxValue;
+            float spacingSqr = Data.FiringSpotSpacing * Data.FiringSpotSpacing;
             for (int i = 0; i < 8; i++)
             {
                 float angle = i * Mathf.PI / 4f;
@@ -1097,11 +1095,11 @@ namespace BoneBreaker
                 if (!NavMesh.SamplePosition(spot, out NavMeshHit hit, 1f, NavMesh.AllAreas))
                     continue;
 
-                float cost = CombatRegistry.Risk(hit.position, _health.Current) * 2f + Vector3.Distance(hit.position, me) * 0.05f;
+                float cost = CombatRegistry.Risk(hit.position, _health.Current, Data) * 2f + Vector3.Distance(hit.position, me) * 0.05f;
                 foreach (CompanionBrain other in Registered)
                 {
                     if (other != this && other._action == CompanionAction.Attack && other._profile.IsRanged
-                        && CombatRegistry.FlatSqr(other._firingSpot - hit.position) < 4f)
+                        && CombatRegistry.FlatSqr(other._firingSpot - hit.position) < spacingSqr)
                     {
                         cost += 1f;
                     }
@@ -1137,8 +1135,8 @@ namespace BoneBreaker
             if (_profile.IsRanged && Blocked(me, pos))
                 return;
 
-            // 핑의 대가: "조심해"는 공격 간격 최대 1.4배, 특수 몬스터 경고 대비(회피 → Brute·Rogue)는 최대 1.25배
-            float burden = 0.4f * Mathf.Min(1f, CautionStrength(Time.time)) + 0.25f * AlertStrength(Time.time);
+            // 핑의 대가: "조심해"는 공격 간격 최대 (1 + CautionAttackSlow)배, 특수 몬스터 경고 대비(회피 → Brute·Rogue)는 최대 (1 + AlertAttackSlow)배
+            float burden = Data.CautionAttackSlow * Mathf.Min(1f, CautionStrength(Time.time)) + Data.AlertAttackSlow * AlertStrength(Time.time);
 
             // 강공격(우클릭)은 쿨타임이 돌아왔고 강공격 사거리 안이면 평타 대신 쓴다. 쿨타임은 직업 에셋의 강공격 값과 같다
             // (실제 쿨타임은 몸의 직업 공격 코드가 다시 확인하므로, 뇌 쪽 시계가 조금 어긋나도 입력이 무시될 뿐이다)
@@ -1180,7 +1178,7 @@ namespace BoneBreaker
 
         private static bool Blocked(Vector3 from, Vector3 to)
         {
-            if (!Physics.Linecast(from + Vector3.up * 1.2f, to + Vector3.up * 1f, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore))
+            if (!Physics.Linecast(from + Vector3.up * 1.2f, to + Vector3.up * 1f, out RaycastHit hit, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore))
                 return false;
 
             return hit.collider.GetComponentInParent<IPingTarget>() == null && hit.collider.GetComponentInParent<IDamageable>() == null
@@ -1268,8 +1266,8 @@ namespace BoneBreaker
         {
             int index = Registered.IndexOf(this);
             Transform player = Party.HasPlayer ? Party.Player.Object.transform : transform;
-            Vector3 side = player.right * (index % 2 == 0 ? -1.6f : 1.6f);
-            Vector3 back = _profile.IsRanged ? -player.forward * 2f : player.forward * 0.5f;
+            Vector3 side = player.right * (index % 2 == 0 ? -Data.FollowSideOffset : Data.FollowSideOffset);
+            Vector3 back = _profile.IsRanged ? -player.forward * Data.FollowBackRanged : player.forward * Data.FollowFrontMelee;
             Vector3 desired = playerPos + side + back;
             return CombatRegistry.FlatSqr(transform.position - desired) < 1f ? transform.position : desired;
         }
@@ -1283,7 +1281,7 @@ namespace BoneBreaker
         }
 
         /// <summary>
-        /// 물러날 지점: 12방향으로 RetreatStep만큼 NavMesh 직선 이동을 시험해, 벽에 막히면 막힌 곳까지만 인정한다.
+        /// 물러날 지점: 12방향으로 CompanionData.RetreatStep만큼 NavMesh 직선 이동을 시험해, 벽에 막히면 막힌 곳까지만 인정한다.
         /// 피할 중심(회피 핑, 위급하면 주변 적 무리)에서 안전 거리까지 가장 많이 멀어지는 방향을 고른다.
         /// 정면이 벽이면 벽을 따라 옆으로 빠지는 방향이 자연스럽게 뽑힌다.
         /// </summary>
@@ -1297,7 +1295,7 @@ namespace BoneBreaker
                 if (ping.Rule.AvoidRadius <= 0f || !RespondsTo(ping))
                     continue;
 
-                _fleeFrom.Add((ping.Position, ping.Rule.AvoidRadius + AvoidBuffer));
+                _fleeFrom.Add((ping.Position, ping.Rule.AvoidRadius + Data.AvoidBuffer));
                 if (InsideAvoid(ping, me, 0f))
                     urgent = true;
 
@@ -1306,14 +1304,14 @@ namespace BoneBreaker
             }
 
             if (_fleeFrom.Count == 0 || _inDanger)
-                _fleeFrom.Add((ThreatCentroid(me, 6f), 6f));
+                _fleeFrom.Add((ThreatCentroid(me, Data.RetreatThreatRadius), Data.RetreatThreatRadius));
 
             Vector3 best = me;
             float bestScore = float.MinValue;
             for (int i = 0; i < 12; i++)
             {
                 float angle = i * Mathf.PI / 6f;
-                Vector3 want = me + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * RetreatStep;
+                Vector3 want = me + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * Data.RetreatStep;
                 Vector3 reach = NavMesh.Raycast(me, want, out NavMeshHit hit, NavMesh.AllAreas) ? hit.position : want;
                 if (CombatRegistry.FlatSqr(reach - me) < 0.8f * 0.8f)
                     continue;   // 바로 앞이 벽
@@ -1330,7 +1328,7 @@ namespace BoneBreaker
                 if (!fleeingPlayer)
                     score += 0.15f * (Mathf.Sqrt(CombatRegistry.FlatSqr(me - playerPos)) - Mathf.Sqrt(CombatRegistry.FlatSqr(reach - playerPos)));
 
-                score -= CombatRegistry.Risk(reach, _health.Current) * 1.5f;   // 다른 무리 쪽으로 도망치지 않게
+                score -= CombatRegistry.Risk(reach, _health.Current, Data) * 1.5f;   // 다른 무리 쪽으로 도망치지 않게
                 if (score > bestScore)
                 {
                     bestScore = score;
@@ -1345,12 +1343,12 @@ namespace BoneBreaker
         private Vector3 PickDodgePoint(Vector3 me)
         {
             Vector3 escape = _dodgeZone.EscapeDirection(me);
-            float distance = _dodgeZone.IsCircle ? _dodgeZone.Radius + 1.5f : _dodgeZone.HalfWidth + 1.8f;
+            float distance = _dodgeZone.IsCircle ? _dodgeZone.Radius + Data.DodgeCircleMargin : _dodgeZone.HalfWidth + Data.DodgeLineMargin;
             Vector3 near = me + escape * distance;
             if (!NavMesh.Raycast(me, near, out NavMeshHit hit, NavMesh.AllAreas) || _dodgeZone.IsCircle)
                 return near;
 
-            Vector3 far = me - escape * (distance + 1.4f);   // 반대쪽은 영역을 가로질러야 해서 조금 더 간다
+            Vector3 far = me - escape * (distance + Data.DodgeFarExtra);   // 반대쪽은 영역을 가로질러야 해서 조금 더 간다
             return _dodgeZone.Contains(hit.position, 0.3f) && !NavMesh.Raycast(me, far, out _, NavMesh.AllAreas) ? far : hit.position;
         }
 

@@ -12,6 +12,11 @@ namespace BoneBreaker.Enemy
         [SerializeField] private ClassType _classType = ClassType.Berserker;
         [SerializeField] private bool _isPlayer = true;
 
+        private void Awake()
+        {
+            gameObject.layer = _isPlayer ? GameLayers.Player : GameLayers.Companion;
+        }
+
         private void OnEnable()
         {
             Party.Register(new PartyMember(gameObject, _classType, _isPlayer,

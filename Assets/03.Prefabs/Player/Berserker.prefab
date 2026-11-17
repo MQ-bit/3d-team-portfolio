@@ -1141,7 +1141,7 @@ MonoBehaviour:
   - {x: 0.4355469, y: 0.2539062, z: 0.4394531, w: 0.2539062}
   _sightMask:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 40960
 --- !u!114 &2531159378936578190
 MonoBehaviour:
   m_ObjectHideFlags: 0

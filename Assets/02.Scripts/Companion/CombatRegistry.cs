@@ -117,10 +117,12 @@ namespace BoneBreaker
         }
 
         /// <summary>
-        /// 목적지 위험도: 반경 4m 적 수 × 초당 피해 × 3초 ÷ 내 체력 (특수 몬스터는 3마리로 셈). 0~1.
+        /// 목적지 위험도: 반경 RiskRadius 적 수 × 초당 피해 × RiskSeconds ÷ 내 체력 (특수 몬스터는 RiskSpecialWeight마리로 셈). 0~1.
+        /// 수치는 CompanionData에서 읽는다.
         /// </summary>
-        public static float Risk(Vector3 position, float hp)
+        public static float Risk(Vector3 position, float hp, CompanionData data)
         {
+            float radiusSqr = data.RiskRadius * data.RiskRadius;
             float damage = 0f;
             for (int i = 0; i < RegisteredThreats.Count; i++)
             {
@@ -128,25 +130,25 @@ namespace BoneBreaker
                 if (!IsAlive(threat))
                     continue;
 
-                if (FlatSqr(threat.PingTransform.position - position) > 16f)
+                if (FlatSqr(threat.PingTransform.position - position) > radiusSqr)
                     continue;
 
-                float weight = threat.IsSpecial ? 3f : 1f;
-                damage += Mathf.Max(threat.DamagePerSecond, 6f) * weight;
+                float weight = threat.IsSpecial ? data.RiskSpecialWeight : 1f;
+                damage += Mathf.Max(threat.DamagePerSecond, data.RiskMinDps) * weight;
             }
 
-            return hp > 0f ? Mathf.Clamp01(damage * 3f / hp) : 1f;
+            return hp > 0f ? Mathf.Clamp01(damage * data.RiskSeconds / hp) : 1f;
         }
 
-        /// <summary>플레이어가 지금 치는 적의 근사: 플레이어 앞쪽 3m 안에서 가장 가까운 적.</summary>
-        public static ICompanionThreat PlayerTarget()
+        /// <summary>플레이어가 지금 치는 적의 근사: 플레이어 앞쪽 PlayerTargetRange 안에서 가장 가까운 적 (CompanionData).</summary>
+        public static ICompanionThreat PlayerTarget(CompanionData data)
         {
             if (!Party.HasPlayer)
                 return null;
 
             Transform player = Party.Player.Object.transform;
             ICompanionThreat best = null;
-            float bestSqr = 9f;
+            float bestSqr = data.PlayerTargetRange * data.PlayerTargetRange;
             for (int i = 0; i < RegisteredThreats.Count; i++)
             {
                 ICompanionThreat threat = RegisteredThreats[i];
@@ -158,7 +160,7 @@ namespace BoneBreaker
                 if (offset.sqrMagnitude >= bestSqr)
                     continue;
 
-                if (offset.sqrMagnitude > 1f && Vector3.Dot(player.forward, offset.normalized) < 0.2f)
+                if (offset.sqrMagnitude > 1f && Vector3.Dot(player.forward, offset.normalized) < data.PlayerTargetMinDot)
                     continue;
 
                 best = threat;

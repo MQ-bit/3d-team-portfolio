@@ -1,7 +1,6 @@
 using System;
 using BoneBreaker;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// <summary>
 /// 캐릭터가 바라보는 방향의 단일 소유자 (요구사항: 캐릭터 이동·공격 방향 전환).
@@ -40,7 +39,6 @@ public class PlayerAim : MonoBehaviour, IInterruptible
 
     private PlayerMovement _movement;
     private Rigidbody _body;
-    private Camera _camera;
     private CharacterControl _control;
 
     private Vector3 _requested;
@@ -81,7 +79,6 @@ public class PlayerAim : MonoBehaviour, IInterruptible
     {
         _movement = GetComponent<PlayerMovement>();
         _body = GetComponent<Rigidbody>();
-        _camera = Camera.main;
         _control = GetComponent<CharacterControl>();
         AimDirection = Flat(transform.forward);
     }
@@ -226,11 +223,10 @@ public class PlayerAim : MonoBehaviour, IInterruptible
             return;
         }
 
-        Mouse mouse = Mouse.current;
-        if (_camera == null || mouse == null)
-            return;
-
-        ResolveAim(_camera.ScreenPointToRay(mouse.position.ReadValue()));
+        // 플레이어 모드는 조종 의도의 커서 레이를 바닥에 맞춘다. 조종 구조가 없는 테스트 더미는 키보드·마우스 의도를 바로 쓴다
+        ControlIntent intent = _control != null ? _control.Intent : PlayerDeviceInput.Current;
+        if (intent.HasAimRay)
+            ResolveAim(intent.AimRay);
     }
 
     // 커서 레이로 조준점과 경사 각도를 구한다 (시험할 수 있게 입력과 분리했다)
@@ -282,7 +278,7 @@ public class PlayerAim : MonoBehaviour, IInterruptible
     {
         point = default;
         normal = Vector3.up;
-        int count = Physics.RaycastNonAlloc(ray, Hits, GroundRayLength, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.RaycastNonAlloc(ray, Hits, GroundRayLength, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
         float nearest = float.MaxValue;
         bool found = false;
         for (int i = 0; i < count; i++)
@@ -311,7 +307,7 @@ public class PlayerAim : MonoBehaviour, IInterruptible
     {
         y = 0f;
         normal = Vector3.up;
-        int count = Physics.RaycastNonAlloc(position + Vector3.up * up, Vector3.down, Hits, length, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.RaycastNonAlloc(position + Vector3.up * up, Vector3.down, Hits, length, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
         float nearest = float.MaxValue;
         bool found = false;
         for (int i = 0; i < count; i++)

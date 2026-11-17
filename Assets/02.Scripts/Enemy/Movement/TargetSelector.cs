@@ -5,17 +5,15 @@ namespace BoneBreaker.Enemy
 {
     /// <summary>
     /// 노릴 대상을 고른다: Party.Members 중 살아 있는 가장 가까운 대상 (HJ08).
-    /// 매 프레임 고르지 않고 0.5초마다, 새 후보가 2m 이상 더 가까울 때만 바꿔서 대상이 흔들리지 않게 한다.
+    /// 매 프레임 고르지 않고 EnemyData.RetargetInterval마다, 새 후보가 EnemyData.RetargetSwitchMargin 이상 더 가까울 때만 바꿔서 대상이 흔들리지 않게 한다.
     /// avoidIncapacitated(Brute, 기획 7.4)면 넘어짐·붙잡힘 상태가 아닌 대상을 먼저 고르고, 지금 대상이 무력화되면
     /// 거리 여유 없이 다른 대상으로 바꾼다. 무력화되지 않은 대상이 없으면 무력화된 대상을 그대로 노린다(공격 여부는 Behaviour가 정한다).
     /// EnemyController가 하나씩 갖는다.
     /// </summary>
     public sealed class TargetSelector
     {
-        private const float RetargetInterval = 0.5f;
         // 여러 적이 같은 프레임에 몰려 계산하지 않도록 간격을 조금씩 흩뜨린다
         private const float RetargetJitter = 0.1f;
-        private const float SwitchMargin = 2f;
 
         private float _timer;
 
@@ -23,7 +21,9 @@ namespace BoneBreaker.Enemy
         public PartyMember Current { get; private set; }
         public bool HasCurrent { get; private set; }
 
-        public void Tick(Vector3 self, float deltaTime, bool avoidIncapacitated)
+        /// <param name="retargetInterval">다시 고르는 간격(초). EnemyData.RetargetInterval</param>
+        /// <param name="switchMargin">새 후보가 이만큼(m) 더 가까워야 바꾼다. EnemyData.RetargetSwitchMargin</param>
+        public void Tick(Vector3 self, float deltaTime, bool avoidIncapacitated, float retargetInterval, float switchMargin)
         {
             // 대상이 쓰러지거나 사라지면 기다리지 않고 바로 다시 고른다
             if (HasCurrent && !IsValid(Current))
@@ -34,7 +34,7 @@ namespace BoneBreaker.Enemy
             _timer -= deltaTime;
             if (_timer > 0f)
                 return;
-            _timer = RetargetInterval + Random.Range(0f, RetargetJitter);
+            _timer = retargetInterval + Random.Range(0f, RetargetJitter);
 
             if (!TryFindNearest(self, avoidIncapacitated, out PartyMember best, out float bestSqr))
             {
@@ -57,7 +57,7 @@ namespace BoneBreaker.Enemy
             }
 
             float currentDistance = HorizontalDistance(Current.Object.transform.position, self);
-            if (Mathf.Sqrt(bestSqr) + SwitchMargin < currentDistance)
+            if (Mathf.Sqrt(bestSqr) + switchMargin < currentDistance)
                 Current = best;
         }
 

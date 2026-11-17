@@ -23,7 +23,7 @@ public class TestPartyRegistrar : MonoBehaviour
         }
 
         _nextRefreshTime = Time.unscaledTime + RefreshInterval;
-        foreach (PlayerSkill skill in FindObjectsByType<PlayerSkill>(FindObjectsSortMode.None))
+        foreach (PlayerSkill skill in PlayerSkill.All)
         {
             bool isPlayer = skill.IsControlled;
             if ((_registered.TryGetValue(skill, out bool wasPlayer) && wasPlayer == isPlayer)

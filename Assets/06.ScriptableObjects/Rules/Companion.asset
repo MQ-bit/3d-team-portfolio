@@ -22,6 +22,61 @@ MonoBehaviour:
   - 5
   - 3
   _rainAimRange: 10
+  _ultSetupSeconds: 3
+  _skillMinTargets: 3
+  _skillSelfGap: 2
+  _skillPartyGap: 1
+  _crowdRadius: 3
+  _casterSafeDistance: 4
+  _skillRangeSlack: 0.85
+  _skillApproachRatio: 0.7
+  _thinkInterval: 0.2
+  _minCommitSeconds: 0.5
+  _actionInertia: 0.1
+  _retreatInertia: 0.25
+  _catchUpStopMargin: 1
+  _nearEnemyRadius: 3
+  _calmRadius: 8
+  _retreatMinEnemies: 2
+  _cautionRetreatHpBonus: 0.2
+  _comboTargetHpRatio: 0.35
+  _targetedByRange: 4
+  _avoidBuffer: 1.5
+  _retreatStep: 4
+  _retreatRepickSeconds: 0.25
+  _retreatThreatRadius: 6
+  _cautionBackoff: 1.5
+  _cautionAttackSlow: 0.4
+  _alertAttackSlow: 0.25
+  _betweenRatio: 0.4
+  _betweenMaxDistance: 5
+  _behindDistance: 2.2
+  _behindSideOffset: 1.5
+  _frontMeleeDistance: 1.8
+  _holdEngageMargin: 1
+  _guardEngageRadius: 4
+  _guardDistance: 2
+  _stayThreatRadius: 3
+  _stayMinEnemies: 3
+  _stayPingDistance: 6
+  _firingSpotDrift: 2
+  _firingSpotRepickSeconds: 1
+  _firingSpotSpacing: 2
+  _rangedMinDistance: 3
+  _rangedBackStep: 3
+  _followSideOffset: 1.6
+  _followBackRanged: 2
+  _followFrontMelee: 0.5
+  _dodgeCircleMargin: 1.5
+  _dodgeLineMargin: 1.8
+  _dodgeFarExtra: 1.4
+  _riskRadius: 4
+  _riskSpecialWeight: 3
+  _riskMinDps: 6
+  _riskSeconds: 3
+  _playerTargetRange: 3
+  _playerTargetMinDot: 0.2
+  _urgentSpeedMultiplier: 1.3
   _classProfiles:
   - Class: 0
     DisplayName: "\uAD11\uC804\uC0AC"

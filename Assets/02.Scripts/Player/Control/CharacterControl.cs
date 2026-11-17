@@ -32,6 +32,7 @@ namespace BoneBreaker
             _player = GetComponent<PlayerControl>();
             _ai = GetComponent<AIControl>();
             _health = GetComponent<IHealth>();
+            ApplyLayer();
             ActiveSource?.Begin();
         }
 
@@ -75,7 +76,14 @@ namespace BoneBreaker
 
             _mode = mode;
             Intent = default;
+            ApplyLayer();
             ActiveSource?.Begin();
+        }
+
+        // 몸 콜라이더는 루트에 있다. 조종 중이면 Player, AI면 Companion 레이어로 둔다 (적 공격·쿼리 마스크가 이 레이어로 후보를 줄인다)
+        private void ApplyLayer()
+        {
+            gameObject.layer = GameLayers.CharacterLayer(_mode);
         }
     }
 }

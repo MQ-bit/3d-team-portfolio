@@ -157,7 +157,7 @@ namespace BoneBreaker
             int attackId = AttackIds.Next();
             _heavyHits.Clear();
             int count = Physics.OverlapSphereNonAlloc(_heavyTarget, _heavy.Get(Stat.Radius, 1), _heavyOverlaps,
-                ~0, QueryTriggerInteraction.Ignore);
+                GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 Collider overlap = _heavyOverlaps[i];

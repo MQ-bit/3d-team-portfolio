@@ -68,6 +68,7 @@ namespace BoneBreaker.Prototype
 
         private void Awake()
         {
+            gameObject.layer = GameLayers.Enemy;
             _agent = GetComponent<NavMeshAgent>();
             _health = GetComponent<Health>();
             _renderer = GetComponent<Renderer>();

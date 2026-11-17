@@ -11,6 +11,9 @@ namespace BoneBreaker
     {
         public event Action<HitReport> HitLanded;
 
+        /// <summary>어느 캐릭터든 HitLanded를 올릴 때 함께 올린다. 피격 연출처럼 모든 캐릭터의 적중을 들어야 하는 쪽이 씬을 뒤지지 않고 구독한다.</summary>
+        public static event Action<HitReport> AnyHitLanded;
+
         public event Action<SkillCastContext> CastStarted;
 
         public event Action<SkillCastContext> CastEnded;
@@ -21,7 +24,9 @@ namespace BoneBreaker
             DamageResult result = target.TakeDamage(in info);
             if (result.Accepted)
             {
-                HitLanded?.Invoke(new HitReport(target, info, result));
+                var report = new HitReport(target, info, result);
+                HitLanded?.Invoke(report);
+                AnyHitLanded?.Invoke(report);
             }
 
             return result;

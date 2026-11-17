@@ -26,6 +26,7 @@ namespace BoneBreaker
         public float[] PingScale;
         public string AdaptedLine;
         public string StayLine;
+        public float UrgentSpeedMultiplier;   // 급한 이동 속도 배율 (CompanionData)
 
         public float PingMultiplier(PingType type)
         {
@@ -64,6 +65,7 @@ namespace BoneBreaker
                 PingScale = personality.PingScale,
                 AdaptedLine = personality.AdaptedLine,
                 StayLine = personality.StayLine,
+                UrgentSpeedMultiplier = data.UrgentSpeedMultiplier,
             };
         }
     }

@@ -57,6 +57,8 @@ namespace BoneBreaker
         [SerializeField] private Vector2Int _groupSizeRange = new Vector2Int(3, 5);
         [Tooltip("목표 수보다 적을 때 묶음을 보충하는 간격(초)")]
         [SerializeField, Min(0.05f)] private float _refillInterval = 0.5f;
+        [Tooltip("묶음 기준점에서 Minion을 흩뿌리는 반경(m) (가안)")]
+        [SerializeField] private float _groupScatterRadius = 1.5f;
 
         [Header("화면 밖 정리 (가안, 적 상세 기획서 5.5)")]
         [Tooltip("플레이어에게서 이 거리(m)보다 멀고")]
@@ -69,6 +71,8 @@ namespace BoneBreaker
         [Header("공격 슬롯")]
         [Tooltip("대상 하나당 동시 공격 Minion 수")]
         [SerializeField] private int _attackSlotsPerTarget = 5;
+        [Tooltip("공격 슬롯이 놓이는 대상 둘레 원의 반지름(m). 슬롯을 받은 Minion이 이 자리에 서서 때린다 (가안)")]
+        [SerializeField] private float _attackSlotRadius = 1.3f;
 
         [Header("진행률별 적 체력 배율 (기본 사용 안 함)")]
         [SerializeField] private bool _useHpMultiplier;
@@ -86,11 +90,13 @@ namespace BoneBreaker
         public float RelaxSeconds => _relaxSeconds;
         public float RelaxRatio => _relaxRatio;
         public int AttackSlotsPerTarget => _attackSlotsPerTarget;
+        public float AttackSlotRadius => _attackSlotRadius;
         public Vector2 SpawnDistanceRange => _spawnDistanceRange;
         public float SpawnViewportMargin => _spawnViewportMargin;
         public Vector3 SpawnDirectionWeights => _spawnDirectionWeights;
         public Vector2Int GroupSizeRange => _groupSizeRange;
         public float RefillInterval => _refillInterval;
+        public float GroupScatterRadius => _groupScatterRadius;
         public float OffscreenDespawnDistance => _offscreenDespawnDistance;
         public float OffscreenDespawnSeconds => _offscreenDespawnSeconds;
         public float OffscreenViewportMargin => _offscreenViewportMargin;

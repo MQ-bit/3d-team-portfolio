@@ -9,7 +9,8 @@ namespace BoneBreaker.Enemy
     /// </summary>
     public sealed class AttackState : IEnemyState
     {
-        private const float TurnSpeed = 540f;
+        // 예비 동작 중 대상 쪽으로 도는 속도(도/초). 값은 EnemyData
+        private float TurnSpeed => _controller.Data.AimTurnSpeed;
 
         private enum Phase { Windup, Active, Recovery }
 

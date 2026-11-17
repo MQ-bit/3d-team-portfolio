@@ -15,7 +15,6 @@ public class ArcaneStormSkill : SkillBehaviour
 {
     // 폭풍 구체 중심의 바닥 위 높이 (연출)
     private const float EffectHeight = 1.2f;
-    private const float DefaultKnockbackTime = 0.3f;
 
     // 터진 뒤 구슬이 마법사 곁으로 돌아오기까지 (연출)
     private const float OrbReturnDelay = 0.4f;
@@ -96,7 +95,7 @@ public class ArcaneStormSkill : SkillBehaviour
 
         float damage = context.Value(SkillKeys.Damage);
         float knockback = context.Value(SkillKeys.KnockbackDistance);
-        float knockbackTime = context.Value(SkillKeys.KnockbackTime, DefaultKnockbackTime);
+        float knockbackTime = context.Value(SkillKeys.KnockbackTime);
         SkillTargeting.FindEnemies(context.Caster, center + Vector3.up * EffectHeight, radius, _targets);
         foreach (IDamageable target in _targets)
         {

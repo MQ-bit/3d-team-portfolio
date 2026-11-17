@@ -134,7 +134,7 @@ namespace BoneBreaker
                 return;
 
             Ray ray = cam.ScreenPointToRay(screen);
-            if (Physics.Raycast(ray, out RaycastHit hit, 200f, ~0, QueryTriggerInteraction.Ignore))
+            if (Physics.Raycast(ray, out RaycastHit hit, 200f, GameLayers.TerrainMask | GameLayers.TargetMask | GameLayers.InteractableMask, QueryTriggerInteraction.Ignore))
             {
                 _worldPoint = hit.point;
             }

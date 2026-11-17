@@ -155,11 +155,24 @@ namespace BoneBreaker.Enemy
             return count;
         }
 
-        // 플레이 중 씬 뷰에 공격 슬롯(초록 빈 자리, 빨강 사용 중)과 대기 원(노랑)을 그린다
+        // 플레이 중 씬 뷰에 공격 슬롯(초록 빈 자리, 빨강 사용 중)과 대기 원(노랑)을 그린다.
+        // 대기 원 반지름은 슬롯을 쓰는 종류(Minion)의 EnemyData에서 읽는다
         private void OnDrawGizmos()
         {
-            if (Application.isPlaying)
-                AttackSlotManager.DrawGizmos(SlotWaitState.WaitRadiusMin, SlotWaitState.WaitRadiusMax);
+            if (!Application.isPlaying)
+                return;
+
+            Vector2 waitRadius = Vector2.zero;
+            foreach (PoolEntry entry in _entries)
+            {
+                if (entry.Prefab != null && entry.Prefab.Data != null && entry.Prefab.Data.UsesAttackSlot)
+                {
+                    waitRadius = entry.Prefab.Data.SlotWaitRadiusRange;
+                    break;
+                }
+            }
+
+            AttackSlotManager.DrawGizmos(waitRadius.x, waitRadius.y);
         }
 
         private EnemyController Create(EnemyController prefab, EnemyType type)

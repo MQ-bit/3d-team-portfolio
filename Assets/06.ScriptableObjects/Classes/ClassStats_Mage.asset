@@ -15,6 +15,10 @@ MonoBehaviour:
   _classType: 2
   _maxHp: 140
   _moveSpeed: 5
+  _turnSpeed: 1440
+  _moveTurnSpeed: 900
+  _acceleration: 45
+  _deceleration: 60
   _basic: {fileID: 11400000, guid: 5c83e79d786fd684ca32d53fd6d53ade, type: 2}
   _heavy: {fileID: 11400000, guid: ccec581e3ed588a4fbfa9ff997ab86a1, type: 2}
   _dodge: {fileID: 11400000, guid: 2d4a47ccc72894c41aafb2dcc95b7193, type: 2}

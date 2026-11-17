@@ -11,7 +11,6 @@ namespace BoneBreaker
     /// </summary>
     public static class PartyControl
     {
-        private static QuarterViewCamera _cameraRig;
 
         /// <summary>조종 캐릭터가 바뀐 뒤 한 번 불린다 (이전, 새로 조종하는 캐릭터). 처음 정해질 때 이전은 null이다.</summary>
         public static event Action<GameObject, GameObject> ControlledChanged;
@@ -94,11 +93,9 @@ namespace BoneBreaker
 
         private static void FollowWithCamera(GameObject target)
         {
-            // 한 번 찾아 두고 재사용한다 (파괴됐으면 다시 찾는다)
-            if (_cameraRig == null)
-                _cameraRig = UnityEngine.Object.FindFirstObjectByType<QuarterViewCamera>();
-            if (_cameraRig != null)
-                _cameraRig.SetTarget(target.transform);
+            QuarterViewCamera cameraRig = QuarterViewCamera.Current;
+            if (cameraRig != null)
+                cameraRig.SetTarget(target.transform);
         }
     }
 }

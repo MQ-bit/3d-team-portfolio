@@ -286,7 +286,7 @@ public class RogueAttack : MonoBehaviour, IInterruptible
         Vector3 origin = transform.position;
         Vector3 forward = _heavyDirection;
         _hitTargets.Clear();
-        int count = Physics.OverlapSphereNonAlloc(origin, range, _overlaps, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.OverlapSphereNonAlloc(origin, range, _overlaps, GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < count; i++)
         {
             Collider overlap = _overlaps[i];

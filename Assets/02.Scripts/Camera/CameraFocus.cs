@@ -20,7 +20,7 @@ public static class CameraFocus
         }
 
         _target = target;
-        QuarterViewCamera rig = Object.FindFirstObjectByType<QuarterViewCamera>();
+        QuarterViewCamera rig = QuarterViewCamera.Current;
         if (rig != null)
         {
             rig.SetTarget(target);
@@ -35,26 +35,11 @@ public static class CameraFocus
         }
 
         _target = null;
-        QuarterViewCamera rig = Object.FindFirstObjectByType<QuarterViewCamera>();
-        // 조종 구조에서는 조작하지 않는 캐릭터도 PlayerMovement가 켜져 있으므로 파티가 아는 조종 캐릭터를 먼저 쓴다
-        GameObject party = BoneBreaker.PartyControl.Controlled;
-        PlayerMovement controlled = party != null ? party.GetComponent<PlayerMovement>() : FindControlled();
+        QuarterViewCamera rig = QuarterViewCamera.Current;
+        var controlled = PlayerMovement.FindControlled();
         if (rig != null && controlled != null)
         {
             rig.SetTarget(controlled.transform);
         }
-    }
-
-    private static PlayerMovement FindControlled()
-    {
-        foreach (PlayerMovement movement in Object.FindObjectsByType<PlayerMovement>(FindObjectsSortMode.None))
-        {
-            if (movement.isActiveAndEnabled)
-            {
-                return movement;
-            }
-        }
-
-        return null;
     }
 }

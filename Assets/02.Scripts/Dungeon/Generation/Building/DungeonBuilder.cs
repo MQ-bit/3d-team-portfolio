@@ -70,6 +70,25 @@ namespace BoneBreaker.Generation
             BuildCornerPillars();
             PlaceGimmicks();
             PlaceBraziers();
+            AssignLayers();
+        }
+
+        // 바닥·계단·받침은 Ground, 나머지(벽·기둥·소품·감옥)는 Environment. 프리팹에서 이미 정한 레이어(감옥 상호작용 범위 등)와
+        // 용도 없는 트리거(탈출 구역)는 그대로 둔다
+        private void AssignLayers()
+        {
+            foreach (KeyValuePair<string, Transform> group in _groups)
+            {
+                bool walkable = group.Key == "Floors" || group.Key == "Stairs" || group.Key == "Foundations";
+                int layer = walkable ? GameLayers.Ground : GameLayers.Environment;
+                foreach (Collider collider in group.Value.GetComponentsInChildren<Collider>(true))
+                {
+                    if (!collider.isTrigger && collider.gameObject.layer == 0)
+                    {
+                        collider.gameObject.layer = layer;
+                    }
+                }
+            }
         }
 
         public Vector3 TileCenter(Vector2Int tile, int level) => new Vector3((tile.x + 0.5f) * T, level * H, (tile.y + 0.5f) * T);
@@ -130,16 +149,18 @@ namespace BoneBreaker.Generation
         private void AddRail(Vector3 middle, Quaternion rotation, Dir side, float length)
         {
             Vector3 position = middle + side.World() * (T * 0.5f - 0.15f) + rotation * Vector3.up * 0.6f;
-            AddBox("Stairs", "Rail", position, rotation, new Vector3(0.3f, 1.2f, length));
+            // 난간은 계단 그룹에 있지만 세워진 벽이라 Environment로 둔다
+            AddBox("Stairs", "Rail", position, rotation, new Vector3(0.3f, 1.2f, length)).layer = GameLayers.Environment;
         }
 
-        private void AddBox(string group, string name, Vector3 localPosition, Quaternion localRotation, Vector3 size)
+        private GameObject AddBox(string group, string name, Vector3 localPosition, Quaternion localRotation, Vector3 size)
         {
             Transform box = new GameObject(name).transform;
             box.SetParent(Group(group), false);
             box.localPosition = localPosition;
             box.localRotation = localRotation;
             box.gameObject.AddComponent<BoxCollider>().size = size;
+            return box.gameObject;
         }
 
         private bool SameStairs(Vector2Int tile, Tile stairs)

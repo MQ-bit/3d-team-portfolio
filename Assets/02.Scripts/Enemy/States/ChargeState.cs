@@ -16,8 +16,8 @@ namespace BoneBreaker.Enemy
     /// </summary>
     public sealed class ChargeState : IEnemyState
     {
-        // 조준 중 회전 속도(도/초). 기본 공격 예비 동작(AttackState)과 같은 값
-        private const float AimTurnSpeed = 540f;
+        // 조준 중 회전 속도(도/초). 기본 공격 예비 동작(AttackState)과 같은 EnemyData 값
+        private float AimTurnSpeed => _controller.Data.AimTurnSpeed;
         // SphereCast를 쏘는 높이 (발밑 기준). 반지름 0.7 구가 0.3~1.7m를 덮어 사람 크기 대상의 몸통에 걸린다
         private const float CastHeight = 1f;
         private const int MaxCastHits = 16;

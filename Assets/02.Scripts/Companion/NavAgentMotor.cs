@@ -11,7 +11,6 @@ namespace BoneBreaker
     [RequireComponent(typeof(NavMeshAgent), typeof(CombatEvents))]
     public class NavAgentMotor : MonoBehaviour, ICompanionMotor
     {
-        private const float UrgentSpeed = 1.3f;
         private const float RepathInterval = 0.25f;
         private const float TracerSeconds = 0.08f;
 
@@ -59,7 +58,7 @@ namespace BoneBreaker
                 return;
 
             agent.isStopped = false;
-            agent.speed = _profile.MoveSpeed * (urgent ? UrgentSpeed : 1f) * (_status != null ? _status.MoveSpeedMultiplier : 1f);
+            agent.speed = _profile.MoveSpeed * (urgent ? _profile.UrgentSpeedMultiplier : 1f) * (_status != null ? _status.MoveSpeedMultiplier : 1f);
             if (!urgent && Time.time < _nextRepathTime && CombatRegistry.FlatSqr(destination - _lastDestination) < 0.25f)
                 return;
 

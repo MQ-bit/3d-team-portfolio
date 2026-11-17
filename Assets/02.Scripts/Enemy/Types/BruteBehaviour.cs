@@ -13,8 +13,8 @@ namespace BoneBreaker.Enemy
     public sealed class BruteBehaviour : EnemyBehaviour
     {
         [Header("돌진 (HJ13)")]
-        [Tooltip("돌진이 찾는 레이어. 프리팹 레이어 배정 전에는 Everything으로 두고 팀으로 거른다. 배정 후 Player·Companion으로 좁힌다")]
-        [SerializeField] private LayerMask _chargeTargetMask = ~0;
+        [Tooltip("돌진이 찾는 레이어 (Player·Companion). 레이어로 후보를 줄이고 팀으로 한 번 더 거른다")]
+        [SerializeField] private LayerMask _chargeTargetMask;
 
         private EnemyController _controller;
         private float _nextChargeTime;
@@ -29,6 +29,12 @@ namespace BoneBreaker.Enemy
             TelegraphView telegraph = GetComponent<TelegraphView>();
             ChargeState = new ChargeState(controller, this, _chargeTargetMask, telegraph);
             WallStunState = new WallStunState(controller);
+        }
+
+        protected override void Reset()
+        {
+            base.Reset();
+            _chargeTargetMask = GameLayers.PartyMask;
         }
 
         public override void ResetForReuse()

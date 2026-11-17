@@ -174,7 +174,7 @@ MonoBehaviour:
   _deathVfxDelay: 0.6
   _attackTargetMask:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 768
 --- !u!114 &8863134882820065855
 MonoBehaviour:
   m_ObjectHideFlags: 0

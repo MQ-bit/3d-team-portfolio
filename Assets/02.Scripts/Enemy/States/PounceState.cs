@@ -11,8 +11,8 @@ namespace BoneBreaker.Enemy
     /// </summary>
     public sealed class PounceState : IEnemyState
     {
-        // 조준 중 회전 속도(도/초). 기본 공격 예비 동작(AttackState)·돌진 조준과 같은 값
-        private const float AimTurnSpeed = 540f;
+        // 조준 중 회전 속도(도/초). 기본 공격 예비 동작(AttackState)·돌진 조준과 같은 EnemyData 값
+        private float AimTurnSpeed => _controller.Data.AimTurnSpeed;
         // 도약 최고 높이(m) = 수평 거리 × 비율, 최소·최대로 자른다. 멀리 뛸수록 높이 솟는다. 연출 값
         private const float PeakHeightPerMeter = 0.35f;
         private const float MinPeakHeight = 0.8f;
