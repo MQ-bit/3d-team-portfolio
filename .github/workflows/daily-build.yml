@@ -1,0 +1,83 @@
+name: Daily Build
+
+# 매일 한 번 develop 브랜치를 Windows용으로 빌드한다.
+# 예약 실행은 기본 브랜치(develop)에 이 파일이 있어야 동작한다.
+on:
+  schedule:
+    - cron: '0 18 * * *' # UTC 18:00 = 한국 시간 새벽 3시
+  workflow_dispatch: # Actions 탭에서 수동 실행
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build StandaloneWindows64
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      # Unity 이미지가 커서 기본 러너 디스크가 부족할 수 있다.
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          tool-cache: false
+
+      - name: Checkout develop
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+          lfs: false
+          persist-credentials: false
+
+      # LFS 대역폭 절약: 같은 LFS 파일 목록이면 캐시에서 받는다.
+      - name: List LFS files
+        run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs-assets-id
+
+      - name: Restore LFS cache
+        uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+
+      - name: Git LFS pull
+        run: |
+          git lfs pull
+          git add .
+          git reset --hard
+
+      # Library 캐시로 임포트 시간을 줄인다.
+      - name: Restore Library cache
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-StandaloneWindows64-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-StandaloneWindows64-
+
+      - name: Build
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: StandaloneWindows64
+          unityVersion: auto
+          buildName: BoneBreaker
+          versioning: None
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: BoneBreaker-Windows-${{ github.run_number }}
+          path: build/StandaloneWindows64
+          retention-days: 3
