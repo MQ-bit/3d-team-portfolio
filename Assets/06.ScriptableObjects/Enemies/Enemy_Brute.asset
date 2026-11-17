@@ -38,6 +38,8 @@ MonoBehaviour:
   _chargeRecoverySeconds: 0.8
   _chargeKnockdownSeconds: 2
   _chargeEaseOut: 0.5
+  _chargeKnockbackDistance: 2.5
+  _chargeKnockbackSeconds: 0.3
   _flankAngleRange: {x: 0, y: 0}
   _flankDistanceRange: {x: 0, y: 0}
   _pounceMinRange: 0
