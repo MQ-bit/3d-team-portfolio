@@ -15,8 +15,9 @@ MonoBehaviour:
   _baseWaitSeconds: 15
   _waitPerDown: 10
   _maxWaitSeconds: 45
-  _reviveDistance: 2.5
-  _reviveHpRatio: 1
+  _hideBodySeconds: 2
+  _reviveDistance: 4
+  _reviveHpRatio: 0.5
   _invulnerableSeconds: 2
   _portalLeadSeconds: 0.8
   _downVfx: {fileID: 8832799338056340295, guid: aedf91e9305f6554c9a1c0ad6970b3cd, type: 3}

@@ -7,7 +7,7 @@ namespace BoneBreaker
     /// <summary>
     /// 동료 쓰러짐과 부활 (JH33). CompanionSpawner가 동료를 만들 때 붙이고, 구출(합류)된 뒤부터 동작한다.
     /// - 쓰러지면: GameEvents.CompanionDowned를 올리고 쓰러짐 이펙트를 띄운다. 몸은 고정되고 충돌체가 꺼져 적에게 밀리지 않는다.
-    ///   남은 부활 시간은 HUD 동료 초상화(UI_Party)가 IsDowned·RemainingSeconds를 읽어 보여 준다.
+    ///   쓰러지고 HideBodySeconds(2초) 뒤 몸을 숨긴다. 남은 부활 시간은 HUD 동료 초상화(UI_Party)가 IsDowned·RemainingSeconds를 읽어 보여 준다.
     ///   쓰러진 모션은 몸의 PlayerReaction이 Health.Died를 받아 재생하고, 뇌(CompanionBrain)는 체력 0을 보고 멈춘다.
     /// - 대기(CompanionReviveData.GetWaitSeconds)가 끝나기 조금 전 플레이어 뒤쪽에 포탈 이펙트를 열고,
     ///   끝나면 몸을 그 자리로 옮겨 Health.Revive로 되살린다. 되살아난 직후 잠깐 무적.
@@ -19,7 +19,9 @@ namespace BoneBreaker
     public sealed class CompanionRevival : MonoBehaviour
     {
         // 연출 값
-        private const float NavMeshSampleRadius = 2f;
+        private const float NavMeshSampleRadius = 1f;
+        // 부활 자리 후보 방향 (뒤쪽 기준 도). 뒤 → 대각선 뒤 → 옆 → 대각선 앞 → 앞
+        private static readonly float[] SearchAngles = { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f };
 
         private CompanionReviveData _data;
         private Companion _companion;
@@ -31,6 +33,8 @@ namespace BoneBreaker
         private Vector3 _revivePoint;
         private readonly List<Collider> _corpseColliders = new List<Collider>();
         private bool _wasKinematic;
+        private readonly List<Renderer> _hiddenRenderers = new List<Renderer>();
+        private float _hideBodyAt = -1f;
 
         /// <summary>쓰러져서 부활을 기다리는 중인지.</summary>
         public bool IsDowned => _reviveAt >= 0f;
@@ -73,6 +77,7 @@ namespace BoneBreaker
             _downCount++;
             _reviveAt = Time.time + _data.GetWaitSeconds(_downCount);
             _portalOpened = false;
+            _hideBodyAt = Time.time + _data.HideBodySeconds;
             SetCorpse(true);
             SpawnVfx(_data.DownVfx, transform.position);
             GameEvents.RaiseCompanionDowned(_companion.Class);
@@ -84,6 +89,12 @@ namespace BoneBreaker
             if (!IsDowned)
             {
                 return;
+            }
+
+            if (_hideBodyAt >= 0f && Time.time >= _hideBodyAt)
+            {
+                _hideBodyAt = -1f;
+                SetBodyVisible(false);
             }
 
             if (!PlayerAlive())
@@ -116,6 +127,8 @@ namespace BoneBreaker
 
             MoveTo(_revivePoint);
             SetCorpse(false);
+            _hideBodyAt = -1f;
+            SetBodyVisible(true);
             if (Party.HasPlayer && Party.Player.Object != null)
             {
                 var look = Vector3.ProjectOnPlane(Party.Player.Object.transform.position - _revivePoint, Vector3.up);
@@ -176,17 +189,52 @@ namespace BoneBreaker
             }
         }
 
-        // 플레이어 뒤쪽 ReviveDistance, NavMesh 위. 없으면 플레이어 자리
+        // 쓰러진 뒤 몸을 숨긴다 (켜져 있던 렌더러만 끄고, 부활할 때 그것만 다시 켠다)
+        private void SetBodyVisible(bool visible)
+        {
+            if (!visible)
+            {
+                _hiddenRenderers.Clear();
+                foreach (Renderer part in GetComponentsInChildren<Renderer>())
+                {
+                    if (part.enabled)
+                    {
+                        part.enabled = false;
+                        _hiddenRenderers.Add(part);
+                    }
+                }
+
+                return;
+            }
+
+            foreach (Renderer part in _hiddenRenderers)
+            {
+                if (part != null)
+                {
+                    part.enabled = true;
+                }
+            }
+
+            _hiddenRenderers.Clear();
+        }
+
+        // 플레이어에게서 ReviveDistance 떨어진 이동 가능 지점. 뒤쪽부터 옆·앞 순서로 돌려 보고, 벽 너머는 피한다
+        // (플레이어에서 그 지점까지 NavMesh로 막힘 없이 이어져야 한다). 다 막히면 플레이어 근처
         private Vector3 PickRevivePoint()
         {
             Transform player = Party.Player.Object.transform;
-            Vector3 wanted = player.position - player.forward * _data.ReviveDistance;
-            if (NavMesh.SamplePosition(wanted, out NavMeshHit hit, NavMeshSampleRadius, NavMesh.AllAreas))
+            Vector3 back = -Vector3.ProjectOnPlane(player.forward, Vector3.up).normalized;
+            foreach (float angle in SearchAngles)
             {
-                return hit.position;
+                Vector3 wanted = player.position + Quaternion.Euler(0f, angle, 0f) * back * _data.ReviveDistance;
+                if (NavMesh.SamplePosition(wanted, out NavMeshHit hit, NavMeshSampleRadius, NavMesh.AllAreas) &&
+                    !NavMesh.Raycast(player.position, hit.position, out _, NavMesh.AllAreas))
+                {
+                    return hit.position;
+                }
             }
 
-            return NavMesh.SamplePosition(player.position, out hit, NavMeshSampleRadius, NavMesh.AllAreas) ? hit.position : player.position;
+            return NavMesh.SamplePosition(player.position, out NavMeshHit near, NavMeshSampleRadius, NavMesh.AllAreas) ? near.position : player.position;
         }
 
         private void MoveTo(Vector3 point)
