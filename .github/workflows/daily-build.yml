@@ -32,11 +32,10 @@ jobs:
           tool-cache: false
 
       - name: Checkout develop
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: develop
-          lfs: false
-          persist-credentials: false
+          lfs: false # LFS는 아래에서 캐시와 함께 받는다. 비공개 저장소라 인증 정보를 남겨 둬야 git lfs pull이 된다.
 
       # LFS 대역폭 절약: 같은 LFS 파일 목록이면 캐시에서 받는다.
       - name: List LFS files
