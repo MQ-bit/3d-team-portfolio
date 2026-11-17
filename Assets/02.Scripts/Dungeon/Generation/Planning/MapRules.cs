@@ -64,6 +64,10 @@ namespace BoneBreaker.Generation
         [Tooltip("가안. 화로를 놓을 때 다른 불빛(횃불·화로)과 떨어져야 하는 최소 거리(m). 작을수록 밝고 불빛이 많아진다")]
         [Min(2f)] public float LightSpacing = 9f;
 
+        [Header("함정 (가안)")]
+        [Tooltip("가안. 가시 함정끼리 떨어져야 하는 최소 거리(m). 0이면 놓지 않는다")]
+        [Min(0f)] public float SpikeTrapSpacing = 24f;
+
         [Header("재시도 (3.10)")]
         [Min(1)] public int MaxAttempts = 30;
         [Tooltip("가안. 구역 하나에 템플릿을 다시 뽑는 최대 횟수")]
