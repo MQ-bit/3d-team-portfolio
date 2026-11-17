@@ -76,8 +76,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerMotor
   _classStats: {fileID: 11400000, guid: 4d9fe63fc85d38a4db2805c5600a817c, type: 2}
-  _acceleration: 45
-  _deceleration: 60
 --- !u!114 &7151008000598986199
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -235,6 +233,8 @@ MonoBehaviour:
   _landingAnticipation: {fileID: 7310891071656319581, guid: d5b9ab4de840cd74c8eb6ceff16a2b0e, type: 3}
   _landingShockwave: {fileID: 5351077697360272060, guid: 110a425eca026424382786e43fec83b2, type: 3}
   _landingRocks: {fileID: 853955894185240966, guid: 10eba7320a5d35a42853dc4e79d506b3, type: 3}
+  _indicatorStyle: {fileID: 11400000, guid: b9703568130fbd943b3dbb8af0dac016, type: 2}
+  _craterZone: {fileID: 575842470937628742, guid: 710c0e6c0ef98824fa2bc74cc2391679, type: 3}
 --- !u!114 &7447046665315378499
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -490,10 +490,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TraitBook
   _traits:
-  - {fileID: 11400000, guid: cfbcb435a0240c34899d049302211014, type: 2}
-  - {fileID: 11400000, guid: c5cf2e69109049c40863bedc59124bfe, type: 2}
-  - {fileID: 11400000, guid: 350203b98c614894ba82519586bc114a, type: 2}
-  - {fileID: 11400000, guid: 9ee36918af2b8dd4db250d9a0f4e61e4, type: 2}
+  - {fileID: 11400000, guid: 853d9ddc3a10d5f4aa74ea46ec9cc922, type: 2}
+  - {fileID: 11400000, guid: 86e95be12f0d2834a8f8aa7f7638184d, type: 2}
   - {fileID: 11400000, guid: b0ba046934d03cd4f9482e3a573f036f, type: 2}
   - {fileID: 11400000, guid: c187fcdbbb84923419d012bcf77dc8da, type: 2}
   - {fileID: 11400000, guid: 5d956740f09322443ad36dbc292f8e51, type: 2}
@@ -504,6 +502,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2f55fdc28b035cf428bf180999fc7da5, type: 2}
   - {fileID: 11400000, guid: 419313e1bba312d4eab18befd01d2a36, type: 2}
   - {fileID: 11400000, guid: 3841d614c87af6b4481dfb824fb0078e, type: 2}
+  - {fileID: 11400000, guid: 93f59ab2e37c1444a9821c24431eddf7, type: 2}
+  - {fileID: 11400000, guid: 0917d99bd99df254482c64333bd4fd6d, type: 2}
+  - {fileID: 11400000, guid: 350203b98c614894ba82519586bc114a, type: 2}
+  - {fileID: 11400000, guid: 9ee36918af2b8dd4db250d9a0f4e61e4, type: 2}
 --- !u!114 &7779645304043855217
 MonoBehaviour:
   m_ObjectHideFlags: 0
