@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using BoneBreaker;
+using BoneBreaker.Indicators;
 using UnityEngine;
 
 /// <summary>
@@ -22,12 +23,15 @@ public class PiercingBeamSkill : SkillBehaviour
     private const float OrbReturnDelay = 0.3f;
 
     [SerializeField] private PrismBeamVfx _vfxPrefab;
+    [Tooltip("광선 범위 바닥 표시 (IndicatorStyle_Mage). 비어 있으면 표시하지 않는다")]
+    [SerializeField] private IndicatorStyle _indicatorStyle;
     [Tooltip("구슬이 광선을 쏘는 동안의 크기(지름, m)")]
     [SerializeField] private float _hubDiameter = 0.7f;
 
     private readonly List<IDamageable> _targets = new();
     private readonly HashSet<IDamageable> _tickHits = new();
     private SpellPreparation _preparation;
+    private GroundIndicator _indicator;
     private PlayerAim _aim;
     private MageOrbLaunch _orbLaunch;
     private MageOrbLaunch.Launch _launch;
@@ -35,6 +39,9 @@ public class PiercingBeamSkill : SkillBehaviour
 
     // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
     protected override bool DeferMotion => _preparation != null;
+
+    // 마법 준비(캐스팅) 중에만 회피를 막는다. 준비가 끝난 뒤에는 회피로 끊을 수 있다
+    public override bool BlocksDodge => IsCasting && _preparation != null && _preparation.IsPreparing;
 
     protected override void Awake()
     {
@@ -66,8 +73,20 @@ public class PiercingBeamSkill : SkillBehaviour
             _aim.Face(toTarget);
         }
 
+        // 준비와 구슬 비행 동안 광선이 쓸 범위가 차오른다. 광선이 나오면 광선과 그을림 자국이 범위를 보여 주므로 지운다
+        if (_indicatorStyle != null)
+        {
+            _indicator = GroundIndicator.Get(_indicatorStyle, gameObject).Circle(ground, context.Value(SkillKeys.Radius))
+                                        .FillOver(context.Value(SkillKeys.Windup), false);
+        }
+
         yield return SpellPreparation.Wait(_preparation, this, context.Value(SkillKeys.Windup),
                                            () => PlayCastMotion(context));
+
+        if (_indicator != null)
+        {
+            _indicator.SetFill(1f).SetLocked(true);
+        }
 
         Vector3 hub = ground + Vector3.up * HubHeight;
         _launch = new MageOrbLaunch.Launch();
@@ -75,6 +94,8 @@ public class PiercingBeamSkill : SkillBehaviour
         {
             yield return _orbLaunch.Fly(hub, _hubDiameter, true, _launch);
         }
+
+        GroundIndicator.Release(ref _indicator);
 
         BeamPath[] beams = CreateBeams(context);
         float radius = context.Value(SkillKeys.Radius);
@@ -124,6 +145,7 @@ public class PiercingBeamSkill : SkillBehaviour
             _preparation.Abort();
         }
 
+        GroundIndicator.Release(ref _indicator);
         if (_vfx != null)
         {
             _vfx.Stop();

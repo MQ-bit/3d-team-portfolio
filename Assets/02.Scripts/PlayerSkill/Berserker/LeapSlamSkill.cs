@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using BoneBreaker;
+using BoneBreaker.Indicators;
 using UnityEngine;
 
 /// <summary>
@@ -19,6 +20,10 @@ public class LeapSlamSkill : SkillBehaviour
     [SerializeField] private GameObject _landingAnticipation;
     [SerializeField] private GameObject _landingShockwave;
     [SerializeField] private GameObject _landingRocks;
+    [Tooltip("착지 범위 바닥 표시 (IndicatorStyle_Berserker). 비어 있으면 표시하지 않는다")]
+    [SerializeField] private IndicatorStyle _indicatorStyle;
+    [Tooltip("특성 \"착지 분화구\"의 둔화 지대 바닥 표시. 비어 있으면 지대만 생기고 보이지 않는다")]
+    [SerializeField] private GameObject _craterZone;
 
     private readonly List<IDamageable> _targets = new();
     private GameObject _anticipation;
@@ -51,6 +56,13 @@ public class LeapSlamSkill : SkillBehaviour
         Vector3 end = GetLandingPoint(start, context.AimPoint, context.Value(SkillKeys.Range));
 
         float leapTime = context.Value(SkillKeys.LeapTime);
+        // 도약하는 동안 착지 범위가 차오르고, 착지하는 순간 다 차서 스스로 사라진다
+        if (_indicatorStyle != null)
+        {
+            GroundIndicator.Get(_indicatorStyle, gameObject).Circle(end, context.Value(SkillKeys.Radius)).SetLocked(true)
+                           .FillOver(leapTime);
+        }
+
         float height = context.Value(SkillKeys.LeapHeight);
         float apex = Mathf.Clamp(context.Value(SkillKeys.LeapApexRatio), 0.05f, 0.95f);
         for (float elapsed = 0f; elapsed < leapTime; elapsed += Time.fixedDeltaTime)
@@ -197,7 +209,7 @@ public class LeapSlamSkill : SkillBehaviour
 
         // 특성 "착지 분화구": 착지 지점에 둔화 지대를 남긴다 (특성이 없으면 CraterDuration이 0이라 생기지 않는다)
         SlowZone.Spawn(gameObject, context.Skill, center, context.Value(SkillKeys.Radius),
-                       context.Value(SkillKeys.CraterDuration), context.Value(SkillKeys.CraterSlow));
+                       context.Value(SkillKeys.CraterDuration), context.Value(SkillKeys.CraterSlow), _craterZone);
 
         // 적중했을 때만 카메라가 아래로 쿵 내려앉는다
         if (hit)
