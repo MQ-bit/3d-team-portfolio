@@ -52,7 +52,6 @@ public class BerserkSkill : SkillBehaviour
     private bool _isLarge;
     private bool _buffed;
     private bool _exhausted;
-    private bool _dealingBonus;
     private float _damageBonus;
     private float _baseMaxHp;
     private float _capsuleRadius;
@@ -307,16 +306,12 @@ public class BerserkSkill : SkillBehaviour
     // 준 피해의 일부를 추가 타격으로 한 번 더 준다 (평타·강공격·스킬 모두). 추가 타격이 다시 추가 타격을 부르지 않게 막는다.
     private void OnHitLanded(HitReport report)
     {
-        if (_damageBonus <= 0f || _dealingBonus || report.Result.IsKilled || report.Result.FinalAmount <= 0f)
+        if (_damageBonus <= 0f || SkillDamage.IsDealingBonus || report.Result.IsKilled || report.Result.FinalAmount <= 0f)
         {
             return;
         }
 
-        var bonus = new DamageInfo(report.Result.FinalAmount * _damageBonus, gameObject, report.Info.AttackerTeam,
-                                   report.Info.HitPoint, report.Info.Kind, report.Info.Slot, AttackIds.Next(), report.Info.CastId);
-        _dealingBonus = true;
-        bool hit = CombatEvents.Deal(report.Target, in bonus).Accepted;
-        _dealingBonus = false;
+        bool hit = SkillDamage.DealBonus(CombatEvents, report, _damageBonus).Accepted;
 
         if (hit)
         {

@@ -195,6 +195,10 @@ public class LeapSlamSkill : SkillBehaviour
             SkillDamage.ApplyStagger(context, target, staggerTime);
         }
 
+        // 특성 "착지 분화구": 착지 지점에 둔화 지대를 남긴다 (특성이 없으면 CraterDuration이 0이라 생기지 않는다)
+        SlowZone.Spawn(gameObject, context.Skill, center, context.Value(SkillKeys.Radius),
+                       context.Value(SkillKeys.CraterDuration), context.Value(SkillKeys.CraterSlow));
+
         // 적중했을 때만 카메라가 아래로 쿵 내려앉는다
         if (hit)
         {

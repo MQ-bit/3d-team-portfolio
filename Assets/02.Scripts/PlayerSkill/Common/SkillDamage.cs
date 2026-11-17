@@ -23,6 +23,38 @@ public static class SkillDamage
             : target.TakeDamage(in info);
     }
 
+    private static int _bonusDepth;
+
+    /// <summary>
+    /// 지금 추가 타격(DealBonus)을 처리하는 중인지. 추가 타격도 HitLanded를 올리므로,
+    /// 피해를 얹는 쪽(광폭화, 특성)은 이 값이 true면 무시해서 추가 타격이 다시 추가 타격을 부르지 않게 한다.
+    /// </summary>
+    public static bool IsDealingBonus => _bonusDepth > 0;
+
+    /// <summary>
+    /// 방금 맞힌 타격(source)이 실제로 준 피해의 ratio만큼을 같은 대상에게 추가 타격으로 한 번 더 준다.
+    /// 공격 코드를 고치지 않고 피해 증가를 얹을 때 쓴다 (광폭화, 특성). 종류·슬롯·시전(CastId)은 원래 타격을 따른다.
+    /// </summary>
+    public static DamageResult DealBonus(ICombatEvents combat, in HitReport source, float ratio)
+    {
+        if (combat == null || ratio <= 0f || source.Result.FinalAmount <= 0f)
+        {
+            return DamageResult.Rejected;
+        }
+
+        var info = new DamageInfo(source.Result.FinalAmount * ratio, source.Info.Attacker, source.Info.AttackerTeam,
+                                  source.Info.HitPoint, source.Info.Kind, source.Info.Slot, AttackIds.Next(), source.Info.CastId);
+        _bonusDepth++;
+        try
+        {
+            return combat.Deal(source.Target, in info);
+        }
+        finally
+        {
+            _bonusDepth--;
+        }
+    }
+
     /// <summary>대상에게 IStatusReceiver가 있으면 경직을 건다.</summary>
     public static void ApplyStagger(in SkillCastContext context, IDamageable target, float seconds)
     {

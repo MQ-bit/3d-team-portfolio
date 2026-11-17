@@ -73,4 +73,8 @@ public static class SkillKeys
     // 연출 수치 (기획서에 값이 없어 SO에 없으면 스킬 코드의 기본값을 쓴다)
     public const string ProjectileSpeed = "ProjectileSpeed";
     public const string MoveSpeed = "MoveSpeed";
+
+    // 특성이 더하는 수치 (SkillData에는 없고 TraitData의 수정으로만 생긴다. 없으면 0)
+    public const string CraterDuration = "CraterDuration";
+    public const string CraterSlow = "CraterSlow";
 }
