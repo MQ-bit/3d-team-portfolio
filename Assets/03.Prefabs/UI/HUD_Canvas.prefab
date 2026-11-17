@@ -4174,6 +4174,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3012363929635773124}
+  - component: {fileID: 4122695130845142112}
   m_Layer: 5
   m_Name: MiniMap
   m_TagString: Untagged
@@ -4203,6 +4204,21 @@ RectTransform:
   m_AnchoredPosition: {x: -20, y: -12}
   m_SizeDelta: {x: 250, y: 175}
   m_Pivot: {x: 1, y: 1}
+--- !u!114 &4122695130845142112
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5777319973270019013}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36f8693a2e93fb34dbc6db6b8714c2a4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.MinimapView
+  _data: {fileID: 11400000, guid: 76610123142160d4a861a57d45edd4ab, type: 2}
+  _mapImage: {fileID: 5861964229291641244}
+  _iconLayer: {fileID: 755647656486733819}
 --- !u!1 &5839241768413417114
 GameObject:
   m_ObjectHideFlags: 0
