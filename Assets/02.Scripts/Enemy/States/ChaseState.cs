@@ -69,6 +69,9 @@ namespace BoneBreaker.Enemy
                 return;
             }
 
+            // 종류별 추격 속도 (폭탄병은 대상이 가까우면 달린다). 다른 상태가 바꿔 둔 배율도 여기서 덮어쓴다
+            _controller.Motor.StateSpeedMultiplier = _controller.Behaviour.ChaseSpeedMultiplier;
+
             // 종류별 특수 상태(돌진·덮치기) 조건이 맞으면 넘어간다. Minion은 항상 null
             IEnemyState special = _controller.Behaviour.PickSpecialState();
             if (special != null)
