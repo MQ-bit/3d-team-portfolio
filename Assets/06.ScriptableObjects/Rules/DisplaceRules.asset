@@ -16,3 +16,6 @@ MonoBehaviour:
   _minChainDistance: 0.3
   _nearRadius: 3.5
   _nearRatio: 0.6
+  _chainKnockdownSeconds: 1
+  _nearKnockdownRadius: 2.5
+  _nearKnockdownSeconds: 0.8

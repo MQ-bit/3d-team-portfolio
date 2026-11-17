@@ -23,7 +23,19 @@ namespace BoneBreaker
         [Tooltip("주변 아군이 밀리는 거리 비율. 처음 밀린 거리에 곱한다 (가안)")]
         [SerializeField, Range(0f, 1f)] private float _nearRatio;
 
+        [Tooltip("경로에서 부딪혀 연쇄로 밀리는 아군이 넘어지는 시간(초) (가안). 0이면 넘어짐 없이 밀림만. 조종 중인 캐릭터와 주변 밀림(반경)으로 밀리는 아군은 넘어지지 않는다")]
+        [SerializeField, Min(0f)] private float _chainKnockdownSeconds;
+
+        [Tooltip("이 반경(m) 안의 주변 아군은 밀리면서 넘어진다 (가안). 밀림 반경보다 좁게 둔다. 0이면 주변 아군은 넘어지지 않는다")]
+        [SerializeField, Min(0f)] private float _nearKnockdownRadius;
+
+        [Tooltip("주변 아군이 넘어지는 시간(초) (가안). 맞은 캐릭터와 연쇄 아군보다 짧게 둔다. 조종 중인 캐릭터는 넘어지지 않는다")]
+        [SerializeField, Min(0f)] private float _nearKnockdownSeconds;
+
         public float ChainRatio => _chainRatio;
+        public float NearKnockdownRadius => _nearKnockdownRadius;
+        public float NearKnockdownSeconds => _nearKnockdownSeconds;
+        public float ChainKnockdownSeconds => _chainKnockdownSeconds;
         public float MinChainDistance => _minChainDistance;
         public float NearRadius => _nearRadius;
         public float NearRatio => _nearRatio;
