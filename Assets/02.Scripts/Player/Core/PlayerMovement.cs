@@ -10,6 +10,10 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
 {
     private static readonly List<PlayerMovement> Enabled = new();
 
+    // 이번 밀림(같은 프레임)에서 이미 밀린 캐릭터. 아군이 한 번의 돌진에 두 번 밀리지 않게 한다
+    private static readonly HashSet<PlayerMovement> Displaced = new();
+    private static int _displacedFrame = -1;
+
     /// <summary>켜져 있는 모든 몸. 조종 캐릭터를 찾을 때 씬을 뒤지지 않고 이 목록을 돈다.</summary>
     public static IReadOnlyList<PlayerMovement> All => Enabled;
 
@@ -41,6 +45,8 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
 
     // 기본 이동 속도·가속도·감속도는 직업 데이터에서 읽는다
     [SerializeField] private ClassStatsData _classStats;
+    [Tooltip("밀려날 때의 연쇄 규칙. 비우면 아군에게 막혀도 그 아군을 밀지 않는다")]
+    [SerializeField] private DisplaceRulesData _displaceRules;
 
     private readonly List<(Object owner, float scale)> _speedScales = new();
 
@@ -50,6 +56,7 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
     private CapsuleCollider _capsule;
     private PlayerBodySweep _sweep;
     private CharacterControl _control;
+    private IStatusReceiver _status;
     private Vector3 _leapVelocity;
     private float _leapRemaining;
 
@@ -74,6 +81,7 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
         _capsule = GetComponent<CapsuleCollider>();
         _sweep = new PlayerBodySweep(_body, _capsule, transform);
         _control = GetComponent<CharacterControl>();
+        _status = GetComponent<IStatusReceiver>();
         // 조종 전환이 없는 몸(테스트 더미)은 플레이어 레이어에 둔다. 있으면 CharacterControl이 모드에 맞춰 바꾼다
         if (_control == null)
             gameObject.layer = GameLayers.Player;
@@ -202,8 +210,91 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
     /// </summary>
     public void Displace(Vector3 direction, float distance, float duration)
     {
+        if (duration <= 0f || distance <= 0f)
+            return;
+
+        // 이번 밀림에서 밀린 캐릭터 목록: 같은 프레임(Brute 돌진이 여럿을 맞힌 경우 포함)에는 한 목록을 쓴다. 맞은 쪽이 먼저 들어간다
+        if (_displacedFrame != Time.frameCount)
+        {
+            Displaced.Clear();
+            _displacedFrame = Time.frameCount;
+        }
+
+        Displaced.Add(this);
+        Vector3 origin = transform.position;
+        float moved = StartDisplace(direction, distance, duration);
+
+        // 아군이 같이 밀리는 것은 Brute 돌진에만 적용한다: 돌진은 항상 넘어짐을 건 직후에 민다. 다른 밀림(회피 등)에는 영향이 없다
+        if (_displaceRules == null || _status == null || !_status.Has(StatusType.Knockdown))
+            return;
+
+        PushBlockedAlly(direction, distance, duration, moved);
+        PushNearAllies(origin, direction, distance, duration);
+    }
+
+    // 도약이동으로 옮긴다. 진행 중인 도약(회피)은 끊고 시작한다 (Leap은 이미 도약 중이면 0을 돌려준다)
+    private float StartDisplace(Vector3 direction, float distance, float duration)
+    {
         CancelLeap();
-        Leap(direction, distance, duration);
+        return Leap(direction, distance, duration);
+    }
+
+    // 연쇄로 밀려나는 쪽: 이번 밀림에서 이미 밀린 캐릭터는 다시 밀지 않는다. 주변 밀림은 다시 쓰지 않고 부딪힌 아군만 이어서 민다
+    private void DisplaceChained(Vector3 direction, float distance, float duration)
+    {
+        if (duration <= 0f || distance <= 0f || !Displaced.Add(this))
+            return;
+
+        PushBlockedAlly(direction, distance, duration, StartDisplace(direction, distance, duration));
+    }
+
+    // 밀리다 아군(동료·플레이어) 몸에 막혔으면, 막힌 뒤 남은 거리의 일부만큼 그 아군도 같은 방향으로 민다.
+    // 비율을 곱해 가므로 연쇄는 짧아지다 최소 거리에서 멈춘다. 벽·소품에 막힌 것은 밀지 않는다.
+    // shortcut: 닿는 순간이 아니라 밀기 시작할 때 한꺼번에 민다. 부딪히는 순간에 맞추려면 도약 단계마다 접촉을 검사해야 한다.
+    private void PushBlockedAlly(Vector3 direction, float distance, float duration, float moved)
+    {
+        if (_displaceRules == null)
+            return;
+
+        float remaining = (distance - moved) * _displaceRules.ChainRatio;
+        if (remaining <= 0f || remaining < _displaceRules.MinChainDistance)
+            return;
+
+        Collider blocker = _sweep.LastBlocker;
+        PlayerMovement ally = blocker != null ? blocker.GetComponentInParent<PlayerMovement>() : null;
+        if (ally == null || ally == this)
+            return;
+
+        // 속도는 그대로 두고 거리만 줄인다
+        ally.DisplaceChained(direction, remaining, duration * remaining / distance);
+    }
+
+    // 맞은 캐릭터 주변 반경 안의 아군을 맞은 캐릭터에서 바깥쪽으로 짧게 민다. 이미 밀린 아군(경로에서 부딪힌 쪽)은 건너뛴다.
+    // 아군 목록은 Party를 돈다 (물리 쿼리가 필요 없다). 죽은 아군은 밀지 않는다
+    private void PushNearAllies(Vector3 origin, Vector3 direction, float distance, float duration)
+    {
+        float radius = _displaceRules.NearRadius;
+        float pushed = distance * _displaceRules.NearRatio;
+        if (radius <= 0f || pushed <= 0f || pushed < _displaceRules.MinChainDistance)
+            return;
+
+        foreach (PartyMember member in Party.Members)
+        {
+            if (member.Object == null || member.Object == gameObject || (member.Health != null && !member.Health.IsAlive))
+                continue;
+
+            if (!member.Object.TryGetComponent(out PlayerMovement ally) || Displaced.Contains(ally))
+                continue;
+
+            Vector3 away = member.Object.transform.position - origin;
+            away.y = 0f;
+            if (away.magnitude > radius)
+                continue;
+
+            // 겹쳐 서 있어서 바깥 방향을 알 수 없으면 맞은 방향으로 민다
+            Vector3 pushDirection = away.sqrMagnitude > 0.0001f ? away.normalized : direction;
+            ally.DisplaceChained(pushDirection, pushed, duration * pushed / distance);
+        }
     }
 
     // ---------------------------------------------------------------- 공개 API: 순간이동

@@ -10773,6 +10773,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   _classStats: {fileID: 11400000, guid: 2e792de5c9d24b740a1d3d504bf99ef3, type: 2}
+  _displaceRules: {fileID: 11400000, guid: 41c53a21bd598a2419b45edc634ee1fe, type: 2}
   _acceleration: 45
   _deceleration: 60
 --- !u!114 &4655275056073355714
