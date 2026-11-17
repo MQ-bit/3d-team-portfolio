@@ -32,6 +32,7 @@ GameObject:
   - component: {fileID: 4825094834660334303}
   - component: {fileID: 2689737684560164077}
   - component: {fileID: 2901609079574853472}
+  - component: {fileID: 2415413848371798745}
   m_Layer: 0
   m_Name: RogueDummy
   m_TagString: Untagged
@@ -331,6 +332,13 @@ MonoBehaviour:
   _ghostMaterial: {fileID: 2100000, guid: 5850c1bff36c5ea4ba409a76ac8d9bee, type: 2}
   _ghostColor: {r: 0.04, g: 0.03, b: 0.05, a: 0.5}
   _ghostSeconds: 0.35
+  _singleYaw: {x: 5, y: 55}
+  _aimPitch: {x: -6, y: 10}
+  _spreadYaw: {x: 70, y: 100}
+  _spreadEvery: 4
+  _crossChance: 0.2
+  _crossYaw: {x: 25, y: 50}
+  _restYaw: {x: 15, y: 50}
   _flashMaterial: {fileID: 2100000, guid: c31c7fe3020620a4484325713cd96d27, type: 2}
 --- !u!114 &920120000000000001
 MonoBehaviour:
@@ -421,6 +429,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9ac4c59ab60e95b49867d0f0a16475a1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CompanionBody
+--- !u!114 &2415413848371798745
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e58142a12a2c5a3489e0fef5d8cbfa06, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StrafeArmAim
+  _rightUpperArm: {fileID: 489247690105279821}
+  _rightLowerArm: {fileID: 1798657674096687334}
+  _rightHand: {fileID: 7153759269198285486}
+  _leftUpperArm: {fileID: 1129441957750279943}
+  _leftLowerArm: {fileID: 2315994743234678973}
+  _leftHand: {fileID: 2527752988224211590}
+  _blendSeconds: 0.035
+  _fadeSeconds: 0.12
+  _straightBend: 18
+  _recoilDegrees: 14
+  _recoilSeconds: 0.12
+  _elbowDown: 0.7
+  _muzzleReach: 0.7
 --- !u!1001 &2695626603271574092
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1044,9 +1077,34 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7214371169738337839, guid: 3816ead77979a0d4384f65af7e1443e1, type: 3}
   m_PrefabInstance: {fileID: 6948446822372728498}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &489247690105279821 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7397162098512366591, guid: 3816ead77979a0d4384f65af7e1443e1, type: 3}
+  m_PrefabInstance: {fileID: 6948446822372728498}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &938458695375657939 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7884611781732713825, guid: 3816ead77979a0d4384f65af7e1443e1, type: 3}
+  m_PrefabInstance: {fileID: 6948446822372728498}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1129441957750279943 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8052791189861519797, guid: 3816ead77979a0d4384f65af7e1443e1, type: 3}
+  m_PrefabInstance: {fileID: 6948446822372728498}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1798657674096687334 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -532609969616853420, guid: 3816ead77979a0d4384f65af7e1443e1, type: 3}
+  m_PrefabInstance: {fileID: 6948446822372728498}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2315994743234678973 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4632452910215269903, guid: 3816ead77979a0d4384f65af7e1443e1, type: 3}
+  m_PrefabInstance: {fileID: 6948446822372728498}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2527752988224211590 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -4361254235543792588, guid: 3816ead77979a0d4384f65af7e1443e1, type: 3}
   m_PrefabInstance: {fileID: 6948446822372728498}
   m_PrefabAsset: {fileID: 0}
 --- !u!4 &5988054468808847030 stripped
@@ -1072,6 +1130,11 @@ Transform:
 --- !u!4 &7148070260487325034 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8980499171017073704, guid: 3816ead77979a0d4384f65af7e1443e1, type: 3}
+  m_PrefabInstance: {fileID: 6948446822372728498}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &7153759269198285486 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8995212700073126884, guid: 3816ead77979a0d4384f65af7e1443e1, type: 3}
   m_PrefabInstance: {fileID: 6948446822372728498}
   m_PrefabAsset: {fileID: 0}
 --- !u!4 &7487074880224672089 stripped
