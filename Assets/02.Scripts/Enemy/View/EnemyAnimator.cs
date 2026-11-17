@@ -22,14 +22,12 @@ namespace BoneBreaker.Enemy
         [SerializeField] private string _spawnStateName = "Spawn";
         [Tooltip("돌진 달리기 상태 (Brute). 컨트롤러에 없으면 Locomotion을 대신 쓴다")]
         [SerializeField] private string _chargeStateName = "Charge";
-        [Tooltip("상체 전용 레이어 (Avatar Mask로 spine 아래만). 돌진 중에만 무게를 1로 올린다. 없으면 상체 자세 없이 달린다")]
-        [SerializeField] private string _upperBodyLayerName = "UpperBody";
-        [Tooltip("상체 레이어에서 돌진 중 재생할 상태 (도끼를 앞으로 막아 든 자세)")]
-        [SerializeField] private string _chargeGuardStateName = "ChargeGuard";
         [Tooltip("돌진 경고 앞부분(조준) 포효 상태 (Brute). 컨트롤러에 없으면 웅크림으로 대신한다")]
         [SerializeField] private string _chargeRoarStateName = "ChargeRoar";
         [Tooltip("돌진 경고 뒷부분(방향 고정) 웅크림 상태 (Brute). 컨트롤러에 없으면 서 있는다")]
         [SerializeField] private string _chargeWindupStateName = "ChargeWindup";
+        [Tooltip("돌진 뒤 숨 고르기 상태 (Brute, 몸을 일으키며 복귀). 컨트롤러에 없으면 서 있는다")]
+        [SerializeField] private string _chargeRecoverStateName = "ChargeRecover";
         [Tooltip("끌려갈 때(몸 앞쪽으로 이동) 상태. 컨트롤러에 없으면 피격 모션을 쓴다")]
         [SerializeField] private string _pulledStateName = "Pulled";
         [Tooltip("밀려날 때(몸 뒤쪽으로 이동) 상태. 컨트롤러에 없으면 피격 모션을 쓴다")]
@@ -112,12 +110,9 @@ namespace BoneBreaker.Enemy
         [Tooltip("웅크림 클립 이름. 방향 고정 시간에 맞춰 한 번 재생한다")]
         [SerializeField] private string _chargeWindupClipName = "Crouching";
         [SerializeField] private float _fallbackChargeWindupClipLength = 1.07f;
-        [Tooltip("돌진 중 상체를 앞으로 숙이는 각도(도). 아래 본들에 나눠서 애니메이션 위에 덧붙인다")]
-        [SerializeField, Range(0f, 60f)] private float _chargeLeanDegrees = 25f;
-        [Tooltip("숙일 본 이름 (모델 자식에서 찾는다). 없으면 숙이지 않는다")]
-        [SerializeField] private string[] _leanBoneNames = { "spine", "chest" };
-        [Tooltip("돌진 자세(상체 숙이기·막는 자세)로 들어가고 풀리는 데 걸리는 시간(초)")]
-        [SerializeField, Min(0.01f)] private float _leanBlendSeconds = 0.08f;
+        [Tooltip("숨 고르기 클립 이름. 숨 고르기 시간에 맞춰 한 번 재생한다")]
+        [SerializeField] private string _chargeRecoverClipName = "Enemy_Headbutt_Hit";
+        [SerializeField] private float _fallbackChargeRecoverClipLength = 0.6f;
 
         [Header("Pounce / Grab (Rogue 덮치기·붙잡기)")]
         [Tooltip("붙잡고 찌르는 클립 이름. 피해 간격에 맞춰 한 번씩 재생한다")]
@@ -143,6 +138,9 @@ namespace BoneBreaker.Enemy
         private int _stateChargeRoar;
         private bool _hasChargeRoarState;
         private float _chargeRoarClipLength;
+        private int _stateChargeRecover;
+        private bool _hasChargeRecoverState;
+        private float _chargeRecoverClipLength;
 
         private int _statePulled;
         private int _statePushed;
@@ -182,18 +180,8 @@ namespace BoneBreaker.Enemy
         // 올라타 내려찍는 중인지 (클립이 스스로 반복하며 내려찍으므로 피해 간격마다 다시 틀지 않는다)
         private bool _isPinning;
 
-        private int _upperBodyLayer = -1;
-        private int _stateChargeGuard;
-        private bool _hasChargeGuard;
-
-        // 돌진 자세 0~1: 상체 숙이기 각도와 상체 레이어 무게를 함께 움직인다
-        private float _chargePose;
-        private float _chargePoseTarget;
-
-        // 상체 숙이기: 본마다 애니메이터가 쓴 회전(기준)과 그 위에 덧붙인 결과를 기억한다
-        private Transform[] _leanBones;
-        private Quaternion[] _leanBase;
-        private Quaternion[] _leanApplied;
+        // 돌진 달리기 중인지 (SetChargePace가 다리 속도를 바꿔도 되는지)
+        private bool _isCharging;
 
         // 끌림·밀림 중 골반 수평 위치를 고정할 본과, 모델 기준 기본 위치
         private Transform _hips;
@@ -228,6 +216,8 @@ namespace BoneBreaker.Enemy
             _hasChargeWindupState = _animator != null && _animator.HasState(0, _stateChargeWindup);
             _stateChargeRoar = Animator.StringToHash(_chargeRoarStateName);
             _hasChargeRoarState = _animator != null && _animator.HasState(0, _stateChargeRoar);
+            _stateChargeRecover = Animator.StringToHash(_chargeRecoverStateName);
+            _hasChargeRecoverState = _animator != null && _animator.HasState(0, _stateChargeRecover);
             _statePulled = Animator.StringToHash(_pulledStateName);
             _statePushed = Animator.StringToHash(_pushedStateName);
             _hasPulledState = _animator != null && _animator.HasState(0, _statePulled);
@@ -241,14 +231,10 @@ namespace BoneBreaker.Enemy
             _hasLeapState = _animator != null && _animator.HasState(0, _stateLeap);
             _hasLandState = _animator != null && _animator.HasState(0, _stateLand);
             _hasGrabStabState = _animator != null && _animator.HasState(0, _stateGrabStab);
-            _upperBodyLayer = _animator != null ? _animator.GetLayerIndex(_upperBodyLayerName) : -1;
-            _stateChargeGuard = Animator.StringToHash(_chargeGuardStateName);
-            _hasChargeGuard = _upperBodyLayer > 0 && _animator.HasState(_upperBodyLayer, _stateChargeGuard);
             _statePounceWindup = Animator.StringToHash(_pounceWindupStateName);
             _stateGrabPin = Animator.StringToHash(_grabPinStateName);
             _hasPounceWindup = _animator != null && _animator.HasState(0, _statePounceWindup);
             _hasGrabPin = _animator != null && _animator.HasState(0, _stateGrabPin);
-            FindLeanBones();
             FindKnockLimbs();
             _hips = FindChild(_hipsBoneName);
             if (_hips != null)
@@ -270,6 +256,9 @@ namespace BoneBreaker.Enemy
                 : 0f;
             _chargeRoarClipLength = _hasChargeRoarState
                 ? FindClipLength(clips, _chargeRoarClipName, _fallbackChargeRoarClipLength)
+                : 0f;
+            _chargeRecoverClipLength = _hasChargeRecoverState
+                ? FindClipLength(clips, _chargeRecoverClipName, _fallbackChargeRecoverClipLength)
                 : 0f;
             _pulledClipLength = _hasPulledState
                 ? FindClipLength(clips, _pulledClipName, _fallbackDisplaceClipLength)
@@ -362,6 +351,15 @@ namespace BoneBreaker.Enemy
         }
 
         /// <summary>
+        /// 돌진 뒤 숨 고르기: 몸을 일으키는 복귀 동작을 seconds에 맞춰 한 번 재생한다. 상태가 없으면 서 있는다.
+        /// </summary>
+        public void PlayChargeRecover(float seconds)
+        {
+            if (!PlayTimed(_hasChargeRecoverState, _stateChargeRecover, _chargeRecoverClipLength, seconds))
+                SetMoveSpeed(0f);
+        }
+
+        /// <summary>
         /// 덮치기 경고: 웅크리고 팔을 뒤로 당긴 자세로 들어가 seconds 동안 그대로 버틴다 (클립 0.5초는 원래 속도, 끝 자세 유지).
         /// 컨트롤러에 상태가 없으면 돌진 웅크림을 seconds에 맞춰 튼다.
         /// </summary>
@@ -385,7 +383,7 @@ namespace BoneBreaker.Enemy
         }
 
         /// <summary>
-        /// 돌진 달리기를 재생하고 상체를 숙인다 (ChargeState가 돌진을 시작할 때). 끝나면 SetMoveSpeed가 Locomotion으로 되돌린다.
+        /// 돌진 달리기를 재생한다 (ChargeState가 돌진을 시작할 때). 끝나면 SetMoveSpeed가 Locomotion으로 되돌린다.
         /// 컨트롤러에 Charge 상태가 없으면 Locomotion을 빠르게 튼다.
         /// </summary>
         public void PlayCharge(float moveSpeed)
@@ -399,18 +397,13 @@ namespace BoneBreaker.Enemy
             _animator.SetFloat(_paramSpeed, moveSpeed);
             _animator.speed = _chargePlaybackSpeed;
             Play(_hasChargeState ? _stateCharge : _stateLocomotion);
-            if (_hasChargeGuard)
-            {
-                _animator.CrossFadeInFixedTime(_stateChargeGuard, 0f, _upperBodyLayer, 0f);
-            }
-
-            _chargePoseTarget = 1f;
+            _isCharging = true;
         }
 
         /// <summary>돌진 중 속도 배율(1 = 평균 속도)에 맞춰 다리 속도를 바꾼다. 돌진 달리기 중이 아니면 무시한다.</summary>
         public void SetChargePace(float paceMultiplier)
         {
-            if (_isDead || _chargePoseTarget <= 0f)
+            if (_isDead || !_isCharging)
             {
                 return;
             }
@@ -477,7 +470,7 @@ namespace BoneBreaker.Enemy
 
             _animator.speed = _grabStabClipLength / periodSeconds;
             // 같은 상태를 반복하므로 처음부터 다시 틀도록 재생 위치를 직접 준다
-            _chargePoseTarget = 0f;
+            _isCharging = false;
             _knockActive = false;
             _currentState = _stateGrabStab;
             _animator.CrossFadeInFixedTime(_stateGrabStab, _crossFadeSeconds * 0.5f, 0, 0f);
@@ -665,8 +658,7 @@ namespace BoneBreaker.Enemy
             _displacedUntil = 0f;
             _knockActive = false;
             _currentState = _stateLocomotion;
-            _chargePoseTarget = 0f;
-            _chargePose = 0f;
+            _isCharging = false;
             _isPinning = false;
             _animator.Rebind();
             _animator.Update(0f);
@@ -695,8 +687,8 @@ namespace BoneBreaker.Enemy
 
         private void Play(int stateHash)
         {
-            // 다른 동작으로 바뀌면 돌진 자세·올라타기를 푼다 (PlayCharge·PlayGrabPin이 다시 켠다)
-            _chargePoseTarget = 0f;
+            // 다른 동작으로 바뀌면 돌진·올라타기를 푼다 (PlayCharge·PlayGrabPin이 다시 켠다)
+            _isCharging = false;
             _isPinning = false;
             // 넘어짐 도중 사망 등 다른 동작이 오면 재생 위치 조종을 멈춘다
             _knockActive = stateHash == _stateKnock;
@@ -741,34 +733,6 @@ namespace BoneBreaker.Enemy
         {
             HoldHipsInPlace();
             HoldLimbsAttached();
-
-            _chargePose = Mathf.MoveTowards(_chargePose, _chargePoseTarget, Time.deltaTime / _leanBlendSeconds);
-
-            // 상체 레이어 무게 (다음 애니메이터 갱신부터 반영된다)
-            if (_hasChargeGuard)
-            {
-                _animator.SetLayerWeight(_upperBodyLayer, _chargePose);
-            }
-
-            // 애니메이터가 이번 프레임 자세를 쓴 뒤에 상체 숙이기를 덧붙인다
-            float lean = _chargePose * _chargeLeanDegrees;
-            if (_leanBones == null || lean <= 0.01f)
-            {
-                return;
-            }
-
-            // 모델의 오른쪽 축으로 돌리면 앞으로 숙는다. 본 수로 나눠 허리부터 자연스럽게 굽힌다
-            var bend = Quaternion.AngleAxis(lean / _leanBones.Length, transform.right);
-            for (int i = 0; i < _leanBones.Length; i++)
-            {
-                Transform bone = _leanBones[i];
-                // 화면 밖 컬링 등으로 애니메이터가 이번 프레임 본을 안 썼으면 지난번 기준에서 다시 계산한다(누적 방지)
-                Quaternion animated = bone.localRotation == _leanApplied[i] ? _leanBase[i] : bone.localRotation;
-                _leanBase[i] = animated;
-                bone.localRotation = animated;
-                bone.rotation = bend * bone.rotation;
-                _leanApplied[i] = bone.localRotation;
-            }
         }
 
         // 끌림·밀림 모션(들어가고 나오는 섞임 포함) 동안 골반 수평 위치를 제자리에 둔다.
@@ -867,37 +831,6 @@ namespace BoneBreaker.Enemy
             }
 
             return null;
-        }
-
-        private void FindLeanBones()
-        {
-            if (_leanBoneNames == null || _leanBoneNames.Length == 0)
-            {
-                return;
-            }
-
-            var found = new System.Collections.Generic.List<Transform>(_leanBoneNames.Length);
-            Transform[] all = GetComponentsInChildren<Transform>(true);
-            foreach (string boneName in _leanBoneNames)
-            {
-                foreach (Transform t in all)
-                {
-                    if (t.name == boneName)
-                    {
-                        found.Add(t);
-                        break;
-                    }
-                }
-            }
-
-            if (found.Count == 0)
-            {
-                return;
-            }
-
-            _leanBones = found.ToArray();
-            _leanBase = new Quaternion[_leanBones.Length];
-            _leanApplied = new Quaternion[_leanBones.Length];
         }
 
         private float FindClipLength(AnimationClip[] clips, string clipName, float fallback)
