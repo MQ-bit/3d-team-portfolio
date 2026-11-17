@@ -16,7 +16,7 @@ namespace BoneBreaker
         [SerializeField] private float _escapeLeverHoldSeconds;
 
         [Header("막힌 벽")]
-        [Tooltip("가안. F 홀드가 끝난 뒤 벽이 바닥으로 다 내려가는 시간 (초). 다 내려가야 길이 열린다")]
+        [Tooltip("가안. F 홀드가 끝난 뒤 철창이 끝까지 올라가는 시간 (초). 지나갈 높이를 넘으면 길이 열린다")]
         [SerializeField] private float _wallOpenSeconds = 1.2f;
 
         [Header("가시 함정 (가안)")]
