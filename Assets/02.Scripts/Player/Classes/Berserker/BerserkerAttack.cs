@@ -86,6 +86,9 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     private BerserkerHeavyGroundFx _groundFx;
     private bool _isSlowed;
 
+    /// <summary>가장 최근에 시작한 평타의 타수(1~3). 평타 적중(HitLanded)은 베는 순간 안에서 올라오므로, 특성이 그 안에서 읽으면 방금 맞힌 타수다.</summary>
+    public int SwingRank => _swingIndex + 1;
+
     private void Reset()
     {
         _sightMask = GameLayers.TerrainMask;
