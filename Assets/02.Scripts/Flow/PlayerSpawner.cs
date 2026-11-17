@@ -11,6 +11,12 @@ namespace BoneBreaker
     /// </summary>
     public class PlayerSpawner : MonoBehaviour
     {
+        [Header("레벨 (JH23)")]
+        [Tooltip("레벨별 필요 경험치 (06.ScriptableObjects/Flow/ExperienceData). 플레이어에 PlayerLeveling을 붙여 넘긴다")]
+        [SerializeField] private ExperienceData _experience;
+        [Tooltip("레벨업 이펙트 (VFX_Game_LevelUp)")]
+        [SerializeField] private GameObject _levelUpVfx;
+
         private Health _playerHealth;
 
         public GameObject Player { get; private set; }
@@ -22,6 +28,13 @@ namespace BoneBreaker
             Player = factory.Create(classType, point.position, point.rotation, classType.ToString());
 
             CenterMainCamera(Player.transform.position);
+            // 플레이어 프리팹을 고치지 않고 레벨을 붙인다. Join이 ILeveling을 찾아 파티에 넣는다
+            if (!Player.TryGetComponent(out PlayerLeveling leveling))
+            {
+                leveling = Player.AddComponent<PlayerLeveling>();
+            }
+
+            leveling.Init(_experience, factory.LevelTable, _levelUpVfx);
             PartyFactory.Join(Player, classType, true);
 
             _playerHealth = Player.GetComponent<Health>();

@@ -18,6 +18,9 @@ namespace BoneBreaker
             _config = config;
         }
 
+        /// <summary>레벨 표 (특성 포인트·체력 성장). PlayerSpawner가 PlayerLeveling에 넘긴다.</summary>
+        public LevelTableData LevelTable => _config != null ? _config.LevelTable : null;
+
         /// <summary>
         /// 직업 프리팹을 생성하고(없으면 임시 캡슐), Health가 있으면 직업 최대 체력으로 Init한다.
         /// 파티 등록은 하지 않는다 (동료는 구출될 때 등록).

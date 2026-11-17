@@ -5,10 +5,11 @@ using UnityEngine.UI;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 탈출구 개방 기믹 (JH28). 플레이어가 탈출 지점에 처음 들어오면 EscapeZone이 Begin을 부르고,
-    /// CombatRulesData.EscapeHoldSeconds(30초) 동안 버티면 탈출구가 열린다. 열린 뒤 탈출 지점 안에 있으면 탈출한다(EscapeZone).
+    /// 탈출구 개방 기믹 (JH28). 탈출구 옆 레버(EscapeLever)를 당기면 Begin이 불리고 (레버가 없으면 탈출 지점에 처음 들어올 때 EscapeZone이 부른다),
+    /// CombatRulesData.EscapeHoldSeconds(30초) 동안 버티면 탈출구가 열린다. 열린 뒤의 탈출 판정은 EscapeZone·EscapeExit이 한다.
+    /// 시작·완료는 GameEvents.GimmickStarted/GimmickEnded(EscapeHold)로도 알린다 (습격 스폰 HJ23-2가 듣는다).
     /// 카운트다운은 게임 시간이다(결과 화면·스킬 트리로 멈추면 같이 멈춘다). 지점을 벗어나도 계속 흐른다.
-    /// 문은 탈출 포털 연출로 보여 준다: 닫힌 동안 작게, 열리면 원래 크기로 커진다. 포털이 비어 있으면 화면 글자만 바뀐다.
+    /// 문 연출은 EscapeDoor가 Opened를 듣고 한다. EscapeDoor가 없으면 화면 글자만 바뀐다.
     /// 남은 시간은 스스로 만든 오버레이 캔버스에 그린다 (HUD 프리팹 수정 없음).
     /// EscapeZone과 같은 오브젝트에 붙인다. 이 컴포넌트가 없으면 EscapeZone은 예전처럼 바로 탈출시킨다.
     /// </summary>
@@ -19,14 +20,7 @@ namespace BoneBreaker
 
         [Tooltip("버티기 시간을 읽는다 (06.ScriptableObjects/Rules/CombatRules)")]
         [SerializeField] private CombatRulesData _rules;
-        [Tooltip("탈출 포털 연출. 닫힌 동안 작게 두었다가 열리면 원래 크기로 키운다 (비워도 동작)")]
-        [SerializeField] private Transform _portal;
-
         // 아래는 연출 값이다 (게임플레이 수치 아님)
-        [Tooltip("닫힌 동안 포털 크기 배율")]
-        [SerializeField, Range(0.05f, 1f)] private float _closedScale = 0.35f;
-        [Tooltip("열릴 때 포털이 커지는 시간 (초)")]
-        [SerializeField] private float _openGrowSeconds = 0.6f;
         [Tooltip("비우면 Unity 기본 폰트(LegacyRuntime)")]
         [SerializeField] private Font _font;
         [SerializeField] private int _fontSize = 40;
@@ -49,7 +43,6 @@ namespace BoneBreaker
         private Phase _phase = Phase.Waiting;
         private float _remaining;
         private float _openedAt;
-        private Vector3 _portalScale;
         private Text _label;
 
         public bool IsHolding => _phase == Phase.Holding;
@@ -58,7 +51,7 @@ namespace BoneBreaker
         /// <summary>남은 버티기 시간 (초). 시작 전에는 전체 시간.</summary>
         public float Remaining => _phase == Phase.Waiting ? HoldSeconds : _remaining;
 
-        /// <summary>버티기를 시작한 순간. 나중에 적 증가(SpawnTableData.EscapeMinionCount) 쪽이 들을 수 있다.</summary>
+        /// <summary>버티기를 시작한 순간 (레버·연출용). 적 증가 쪽은 GameEvents.GimmickStarted를 듣는다.</summary>
         public event Action<EscapeHoldout> HoldStarted;
 
         /// <summary>탈출구가 열린 순간.</summary>
@@ -72,15 +65,9 @@ namespace BoneBreaker
             {
                 Debug.LogError($"[EscapeHoldout] {name}: CombatRulesData가 연결되지 않아 버티기 없이 바로 열립니다.", this);
             }
-
-            if (_portal != null)
-            {
-                _portalScale = _portal.localScale;
-                _portal.localScale = _portalScale * _closedScale;
-            }
         }
 
-        /// <summary>플레이어가 처음 도착했을 때 EscapeZone이 부른다. 이미 시작했으면 무시한다.</summary>
+        /// <summary>레버(EscapeLever) 또는 EscapeZone이 부른다. 이미 시작했으면 무시한다.</summary>
         public void Begin()
         {
             if (_phase != Phase.Waiting)
@@ -97,6 +84,7 @@ namespace BoneBreaker
 
             Debug.Log($"[EscapeHoldout] 버티기 시작 ({_remaining:F0}초)", this);
             HoldStarted?.Invoke(this);
+            GameEvents.RaiseGimmickStarted(GimmickKind.EscapeHold);
             if (_remaining <= 0f)
             {
                 Open();
@@ -137,18 +125,13 @@ namespace BoneBreaker
 
             Debug.Log("[EscapeHoldout] 탈출구 열림", this);
             Opened?.Invoke(this);
+            GameEvents.RaiseGimmickEnded(GimmickKind.EscapeHold, true);
         }
 
-        // 포털을 원래 크기로 키우고, 안내 글자는 잠시 보여 준 뒤 숨긴다
+        // 안내 글자는 잠시 보여 준 뒤 숨긴다
         private void UpdateOpen()
         {
             float elapsed = Time.unscaledTime - _openedAt;
-            if (_portal != null)
-            {
-                float t = _openGrowSeconds > 0f ? Mathf.Clamp01(elapsed / _openGrowSeconds) : 1f;
-                _portal.localScale = _portalScale * Mathf.Lerp(_closedScale, 1f, t);
-            }
-
             if (_label != null && elapsed > _openTextSeconds)
             {
                 _label.gameObject.SetActive(false);

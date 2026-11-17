@@ -10685,6 +10685,7 @@ GameObject:
   - component: {fileID: 3967038008698199408}
   - component: {fileID: 920060000000000103}
   - component: {fileID: 5231051049916396189}
+  - component: {fileID: 3190482746051928374}
   m_Layer: 0
   m_Name: Mage
   m_TagString: Untagged
@@ -10772,6 +10773,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   _classStats: {fileID: 11400000, guid: 2e792de5c9d24b740a1d3d504bf99ef3, type: 2}
+  _displaceRules: {fileID: 11400000, guid: 41c53a21bd598a2419b45edc634ee1fe, type: 2}
   _acceleration: 45
   _deceleration: 60
 --- !u!114 &4655275056073355714
@@ -21578,3 +21580,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f3c1e09d12dc4acab248b9aca7081773, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.StatusReceiver
+--- !u!114 &3190482746051928374
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8757aeb144170b14299eb98278be93aa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerGrabEscape
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
