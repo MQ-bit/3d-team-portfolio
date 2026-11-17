@@ -39,5 +39,6 @@ MonoBehaviour:
   OpeningClearDepth: 2
   TorchEveryWalls: 4
   LightSpacing: 9
+  SpikeTrapSpacing: 24
   MaxAttempts: 30
   TemplateAttempts: 12

@@ -21,7 +21,7 @@ MonoBehaviour:
   _stats:
   - Key: Distance
     Values:
-    - 3.8
+    - 5
   - Key: Duration
     Values:
     - 0

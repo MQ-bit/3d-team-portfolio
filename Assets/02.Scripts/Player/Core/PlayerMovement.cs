@@ -41,10 +41,15 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
 
     // 기본 이동 속도·가속도·감속도는 직업 데이터에서 읽는다
     [SerializeField] private ClassStatsData _classStats;
+    [Tooltip("밀려날 때의 연쇄 규칙. 비우면 아군에게 막혀도 그 아군을 밀지 않는다")]
+    [SerializeField] private DisplaceRulesData _displaceRules;
 
     private readonly List<(Object owner, float scale)> _speedScales = new();
 
     public ClassStatsData ClassStats => _classStats;
+
+    /// <summary>밀릴 때 아군이 같이 밀리는 규칙. 다른 몸이 연쇄로 이 몸을 밀 때 쓴다.</summary>
+    internal AllyDisplacement AllyDisplacement { get; private set; }
 
     private Rigidbody _body;
     private CapsuleCollider _capsule;
@@ -74,6 +79,7 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
         _capsule = GetComponent<CapsuleCollider>();
         _sweep = new PlayerBodySweep(_body, _capsule, transform);
         _control = GetComponent<CharacterControl>();
+        AllyDisplacement = new AllyDisplacement(this, _sweep, GetComponent<IStatusReceiver>(), _displaceRules);
         // 조종 전환이 없는 몸(테스트 더미)은 플레이어 레이어에 둔다. 있으면 CharacterControl이 모드에 맞춰 바꾼다
         if (_control == null)
             gameObject.layer = GameLayers.Player;
@@ -202,8 +208,7 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
     /// </summary>
     public void Displace(Vector3 direction, float distance, float duration)
     {
-        CancelLeap();
-        Leap(direction, distance, duration);
+        AllyDisplacement.Displace(direction, distance, duration);
     }
 
     // ---------------------------------------------------------------- 공개 API: 순간이동

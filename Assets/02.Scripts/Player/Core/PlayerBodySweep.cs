@@ -113,9 +113,15 @@ public class PlayerBodySweep
 
     // ---------------------------------------------------------------- 앞길
 
+    /// <summary>가장 최근 ClearDistance가 막힌 콜라이더. 막히지 않았으면 null. 막은 것이 벽인지 아군인지 알아야 할 때 읽는다.</summary>
+    public Collider LastBlocker { get; private set; }
+
+    private Collider _sweepBlocker;
+
     /// <summary>direction(수평)으로 maxDistance만큼 움직일 때 벽에 막히기 전까지 갈 수 있는 거리. 막히지 않으면 maxDistance.</summary>
     public float ClearDistance(Vector3 direction, float maxDistance)
     {
+        LastBlocker = null;
         if (direction.sqrMagnitude < 0.0001f)
             return 0f;
 
@@ -135,7 +141,10 @@ public class PlayerBodySweep
             Vector3 move = end - feet;
             float blockedAt = SweepBody(feet, move.normalized, move.magnitude);
             if (blockedAt >= 0f)
+            {
+                LastBlocker = _sweepBlocker;
                 return Mathf.Max(travelled + blockedAt * (stepLength / move.magnitude) - WallSkin, 0f);
+            }
 
             feet = end;
             travelled += stepLength;
@@ -164,6 +173,7 @@ public class PlayerBodySweep
         int raisedCount = Physics.CapsuleCastNonAlloc(top, raisedBottom, _capsule.radius, direction, RaisedHits, castDistance, blockMask, QueryTriggerInteraction.Ignore);
 
         float nearest = float.MaxValue;
+        _sweepBlocker = null;
         for (int i = 0; i < count; i++)
         {
             RaycastHit hit = CastHits[i];
@@ -171,7 +181,11 @@ public class PlayerBodySweep
             if (startedOverlapping || hit.normal.y >= MinWalkableNormalY || !BlocksRaisedBody(hit.collider, raisedCount) || IsPassable(hit.collider))
                 continue;
 
-            nearest = Mathf.Min(nearest, hit.distance);
+            if (hit.distance < nearest)
+            {
+                nearest = hit.distance;
+                _sweepBlocker = hit.collider;
+            }
         }
 
         return nearest < float.MaxValue ? Mathf.Max(nearest - BackOff, 0f) : -1f;

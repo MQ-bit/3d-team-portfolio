@@ -50,5 +50,9 @@ namespace BoneBreaker.Generation
         public GameObject Torch;
         [Tooltip("세우는 화로 (불빛 포함). 횃불이 닿지 않는 어두운 곳의 벽가에 MapRules.LightSpacing 간격으로 채운다. 비우면 놓지 않는다")]
         public GameObject Brazier;
+
+        [Header("기믹")]
+        [Tooltip("가시 함정 (PeriodicTrap). 빈 바닥 칸 가운데에 MapRules.SpikeTrapSpacing 간격으로 놓는다. 비우면 놓지 않는다")]
+        public GameObject SpikeTrap;
     }
 }

@@ -13,6 +13,8 @@ namespace BoneBreaker.Generation
         private const float WallHalfThickness = 0.5f;
         // 화로를 벽면에서 띄우는 거리 (화로 받침이 벽에 묻히지 않을 만큼)
         private const float BrazierWallGap = 0.5f;
+        // 탈출문 자리를 고를 때 북쪽 벽(카메라를 마주 봄)에 더하고 남쪽 벽에서 빼는 점수 (m 단위)
+        private const float EscapeNorthBonus = 8f;
 
         private readonly MapPlan _plan;
         private readonly MapRules _rules;
@@ -26,6 +28,12 @@ namespace BoneBreaker.Generation
         private int _torchCounter;
         // 지금까지 놓은 불빛 위치 (횃불·화로). 화로는 여기서 LightSpacing 이상 떨어진 곳에만 놓는다
         private readonly List<Vector3> _lights = new List<Vector3>();
+        // 바닥에 세운 화로 위치. 함정은 화로가 있는 칸을 피한다
+        private readonly List<Vector3> _braziers = new List<Vector3>();
+        // 탈출문을 낼 바깥벽 (탈출 구역 칸, 바깥 방향). 못 찾으면 탈출구를 구역 가운데에 둔다
+        private bool _hasEscapeWall;
+        private Vector2Int _escapeTile;
+        private Dir _escapeDir;
 
         public readonly List<Transform> Jails = new List<Transform>();
         public readonly List<BlockedWallSlot> BlockedWalls = new List<BlockedWallSlot>();
@@ -46,6 +54,7 @@ namespace BoneBreaker.Generation
 
         public void Build()
         {
+            FindEscapeWall();
             for (int x = 0; x < _plan.TilesX; x++)
             {
                 for (int y = 0; y < _plan.TilesY; y++)
@@ -70,6 +79,8 @@ namespace BoneBreaker.Generation
             BuildCornerPillars();
             PlaceGimmicks();
             PlaceBraziers();
+            // 화로 다음에 놓는다: 화로가 놓인 칸은 피하고, 기존 시드의 화로 배치도 그대로 둔다
+            PlaceTraps();
             AssignLayers();
         }
 
@@ -248,6 +259,12 @@ namespace BoneBreaker.Generation
                     PlaceJail(tile, t, center);
                     break;
                 case Prop.Escape:
+                    // 바깥벽 탈출문을 찾았으면 그쪽에서 놓는다 (BuildEscapeDoor). 못 찾으면 예전처럼 구역 가운데
+                    if (_hasEscapeWall)
+                    {
+                        break;
+                    }
+
                     Escape = Marker("Escape", center);
                     if (_kit.EscapeMarker != null)
                     {
@@ -308,6 +325,12 @@ namespace BoneBreaker.Generation
 
         private void BuildEdge(Vector2Int tile, Tile t, Dir dir)
         {
+            if (_hasEscapeWall && tile == _escapeTile && dir == _escapeDir)
+            {
+                BuildEscapeDoor(tile, dir, t.Level);
+                return;
+            }
+
             Vector2Int next = tile + dir.Offset();
             bool neighborWalkable = _plan.InTiles(next) && _plan.Tiles[next.x, next.y].Walkable;
             bool open = _plan.IsOpenEdge(tile, dir);
@@ -386,6 +409,92 @@ namespace BoneBreaker.Generation
             _slots[opening] = entry;
         }
 
+        /// <summary>
+        /// 탈출문을 낼 바깥벽을 고른다: 탈출 구역의 빈 바닥 칸 중 바깥쪽이 막힌(맵 밖 또는 단단한 칸) 면.
+        /// 문 오른쪽(레버 자리) 칸도 같은 높이 바닥이어야 한다. 입구(이전 메인 구역)에서 먼 면을 고르고,
+        /// 카메라를 마주 보는 북쪽 벽을 우선한다. 같은 시드면 같은 자리를 고른다 (난수를 쓰지 않는다).
+        /// </summary>
+        private void FindEscapeWall()
+        {
+            Zone escape = null;
+            foreach (Zone zone in _plan.MainPath)
+            {
+                if (zone.Role == ZoneRole.Escape)
+                {
+                    escape = zone;
+                }
+            }
+
+            int index = escape != null ? escape.MainIndex : -1;
+            if (index <= 0)
+            {
+                return;
+            }
+
+            float zoneSize = _plan.ZoneTiles * T;
+            Zone previous = _plan.MainPath[index - 1];
+            var entrance = new Vector3((previous.Cell.x + 0.5f) * zoneSize, 0f, (previous.Cell.y + 0.5f) * zoneSize);
+            float bestScore = float.NegativeInfinity;
+            int startX = escape.Cell.x * _plan.ZoneTiles;
+            int startY = escape.Cell.y * _plan.ZoneTiles;
+            for (int x = startX; x < startX + _plan.ZoneTiles; x++)
+            {
+                for (int y = startY; y < startY + _plan.ZoneTiles; y++)
+                {
+                    var tile = new Vector2Int(x, y);
+                    Tile t = _plan.Tiles[x, y];
+                    if (t.Kind != TileKind.Floor || (t.Prop != Prop.None && t.Prop != Prop.Escape))
+                    {
+                        continue;
+                    }
+
+                    foreach (Dir dir in Dirs.All)
+                    {
+                        Vector2Int outside = tile + dir.Offset();
+                        Vector2Int right = tile + ((Dir)(((int)dir + 1) % 4)).Offset();
+                        if ((_plan.InTiles(outside) && _plan.Tiles[outside.x, outside.y].Walkable) || !IsFloorAt(right, t.Level))
+                        {
+                            continue;
+                        }
+
+                        Vector3 edge = EdgePosition(tile, dir, 0);
+                        edge.y = 0f;
+                        float score = Vector3.Distance(edge, entrance) + (dir == Dir.N ? EscapeNorthBonus : dir == Dir.S ? -EscapeNorthBonus : 0f);
+                        if (score > bestScore)
+                        {
+                            bestScore = score;
+                            _escapeTile = tile;
+                            _escapeDir = dir;
+                            _hasEscapeWall = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 탈출문 칸과 그 양옆 칸 (문 앞·레버 자리는 비워 둔다)
+        private bool NearEscapeDoor(Vector2Int tile) =>
+            _hasEscapeWall && (tile == _escapeTile || (tile - _escapeTile).sqrMagnitude == 1 && Vector2.Dot(tile - _escapeTile, _escapeDir.Offset()) == 0f);
+
+        private bool IsFloorAt(Vector2Int tile, int level) =>
+            _plan.InTiles(tile) && _plan.Tiles[tile.x, tile.y].Kind == TileKind.Floor && _plan.Tiles[tile.x, tile.y].Level == level;
+
+        // 벽 대신 탈출구(문틀·레버, 로컬 +Z가 바깥)를 세우고, 문 바깥에 나가는 바닥 한 칸을 깐다
+        private void BuildEscapeDoor(Vector2Int tile, Dir dir, int level)
+        {
+            RecordCorners(tile, dir, level);
+            Escape = Marker("Escape", EdgePosition(tile, dir, level));
+            Escape.localRotation = Quaternion.Euler(0f, dir.Yaw(), 0f);
+            if (_kit.EscapeMarker != null)
+            {
+                Object.Instantiate(_kit.EscapeMarker, Escape, false);
+            }
+
+            Vector3 outside = TileCenter(tile + dir.Offset(), level);
+            Place(_kit.Floors[0], "Floors", outside, dir.Yaw(), collider: false);
+            AddBox("Floors", "FloorCollider", outside + Vector3.down * 0.1f, Quaternion.identity, new Vector3(T, 0.2f, T));
+        }
+
         private void PlaceGimmicks()
         {
             if (_kit.GimmickWall == null)
@@ -398,6 +507,75 @@ namespace BoneBreaker.Generation
                 // 기믹 프리팹은 충돌체·상호작용을 스스로 갖고 있으므로 충돌체를 붙이지 않는다
                 Object.Instantiate(_kit.GimmickWall, slot.transform, false);
             }
+        }
+
+        /// <summary>
+        /// 가시 함정을 빈 바닥 칸 가운데에 놓는다.
+        /// 시작·감옥·탈출 구역은 비운다. 함정끼리는 MapRules 간격만큼 떨어뜨린다.
+        /// </summary>
+        private void PlaceTraps()
+        {
+            if (_kit.SpikeTrap == null || _rules.SpikeTrapSpacing <= 0f)
+            {
+                return;
+            }
+
+            var floorSpots = new List<Vector2Int>();
+            for (int x = 0; x < _plan.TilesX; x++)
+            {
+                for (int y = 0; y < _plan.TilesY; y++)
+                {
+                    var tile = new Vector2Int(x, y);
+                    Tile t = _plan.Tiles[x, y];
+                    ZoneRole role = _plan.ZoneOfTile(tile).Role;
+                    if (t.Kind != TileKind.Floor || t.Prop != Prop.None ||
+                        role == ZoneRole.Start || role == ZoneRole.Jail || role == ZoneRole.Escape)
+                    {
+                        continue;
+                    }
+
+                    floorSpots.Add(tile);
+                }
+            }
+
+            Shuffle(floorSpots);
+            var spikes = new List<Vector3>();
+            float spacingSqr = _rules.SpikeTrapSpacing * _rules.SpikeTrapSpacing;
+            foreach (Vector2Int tile in floorSpots)
+            {
+                Vector3 position = TileCenter(tile, _plan.Tiles[tile.x, tile.y].Level);
+                // 화로와 같은 칸(칸 가운데에서 3m 안)은 피한다: (0.75T)² = T² × 0.5625
+                if (IsNear(spikes, position, spacingSqr) || IsNear(_braziers, position, T * T * 0.5625f))
+                {
+                    continue;
+                }
+
+                Place(_kit.SpikeTrap, "Traps", position, _rng.Next(4) * 90f, collider: false);
+                spikes.Add(position);
+            }
+        }
+
+        // 시드 기반으로 섞어서 같은 시드면 같은 자리에 놓인다
+        private void Shuffle<TItem>(List<TItem> items)
+        {
+            for (int i = items.Count - 1; i > 0; i--)
+            {
+                int j = _rng.Next(i + 1);
+                (items[i], items[j]) = (items[j], items[i]);
+            }
+        }
+
+        private static bool IsNear(List<Vector3> points, Vector3 position, float distanceSqr)
+        {
+            foreach (Vector3 point in points)
+            {
+                if ((point - position).sqrMagnitude < distanceSqr)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static void Fadeable(GameObject instance)
@@ -481,7 +659,7 @@ namespace BoneBreaker.Generation
                 {
                     var tile = new Vector2Int(x, y);
                     Tile t = _plan.Tiles[x, y];
-                    if (t.Kind == TileKind.Floor && t.Prop == Prop.None && TryFindWall(tile, out Dir wall))
+                    if (t.Kind == TileKind.Floor && t.Prop == Prop.None && !NearEscapeDoor(tile) && TryFindWall(tile, out Dir wall))
                     {
                         candidates.Add((tile, wall));
                     }
@@ -507,6 +685,7 @@ namespace BoneBreaker.Generation
 
                 Place(_kit.Brazier, "Braziers", position, _rng.Next(4) * 90f);
                 _lights.Add(position);
+                _braziers.Add(position);
             }
         }
 

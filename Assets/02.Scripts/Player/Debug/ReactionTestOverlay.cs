@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using BoneBreaker;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.InputSystem;
 
 /// <summary>
@@ -12,6 +13,7 @@ using UnityEngine.InputSystem;
 /// V: 동료 전원을 붙잡힘으로 만들고 구출 지점을 만든다. 조종 캐릭터가 가까이(2m) 가서 F를 누르면 발차기로 구출된다 (한 번 더 V로 모두 푼다).
 /// 동료(AI 조종)를 붙잡으면 화면 아래 "구출 대상"에 올라온다. 가까이 있는 상호작용 대상은 "상호작용" 줄에 나온다 (둘 다 UI 연결점 값).
 /// 대상은 지금 조종 중인 캐릭터다. Tab으로 전환해 직업별로 확인한다. 화면에는 캐릭터마다 체력과 FullBody 레이어 상태를 보여 준다.
+/// X, Z: 진짜 Brute를 소환한다(에디터 전용). X는 동료를 조종 캐릭터 양옆에, Z는 Brute 쪽 일직선에 세운다. 돌진해 넘어뜨리고 민다. 한 번 더 누르면 지운다.
 /// 정식 씬에는 두지 않는다.
 /// </summary>
 public class ReactionTestOverlay : MonoBehaviour
@@ -26,6 +28,30 @@ public class ReactionTestOverlay : MonoBehaviour
     };
     private static readonly Dictionary<int, string> StateByHash = BuildStateTable();
 
+    // 밀림 시험(P) 값: Brute 돌진 밀림 가안(2.5m, 0.3초)과 같게 하고, 동료를 앞에 몸이 닿을 간격으로 세운다 (테스트 도구 값)
+    private const float PushDistance = 2.5f;
+    private const float PushSeconds = 0.3f;
+    private const float PushFirstGap = 1.6f;
+    private const float PushGap = 0.8f;
+
+    // Brute 소환(X) 값 (테스트 도구 값): 조종 캐릭터에서 이만큼 떨어진 길 위에 소환한다
+    private const float BruteSpawnDistance = 10f;
+    private const float BruteLineFirstGap = 2.5f;
+    private const float BruteSideGap = 1.5f;
+
+    private readonly List<GameObject> _brutes = new List<GameObject>();
+    private readonly HashSet<IStatusReceiver> _watched = new HashSet<IStatusReceiver>();
+    private readonly Dictionary<GameObject, Vector3> _bruteStart = new Dictionary<GameObject, Vector3>();
+    private string _bruteText = "없음 (X: 진짜 Brute 소환)";
+    private float _bruteCaptureAt = -1f;
+
+    private const float PushSideGap = 1.2f;
+    private const float PushKnockdownSeconds = 2f;
+    private const float PushCaptureSeconds = 0.8f;
+
+    private readonly Dictionary<GameObject, Vector3> _pushStart = new Dictionary<GameObject, Vector3>();
+    private string _pushText;
+    private float _pushCaptureAt = -1f;
     private bool _slow;
 
     private static Dictionary<int, string> BuildStateTable()
@@ -87,6 +113,45 @@ public class ReactionTestOverlay : MonoBehaviour
             ToggleCompanionGrab();
         }
 
+        if (keyboard.pKey.wasPressedThisFrame)
+        {
+            PushDemo(PartyControl.Controlled, false);
+        }
+
+        if (keyboard.oKey.wasPressedThisFrame)
+        {
+            PushDemo(PartyControl.Controlled, true);
+        }
+
+        if (keyboard.xKey.wasPressedThisFrame)
+        {
+            ToggleBrute(PartyControl.Controlled, false);
+        }
+
+        if (keyboard.zKey.wasPressedThisFrame)
+        {
+            ToggleBrute(PartyControl.Controlled, true);
+        }
+
+        if (_bruteCaptureAt > 0f && Time.time >= _bruteCaptureAt)
+        {
+            CaptureBrute();
+        }
+
+        // AI 동료가 밀린 뒤 걸어서 거리가 섞이지 않게, 밀림이 끝날 즈음의 값으로 고정한다
+        if (_pushCaptureAt > 0f && Time.time >= _pushCaptureAt)
+        {
+            _pushText = PushText();
+            _pushCaptureAt = -1f;
+            foreach (GameObject character in _pushStart.Keys)
+            {
+                if (character != null && character.TryGetComponent(out PlayerMovement frozen))
+                {
+                    frozen.ClearSpeedScale(this);
+                }
+            }
+        }
+
         if (keyboard.tKey.wasPressedThisFrame)
         {
             _slow = !_slow;
@@ -113,6 +178,266 @@ public class ReactionTestOverlay : MonoBehaviour
             Hit(target);
             yield return new WaitForSeconds(0.15f);
         }
+    }
+
+    // Brute 돌진에 맞은 것과 같은 조건으로 시험한다: 조종 캐릭터에 넘어짐(2초)을 걸고 앞으로 민다 (넘어진 채 밀릴 때만 아군이 같이 밀린다).
+    // sideways가 false면 동료를 앞에 일직선으로 세워 부딪힘(연쇄)을, true면 좌우 곁에 세워 주변 밀림(바깥쪽으로)을 본다.
+    // 화면 아래 "밀림 이동거리" 줄이 캐릭터마다 시작 위치에서 얼마나 움직였는지 보여 준다 (0.8초 뒤 그 값으로 고정된다)
+    private void PushDemo(GameObject player, bool sideways)
+    {
+        if (player == null || !player.TryGetComponent(out PlayerMovement movement))
+        {
+            return;
+        }
+
+        Vector3 forward = player.transform.forward;
+        forward.y = 0f;
+        forward.Normalize();
+        var right = Vector3.Cross(Vector3.up, forward);
+
+        int index = 0;
+        foreach (PartyMember member in Party.Members)
+        {
+            if (member.IsPlayer || member.Object == null)
+            {
+                continue;
+            }
+
+            Vector3 position = sideways
+                ? player.transform.position + right * (index % 2 == 0 ? PushSideGap : -PushSideGap)
+                : player.transform.position + forward * (PushFirstGap + PushGap * index);
+            if (member.Object.TryGetComponent(out Rigidbody body))
+            {
+                body.position = position;
+                body.linearVelocity = Vector3.zero;
+            }
+
+            member.Object.transform.position = position;
+            // 밀림이 측정되는 동안 AI 동료가 걸어서 거리가 섞이지 않게 걷기만 막는다 (밀림은 입력과 무관하게 움직인다)
+            if (member.Object.TryGetComponent(out PlayerMovement allyMovement))
+            {
+                allyMovement.SetSpeedScale(this, 0f);
+            }
+
+            index++;
+        }
+
+        _pushStart.Clear();
+        foreach (PartyMember member in Party.Members)
+        {
+            if (member.Object != null)
+            {
+                _pushStart[member.Object] = member.Object.transform.position;
+            }
+        }
+
+        // 돌진은 넘어짐을 건 직후 같은 프레임에 민다
+        if (player.TryGetComponent(out IStatusReceiver victimStatus))
+        {
+            victimStatus.Apply(new StatusEffect(StatusType.Knockdown, PushKnockdownSeconds, 0f, null));
+        }
+
+        _pushText = null;
+        _pushCaptureAt = Time.time + PushCaptureSeconds;
+        ((IDisplaceable)movement).Displace(forward, PushDistance, PushSeconds);
+    }
+
+    // 진짜 Brute를 소환한다. EnemyPool이 적을 꺼낼 때와 같게 프리팹을 만들고 OnSpawned를 부른다(풀이 없으면 죽을 때 그냥 꺼진다).
+    // 조종 캐릭터에서 BruteSpawnDistance만큼 떨어진 길 위(NavMesh), 시야가 트인 방향을 골라 둔다. 이미 있으면 지운다.
+    // 넘어짐이 걸리면 그 순간의 파티 위치를 적어 두고 0.8초 뒤 얼마나 밀렸는지 "Brute 돌진" 줄에 보여 준다
+    private void ToggleBrute(GameObject player, bool inLine)
+    {
+#if UNITY_EDITOR
+        if (_brutes.Count > 0)
+        {
+            foreach (GameObject brute in _brutes)
+            {
+                if (brute != null)
+                {
+                    Destroy(brute);
+                }
+            }
+
+            _brutes.Clear();
+            SetPartyWalking(true);
+            return;
+        }
+
+        GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/03.Prefabs/Enemy/Brute.prefab");
+        if (prefab == null || player == null || !FindBruteSpawn(player.transform.position, out Vector3 spawn))
+        {
+            _bruteText = "소환할 수 있는 자리를 못 찾음 (NavMesh 확인)";
+            return;
+        }
+
+        // inLine이면 동료를 Brute와 조종 캐릭터 사이 일직선에 세운다(맨 앞 동료가 맞고 뒤 동료·조종 캐릭터가 연쇄로 부딪힌다).
+        // 아니면 조종 캐릭터 양옆에 세운다(조종 캐릭터가 맞고 곁의 동료는 주변 규칙으로 같이 쓰러진다).
+        // Brute가 오는 동안 AI 동료가 걸어서 자리를 벗어나지 않게 걷기를 막아 둔다 (끄기/맞은 뒤에 푼다)
+        Vector3 toSpawn = Vector3.ProjectOnPlane(spawn - player.transform.position, Vector3.up).normalized;
+        var sideways = Vector3.Cross(Vector3.up, toSpawn);
+        int index = 0;
+        foreach (PartyMember member in Party.Members)
+        {
+            if (member.IsPlayer || member.Object == null)
+            {
+                continue;
+            }
+
+            Vector3 position = inLine
+                ? player.transform.position + toSpawn * (BruteLineFirstGap + PushGap * index)
+                : player.transform.position + sideways * (index % 2 == 0 ? BruteSideGap : -BruteSideGap);
+            if (member.Object.TryGetComponent(out Rigidbody body))
+            {
+                body.position = position;
+                body.linearVelocity = Vector3.zero;
+            }
+
+            member.Object.transform.position = position;
+            index++;
+        }
+
+        SetPartyWalking(false);
+
+        var look = Quaternion.LookRotation(Vector3.ProjectOnPlane(player.transform.position - spawn, Vector3.up));
+        GameObject instance = Instantiate(prefab, spawn, look);
+        if (instance.TryGetComponent(out BoneBreaker.Enemy.EnemyController enemy))
+        {
+            enemy.OnSpawned(spawn, 1f);
+        }
+
+        _brutes.Add(instance);
+        WatchKnockdowns();
+        _bruteText = inLine ? "소환됨 (동료를 일직선에 세움): 돌진이 맞으면 밀림이 여기에 나온다" : "소환됨 (동료를 양옆에 세움): 돌진이 맞으면 밀림이 여기에 나온다";
+#endif
+    }
+
+    // 파티원의 걷기를 막거나 푼다 (밀림·넘어짐은 걷기와 무관하게 움직인다)
+    private void SetPartyWalking(bool walking)
+    {
+        foreach (PartyMember member in Party.Members)
+        {
+            if (member.Object == null || !member.Object.TryGetComponent(out PlayerMovement movement))
+            {
+                continue;
+            }
+
+            if (walking)
+            {
+                movement.ClearSpeedScale(this);
+            }
+            else if (!member.IsPlayer)
+            {
+                movement.SetSpeedScale(this, 0f);
+            }
+        }
+    }
+
+    private static bool FindBruteSpawn(Vector3 center, out Vector3 spawn)
+    {
+        for (int i = 0; i < 16; i++)
+        {
+            Vector3 candidate = center + Quaternion.Euler(0f, i * 22.5f, 0f) * Vector3.forward * BruteSpawnDistance;
+            if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, 2f, NavMesh.AllAreas)
+                && !Physics.Linecast(center + Vector3.up, hit.position + Vector3.up, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore))
+            {
+                spawn = hit.position;
+                return true;
+            }
+        }
+
+        spawn = default;
+        return false;
+    }
+
+    // 파티원이 넘어짐에 걸리는 순간(Brute 돌진을 맞은 순간)을 본다. 한 번만 구독한다
+    private void WatchKnockdowns()
+    {
+        foreach (PartyMember member in Party.Members)
+        {
+            if (member.Status != null && _watched.Add(member.Status))
+            {
+                member.Status.StatusChanged += OnPartyStatusChanged;
+            }
+        }
+    }
+
+    private void OnDestroy()
+    {
+        foreach (IStatusReceiver status in _watched)
+        {
+            status.StatusChanged -= OnPartyStatusChanged;
+        }
+    }
+
+    private void OnPartyStatusChanged(StatusType type, bool isOn)
+    {
+        if (type != StatusType.Knockdown || !isOn || _bruteCaptureAt > 0f)
+        {
+            return;
+        }
+
+        // 맞은 순간의 파티 위치. 이 시험 동안만 AI 동료의 걷기를 막아 밀린 거리만 보이게 한다 (밀림은 걷기와 무관하게 움직인다)
+        _bruteStart.Clear();
+        foreach (PartyMember member in Party.Members)
+        {
+            if (member.Object == null)
+            {
+                continue;
+            }
+
+            _bruteStart[member.Object] = member.Object.transform.position;
+            if (member.Object.TryGetComponent(out PlayerMovement movement))
+            {
+                movement.SetSpeedScale(this, 0f);
+            }
+        }
+
+        _bruteCaptureAt = Time.time + PushCaptureSeconds;
+    }
+
+    private void CaptureBrute()
+    {
+        var text = new System.Text.StringBuilder();
+        foreach (KeyValuePair<GameObject, Vector3> start in _bruteStart)
+        {
+            if (start.Key == null)
+            {
+                continue;
+            }
+
+            text.Append($"{start.Key.name} {Vector3.Distance(start.Key.transform.position, start.Value):F2}m  ");
+            if (start.Key.TryGetComponent(out PlayerMovement movement))
+            {
+                movement.ClearSpeedScale(this);
+            }
+        }
+
+        _bruteText = "맞은 뒤 0.8초 이동거리: " + text;
+        _bruteCaptureAt = -1f;
+    }
+
+    private string PushText()
+    {
+        if (_pushText != null)
+        {
+            return _pushText;
+        }
+
+        if (_pushStart.Count == 0)
+        {
+            return "없음 (P: 동료를 앞에 세우고 밀기, O: 동료를 양옆에 세우고 밀기 — 조종 캐릭터는 넘어진 채 밀린다)";
+        }
+
+        var text = new System.Text.StringBuilder();
+        foreach (KeyValuePair<GameObject, Vector3> start in _pushStart)
+        {
+            if (start.Key != null)
+            {
+                text.Append($"{start.Key.name} {Vector3.Distance(start.Key.transform.position, start.Value):F2}m  ");
+            }
+        }
+
+        return text.ToString();
     }
 
     // 동료(조종 중이 아닌 파티원)를 붙잡힘으로 만들고, 진짜 Rogue가 붙잡을 때와 같이 구출 지점(RescuePoint)을 만든다.
@@ -192,7 +517,7 @@ public class ReactionTestOverlay : MonoBehaviour
 
         GameObject controlled = PartyControl.Controlled;
         GUI.Label(new Rect(10, 150, 1400, 26),
-            $"모션 확인 — 대상: {(controlled != null ? controlled.name : "없음")}   (Tab 캐릭터 전환 / H 피격 / J 연속 피격 / K 사망 / L 부활 / N 넘어짐 / B 붙잡힘(Space 연타로 풀기) / V 동료 붙잡기(가까이 가서 F로 구출) / T 슬로모션{(_slow ? " ON" : "")})");
+            $"모션 확인 — 대상: {(controlled != null ? controlled.name : "없음")}   (Tab 캐릭터 전환 / H 피격 / J 연속 피격 / K 사망 / L 부활 / N 넘어짐 / B 붙잡힘(Space 연타로 풀기) / V 동료 붙잡기(가까이 가서 F로 구출) / P 돌진 맞고 밀림(동료 앞에: 연쇄) / O 돌진 맞고 밀림(동료 양옆: 주변) / X 진짜 Brute 소환(동료 양옆) / Z 진짜 Brute 소환(동료 일직선) / T 슬로모션{(_slow ? " ON" : "")})");
 
         float y = 178f;
         foreach (CharacterControl character in CharacterControl.All)
@@ -211,6 +536,8 @@ public class ReactionTestOverlay : MonoBehaviour
         // UI 담당이 읽는 연결점 값을 그대로 보여 준다 (구출 대상 목록, 상호작용 대상)
         GUI.Label(new Rect(10, y, 1400, 26), $"구출 대상 {RescueTargets.All.Count}: {RescueText()}");
         GUI.Label(new Rect(10, y + 26f, 1400, 26), $"상호작용: {InteractText(controlled)}");
+        GUI.Label(new Rect(10, y + 52f, 1400, 26), $"밀림 이동거리: {PushText()}");
+        GUI.Label(new Rect(10, y + 78f, 1400, 26), $"Brute 돌진: {_bruteText}");
     }
 
     private static string RescueText()
