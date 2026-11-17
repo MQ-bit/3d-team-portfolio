@@ -17,6 +17,8 @@ namespace BoneBreaker
         [Tooltip("테스트용. 켜면 아래 직업을 첫 감옥에 넣는다 (시작 직업과 같으면 무시)")]
         [SerializeField] private bool _useDebugClass;
         [SerializeField] private ClassType _debugClass = ClassType.Mage;
+        [Tooltip("동료 쓰러짐·부활 수치와 연출 (06.ScriptableObjects/Flow/CompanionReviveData). 비우면 쓰러진 채로 남는다")]
+        [SerializeField] private CompanionReviveData _revive;
 
         private readonly List<Companion> _spawned = new List<Companion>();
 
@@ -50,6 +52,11 @@ namespace BoneBreaker
                 GameObject body = factory.CreateCompanion(classType, cell.position, cell.rotation, NamePrefix + classType);
                 Companion companion = body.AddComponent<Companion>();
                 companion.Init(classType);
+                if (_revive != null)
+                {
+                    body.AddComponent<CompanionRevival>().Init(_revive, companion);
+                }
+
                 jail.Hold(companion);
                 _spawned.Add(companion);
                 Debug.Log($"[CompanionSpawner] {jail.name}에 {classType} 배치", jail);
