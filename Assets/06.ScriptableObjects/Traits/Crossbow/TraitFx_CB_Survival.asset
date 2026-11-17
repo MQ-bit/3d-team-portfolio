@@ -9,10 +9,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b25dedaec2281f044a2c637eb1101f31, type: 3}
-  m_Name: TraitFx_BZ_Rampage
-  m_EditorClassIdentifier: Assembly-CSharp::CooldownOnFinisherTrait
-  _comboSlot: 0
-  _finisherIndex: 3
-  _targetSlot: 3
-  _seconds: 0.5
+  m_Script: {fileID: 11500000, guid: c99a3f296e96030478497bca243a1dc7, type: 3}
+  m_Name: TraitFx_CB_Survival
+  m_EditorClassIdentifier: Assembly-CSharp::LifestealOnHitTrait
+  _slot: 5
+  _rate: 0.08
+  _capRatioPerCast: 0.08
