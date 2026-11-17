@@ -35,6 +35,7 @@ GameObject:
   - component: {fileID: 920060000000000101}
   - component: {fileID: 5231051049916396189}
   - component: {fileID: 7410259836170492841}
+  - component: {fileID: 3190482746051928374}
   m_Layer: 0
   m_Name: Berserker
   m_TagString: Untagged
@@ -7186,3 +7187,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitRunner
   _debugTraits: []
+--- !u!114 &3190482746051928374
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8757aeb144170b14299eb98278be93aa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerGrabEscape
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}

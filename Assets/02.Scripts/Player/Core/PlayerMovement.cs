@@ -6,7 +6,7 @@ using UnityEngine;
 /// 입력은 Update에서 읽고 속도는 FixedUpdate에서 Rigidbody에 적용한다. 거리·시간 같은 수치는 부르는 쪽(스킬 데이터)이 정한다.
 [DefaultExecutionOrder(ControlOrder.Movement)]
 [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider), typeof(CharacterControl))]
-public class PlayerMovement : MonoBehaviour, IInterruptible
+public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
 {
     private static readonly List<PlayerMovement> Enabled = new();
 
@@ -194,6 +194,16 @@ public class PlayerMovement : MonoBehaviour, IInterruptible
     {
         if (IsLeaping)
             EndLeap();
+    }
+
+    /// <summary>
+    /// 밖에서 밀려난다(Brute 돌진 등). 도약이동으로 옮기므로 입력이 막혀 있어도 움직이고, 벽에 막히면 그 앞에서 멈춘다.
+    /// 진행 중인 도약(회피)은 끊고 시작한다. Leap은 이미 도약 중이면 0을 돌려주기 때문이다.
+    /// </summary>
+    public void Displace(Vector3 direction, float distance, float duration)
+    {
+        CancelLeap();
+        Leap(direction, distance, duration);
     }
 
     // ---------------------------------------------------------------- 공개 API: 순간이동
