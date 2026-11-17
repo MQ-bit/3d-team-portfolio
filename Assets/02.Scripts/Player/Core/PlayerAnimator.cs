@@ -188,6 +188,17 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
             _animator.Play("Basic.Empty", layer, 0f);
     }
 
+    /// <summary>강공격 모션을 speed배속으로 재생한다 (컨트롤러의 AttackSpeed). 강공격 상태에 속도 파라미터가 걸린 컨트롤러만 따른다.</summary>
+    public void PlayHeavy(float speed)
+    {
+        if (IsDodging) return;
+        if (_attackSpeedController != _animator.runtimeAnimatorController)
+            RefreshAttackSpeedParameter();
+        if (_hasAttackSpeed)
+            _animator.SetFloat(AttackSpeedHash, speed);
+        PlayHeavy();
+    }
+
     public void PlayHeavy()
     {
         if (IsDodging) return;

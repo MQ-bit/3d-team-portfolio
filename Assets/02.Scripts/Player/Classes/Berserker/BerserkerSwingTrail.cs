@@ -74,8 +74,8 @@ public sealed class BerserkerSwingTrail
         return gradient;
     }
 
-    /// <summary>새 휘두름을 시작한다. 이전 잔상은 지워 두 공격 사이에 선이 이어지지 않게 한다. from~until 사이에만 그린다.</summary>
-    public void Begin(float from, float hit, float until, bool heavy, int swingIndex)
+    /// <summary>새 휘두름을 시작한다. 이전 잔상은 지워 두 공격 사이에 선이 이어지지 않게 한다. from~until 사이에만 그린다. speed는 모션 속도 배율(구운 궤적에만 쓴다).</summary>
+    public void Begin(float from, float hit, float until, bool heavy, int swingIndex, float speed = 1f)
     {
         Stop();
         _from = from;
@@ -87,7 +87,7 @@ public sealed class BerserkerSwingTrail
         {
             // 구운 궤적은 휘두름 시작(지금)을 0초로 굽혀 있다
             _baked ??= new BakedSweepPlayer(_owner, _heavySweep, Material);
-            _baked.Play(Time.time);
+            _baked.Play(Time.time, speed);
         }
         else if (_source != null)
         {

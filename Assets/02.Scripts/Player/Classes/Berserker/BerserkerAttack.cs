@@ -71,6 +71,7 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     private float _basicMoveScale;
     private float _heavyMoveScale;
     private float _comboResetSeconds;
+    private float _heavySpeed;
     private float _heavyWindup;
     private float _heavyRecovery;
     private float _heavyCooldown;
@@ -109,8 +110,10 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         _basicMoveScale = _basic.Get(Stat.MoveSpeedMul, 1, 1f);
         _comboResetSeconds = _basic.Get(ComboResetKey, 1, 0.8f);
         _heavyMoveScale = _heavy.Get(Stat.MoveSpeedMul, 1, 1f);
-        _heavyWindup = _heavy.Get(Stat.Windup, 1);
-        _heavyRecovery = _heavy.Get(Stat.Recovery, 1);
+        // 모션 속도 배율: 시간(Windup·Recovery)은 배속 1일 때의 값이라 배율로 나눠 쓴다 (평타 Interval과 같은 방식)
+        _heavySpeed = Mathf.Max(_heavy.Get(AttackSpeedMulKey, 1, 1f), 0.01f);
+        _heavyWindup = _heavy.Get(Stat.Windup, 1) / _heavySpeed;
+        _heavyRecovery = _heavy.Get(Stat.Recovery, 1) / _heavySpeed;
         _heavyCooldown = _heavy.Get(Stat.Cooldown, 1);
         _swingTrail = new BerserkerSwingTrail(transform, _axeTrails, _heavySweep);
         _groundFx = new BerserkerHeavyGroundFx(transform, _swingTrail, _heavyImpactEffect,
@@ -246,14 +249,15 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
 
         _comboIndex = 0;
         _isHeavy = true;
-        _animator.PlayHeavy();
+        _animator.PlayHeavy(_heavySpeed);
 
         _pendingHit = PendingHit.Heavy;
         _hitTime = Time.time + _heavyWindup;
         _actionEndTime = _hitTime + _heavyRecovery;
         // 준비·도끼를 회수하는 구간은 빼고, 내려찍는 순간에만 한 장의 궤적을 남긴다.
-        _swingTrail.Begin(Mathf.Max(Time.time, _hitTime - BerserkerSwingTrail.HeavyLead), _hitTime,
-            _hitTime + BerserkerSwingTrail.HeavyTail, heavy: true, swingIndex: 0);
+        // 휘두름 윈도우도 모션처럼 배속만큼 짧아진다 (구운 궤적은 같은 배율로 빠르게 재생한다)
+        _swingTrail.Begin(Mathf.Max(Time.time, _hitTime - BerserkerSwingTrail.HeavyLead / _heavySpeed), _hitTime,
+            _hitTime + BerserkerSwingTrail.HeavyTail / _heavySpeed, heavy: true, swingIndex: 0, _heavySpeed);
         _nextHeavyTime = Time.time + _heavyCooldown;   // 쿨타임은 시전을 시작한 순간부터 센다
         SetSlowed(true, _heavyMoveScale);
         _aim.Hold(_heavyWindup + _heavyRecovery);
