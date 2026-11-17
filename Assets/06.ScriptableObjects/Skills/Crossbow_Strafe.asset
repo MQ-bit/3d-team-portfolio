@@ -16,14 +16,12 @@ MonoBehaviour:
   _icon: {fileID: 21300000, guid: 66b0bb3c70f845c47845c830da100d9d, type: 3}
   _classType: 1
   _slot: 5
-  _maxRank: 3
+  _maxRank: 1
   _maxReductionPerCast: 0
   _stats:
   - Key: Damage
     Values:
     - 80
-    - 88
-    - 96
   - Key: MaxTicks
     Values:
     - 20
