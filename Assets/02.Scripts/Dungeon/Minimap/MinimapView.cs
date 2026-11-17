@@ -1,0 +1,388 @@
+using System.Collections.Generic;
+using BoneBreaker.Generation;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace BoneBreaker
+{
+    /// <summary>
+    /// HUD 미니맵. 절차 생성 맵(DungeonGenerator.Plan)의 타일 격자를 텍스처로 그리고, 플레이어가 가 본 곳만 밝힌다.
+    /// 북쪽이 위(카메라와 같은 방향)이고, 플레이어를 가운데 두고 따라 움직인다.
+    /// 아이콘: 플레이어(화살표)·동료·밝혀진 곳의 적·감옥(갇힌 동료가 있을 때)·탈출구·닫힌 철창.
+    /// 대상은 이미 관리 중인 목록(Party, CombatRegistry, DungeonLayout)에서 읽는다 (물리 쿼리 없음).
+    /// HUD의 MiniMap 칸에 붙이고, 지도 이미지(RawImage)와 아이콘을 올릴 칸(마스크)을 연결한다.
+    /// 생성 맵이 없는 씬(고정 맵 등)에서는 지도 이미지를 끈다.
+    /// </summary>
+    public sealed class MinimapView : MonoBehaviour
+    {
+        // 텍스처 둘레에 비워 두는 타일 수. 보기 영역이 맵 밖으로 나가면 텍스처 가장자리 픽셀이 늘어나 보이므로(Clamp),
+        // 가장자리를 항상 투명하게 둬서 맵이 없는 곳이 칠해지지 않게 한다
+        private const int MarginTiles = 1;
+
+        [Tooltip("색·크기·보기 거리 (06.ScriptableObjects/Dungeon/MinimapData)")]
+        [SerializeField] private MinimapData _data;
+        [Tooltip("지도를 그릴 RawImage (HUD MiniMap/Mask/MapImage)")]
+        [SerializeField] private RawImage _mapImage;
+        [Tooltip("아이콘을 올릴 칸. 지도 이미지와 같은 크기·가운데여야 한다 (HUD MiniMap/Mask)")]
+        [SerializeField] private RectTransform _iconLayer;
+
+        private readonly List<Image> _icons = new List<Image>();
+        private readonly List<GimmickWall> _gates = new List<GimmickWall>();
+        private DungeonGenerator _generator;
+        private MapPlan _plan;
+        private Texture2D _texture;
+        private Color32[] _tilePixels;
+        private bool[,] _revealed;
+        private float _tileSize;
+        private int _maxLevel;
+        private Rect _viewUv;
+        private Sprite _circle;
+        private Sprite _arrow;
+        private int _iconCount;
+
+        private void Start()
+        {
+            if (_data == null || _mapImage == null || _iconLayer == null)
+            {
+                Debug.LogError($"[MinimapView] {name}: MinimapData·지도 이미지·아이콘 칸이 모두 연결되어야 합니다.", this);
+                enabled = false;
+                return;
+            }
+
+            // 씬에 하나뿐인 생성기를 시작할 때 한 번만 찾는다. 다시 만들면 Generated로 알림을 받는다
+            _generator = FindFirstObjectByType<DungeonGenerator>();
+            if (_generator != null)
+            {
+                _generator.Generated += OnGenerated;
+            }
+
+            Build();
+        }
+
+        private void OnDestroy()
+        {
+            if (_generator != null)
+            {
+                _generator.Generated -= OnGenerated;
+            }
+
+            if (_texture != null)
+            {
+                Destroy(_texture);
+            }
+
+            foreach (Sprite made in new[] { _circle, _arrow })
+            {
+                if (made != null)
+                {
+                    Destroy(made.texture);
+                    Destroy(made);
+                }
+            }
+        }
+
+        private void OnGenerated(DungeonGenerator generator) => Build();
+
+        private void Build()
+        {
+            _plan = _generator != null ? _generator.Plan : null;
+            _mapImage.enabled = _plan != null;
+            if (_plan == null)
+            {
+                return;
+            }
+
+            _tileSize = _generator.Rules.TileSize;
+            _maxLevel = Mathf.Max(1, _generator.Rules.MaxLevel);
+            int ppt = _data.PixelsPerTile;
+            if (_texture != null)
+            {
+                Destroy(_texture);
+            }
+
+            _texture = new Texture2D((_plan.TilesX + MarginTiles * 2) * ppt, (_plan.TilesY + MarginTiles * 2) * ppt, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+                name = "MinimapTexture"
+            };
+            _texture.SetPixels32(new Color32[_texture.width * _texture.height]);
+            _texture.Apply(false);
+            _tilePixels = new Color32[ppt * ppt];
+            _revealed = new bool[_plan.TilesX, _plan.TilesY];
+            _mapImage.texture = _texture;
+            _mapImage.color = Color.white;
+
+            _gates.Clear();
+            foreach (Transform point in _generator.Layout.BlockedWallPoints)
+            {
+                GimmickWall gate = point != null ? point.GetComponentInChildren<GimmickWall>() : null;
+                if (gate != null)
+                {
+                    _gates.Add(gate);
+                }
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (_plan == null || !Party.HasPlayer || Party.Player.Object == null)
+            {
+                return;
+            }
+
+            Transform player = Party.Player.Object.transform;
+            Vector3 local = _generator.transform.InverseTransformPoint(player.position);
+            Reveal(local);
+            UpdateView(local);
+            DrawIcons(player);
+        }
+
+        // 플레이어 주변 반경 안의 타일을 밝히고, 새로 밝힌 타일만 텍스처에 그린다
+        private void Reveal(Vector3 local)
+        {
+            float radius = _data.RevealRadiusMeters;
+            int minX = Mathf.Max(0, Mathf.FloorToInt((local.x - radius) / _tileSize));
+            int maxX = Mathf.Min(_plan.TilesX - 1, Mathf.FloorToInt((local.x + radius) / _tileSize));
+            int minY = Mathf.Max(0, Mathf.FloorToInt((local.z - radius) / _tileSize));
+            int maxY = Mathf.Min(_plan.TilesY - 1, Mathf.FloorToInt((local.z + radius) / _tileSize));
+            bool changed = false;
+            for (int x = minX; x <= maxX; x++)
+            {
+                for (int y = minY; y <= maxY; y++)
+                {
+                    if (_revealed[x, y] || !_plan.Tiles[x, y].Walkable)
+                    {
+                        continue;
+                    }
+
+                    float dx = (x + 0.5f) * _tileSize - local.x;
+                    float dz = (y + 0.5f) * _tileSize - local.z;
+                    if (dx * dx + dz * dz > radius * radius)
+                    {
+                        continue;
+                    }
+
+                    _revealed[x, y] = true;
+                    DrawTile(x, y);
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                _texture.Apply(false);
+            }
+        }
+
+        // 바닥은 높이에 따라 밝게, 계단은 줄무늬, 걸어서 넘어갈 수 없는 가장자리(벽·낭떠러지·막힌 소품)는 선
+        private void DrawTile(int x, int y)
+        {
+            var tile = new Vector2Int(x, y);
+            Tile t = _plan.Tiles[x, y];
+            int ppt = _data.PixelsPerTile;
+            int wall = Mathf.Min(_data.WallPixels, ppt / 2);
+            var floor = Color.Lerp(_data.FloorColor, _data.HighFloorColor, (float)t.Level / _maxLevel);
+            bool wallN = !_plan.CanWalk(tile, Dir.N);
+            bool wallE = !_plan.CanWalk(tile, Dir.E);
+            bool wallS = !_plan.CanWalk(tile, Dir.S);
+            bool wallW = !_plan.CanWalk(tile, Dir.W);
+            bool stairsVertical = t.StairsDir.IsVertical();
+            for (int py = 0; py < ppt; py++)
+            {
+                for (int px = 0; px < ppt; px++)
+                {
+                    Color color = floor;
+                    if (t.Kind == TileKind.Stairs)
+                    {
+                        int along = stairsVertical ? py : px;
+                        color = along / 2 % 2 == 0 ? _data.StairsColor : Color.Lerp(_data.StairsColor, floor, 0.5f);
+                    }
+
+                    if ((wallS && py < wall) || (wallN && py >= ppt - wall) || (wallW && px < wall) || (wallE && px >= ppt - wall))
+                    {
+                        color = _data.WallColor;
+                    }
+
+                    _tilePixels[py * ppt + px] = color;
+                }
+            }
+
+            _texture.SetPixels32((x + MarginTiles) * ppt, (y + MarginTiles) * ppt, ppt, ppt, _tilePixels);
+        }
+
+        // 플레이어를 가운데 두는 텍스처 영역. 세로 거리는 미니맵 칸 비율에 맞춘다
+        private void UpdateView(Vector3 local)
+        {
+            Rect rect = _mapImage.rectTransform.rect;
+            float viewWidth = _data.ViewWidthMeters;
+            float viewHeight = rect.width > 0f ? viewWidth * rect.height / rect.width : viewWidth;
+            float w = viewWidth / TextureMeters(_plan.TilesX);
+            float h = viewHeight / TextureMeters(_plan.TilesY);
+            Vector2 center = ToUv(local);
+            _viewUv = new Rect(center.x - w * 0.5f, center.y - h * 0.5f, w, h);
+            _mapImage.uvRect = _viewUv;
+        }
+
+        // 텍스처 가장자리에 둔 빈 여백(MarginTiles)까지 포함한 텍스처 좌표
+        private Vector2 ToUv(Vector3 local)
+        {
+            float margin = MarginTiles * _tileSize;
+            return new Vector2((local.x + margin) / TextureMeters(_plan.TilesX), (local.z + margin) / TextureMeters(_plan.TilesY));
+        }
+
+        private float TextureMeters(int tiles) => (tiles + MarginTiles * 2) * _tileSize;
+
+        // 뒤에 그린 아이콘이 위에 온다: 적 → 목표 → 동료 → 플레이어
+        private void DrawIcons(Transform player)
+        {
+            _iconCount = 0;
+            if (_data.ShowEnemies)
+            {
+                foreach (ICompanionThreat threat in CombatRegistry.Threats)
+                {
+                    if (CombatRegistry.IsAlive(threat) && threat.PingTransform != null && IsRevealed(threat.PingTransform.position))
+                    {
+                        PlaceIcon(threat.PingTransform.position, threat.IsSpecial ? _data.SpecialEnemy : _data.Enemy, null, 0f);
+                    }
+                }
+            }
+
+            DungeonLayout layout = _generator.Layout;
+            foreach (Jail jail in layout.Jails)
+            {
+                if (jail != null && jail.CanInteract(player.gameObject))
+                {
+                    PlaceObjective(jail.transform.position, _data.Jail);
+                }
+            }
+
+            foreach (GimmickWall gate in _gates)
+            {
+                if (gate != null && !gate.IsOpened)
+                {
+                    PlaceObjective(gate.transform.position, _data.Gate);
+                }
+            }
+
+            if (layout.EscapePoint != null)
+            {
+                PlaceObjective(layout.EscapePoint.position, _data.Escape);
+            }
+
+            foreach (PartyMember member in Party.Members)
+            {
+                if (!member.IsPlayer && member.Object != null)
+                {
+                    PlaceIcon(member.Object.transform.position, _data.Companion, null, 0f);
+                }
+            }
+
+            PlaceIcon(player.position, _data.Player, PlayerSprite, -player.eulerAngles.y);
+
+            for (int i = _iconCount; i < _icons.Count; i++)
+            {
+                if (_icons[i].gameObject.activeSelf)
+                {
+                    _icons[i].gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void PlaceObjective(Vector3 world, IconStyle style)
+        {
+            if (!_data.HideUnexploredObjectives || IsRevealed(world))
+            {
+                PlaceIcon(world, style, null, 0f);
+            }
+        }
+
+        private void PlaceIcon(Vector3 world, IconStyle style, Sprite sprite, float rotation)
+        {
+            Vector2 uv = ToUv(_generator.transform.InverseTransformPoint(world));
+            float nx = (uv.x - _viewUv.x) / _viewUv.width;
+            float ny = (uv.y - _viewUv.y) / _viewUv.height;
+            if (nx < 0f || nx > 1f || ny < 0f || ny > 1f)
+            {
+                return;
+            }
+
+            Image icon = NextIcon();
+            Rect rect = _mapImage.rectTransform.rect;
+            icon.sprite = sprite != null ? sprite : IconSprite;
+            icon.color = style.Color;
+            icon.rectTransform.sizeDelta = new Vector2(style.Size, style.Size);
+            icon.rectTransform.anchoredPosition = new Vector2((nx - 0.5f) * rect.width, (ny - 0.5f) * rect.height);
+            icon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, rotation);
+        }
+
+        private Image NextIcon()
+        {
+            if (_iconCount == _icons.Count)
+            {
+                var iconObject = new GameObject("MinimapIcon", typeof(RectTransform), typeof(Image));
+                iconObject.transform.SetParent(_iconLayer, false);
+                Image image = iconObject.GetComponent<Image>();
+                image.raycastTarget = false;
+                image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                _icons.Add(image);
+            }
+
+            Image icon = _icons[_iconCount++];
+            if (!icon.gameObject.activeSelf)
+            {
+                icon.gameObject.SetActive(true);
+            }
+
+            return icon;
+        }
+
+        private bool IsRevealed(Vector3 world)
+        {
+            Vector3 local = _generator.transform.InverseTransformPoint(world);
+            int x = Mathf.FloorToInt(local.x / _tileSize);
+            int y = Mathf.FloorToInt(local.z / _tileSize);
+            return x >= 0 && y >= 0 && x < _plan.TilesX && y < _plan.TilesY && _revealed[x, y];
+        }
+
+        // 아이콘 그림이 비어 있으면 동그라미·화살표를 한 번 만들어 쓴다 (에셋 없이 동작)
+        private Sprite IconSprite => _data.IconSprite != null ? _data.IconSprite : _circle != null ? _circle : _circle = MakeSprite("MinimapCircle", false);
+
+        private Sprite PlayerSprite => _data.PlayerSprite != null ? _data.PlayerSprite : _arrow != null ? _arrow : _arrow = MakeSprite("MinimapArrow", true);
+
+        // 흰 동그라미, 또는 위(앞)를 가리키는 흰 삼각 화살표. 가장자리는 1픽셀 부드럽게
+        private static Sprite MakeSprite(string name, bool arrow)
+        {
+            const int size = 32;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = name };
+            var pixels = new Color32[size * size];
+            float r = size * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float px = x + 0.5f;
+                    float py = y + 0.5f;
+                    float inside;
+                    if (arrow)
+                    {
+                        // 꼭짓점이 위인 삼각형: 아래로 갈수록 넓어진다. 아래쪽 가운데는 오목하게 파서 화살표 모양
+                        float halfWidth = (size - py) * 0.42f;
+                        float notch = py < size * 0.3f ? (size * 0.3f - py) * 1.2f - Mathf.Abs(px - r) : -1f;
+                        inside = Mathf.Min(halfWidth - Mathf.Abs(px - r), -notch);
+                    }
+                    else
+                    {
+                        inside = r - Vector2.Distance(new Vector2(px, py), new Vector2(r, r));
+                    }
+
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(inside) * 255f));
+                }
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply(false);
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+        }
+    }
+}
