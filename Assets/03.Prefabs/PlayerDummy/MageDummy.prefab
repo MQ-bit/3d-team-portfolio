@@ -10795,7 +10795,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAnimator
   _animator: {fileID: 9019450617219077935}
-  _dodge: {fileID: 0}
   _trail: {fileID: 0}
 --- !u!114 &6774266603294510774
 MonoBehaviour:

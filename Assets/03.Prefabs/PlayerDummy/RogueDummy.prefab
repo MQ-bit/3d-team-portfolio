@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 5586912104584599568}
   - component: {fileID: 1515877283234740274}
   - component: {fileID: 7151008000598986199}
+  - component: {fileID: 4829105738291047301}
   - component: {fileID: 4274550123822423715}
   - component: {fileID: 1824336442878109639}
   - component: {fileID: 4685940298919039886}
@@ -77,8 +78,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerAnimator
   _animator: {fileID: 8476090645090716326}
-  _dodge: {fileID: 11400000, guid: 2a78be33faf1d9645a894623f5454029, type: 2}
   _trail: {fileID: 0}
+--- !u!114 &4829105738291047301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e50dfbaad19d384b97b3e0bf0645448, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerDodge
+  _dodge: {fileID: 11400000, guid: 2a78be33faf1d9645a894623f5454029, type: 2}
 --- !u!54 &4274550123822423715
 Rigidbody:
   m_ObjectHideFlags: 0
