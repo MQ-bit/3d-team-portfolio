@@ -52,6 +52,8 @@ public class BerserkSkill : SkillBehaviour
     private bool _buffed;
     private bool _exhausted;
     private float _damageBonus;
+    private float _buffEndTime;
+    private float _extended;
     private float _baseMaxHp;
     private float _capsuleRadius;
     private float _capsuleHeight;
@@ -151,7 +153,13 @@ public class BerserkSkill : SkillBehaviour
 
     private IEnumerator RunState(SkillCastContext context, float step)
     {
-        yield return new WaitForSeconds(context.Value(SkillKeys.Duration));
+        // 특성(피의 갈증)이 Extend로 끝나는 시각을 늦출 수 있어서 시각을 기다린다
+        _buffEndTime = Time.time + context.Value(SkillKeys.Duration);
+        _extended = 0f;
+        while (Time.time < _buffEndTime)
+        {
+            yield return null;
+        }
 
         BeginExhaustion();
         foreach (float scale in ShrinkSteps)
@@ -174,6 +182,31 @@ public class BerserkSkill : SkillBehaviour
         EndExhaustion();
         UnlockSkills(gameObject);
         _state = null;
+    }
+
+    /// <summary>광폭화 중인지 (변신을 마치고 버프가 걸린 동안). 탈진 중은 아니다.</summary>
+    public bool IsBerserk => _buffed;
+
+    /// <summary>
+    /// 광폭화 유지 시간을 seconds만큼 늘린다. 한 번의 광폭화에서 늘린 합이 maxTotal을 넘지 않는다. 실제로 늘린 초를 돌려준다.
+    /// 광폭화 중이 아니면 0.
+    /// </summary>
+    public float Extend(float seconds, float maxTotal)
+    {
+        if (!_buffed || seconds <= 0f)
+        {
+            return 0f;
+        }
+
+        float amount = Mathf.Min(seconds, maxTotal - _extended);
+        if (amount <= 0f)
+        {
+            return 0f;
+        }
+
+        _extended += amount;
+        _buffEndTime += amount;
+        return amount;
     }
 
     // ---------------------------------------------------------------- 모델

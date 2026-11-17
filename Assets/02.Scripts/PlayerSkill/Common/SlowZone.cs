@@ -22,8 +22,12 @@ public class SlowZone : MonoBehaviour
     private float _endTime;
     private float _nextRefresh;
 
-    /// <summary>center에 radius 크기의 지대를 seconds 동안 둔다. slowRatio는 이동 속도 감소 비율 (0.25 = 25% 감소).</summary>
-    public static void Spawn(GameObject caster, SkillData skill, Vector3 center, float radius, float seconds, float slowRatio)
+    /// <summary>
+    /// center에 radius 크기의 지대를 seconds 동안 둔다. slowRatio는 이동 속도 감소 비율 (0.25 = 25% 감소).
+    /// visual이 있으면 지대의 자식으로 만들어 지대가 사라질 때 같이 지운다 (바닥 표시 연출).
+    /// </summary>
+    public static void Spawn(GameObject caster, SkillData skill, Vector3 center, float radius, float seconds, float slowRatio,
+                             GameObject visual = null)
     {
         if (seconds <= 0f || radius <= 0f || slowRatio <= 0f)
         {
@@ -32,6 +36,11 @@ public class SlowZone : MonoBehaviour
 
         SlowZone zone = new GameObject(nameof(SlowZone)).AddComponent<SlowZone>();
         zone.transform.position = center;
+        if (visual != null)
+        {
+            Instantiate(visual, center, Quaternion.identity, zone.transform);
+        }
+
         zone._caster = caster;
         zone._skill = skill;
         zone._radius = radius;
