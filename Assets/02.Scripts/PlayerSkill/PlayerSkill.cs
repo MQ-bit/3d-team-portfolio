@@ -25,6 +25,7 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
     private PlayerMovement _movement;
     private CharacterControl _control;
     private ISkillBook _skillBook;
+    private SkillBook _levelBook;
     private ITraitRunner _traitRunner;
     private PlayerAnimator _animator;
 
@@ -65,6 +66,7 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
         _movement = GetComponent<PlayerMovement>();
         _control = GetComponent<CharacterControl>();
         _skillBook = GetComponent<ISkillBook>();
+        _levelBook = GetComponent<SkillBook>();   // 없으면 레벨 성장 없음
         _traitRunner = GetComponent<ITraitRunner>();
         _animator = GetComponent<PlayerAnimator>();
         FillEmptySlots();
@@ -167,8 +169,10 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
             ? _traitRunner.GetActiveTraits(slot)
             : Array.Empty<TraitData>();
 
+        // Q·E·R은 해금 뒤 레벨에 따라 피해만 오른다 (랭크 없음)
+        float damageScale = PlayerDamageScale * (_levelBook != null ? _levelBook.DamageMultiplier : 1f);
         var context = new SkillCastContext(gameObject, slot, skill.Data, aimPoint, rank, AttackIds.Next(),
-                                           PlayerDamageScale, stats, traits);
+                                           damageScale, stats, traits);
 
         _cooldowns.StartCooldown(slot);
         skill.Execute(context);
