@@ -38,3 +38,4 @@ MonoBehaviour:
   Rubble: {fileID: 919132149155446097, guid: 854c1caa120f0a645ab365b5a12b0aea, type: 3}
   Torch: {fileID: 2065194501873893067, guid: 676026cd8ff1d004abae0640d8ddf08f, type: 3}
   Brazier: {fileID: 6756414602695508079, guid: 791370408df33504292e2570df9bec73, type: 3}
+  SpikeTrap: {fileID: 856695833839247644, guid: 1b52a755285b3314685bdef2f594f4c8, type: 3}

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 지형 기믹 수치 (탈출구 문, 막힌 벽). 벽 열기 홀드 시간은 CombatRulesData.WallHoldSeconds를 쓴다.
+    /// 지형 기믹 수치 (탈출구 문, 막힌 벽, 가시 함정). 벽 열기 홀드 시간은 CombatRulesData.WallHoldSeconds를 쓴다.
     /// 기획서에 없는 값은 가안이다.
     /// </summary>
     [CreateAssetMenu(menuName = "BoneBreaker/Gimmick Data", fileName = "GimmickData")]
@@ -19,8 +19,40 @@ namespace BoneBreaker
         [Tooltip("가안. F 홀드가 끝난 뒤 벽이 바닥으로 다 내려가는 시간 (초). 다 내려가야 길이 열린다")]
         [SerializeField] private float _wallOpenSeconds = 1.2f;
 
+        [Header("가시 함정 (가안)")]
+        [SerializeField] private TrapTiming _spike = new TrapTiming(0.8f, 0.5f, 2.5f, 25f);
+
         public float EscapeDoorOpenSeconds => _escapeDoorOpenSeconds;
         public float EscapeLeverHoldSeconds => _escapeLeverHoldSeconds;
         public float WallOpenSeconds => _wallOpenSeconds;
+        public TrapTiming Spike => _spike;
+    }
+
+    /// <summary>주기 함정의 수치. 경고 → 작동(피해) → 쉬기를 반복한다.</summary>
+    [System.Serializable]
+    public struct TrapTiming
+    {
+        [Tooltip("작동 전 경고 시간 (초). 이때 동료에게 위험 구역을 알린다")]
+        [SerializeField] private float _warnSeconds;
+        [Tooltip("피해를 주는 시간 (초). 이 동안 들어온 대상은 작동 한 번에 한 번만 맞는다")]
+        [SerializeField] private float _activeSeconds;
+        [Tooltip("작동 뒤 쉬는 시간 (초)")]
+        [SerializeField] private float _cooldownSeconds;
+        [Tooltip("한 번 맞을 때 피해. 플레이어·동료·적 모두 맞는다")]
+        [SerializeField] private float _damage;
+
+        public TrapTiming(float warn, float active, float cooldown, float damage)
+        {
+            _warnSeconds = warn;
+            _activeSeconds = active;
+            _cooldownSeconds = cooldown;
+            _damage = damage;
+        }
+
+        public float WarnSeconds => _warnSeconds;
+        public float ActiveSeconds => _activeSeconds;
+        public float CooldownSeconds => _cooldownSeconds;
+        public float Damage => _damage;
+        public float CycleSeconds => _warnSeconds + _activeSeconds + _cooldownSeconds;
     }
 }

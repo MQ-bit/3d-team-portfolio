@@ -13,4 +13,10 @@ MonoBehaviour:
   m_Name: GimmickData
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.GimmickData
   _escapeDoorOpenSeconds: 1.5
+  _escapeLeverHoldSeconds: 0
   _wallOpenSeconds: 1.2
+  _spike:
+    _warnSeconds: 0.8
+    _activeSeconds: 0.5
+    _cooldownSeconds: 2.5
+    _damage: 25
