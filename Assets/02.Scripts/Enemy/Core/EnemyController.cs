@@ -70,6 +70,8 @@ namespace BoneBreaker.Enemy
 
         private void Awake()
         {
+            // 몸 콜라이더는 루트에 있다 (Brute·Rogue 루트는 모델 중첩 프리팹이라 프리팹 대신 여기서 정한다)
+            gameObject.layer = GameLayers.Enemy;
             _health = GetComponent<Health>();
             _motor = GetComponent<EnemyMotor>();
             _behaviour = GetComponent<EnemyBehaviour>();
@@ -123,7 +125,8 @@ namespace BoneBreaker.Enemy
             // 죽은 뒤에는 대상을 다시 고르지 않고 사망 연출만 진행한다
             if (_health.IsAlive)
             {
-                _targets.Tick(transform.position, deltaTime, _behaviour.AvoidsIncapacitatedTargets);
+                _targets.Tick(transform.position, deltaTime, _behaviour.AvoidsIncapacitatedTargets,
+                              _data.RetargetInterval, _data.RetargetSwitchMargin);
                 // 대상이 바뀌거나 사라지면 이전 대상의 슬롯을 돌려준다
                 if (HasSlot && (!_targets.HasCurrent || _targets.Current.Object != _slotTarget))
                     ReleaseSlot();

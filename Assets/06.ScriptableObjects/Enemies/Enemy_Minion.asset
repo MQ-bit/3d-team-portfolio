@@ -36,12 +36,38 @@ MonoBehaviour:
   _chargeAimLockSeconds: 0
   _chargeMinRange: 0
   _chargeRecoverySeconds: 0
+  _chargeKnockdownSeconds: 0
   _chargeEaseOut: 0
+  _chargeKnockbackDistance: 0
+  _chargeKnockbackSeconds: 0
   _flankAngleRange: {x: 0, y: 0}
   _flankDistanceRange: {x: 0, y: 0}
+  _pounceMinRange: 0
+  _pounceBackoffDistance: 0
+  _pounceBackoffSpeed: 0
+  _pounceAimLockSeconds: 0
+  _pounceLeapSeconds: 0
+  _pounceCatchRadius: 0
+  _pounceMissStumbleSeconds: 0
+  _grabReleaseKnockback: 0
+  _grabReleaseStunSeconds: 0
+  _grabRetreatDistance: 0
+  _grabTickSeconds: 1
   _staggerResistanceBasic: 0
   _staggerResistanceSkill: 0
   _pullImmune: 0
   _knockbackImmune: 0
   _knockdownImmune: 0
+  _aimTurnSpeed: 540
+  _longStaggerSeconds: 3
+  _retargetInterval: 0.5
+  _retargetSwitchMargin: 2
   _usesAttackSlot: 1
+  _slotWaitRadiusRange: {x: 2.5, y: 3.5}
+  _slotEngageMargin: 1.5
+  _slotReleaseMargin: 2
+  _slotWaitLeaveMargin: 3
+  _slotRetryInterval: 0.5
+  _slotWaitSpeedMultiplier: 0.5
+  _slotBlockedSeconds: 0.5
+  _slotGiveUpSeconds: 2

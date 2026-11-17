@@ -34,6 +34,15 @@ MonoBehaviour:
   - Key: Range
     Values:
     - 12
+  - Key: Windup
+    Values:
+    - 0.15
+  - Key: ProjectileSpeed
+    Values:
+    - 24
+  - Key: MaxDistance
+    Values:
+    - 25
   - Key: Cooldown
     Values:
     - 7

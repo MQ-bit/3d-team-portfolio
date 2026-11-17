@@ -13,15 +13,6 @@ namespace BoneBreaker
     [RequireComponent(typeof(CompanionBrain))]
     public class CompanionSkillUser : MonoBehaviour
     {
-        // 판단 주기(초). 뇌의 판단 주기와 같다
-        private const float ThinkInterval = 0.2f;
-
-        // 사거리 끝까지 붙지 않고 이 비율 안쪽에서 쓴다 (조준점이 조금 움직여도 닿게)
-        private const float RangeSlack = 0.85f;
-
-        // 자리로 갈 때 사거리의 이 비율 지점을 목표로 걷는다
-        private const float ApproachRatio = 0.7f;
-
         // 범위 반경을 SkillData에서 찾을 때 보는 이름 (재설계로 스킬마다 이름이 다르다)
         private static readonly string[] AreaKeys = { Stat.Radius, "SplitRadius", "PullRadius", "MaxRadius" };
 
@@ -123,7 +114,8 @@ namespace BoneBreaker
             if (_thinkTimer > 0f)
                 return;
 
-            _thinkTimer = ThinkInterval;
+            // 판단 주기는 뇌와 같다
+            _thinkTimer = Data.ThinkInterval;
             TryAutoCast();
         }
 
@@ -201,11 +193,12 @@ namespace BoneBreaker
         private bool InCastPosition(SkillData skill, Vector3 center)
         {
             float range = Range(skill);
-            float limit = range > 0f ? range * RangeSlack : AreaRadius(skill);
+            // 사거리 끝까지 붙지 않고 이 비율 안쪽에서 쓴다 (조준점이 조금 움직여도 닿게)
+            float limit = range > 0f ? range * Data.SkillRangeSlack : AreaRadius(skill);
             return CombatRegistry.FlatSqr(center - transform.position) <= limit * limit;
         }
 
-        // 사거리가 있으면 무리에서 사거리의 70% 떨어진 지점(지금 있는 쪽), 없으면(광폭화) 무리 안으로
+        // 사거리가 있으면 무리에서 사거리의 SkillApproachRatio(70%) 떨어진 지점(지금 있는 쪽), 없으면(광폭화) 무리 안으로
         private Vector3 ApproachPoint(SkillData skill, Vector3 center)
         {
             float range = Range(skill);
@@ -217,7 +210,7 @@ namespace BoneBreaker
             if (away.sqrMagnitude < 0.01f)
                 return transform.position;
 
-            return center + away.normalized * (range * ApproachRatio);
+            return center + away.normalized * (range * Data.SkillApproachRatio);
         }
 
         // ---------------------------------------------------------------- Q·E 스스로 쓰기 (JH19-4)

@@ -51,8 +51,12 @@ namespace BoneBreaker.Generation
         [Min(1)] public int PlatformStairs = 2;
         [Tooltip("구역 안 걸을 수 있는 칸 비율 최소")]
         [Range(0f, 1f)] public float MinOpenRatio = 0.6f;
-        [Tooltip("구역 가장자리 칸을 막힘으로 깎을 확률. 구역이 반듯한 사각형(방)으로 보이지 않게 한다. 모서리는 1.8배")]
+        [Tooltip("구역 가장자리 칸을 막힘으로 깎을 확률. 구역이 반듯한 사각형(방)으로 보이지 않게 한다. 모서리는 CornerErosionMultiplier배")]
         [Range(0f, 1f)] public float BorderErosion = 0.35f;
+        [Tooltip("가안. 모서리 칸은 깎을 확률(BorderErosion)에 이 배율을 곱한다 (최대 1)")]
+        [Min(1f)] public float CornerErosionMultiplier = 1.8f;
+        [Tooltip("가안. 열린 면에서 안쪽으로 이만큼(타일)은 비워 둔다 (입구에 기둥·단상이 서서 막지 않게)")]
+        [Min(1)] public int OpeningClearDepth = 2;
 
         [Header("장식")]
         [Tooltip("북·동쪽 벽 몇 칸마다 횃불을 다는지")]
@@ -62,5 +66,7 @@ namespace BoneBreaker.Generation
 
         [Header("재시도 (3.10)")]
         [Min(1)] public int MaxAttempts = 30;
+        [Tooltip("가안. 구역 하나에 템플릿을 다시 뽑는 최대 횟수")]
+        [Min(1)] public int TemplateAttempts = 12;
     }
 }

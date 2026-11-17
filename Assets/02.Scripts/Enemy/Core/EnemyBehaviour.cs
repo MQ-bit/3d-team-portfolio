@@ -18,8 +18,8 @@ namespace BoneBreaker.Enemy
         [Tooltip("죽은 뒤 디졸브를 시작하기까지 기다리는 시간(초). 뼈 조각이 흩어져 떨어진 뒤에 타게 한다 (조각 대부분 0.74초에 착지)")]
         [SerializeField, Min(0f)] private float _deathVfxDelay = 0.6f;
 
-        [Tooltip("기본 공격이 찾는 레이어. 레이어 이름(Player·Companion)이 정해지기 전까지는 전체를 보고 팀으로 거른다")]
-        [SerializeField] private LayerMask _attackTargetMask = ~0;
+        [Tooltip("기본 공격이 찾는 레이어 (Player·Companion). 레이어로 후보를 줄이고 팀으로 한 번 더 거른다")]
+        [SerializeField] private LayerMask _attackTargetMask;
 
         public IEnemyState SpawnState { get; private set; }
         public IEnemyState ChaseState { get; private set; }
@@ -46,6 +46,12 @@ namespace BoneBreaker.Enemy
         }
 
         /// <summary>풀 반환 때 EnemyController가 부른다. 종류별 쿨타임 등을 지운다.</summary>
+        // 컴포넌트를 새로 붙일 때의 기본값
+        protected virtual void Reset()
+        {
+            _attackTargetMask = GameLayers.PartyMask;
+        }
+
         public virtual void ResetForReuse()
         {
         }

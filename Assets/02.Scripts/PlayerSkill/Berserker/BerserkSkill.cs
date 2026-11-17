@@ -20,7 +20,6 @@ public class BerserkSkill : SkillBehaviour
     private static readonly float[] GrowSteps = { 1.1f, 1.2f, 1.3f };
     private static readonly float[] ShrinkSteps = { 0.9f, 0.8f, 0.7f };
 
-    private const float DefaultStepSeconds = 0.15f;
     private const float AfterimageSeconds = 0.45f;
 
     [Header("모델")]
@@ -406,6 +405,6 @@ public class BerserkSkill : SkillBehaviour
 
     private static float StepSeconds(in SkillCastContext context)
     {
-        return Mathf.Max(0.02f, context.Value(SkillKeys.GrowStepTime, DefaultStepSeconds));
+        return Mathf.Max(0.02f, context.Value(SkillKeys.GrowStepTime));
     }
 }

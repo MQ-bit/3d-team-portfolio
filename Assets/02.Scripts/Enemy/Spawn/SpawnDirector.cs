@@ -11,7 +11,6 @@ namespace BoneBreaker.Enemy
     /// </summary>
     public class SpawnDirector : MonoBehaviour
     {
-        private const float GroupScatterRadius = 1.5f;
         private const float GroupSampleRadius = 1f;
         private const int GroupScatterAttempts = 4;
         private const float OffscreenCheckInterval = 0.5f;
@@ -46,7 +45,7 @@ namespace BoneBreaker.Enemy
 
             // 스폰 거리·화면 여유·방향 비중은 SpawnTableData에서 읽는다
             _finder = new SpawnPointFinder(SpawnPointSettings.FromTable(_config.SpawnTable));
-            AttackSlotManager.SetSlotsPerTarget(_config.SpawnTable.AttackSlotsPerTarget);
+            AttackSlotManager.Configure(_config.SpawnTable);
         }
 
         private void OnEnable()
@@ -123,9 +122,10 @@ namespace BoneBreaker.Enemy
         // 기준점은 SpawnPointFinder가 범위 안을 보장하므로, 마땅한 자리가 없으면 기준점을 쓴다.
         private Vector3 PickGroupMemberPosition(Vector3 anchor, Vector3 playerPosition)
         {
+            float scatterRadius = _config.SpawnTable.GroupScatterRadius;
             for (int attempt = 0; attempt < GroupScatterAttempts; attempt++)
             {
-                Vector2 scatter = Random.insideUnitCircle * GroupScatterRadius;
+                Vector2 scatter = Random.insideUnitCircle * scatterRadius;
                 Vector3 candidate = anchor + new Vector3(scatter.x, 0f, scatter.y);
                 if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, GroupSampleRadius, NavMesh.AllAreas))
                     continue;

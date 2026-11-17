@@ -72,7 +72,7 @@ namespace BoneBreaker
                 return;
             }
 
-            int count = Physics.SphereCastNonAlloc(origin, _radius, toTarget / toTarget.magnitude, _hits, distance, ~0, QueryTriggerInteraction.Ignore);
+            int count = Physics.SphereCastNonAlloc(origin, _radius, toTarget / toTarget.magnitude, _hits, distance, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 FadeableWall wall = _hits[i].collider.GetComponentInParent<FadeableWall>();

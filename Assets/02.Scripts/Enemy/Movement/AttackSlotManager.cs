@@ -8,26 +8,39 @@ namespace BoneBreaker.Enemy
     /// 대상(플레이어·동료)마다 공격 자리(슬롯)를 나눠 준다 (HJ07). 슬롯을 받은 적만 대상에게 붙어 때리고,
     /// 나머지는 바깥 원에서 기다린다. 그래서 Minion이 한쪽에 뭉치거나 대상을 밀어내지 않는다.
     /// 다른 사람 프리팹을 고치지 않도록 대상에 컴포넌트를 붙이지 않고 여기서 Dictionary로 관리한다.
-    /// 슬롯 위치는 대상 둘레 반지름 1.3m 원 위, 월드 기준 같은 간격(5개면 72°). 대상이 돌아도 슬롯은 돌지 않는다.
+    /// 슬롯 위치는 대상 둘레 반지름 SpawnTableData.AttackSlotRadius 원 위, 월드 기준 같은 간격(5개면 72°). 대상이 돌아도 슬롯은 돌지 않는다.
+    /// 슬롯 수·반지름은 SpawnDirector가 시작할 때 SpawnTableData에서 넣는다(Configure). 넣기 전에는 슬롯을 나눠 주지 않는다.
     /// </summary>
     public static class AttackSlotManager
     {
-        public const float SlotRadius = 1.3f;
-        private const int DefaultSlotsPerTarget = 5;
         // 슬롯 자리가 이 거리 안에 NavMesh가 없으면(벽·낭떠러지 너머) 나눠 주지 않는다
         private const float NavMeshCheckRadius = 0.3f;
 
         // 대상 → 슬롯별 주인 (null = 빈 슬롯). 대상이 처음 노려질 때 만든다
         private static readonly Dictionary<GameObject, EnemyController[]> Rings = new Dictionary<GameObject, EnemyController[]>();
-        private static int _slotsPerTarget = DefaultSlotsPerTarget;
+        // 0 = 아직 SpawnTableData에서 받지 않음
+        private static int _slotsPerTarget;
+        private static float _slotRadius;
+        private static bool _warnedNotConfigured;
 
         public static int SlotsPerTarget => _slotsPerTarget;
+        /// <summary>대상 둘레 슬롯 원의 반지름(m). SpawnTableData.AttackSlotRadius.</summary>
+        public static float SlotRadius => _slotRadius;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             Rings.Clear();
-            _slotsPerTarget = DefaultSlotsPerTarget;
+            _slotsPerTarget = 0;
+            _slotRadius = 0f;
+            _warnedNotConfigured = false;
+        }
+
+        /// <summary>SpawnDirector가 시작할 때 부른다. 슬롯 수와 반지름을 SpawnTableData에서 넣는다.</summary>
+        public static void Configure(SpawnTableData table)
+        {
+            _slotRadius = table.AttackSlotRadius;
+            SetSlotsPerTarget(table.AttackSlotsPerTarget);
         }
 
         /// <summary>
@@ -67,6 +80,16 @@ namespace BoneBreaker.Enemy
             slotIndex = -1;
             if (enemy == null || target == null)
                 return false;
+            if (_slotsPerTarget < 1)
+            {
+                if (!_warnedNotConfigured)
+                {
+                    _warnedNotConfigured = true;
+                    Debug.LogWarning("[AttackSlotManager] 슬롯 수가 정해지지 않아(SpawnDirector의 SpawnTable 없음) 슬롯을 나눠 주지 않습니다.");
+                }
+
+                return false;
+            }
 
             EnemyController[] ring = GetOrCreateRing(target);
             Vector3 center = target.transform.position;
@@ -172,7 +195,7 @@ namespace BoneBreaker.Enemy
         private static Vector3 GetSlotPosition(Vector3 center, int slotIndex, int count)
         {
             float angle = slotIndex * (2f * Mathf.PI / count);
-            return center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * SlotRadius;
+            return center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * _slotRadius;
         }
 
         private static int CountOwners(EnemyController[] ring)

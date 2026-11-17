@@ -103,7 +103,7 @@ namespace BoneBreaker
             Vector3 top = start + Vector3.up * Mathf.Max(_agent.radius + 0.05f, _agent.height - _agent.radius);
             bool blocked = false;
             int hitCount = Physics.CapsuleCastNonAlloc(bottom, top, _agent.radius, _direction, StepHits,
-                step + 0.02f, ~0, QueryTriggerInteraction.Ignore);
+                step + 0.02f, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < hitCount; i++)
             {
                 RaycastHit hit = StepHits[i];

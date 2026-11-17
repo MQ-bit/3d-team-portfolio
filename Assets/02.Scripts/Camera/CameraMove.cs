@@ -34,14 +34,11 @@ public class CameraMove : MonoBehaviour
         if (_followed != null && _followed.enabled)
             return;
 
-        foreach (PlayerMovement player in FindObjectsByType<PlayerMovement>(FindObjectsSortMode.None))
+        var player = PlayerMovement.FindControlled();
+        if (player != null)
         {
-            if (player.enabled)
-            {
-                _followed = player;
-                _playerTransform = player.transform;
-                return;
-            }
+            _followed = player;
+            _playerTransform = player.transform;
         }
     }
 

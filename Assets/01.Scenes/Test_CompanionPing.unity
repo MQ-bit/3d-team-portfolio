@@ -131,7 +131,7 @@ GameObject:
   - component: {fileID: 46075176}
   - component: {fileID: 46075175}
   - component: {fileID: 46075174}
-  m_Layer: 0
+  m_Layer: 13
   m_Name: Corridor_B
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -525,7 +525,7 @@ GameObject:
   - component: {fileID: 313099499}
   - component: {fileID: 313099498}
   - component: {fileID: 313099497}
-  m_Layer: 0
+  m_Layer: 13
   m_Name: Wall_W
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -853,7 +853,7 @@ GameObject:
   - component: {fileID: 669610006}
   - component: {fileID: 669610005}
   - component: {fileID: 669610004}
-  m_Layer: 0
+  m_Layer: 13
   m_Name: Corridor_A
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1621,7 +1621,7 @@ GameObject:
   - component: {fileID: 951041568}
   - component: {fileID: 951041567}
   - component: {fileID: 951041566}
-  m_Layer: 0
+  m_Layer: 13
   m_Name: Wall_N
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2142,7 +2142,7 @@ GameObject:
   - component: {fileID: 1338318276}
   - component: {fileID: 1338318275}
   - component: {fileID: 1338318274}
-  m_Layer: 0
+  m_Layer: 13
   m_Name: Pillar_2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2254,7 +2254,7 @@ GameObject:
   - component: {fileID: 1384133728}
   - component: {fileID: 1384133727}
   - component: {fileID: 1384133726}
-  m_Layer: 0
+  m_Layer: 13
   m_Name: Pillar_1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2366,7 +2366,7 @@ GameObject:
   - component: {fileID: 1449531985}
   - component: {fileID: 1449531984}
   - component: {fileID: 1449531983}
-  m_Layer: 0
+  m_Layer: 13
   m_Name: Cover_1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2479,7 +2479,7 @@ GameObject:
   - component: {fileID: 1604199117}
   - component: {fileID: 1604199116}
   - component: {fileID: 1604199115}
-  m_Layer: 0
+  m_Layer: 12
   m_Name: Gimmick_Wall
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2604,7 +2604,7 @@ GameObject:
   - component: {fileID: 1653485396}
   - component: {fileID: 1653485395}
   - component: {fileID: 1653485394}
-  m_Layer: 0
+  m_Layer: 13
   m_Name: Wall_E
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2797,7 +2797,7 @@ GameObject:
   - component: {fileID: 1678220046}
   - component: {fileID: 1678220045}
   - component: {fileID: 1678220044}
-  m_Layer: 0
+  m_Layer: 13
   m_Name: Wall_S
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2909,7 +2909,7 @@ GameObject:
   - component: {fileID: 1736993752}
   - component: {fileID: 1736993751}
   - component: {fileID: 1736993750}
-  m_Layer: 0
+  m_Layer: 15
   m_Name: Floor
   m_TagString: Untagged
   m_Icon: {fileID: 0}

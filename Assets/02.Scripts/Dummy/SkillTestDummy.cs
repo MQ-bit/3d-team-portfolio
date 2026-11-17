@@ -20,6 +20,11 @@ public class SkillTestDummy : MonoBehaviour, IDamageable, IStatusReceiver, IDisp
 
     public event Action<StatusType, bool> StatusChanged;
 
+    private void Awake()
+    {
+        gameObject.layer = GameLayers.Enemy;
+    }
+
     public DamageResult TakeDamage(in DamageInfo info)
     {
         HitCount++;

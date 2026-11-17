@@ -1,6 +1,5 @@
 using System;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace BoneBreaker
 {
@@ -11,7 +10,6 @@ namespace BoneBreaker
         [SerializeField] private CombatRulesData _rules;
 
         private Collider[] _overlaps = new Collider[32];
-        private int _interactableMask;
         private PlayerMovement _movement;
         private PlayerAim _aim;
         private CharacterControl _control;
@@ -23,13 +21,14 @@ namespace BoneBreaker
         private float _holdElapsed;
 
         public IInteractable CurrentTarget => _targetComponent != null ? _target : null;
+        /// <summary>지금 대상의 위치. 안내를 대상 머리 위에 띄울 때 쓴다 (IInteractable에는 위치가 없다). 대상이 없으면 null.</summary>
+        public Transform TargetTransform => _targetComponent != null ? _targetComponent.transform : null;
         public string Prompt => CurrentTarget != null ? _target.Prompt ?? string.Empty : string.Empty;
         public float HoldSeconds => CurrentTarget != null ? Mathf.Max(0f, _target.HoldSeconds) : 0f;
         public float HoldProgress => HoldSeconds > 0f ? Mathf.Clamp01(_holdElapsed / HoldSeconds) : 0f;
 
         private void Awake()
         {
-            _interactableMask = LayerMask.GetMask("Interactable");
             _movement = GetComponent<PlayerMovement>();
             _aim = GetComponent<PlayerAim>();
             _control = GetComponent<CharacterControl>();
@@ -51,14 +50,15 @@ namespace BoneBreaker
             }
 
             FindTarget();
-            Keyboard keyboard = Keyboard.current;
-            if (CurrentTarget == null || keyboard == null)
+            if (CurrentTarget == null)
             {
                 ResetHold();
                 return;
             }
 
-            if (keyboard.fKey.wasPressedThisFrame)
+            // 조종 구조가 없는 테스트 더미는 키보드·마우스 의도를 바로 쓴다
+            ControlIntent intent = _control != null ? _control.Intent : PlayerDeviceInput.Current;
+            if (intent.InteractPressed)
             {
                 _holding = true;
                 _holdElapsed = 0f;
@@ -68,7 +68,7 @@ namespace BoneBreaker
                     return;
                 }
             }
-            if (!keyboard.fKey.isPressed)
+            if (!intent.InteractHeld)
                 ResetHold();
             if (!_holding) return;
 
@@ -83,7 +83,7 @@ namespace BoneBreaker
             float range = Mathf.Max(0f, _rules.InteractRange);
             int count;
             // 대상이 많은 곳에서도 잘린 버퍼 때문에 가장 가까운 대상을 놓치지 않는다.
-            while ((count = Physics.OverlapSphereNonAlloc(origin, range, _overlaps, _interactableMask,
+            while ((count = Physics.OverlapSphereNonAlloc(origin, range, _overlaps, GameLayers.InteractableMask,
                        QueryTriggerInteraction.Collide)) == _overlaps.Length)
             {
                 Array.Resize(ref _overlaps, _overlaps.Length * 2);

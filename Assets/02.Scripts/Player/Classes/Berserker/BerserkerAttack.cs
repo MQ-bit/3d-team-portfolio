@@ -52,8 +52,8 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     [SerializeField] private Vector2[] _heavyCrackSamples;
     [SerializeField] private Vector4[] _heavyCrackLightSegments;
 
-    [Tooltip("대지 베기가 벽 뒤 적을 거를 때 가림으로 보는 레이어. 레이어 배정이 끝나면 Ground·Environment로 좁힌다")]
-    [SerializeField] private LayerMask _sightMask = ~0;
+    [Tooltip("대지 베기가 벽 뒤 적을 거를 때 가림으로 보는 레이어 (Ground·Environment)")]
+    [SerializeField] private LayerMask _sightMask;
 
     private readonly Collider[] _overlaps = new Collider[MaxOverlapCount];
     private readonly HashSet<IDamageable> _hitTargets = new();
@@ -85,6 +85,14 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     private bool _isHeavy;
     private BerserkerHeavyGroundFx _groundFx;
     private bool _isSlowed;
+
+    /// <summary>가장 최근에 시작한 평타의 타수(1~3). 평타 적중(HitLanded)은 베는 순간 안에서 올라오므로, 특성이 그 안에서 읽으면 방금 맞힌 타수다.</summary>
+    public int SwingRank => _swingIndex + 1;
+
+    private void Reset()
+    {
+        _sightMask = GameLayers.TerrainMask;
+    }
 
     private void Awake()
     {
@@ -375,7 +383,7 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     private int Gather(Vector3 origin, float radius)
     {
         _hitTargets.Clear();
-        return Physics.OverlapSphereNonAlloc(origin, radius, _overlaps, ~0, QueryTriggerInteraction.Ignore);
+        return Physics.OverlapSphereNonAlloc(origin, radius, _overlaps, GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
     }
 
     private static bool IsInFan(Vector3 toTarget, Vector3 forward, float range, float angle)

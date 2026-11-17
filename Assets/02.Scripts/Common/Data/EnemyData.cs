@@ -51,6 +51,10 @@ namespace BoneBreaker
         [SerializeField] private float _chargeKnockdownSeconds;
         [Tooltip("Brute 돌진 속도 곡선. 0 = 등속, 0.5 = 출발 1.5배 → 끝 0.5배. 평균 속도(ChargeSpeed)·거리·시간은 그대로. 가안 0.5")]
         [SerializeField, Range(0f, 1f)] private float _chargeEaseOut;
+        [Tooltip("Brute 돌진에 맞은 대상을 돌진 방향으로 밀어내는 거리(m). 0이면 밀지 않는다. 받는 쪽에 IDisplaceable이 있어야 밀린다. 가안 2.5")]
+        [SerializeField, Min(0f)] private float _chargeKnockbackDistance;
+        [Tooltip("Brute 돌진 밀어내기에 걸리는 시간(초). 가안 0.3")]
+        [SerializeField, Min(0f)] private float _chargeKnockbackSeconds;
         [Tooltip("Rogue 측면 접근 각도(도). 대상이 바라보는 방향 기준")]
         [SerializeField] private Vector2 _flankAngleRange = new Vector2(100f, 140f);
         [SerializeField] private Vector2 _flankDistanceRange = new Vector2(5f, 7f);
@@ -74,6 +78,8 @@ namespace BoneBreaker
         [SerializeField] private float _grabReleaseStunSeconds;
         [Tooltip("Rogue 붙잡기가 풀리고 기절이 끝난 뒤 물러나는 거리(m). 가안 8")]
         [SerializeField] private float _grabRetreatDistance;
+        [Tooltip("Rogue 붙잡은 동안 초당 피해를 이 간격(초)마다 한 번씩 나눠 준다. 찌르기 모션도 이 간격으로 나온다 (가안)")]
+        [SerializeField] private float _grabTickSeconds = 1f;
 
         [Header("상태 이상 내성")]
         [Tooltip("기본 공격·강공격 경직 내성. 1 = 경직 무시")]
@@ -85,8 +91,34 @@ namespace BoneBreaker
         [Tooltip("넘어짐 면역 (스킬이 상태 수신기에 거는 Knockdown을 받지 않는다). Brute true (11/16 사용자 결정)")]
         [SerializeField] private bool _knockdownImmune;
 
+        [Header("행동 공통 (세 종류 같은 값, 가안)")]
+        [Tooltip("기본 공격 예비 동작·Brute 돌진 조준·Rogue 덮치기 조준 중 대상 쪽으로 도는 속도(도/초) (가안)")]
+        [SerializeField] private float _aimTurnSpeed = 540f;
+        [Tooltip("이 시간(초) 이상인 경직을 받으면 공격 슬롯을 내놓는다. 짧은 경직은 자리를 지킨다 (가안)")]
+        [SerializeField] private float _longStaggerSeconds = 3f;
+        [Tooltip("노릴 대상을 다시 고르는 간격(초) (가안)")]
+        [SerializeField] private float _retargetInterval = 0.5f;
+        [Tooltip("새 후보가 지금 대상보다 이 거리(m) 넘게 더 가까울 때만 대상을 바꾼다 (가안)")]
+        [SerializeField] private float _retargetSwitchMargin = 2f;
+
         [Header("공격 슬롯")]
         [SerializeField] private bool _usesAttackSlot = true;
+        [Tooltip("슬롯이 다 찼을 때 대상 둘레에서 서성이며 기다리는 원의 반지름 (최소, 최대 m) (가안)")]
+        [SerializeField] private Vector2 _slotWaitRadiusRange = new Vector2(2.5f, 3.5f);
+        [Tooltip("대상과 거리가 (대기 원 최대 반지름 + 이 값, m) 안이면 슬롯을 요청한다 (가안)")]
+        [SerializeField] private float _slotEngageMargin = 1.5f;
+        [Tooltip("슬롯을 가진 채 대상과 거리가 (슬롯 요청 거리 + 이 값, m)보다 멀어지면 슬롯을 돌려준다 (가안)")]
+        [SerializeField] private float _slotReleaseMargin = 2f;
+        [Tooltip("기다리는 중 대상과 거리가 (대기 원 최대 반지름 + 이 값, m)보다 멀어지면 다시 쫓는다 (가안)")]
+        [SerializeField] private float _slotWaitLeaveMargin = 3f;
+        [Tooltip("기다리는 중 슬롯을 다시 요청하는 간격(초). 첫 요청은 이 값의 1~2배 사이로 흩뜨린다 (가안)")]
+        [SerializeField] private float _slotRetryInterval = 0.5f;
+        [Tooltip("기다리며 서성일 때 이동 속도 배율 (가안)")]
+        [SerializeField] private float _slotWaitSpeedMultiplier = 0.5f;
+        [Tooltip("슬롯까지 거리가 이 시간(초) 동안 줄지 않으면 막힌 것으로 보고, 공격 거리 안이면 그 자리에서 때린다 (가안)")]
+        [SerializeField] private float _slotBlockedSeconds = 0.5f;
+        [Tooltip("공격 거리 밖에서 이 시간(초) 넘게 막혀 있으면 슬롯을 내놓고 기다린다 (가안)")]
+        [SerializeField] private float _slotGiveUpSeconds = 2f;
 
         public EnemyType EnemyType => _enemyType;
         public float MaxHp => _maxHp;
@@ -114,6 +146,8 @@ namespace BoneBreaker
         public float ChargeRecoverySeconds => _chargeRecoverySeconds;
         public float ChargeKnockdownSeconds => _chargeKnockdownSeconds;
         public float ChargeEaseOut => _chargeEaseOut;
+        public float ChargeKnockbackDistance => _chargeKnockbackDistance;
+        public float ChargeKnockbackSeconds => _chargeKnockbackSeconds;
         public Vector2 FlankAngleRange => _flankAngleRange;
         public Vector2 FlankDistanceRange => _flankDistanceRange;
         public float PounceMinRange => _pounceMinRange;
@@ -126,12 +160,25 @@ namespace BoneBreaker
         public float GrabReleaseKnockback => _grabReleaseKnockback;
         public float GrabReleaseStunSeconds => _grabReleaseStunSeconds;
         public float GrabRetreatDistance => _grabRetreatDistance;
+        public float GrabTickSeconds => _grabTickSeconds;
         public float StaggerResistanceBasic => _staggerResistanceBasic;
         public float StaggerResistanceSkill => _staggerResistanceSkill;
         public bool PullImmune => _pullImmune;
         public bool KnockbackImmune => _knockbackImmune;
         public bool KnockdownImmune => _knockdownImmune;
+        public float AimTurnSpeed => _aimTurnSpeed;
+        public float LongStaggerSeconds => _longStaggerSeconds;
+        public float RetargetInterval => _retargetInterval;
+        public float RetargetSwitchMargin => _retargetSwitchMargin;
         public bool UsesAttackSlot => _usesAttackSlot;
+        public Vector2 SlotWaitRadiusRange => _slotWaitRadiusRange;
+        public float SlotEngageMargin => _slotEngageMargin;
+        public float SlotReleaseMargin => _slotReleaseMargin;
+        public float SlotWaitLeaveMargin => _slotWaitLeaveMargin;
+        public float SlotRetryInterval => _slotRetryInterval;
+        public float SlotWaitSpeedMultiplier => _slotWaitSpeedMultiplier;
+        public float SlotBlockedSeconds => _slotBlockedSeconds;
+        public float SlotGiveUpSeconds => _slotGiveUpSeconds;
 
         /// <summary>공격 종류에 따른 경직 내성. SkillTick은 경직 자체를 만들지 않으므로 1을 돌려준다.</summary>
         public float GetStaggerResistance(DamageKind kind)

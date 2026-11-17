@@ -162,8 +162,8 @@ public class PiercingBeamSkill : SkillBehaviour
     // 동선 모양은 섞은 목록에서 차례로 꺼내 이웃한 광선끼리 겹치지 않게 한다
     private static BeamPath[] CreateBeams(in SkillCastContext context)
     {
-        int min = Mathf.Max(1, Mathf.RoundToInt(context.Value(SkillKeys.MinBeams, 6f)));
-        int max = Mathf.Max(min, Mathf.RoundToInt(context.Value(SkillKeys.MaxBeams, 8f)));
+        int min = Mathf.Max(1, Mathf.RoundToInt(context.Value(SkillKeys.MinBeams)));
+        int max = Mathf.Max(min, Mathf.RoundToInt(context.Value(SkillKeys.MaxBeams)));
         float minSpeed = context.Value(SkillKeys.MinSweepSpeed);
         float maxSpeed = Mathf.Max(minSpeed, context.Value(SkillKeys.MaxSweepSpeed));
         var beams = new BeamPath[Random.Range(min, max + 1)];

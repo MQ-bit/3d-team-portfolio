@@ -41,7 +41,7 @@ namespace BoneBreaker
         private static void Collect(Vector3 point, float snapRadius)
         {
             Candidates.Clear();
-            int count = Physics.OverlapSphereNonAlloc(point, snapRadius, Overlaps, ~0, QueryTriggerInteraction.Collide);
+            int count = Physics.OverlapSphereNonAlloc(point, snapRadius, Overlaps, GameLayers.TargetMask | GameLayers.InteractableMask, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
                 IPingTarget candidate = Overlaps[i].GetComponentInParent<IPingTarget>();

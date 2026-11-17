@@ -29,7 +29,7 @@ public static class SkillTargeting
 
         Team casterTeam = GetTeam(caster);
         bool usesAngle = angleDegrees < FullCircleDegrees && forward.sqrMagnitude > 0f;
-        int count = Physics.OverlapSphereNonAlloc(origin, radius, Overlaps, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.OverlapSphereNonAlloc(origin, radius, Overlaps, GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
 
         for (int i = 0; i < count; i++)
         {
@@ -67,7 +67,7 @@ public static class SkillTargeting
         Seen.Clear();
 
         Team casterTeam = GetTeam(caster);
-        int count = Physics.OverlapBoxNonAlloc(center, halfExtents, Overlaps, rotation, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.OverlapBoxNonAlloc(center, halfExtents, Overlaps, rotation, GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < count; i++)
         {
             Collider hit = Overlaps[i];
@@ -131,8 +131,8 @@ public static class SkillTargeting
                                            float radius = 0f)
     {
         int count = radius > 0f
-            ? Physics.SphereCastNonAlloc(origin, radius, direction, Hits, distance, ~0, QueryTriggerInteraction.Ignore)
-            : Physics.RaycastNonAlloc(origin, direction, Hits, distance, ~0, QueryTriggerInteraction.Ignore);
+            ? Physics.SphereCastNonAlloc(origin, radius, direction, Hits, distance, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore)
+            : Physics.RaycastNonAlloc(origin, direction, Hits, distance, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
 
         float nearest = distance;
         for (int i = 0; i < count; i++)

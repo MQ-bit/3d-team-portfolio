@@ -10,8 +10,8 @@ namespace BoneBreaker.Enemy
     /// </summary>
     public sealed class ChaseState : IEnemyState
     {
-        // 대상에게 이만큼 다가오면 슬롯을 요청한다 (대기 원 바깥쪽 3.5m보다 조금 더)
-        private const float EngageDistance = SlotWaitState.WaitRadiusMax + 1.5f;
+        // 대상에게 이만큼 다가오면 슬롯을 요청한다 (대기 원 바깥쪽보다 조금 더). 값은 EnemyData
+        private float EngageDistance => _controller.Data.SlotWaitRadiusRange.y + _controller.Data.SlotEngageMargin;
         // 슬롯 자리에 서야 하므로 정지 거리를 작게 준다
         private const float SlotStoppingDistance = 0.1f;
         // 슬롯 자리에서 이 거리 안이면 도착으로 본다 (막힘 판정·다시 고르기 기준)
@@ -22,18 +22,18 @@ namespace BoneBreaker.Enemy
         // 슬롯이 지금 자리에서 이 각도보다 많이 돌아가 있으면 대상을 가로지르지 않고 둘레를 돌아서 간다
         private const float OrbitStepDegrees = 45f;
         // 둘레를 돌 때 대상과 두는 최소 거리 (슬롯 반지름 + 여유)
-        private const float OrbitRadius = AttackSlotManager.SlotRadius + 0.4f;
+        private static float OrbitRadius => AttackSlotManager.SlotRadius + 0.4f;
         // 대상과 이 거리 안에서만 둘레를 돈다. 멀리서는 슬롯으로 곧장 가도 대상을 지나치지 않는다
-        private const float OrbitStartDistance = OrbitRadius + 1.5f;
-        // 슬롯을 가진 채 대상과 이만큼 멀어지면(대상이 달아남·순간이동) 슬롯을 돌려준다. 가까이 있는 다른 적이 쓰게
-        private const float SlotReleaseDistance = EngageDistance + 2f;
+        private static float OrbitStartDistance => OrbitRadius + 1.5f;
+        // 슬롯을 가진 채 대상과 이만큼 멀어지면(대상이 달아남·순간이동) 슬롯을 돌려준다. 가까이 있는 다른 적이 쓰게. 값은 EnemyData
+        private float SlotReleaseDistance => EngageDistance + _controller.Data.SlotReleaseMargin;
         private const float NavMeshCheckRadius = 0.3f;
         // 슬롯까지 거리가 이 시간 동안 ProgressStep만큼도 줄지 않으면(무리에 막혀 비집는 중) 막힌 것으로 본다.
         // 속도로 보면 무리 사이를 아주 천천히 비집는 경우를 못 잡는다
-        private const float BlockedSeconds = 0.5f;
+        private float BlockedSeconds => _controller.Data.SlotBlockedSeconds;
         private const float ProgressStep = 0.3f;
-        // 공격 거리 밖에서 이만큼 막혀 있으면 슬롯을 내놓고 기다린다 (다른 적이 그 자리를 받는다)
-        private const float GiveUpSlotSeconds = 2f;
+        // 공격 거리 밖에서 이만큼 막혀 있으면 슬롯을 내놓고 기다린다 (다른 적이 그 자리를 받는다). 값은 EnemyData
+        private float GiveUpSlotSeconds => _controller.Data.SlotGiveUpSeconds;
 
         private readonly EnemyController _controller;
         private bool _isHolding;

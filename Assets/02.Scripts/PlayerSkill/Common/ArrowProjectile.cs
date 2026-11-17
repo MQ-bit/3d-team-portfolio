@@ -17,12 +17,10 @@ public class ArrowProjectile : MonoBehaviour
     private const int MaxHits = 16;
     private static readonly RaycastHit[] Hits = new RaycastHit[MaxHits];
 
-    [SerializeField] private float _speed = 24f;
     [Tooltip("유도 회전 한도(도/초). 비행 시간에 비례해 커진다")]
     [SerializeField] private float _turnDegreesPerSecond = 540f;
     [Tooltip("충돌 판정 굵기(m, 크기 배율이 곱해진다)")]
     [SerializeField] private float _radius = 0.2f;
-    [SerializeField] private float _maxDistance = 25f;
     [Tooltip("맞힌 자리에 재생하는 이펙트 (재생이 끝나면 스스로 사라져야 한다)")]
     [SerializeField] private GameObject _hitEffect;
     [Tooltip("맞힌 뒤 꼬리가 사라질 때까지 남겨 두는 시간")]
@@ -33,6 +31,8 @@ public class ArrowProjectile : MonoBehaviour
     private IDamageable _target;
     private Action<IDamageable, Vector3> _onHit;
     private Vector3 _direction;
+    private float _speed;
+    private float _maxDistance;
     private float _age;
     private float _traveled;
     private float _scaledRadius;
@@ -41,9 +41,11 @@ public class ArrowProjectile : MonoBehaviour
     /// <summary>
     /// prefab을 position에 만들어 direction으로 쏜다. damage는 이 화살이 맞힐 때 줄 피해다.
     /// target이 있으면 그쪽으로 유도한다. onHit은 맞힌 뒤 (맞은 대상, 맞은 지점)으로 한 번 불린다 (분열 화살 등).
+    /// speed·maxDistance는 쏘는 스킬의 SkillData 값을 넘긴다.
     /// </summary>
     public static ArrowProjectile Fire(ArrowProjectile prefab, Vector3 position, Vector3 direction, in DamageInfo damage,
-                                       IDamageable target, float scale = 1f, Action<IDamageable, Vector3> onHit = null)
+                                       IDamageable target, float speed, float maxDistance, float scale = 1f,
+                                       Action<IDamageable, Vector3> onHit = null)
     {
         if (direction.sqrMagnitude < 0.0001f)
         {
@@ -52,14 +54,16 @@ public class ArrowProjectile : MonoBehaviour
 
         ArrowProjectile arrow = Instantiate(prefab, position, Quaternion.LookRotation(direction));
         arrow.transform.localScale = prefab.transform.localScale * scale;
-        arrow.Launch(damage, direction.normalized, target, scale, onHit);
+        arrow.Launch(damage, direction.normalized, target, speed, maxDistance, scale, onHit);
         return arrow;
     }
 
-    private void Launch(in DamageInfo damage, Vector3 direction, IDamageable target, float scale,
-                        Action<IDamageable, Vector3> onHit)
+    private void Launch(in DamageInfo damage, Vector3 direction, IDamageable target, float speed, float maxDistance,
+                        float scale, Action<IDamageable, Vector3> onHit)
     {
         _damage = damage;
+        _speed = speed;
+        _maxDistance = maxDistance;
         _dealer = damage.Attacker != null ? damage.Attacker.GetComponent<ICombatEvents>() : null;
         _target = target;
         _onHit = onHit;
@@ -138,7 +142,7 @@ public class ArrowProjectile : MonoBehaviour
             return true;
         }
 
-        int count = Physics.SphereCastNonAlloc(transform.position, _scaledRadius, _direction, Hits, step, ~0,
+        int count = Physics.SphereCastNonAlloc(transform.position, _scaledRadius, _direction, Hits, step, GameLayers.TargetMask,
                                                QueryTriggerInteraction.Ignore);
         float nearest = float.MaxValue;
         for (int i = 0; i < count; i++)

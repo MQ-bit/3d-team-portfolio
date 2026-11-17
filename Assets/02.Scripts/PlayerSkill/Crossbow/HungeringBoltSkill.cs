@@ -6,7 +6,7 @@ using UnityEngine;
 /// <summary>
 /// 쌍석궁 Q 굶주린 볼트: Range 안에서 가장 가까운 적에게 유도 화살을 쏴 FirstHitDamage를 준다 (1웨이브).
 /// 화살이 맞은 자리를 기점으로 SplitRadius 안의 다른 적마다 작은 유도 화살이 하나씩 갈라져 날아가 SplitDamage를 준다 (2웨이브).
-/// 2웨이브 화살이 맞으면 그 자리에서 다시 갈라져 Waves(기본 3)웨이브까지 연쇄한다. 웨이브마다 화살이 조금 더 작아진다.
+/// 2웨이브 화살이 맞으면 그 자리에서 다시 갈라져 Waves웨이브까지 연쇄한다. 웨이브마다 화살이 조금 더 작아진다.
 /// 한 번의 시전에서 이미 노린 적은 다시 노리지 않는다 (연쇄가 같은 적 사이를 오가지 않게).
 /// 사거리 안에 적이 없으면 조준 방향으로 직진하고, 날아가다 처음 닿는 적을 맞힌다 (그 자리에서 똑같이 갈라진다).
 /// 화살은 발사된 뒤 스스로 날아가고, 피해는 쏠 때 담아 둔 값을 맞힌 순간 화살이 전달한다 (ArrowProjectile).
@@ -14,11 +14,7 @@ using UnityEngine;
 /// </summary>
 public class HungeringBoltSkill : SkillBehaviour
 {
-    // 기획서에 없는 연출 수치. SkillData에 같은 키가 있으면 그 값을 쓴다.
-    private const float DefaultRange = 12f;
-    private const float DefaultWindup = 0.15f;
-    private const float DefaultSplitRadius = 3f;
-    private const int DefaultWaves = 3;
+    // 발사 위치 (연출)
     private const float MuzzleHeight = 1f;
     private const float MuzzleForward = 0.5f;
     // 갈라지는 화살은 맞은 자리에서 조금 위로 튀어 오르며 출발한다
@@ -45,9 +41,9 @@ public class HungeringBoltSkill : SkillBehaviour
             yield break;
         }
 
-        float windup = context.Value(SkillKeys.Windup, DefaultWindup);
+        float windup = context.Value(SkillKeys.Windup);
         IDamageable target = SkillTargeting.FindNearestEnemy(gameObject, transform.position,
-                                                             context.Value(SkillKeys.Range, DefaultRange));
+                                                             context.Value(SkillKeys.Range));
         Vector3 direction = target != null ? SkillTargeting.GetCenter(target) - transform.position : context.AimPoint - transform.position;
         direction.y = 0f;
         if (direction.sqrMagnitude < 0.0001f)
@@ -69,8 +65,8 @@ public class HungeringBoltSkill : SkillBehaviour
         }
 
         DamageInfo damage = MakeDamage(cast, cast.Value(SkillKeys.FirstHitDamage), muzzle);
-        ArrowProjectile.Fire(_arrowPrefab, muzzle, direction, damage, target, 1f,
-                             (hit, point) => Split(cast, hit, point, 2, _splitScale, claimed));
+        ArrowProjectile.Fire(_arrowPrefab, muzzle, direction, damage, target, cast.Value(SkillKeys.ProjectileSpeed),
+                             cast.Value(SkillKeys.MaxDistance), 1f, (hit, point) => Split(cast, hit, point, 2, _splitScale, claimed));
     }
 
     // 맞은 자리 주변에서 아직 노리지 않은 적마다 작은 화살을 하나씩 쏜다. 그 화살이 맞으면 다음 웨이브로 이어진다.
@@ -78,13 +74,15 @@ public class HungeringBoltSkill : SkillBehaviour
                        HashSet<IDamageable> claimed)
     {
         claimed.Add(hit);
-        if (_arrowPrefab == null || wave > Mathf.RoundToInt(context.Value(SkillKeys.Waves, DefaultWaves)))
+        if (_arrowPrefab == null || wave > Mathf.RoundToInt(context.Value(SkillKeys.Waves)))
         {
             return;
         }
 
-        SkillTargeting.FindEnemies(context.Caster, point, context.Value(SkillKeys.SplitRadius, DefaultSplitRadius), _targets);
+        SkillTargeting.FindEnemies(context.Caster, point, context.Value(SkillKeys.SplitRadius), _targets);
         float splitDamage = context.Value(SkillKeys.SplitDamage);
+        float speed = context.Value(SkillKeys.ProjectileSpeed);
+        float maxDistance = context.Value(SkillKeys.MaxDistance);
         Vector3 origin = point + Vector3.up * SplitLift;
         foreach (IDamageable target in _targets)
         {
@@ -96,8 +94,8 @@ public class HungeringBoltSkill : SkillBehaviour
             Vector3 outward = SkillTargeting.GetCenter(target) - point;
             outward.y = 0f;
             Vector3 direction = outward.normalized + Vector3.up * SplitLaunchUp;
-            ArrowProjectile.Fire(_arrowPrefab, origin, direction, MakeDamage(context, splitDamage, origin), target, scale,
-                                 (next, nextPoint) => Split(context, next, nextPoint, wave + 1, scale * _splitScale, claimed));
+            ArrowProjectile.Fire(_arrowPrefab, origin, direction, MakeDamage(context, splitDamage, origin), target, speed,
+                                 maxDistance, scale, (next, nextPoint) => Split(context, next, nextPoint, wave + 1, scale * _splitScale, claimed));
         }
     }
 

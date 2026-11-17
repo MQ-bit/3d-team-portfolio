@@ -70,7 +70,7 @@ public static class SkillKeys
     public const string Width = "Width";
     public const string TurnSpeed = "TurnSpeed";
 
-    // 연출 수치 (기획서에 값이 없어 SO에 없으면 스킬 코드의 기본값을 쓴다)
+    // 발사체 (굶주린 볼트의 ProjectileSpeed 24·MaxDistance 25·Windup 0.15는 가안)
     public const string ProjectileSpeed = "ProjectileSpeed";
     public const string MoveSpeed = "MoveSpeed";
 

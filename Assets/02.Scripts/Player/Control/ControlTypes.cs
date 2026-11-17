@@ -16,14 +16,20 @@ namespace BoneBreaker
     public struct ControlIntent
     {
         public Vector3 Move;        // 월드 수평 방향, 길이 0~1
-        public Vector3 AimPoint;    // 월드 조준점
+        public Vector3 AimPoint;    // 월드 조준점 (AI가 정한다)
         public bool HasAim;         // AimPoint가 유효한가
+        public Ray AimRay;          // 화면 커서 레이 (플레이어 입력). PlayerAim이 바닥에 맞춰 조준점으로 바꾼다
+        public bool HasAimRay;      // AimRay가 유효한가
         public bool BasicHeld;
         public bool HeavyPressed;
         public bool DodgePressed;
         public bool SkillQPressed;
         public bool SkillEPressed;
         public bool SkillRPressed;
+        public bool InteractPressed;
+        public bool InteractHeld;
+        public bool Command1Pressed;   // 동료 지시 1 (PlayerControl이 CompanionCommands로 넘긴다)
+        public bool Command2Pressed;   // 동료 지시 2
     }
 
     public interface IControlSource

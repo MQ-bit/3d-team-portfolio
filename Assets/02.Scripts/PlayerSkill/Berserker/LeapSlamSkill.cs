@@ -52,7 +52,7 @@ public class LeapSlamSkill : SkillBehaviour
 
         float leapTime = context.Value(SkillKeys.LeapTime);
         float height = context.Value(SkillKeys.LeapHeight);
-        float apex = Mathf.Clamp(context.Value(SkillKeys.LeapApexRatio, 0.5f), 0.05f, 0.95f);
+        float apex = Mathf.Clamp(context.Value(SkillKeys.LeapApexRatio), 0.05f, 0.95f);
         for (float elapsed = 0f; elapsed < leapTime; elapsed += Time.fixedDeltaTime)
         {
             float t = elapsed / leapTime;

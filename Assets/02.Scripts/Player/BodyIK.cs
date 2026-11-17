@@ -159,7 +159,7 @@ public class BodyIK : MonoBehaviour
     {
         y = 0f;
         normal = Vector3.up;
-        int count = Physics.RaycastNonAlloc(position + Vector3.up * RayUp, Vector3.down, Hits, RayLength, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.RaycastNonAlloc(position + Vector3.up * RayUp, Vector3.down, Hits, RayLength, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
         float nearest = float.MaxValue;
         bool found = false;
         for (int i = 0; i < count; i++)

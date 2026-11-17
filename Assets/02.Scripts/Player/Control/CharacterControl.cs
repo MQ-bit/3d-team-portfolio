@@ -20,6 +20,8 @@ namespace BoneBreaker
         private PlayerControl _player;
         private AIControl _ai;
         private IHealth _health;
+        private IStatusReceiver _status;
+        private Enemy.RescueKickPose _kick;
 
         /// <summary>켜져 있는 모든 조종 대상. 조종 전환이 씬을 뒤지지 않고 나머지를 AI로 돌릴 때 쓴다.</summary>
         public static IReadOnlyList<CharacterControl> All => Registered;
@@ -32,6 +34,8 @@ namespace BoneBreaker
             _player = GetComponent<PlayerControl>();
             _ai = GetComponent<AIControl>();
             _health = GetComponent<IHealth>();
+            _status = GetComponent<IStatusReceiver>();
+            ApplyLayer();
             ActiveSource?.Begin();
         }
 
@@ -61,7 +65,34 @@ namespace BoneBreaker
             IControlSource source = ActiveSource;
             // 쓰러진 동안에는 입력을 비운다: 이동·공격·회피·스킬이 나가지 않는다 (되살아나면 다시 읽는다)
             bool dead = _health != null && !_health.IsAlive;
-            Intent = source != null && !dead ? source.Read() : default;
+            ControlIntent intent = source != null && !dead ? source.Read() : default;
+            if (!dead)
+                Restrain(ref intent);
+            Intent = intent;
+        }
+
+        // 넘어짐·붙잡힘·구출 발차기 중에는 행동 입력을 비운다. 조준(AimPoint·AimRay)은 그대로 둔다.
+        // 붙잡힘일 때만 DodgePressed(Space)를 남긴다: PlayerGrabEscape가 연타 횟수를 센다. 회피 코드는 붙잡힘을 스스로 막는다.
+        private void Restrain(ref ControlIntent intent)
+        {
+            bool grabbed = _status != null && _status.Has(StatusType.Grabbed);
+            // RescueKickPose는 처음 구출할 때 실행 중에 붙으므로 Awake에서 캐시하지 않는다
+            if (_kick == null)
+                TryGetComponent(out _kick);
+            bool kicking = _kick != null && _kick.IsPlaying;
+            if (!grabbed && !kicking && !(_status != null && _status.Has(StatusType.Knockdown)))
+                return;
+
+            bool keepDodge = grabbed && intent.DodgePressed;
+            intent.Move = default;
+            intent.BasicHeld = false;
+            intent.HeavyPressed = false;
+            intent.DodgePressed = keepDodge;
+            intent.SkillQPressed = false;
+            intent.SkillEPressed = false;
+            intent.SkillRPressed = false;
+            intent.InteractPressed = false;
+            intent.InteractHeld = false;
         }
 
         /// <summary>조종을 바꾼다. 진행 중인 행동은 정리하고 새 소스는 깨끗한 상태로 시작한다.</summary>
@@ -75,7 +106,14 @@ namespace BoneBreaker
 
             _mode = mode;
             Intent = default;
+            ApplyLayer();
             ActiveSource?.Begin();
+        }
+
+        // 몸 콜라이더는 루트에 있다. 조종 중이면 Player, AI면 Companion 레이어로 둔다 (적 공격·쿼리 마스크가 이 레이어로 후보를 줄인다)
+        private void ApplyLayer()
+        {
+            gameObject.layer = GameLayers.CharacterLayer(_mode);
         }
     }
 }

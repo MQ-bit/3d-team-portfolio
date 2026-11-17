@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using BoneBreaker;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// <summary>
 /// Q·E·R 스킬 발동 (ISkillCaster). CharacterControl이 있으면 그 Intent의 Q·E·R 플래그를 읽는다.
@@ -15,6 +14,8 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
 {
     // 동료는 0.8, 플레이어는 1 (SkillCastContext.DamageScale)
     private const float PlayerDamageScale = 1f;
+
+    private static readonly List<PlayerSkill> Enabled = new();
 
     [SerializeField] private SkillBehaviour _skillQ;
     [SerializeField] private SkillBehaviour _skillE;
@@ -45,10 +46,13 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
 
     public SkillCooldowns Cooldowns => _cooldowns;
 
+    /// <summary>켜져 있는 모든 PlayerSkill. 씬을 뒤지지 않고 이 목록을 돈다.</summary>
+    public static IReadOnlyList<PlayerSkill> All => Enabled;
+
     /// <summary>씬에서 지금 조작 중인 캐릭터의 PlayerSkill. 없으면 null.</summary>
     public static PlayerSkill FindControlled()
     {
-        foreach (PlayerSkill skill in FindObjectsByType<PlayerSkill>(FindObjectsSortMode.None))
+        foreach (PlayerSkill skill in Enabled)
         {
             if (skill.IsControlled)
             {
@@ -57,6 +61,16 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
         }
 
         return null;
+    }
+
+    private void OnEnable()
+    {
+        Enabled.Add(this);
+    }
+
+    private void OnDisable()
+    {
+        Enabled.Remove(this);
     }
 
     private void Awake()
@@ -81,49 +95,30 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
 
     private void Update()
     {
-        // 조종 구조(CharacterControl)가 있으면 Intent만 읽는다. 키보드는 PlayerControl이, AI는 AIControl이 Intent에 넣는다
+        // 조종 구조(CharacterControl)가 있으면 Intent만 읽는다. 키보드는 PlayerControl이, AI는 AIControl이 Intent에 넣는다.
+        // 조종 구조가 없는 캐릭터(테스트 더미)는 조작 중일 때 키보드·마우스 의도를 바로 쓴다
+        ControlIntent intent;
         if (_control != null)
-        {
-            ControlIntent intent = _control.Intent;
-            Vector3 aimPoint = intent.HasAim ? intent.AimPoint : _aim.AimPoint;
-            if (intent.SkillQPressed)
-            {
-                TryCast(SkillSlot.Q, aimPoint);
-            }
-
-            if (intent.SkillEPressed)
-            {
-                TryCast(SkillSlot.E, aimPoint);
-            }
-
-            if (intent.SkillRPressed)
-            {
-                TryCast(SkillSlot.R, aimPoint);
-            }
-
+            intent = _control.Intent;
+        else if (IsControlled)
+            intent = PlayerDeviceInput.Current;
+        else
             return;
+
+        Vector3 aimPoint = intent.HasAim ? intent.AimPoint : _aim.AimPoint;
+        if (intent.SkillQPressed)
+        {
+            TryCast(SkillSlot.Q, aimPoint);
         }
 
-        // CharacterControl이 없는 캐릭터(더미)는 예전처럼 키보드를 직접 읽는다
-        Keyboard keyboard = Keyboard.current;
-        if (keyboard == null || !IsControlled)
+        if (intent.SkillEPressed)
         {
-            return;
+            TryCast(SkillSlot.E, aimPoint);
         }
 
-        if (keyboard.qKey.wasPressedThisFrame)
+        if (intent.SkillRPressed)
         {
-            TryCast(SkillSlot.Q, _aim.AimPoint);
-        }
-
-        if (keyboard.eKey.wasPressedThisFrame)
-        {
-            TryCast(SkillSlot.E, _aim.AimPoint);
-        }
-
-        if (keyboard.rKey.wasPressedThisFrame)
-        {
-            TryCast(SkillSlot.R, _aim.AimPoint);
+            TryCast(SkillSlot.R, aimPoint);
         }
     }
 

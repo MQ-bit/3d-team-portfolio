@@ -16,8 +16,8 @@ namespace BoneBreaker.Enemy
     /// </summary>
     public sealed class ChargeState : IEnemyState
     {
-        // 조준 중 회전 속도(도/초). 기본 공격 예비 동작(AttackState)과 같은 값
-        private const float AimTurnSpeed = 540f;
+        // 조준 중 회전 속도(도/초). 기본 공격 예비 동작(AttackState)과 같은 EnemyData 값
+        private float AimTurnSpeed => _controller.Data.AimTurnSpeed;
         // SphereCast를 쏘는 높이 (발밑 기준). 반지름 0.7 구가 0.3~1.7m를 덮어 사람 크기 대상의 몸통에 걸린다
         private const float CastHeight = 1f;
         private const int MaxCastHits = 16;
@@ -41,6 +41,8 @@ namespace BoneBreaker.Enemy
         // 평균 속도·총 시간·거리는 그대로이고, 출발은 (1+k)배로 튀어 나가 끝은 (1−k)배로 미끄러지며 멈춘다. 0이면 등속
         private readonly float _easeOut;
         private readonly StatusType _hitStatus;
+        private readonly float _knockbackDistance;
+        private readonly float _knockbackSeconds;
         private readonly LayerMask _targetMask;
         private readonly TelegraphView _telegraph;     // 없으면 표시 없이 돌진만 한다
         private readonly HashSet<IDamageable> _alreadyHit = new HashSet<IDamageable>();
@@ -88,6 +90,8 @@ namespace BoneBreaker.Enemy
             _recovery = Mathf.Max(0f, data.ChargeRecoverySeconds);
             _easeOut = Mathf.Clamp01(data.ChargeEaseOut);
             _hitStatus = data.SpecialStatus;
+            _knockbackDistance = Mathf.Max(0f, data.ChargeKnockbackDistance);
+            _knockbackSeconds = Mathf.Max(0f, data.ChargeKnockbackSeconds);
 
             controller.GetComponentsInChildren(true, _colliderBuffer);
             foreach (Collider body in _colliderBuffer)
@@ -282,6 +286,7 @@ namespace BoneBreaker.Enemy
 
                 if (TryApplyHitStatus(hit.collider))
                 {
+                    Knockback(hit.collider);
                     hitDistance = hit.distance;
                     return true;
                 }
@@ -305,6 +310,18 @@ namespace BoneBreaker.Enemy
             status.Apply(new StatusEffect(_hitStatus, seconds, 0f, self, null, DamageKind.Skill));
             // Apply가 void라 걸렸는지 직접 확인한다. 다른 적이 건 같은 상태와 구분하려고 Source를 본다
             return status.TryGet(_hitStatus, out StatusEffect effect) && effect.Source == self;
+        }
+
+        // 맞은 대상을 돌진 방향으로 밀어낸다. 이동·벽 처리는 받는 쪽(IDisplaceable 구현)이 한다.
+        // TODO(MG): 플레이어·동료에 IDisplaceable 구현이 아직 없다. 없으면 밀리지 않고 넘어짐만 걸린다
+        private void Knockback(Collider collider)
+        {
+            if (_knockbackDistance <= 0f)
+                return;
+
+            IDisplaceable displaceable = collider.GetComponentInParent<IDisplaceable>();
+            if (displaceable != null)
+                displaceable.Displace(_direction, _knockbackDistance, _knockbackSeconds);
         }
 
         private void ShowTelegraph()
@@ -380,7 +397,7 @@ namespace BoneBreaker.Enemy
             _phase = Phase.Recover;
             _elapsed = 0f;
             _controller.Motor.Stop();
-            _controller.Anim.SetMoveSpeed(0f);
+            _controller.Anim.PlayChargeRecover(_recovery);
         }
 
         private static Vector3 Flatten(Vector3 vector)
