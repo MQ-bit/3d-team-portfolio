@@ -371,10 +371,9 @@ MonoBehaviour:
   _deathStateName: Death
   _spawnStateName: Spawn
   _chargeStateName: Charge
-  _upperBodyLayerName: UpperBody
-  _chargeGuardStateName: ChargeGuard
   _chargeRoarStateName: ChargeRoar
   _chargeWindupStateName: ChargeWindup
+  _chargeRecoverStateName: ChargeRecover
   _pulledStateName: Pulled
   _pushedStateName: Pushed
   _knockStateName: Knocked
@@ -421,11 +420,8 @@ MonoBehaviour:
   _fallbackChargeRoarClipLength: 1.03
   _chargeWindupClipName: Crouching
   _fallbackChargeWindupClipLength: 1.07
-  _chargeLeanDegrees: 25
-  _leanBoneNames:
-  - spine
-  - chest
-  _leanBlendSeconds: 0.08
+  _chargeRecoverClipName: Enemy_Headbutt_Hit
+  _fallbackChargeRecoverClipLength: 0.6
   _grabStabClipName: Melee_Dualwield_Attack_Stab
   _fallbackGrabStabClipLength: 1.6
   _grabStabImpactNormalized: 0.3
