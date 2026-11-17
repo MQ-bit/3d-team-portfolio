@@ -8,10 +8,8 @@ namespace BoneBreaker.Generation
     /// </summary>
     public static class TilePlanner
     {
-        private const int TemplateAttempts = 12;
+        // 템플릿 파일(ZoneTemplates.txt)의 덩어리 크기에 묶여 있어 코드에 둔다
         private const int ChunkSize = 3;
-        // 열린 면에서 안쪽으로 이만큼은 비워 둔다 (입구에 기둥·단상이 서서 막지 않게)
-        private const int OpeningDepth = 2;
 
         public static bool Fill(MapPlan plan, MapRules rules, ZoneTemplateSet set, System.Random rng)
         {
@@ -30,7 +28,7 @@ namespace BoneBreaker.Generation
         private static bool FillZone(MapPlan plan, Zone zone, MapRules rules, ZoneTemplateSet set, System.Random rng)
         {
             int size = plan.ZoneTiles;
-            for (int attempt = 0; attempt < TemplateAttempts; attempt++)
+            for (int attempt = 0; attempt < rules.TemplateAttempts; attempt++)
             {
                 TemplateEntry template = set.PickTemplate(zone.Role, size, rng);
                 if (template == null)
@@ -42,7 +40,7 @@ namespace BoneBreaker.Generation
                 CharGrid grid = template.Grid.Transformed(rng.Next(4), rng.Next(2) == 0);
                 FillChunks(grid, zone.Role, set, rng);
                 WriteTiles(plan, zone, grid, rules, rng);
-                ClearOpenings(plan, zone);
+                ClearOpenings(plan, zone, rules.OpeningClearDepth);
                 PlaceMarker(plan, zone);
                 BuildPlatformStairs(plan, zone, rules, rng);
 
@@ -139,7 +137,7 @@ namespace BoneBreaker.Generation
                             break;
                     }
 
-                    if (tile.Kind == TileKind.Floor && tile.Prop == Prop.None && Erodes(plan.ZoneTiles, x, y, rules.BorderErosion, rng))
+                    if (tile.Kind == TileKind.Floor && tile.Prop == Prop.None && Erodes(plan.ZoneTiles, x, y, rules.BorderErosion, rules.CornerErosionMultiplier, rng))
                     {
                         tile.Kind = TileKind.Solid;
                     }
@@ -150,7 +148,7 @@ namespace BoneBreaker.Generation
         }
 
         // 가장자리 깎기. 열린 면은 다음 단계(ClearOpenings)에서 다시 비우므로 길은 막히지 않는다.
-        private static bool Erodes(int size, int x, int y, float chance, System.Random rng)
+        private static bool Erodes(int size, int x, int y, float chance, float cornerMultiplier, System.Random rng)
         {
             int last = size - 1;
             bool edgeX = x == 0 || x == last;
@@ -160,12 +158,12 @@ namespace BoneBreaker.Generation
                 return false;
             }
 
-            float p = edgeX && edgeY ? Mathf.Min(1f, chance * 1.8f) : chance;
+            float p = edgeX && edgeY ? Mathf.Min(1f, chance * cornerMultiplier) : chance;
             return rng.NextDouble() < p;
         }
 
-        // 열린 면 안쪽 두 줄은 구역 높이의 빈 바닥으로 만든다. 이웃이 한 단 높으면 경계 줄을 그쪽으로 오르는 계단으로 바꾼다.
-        private static void ClearOpenings(MapPlan plan, Zone zone)
+        // 열린 면 안쪽 clearDepth줄(MapRules.OpeningClearDepth)은 구역 높이의 빈 바닥으로 만든다. 이웃이 한 단 높으면 경계 줄을 그쪽으로 오르는 계단으로 바꾼다.
+        private static void ClearOpenings(MapPlan plan, Zone zone, int clearDepth)
         {
             foreach (Dir dir in Dirs.All)
             {
@@ -180,7 +178,7 @@ namespace BoneBreaker.Generation
 
                 for (int along = opening.Start; along < opening.Start + opening.Width; along++)
                 {
-                    for (int depth = 0; depth < OpeningDepth; depth++)
+                    for (int depth = 0; depth < clearDepth; depth++)
                     {
                         Vector2Int tile = EdgeTile(plan, zone, dir, along, depth);
                         plan.Tiles[tile.x, tile.y] = new Tile

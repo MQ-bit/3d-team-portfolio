@@ -35,6 +35,9 @@ MonoBehaviour:
   PlatformStairs: 2
   MinOpenRatio: 0.6
   BorderErosion: 0.35
+  CornerErosionMultiplier: 1.8
+  OpeningClearDepth: 2
   TorchEveryWalls: 4
   LightSpacing: 9
   MaxAttempts: 30
+  TemplateAttempts: 12

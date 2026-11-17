@@ -14,8 +14,8 @@ namespace BoneBreaker.Enemy
     /// </summary>
     public sealed class GrabState : IEnemyState
     {
-        // 초당 피해를 이 간격으로 한 번씩 준다
-        private const float TickSeconds = 1f;
+        // 초당 피해를 이 간격으로 한 번씩 준다. 값은 EnemyData
+        private float TickSeconds => _controller.Data.GrabTickSeconds;
         // 올라탈 때 대상 발밑 기준 내 위치(뒤·위)와 옮겨 붙는 데 걸리는 시간. 연출 값.
         // 대상은 뒤로 쓰러지므로(Player_Knockdown_Fall) 몸통이 발밑 뒤쪽에 있다. 그 위에서 머리 쪽을 보고 앉는다 (11/16 사진으로 맞춤)
         // shortcut: 광전사 누운 자세에 맞춘 값이다. 몸집이 많이 다른 파티원이 생기면 대상별 값을 받아야 한다

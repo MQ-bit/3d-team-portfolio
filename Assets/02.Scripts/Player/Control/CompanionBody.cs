@@ -12,9 +12,6 @@ namespace BoneBreaker
     [RequireComponent(typeof(CharacterControl), typeof(AIControl), typeof(NavSteering))]
     public class CompanionBody : MonoBehaviour, ICompanionMotor
     {
-        // Brain의 급한 이동(회피 핑)이 쓰던 배율과 같다
-        private const float UrgentSpeedScale = 1.3f;
-
         // 목적지 근처에서 멈추는 거리(m). Brain의 에이전트 설정(stoppingDistance 0.3)과 비슷하다
         private const float ArriveDistance = 0.4f;
 
@@ -125,7 +122,8 @@ namespace BoneBreaker
         {
             _goal = destination;
             _hasGoal = true;
-            _movement.SetSpeedScale(this, urgent ? UrgentSpeedScale : 1f);
+            // 급한 이동(회피 핑) 배율은 CompanionData에서 읽는다 (CompanionProfile로 받음)
+            _movement.SetSpeedScale(this, urgent && _profile != null ? _profile.UrgentSpeedMultiplier : 1f);
         }
 
         public void Stop()

@@ -8,6 +8,23 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider), typeof(CharacterControl))]
 public class PlayerMovement : MonoBehaviour, IInterruptible
 {
+    private static readonly List<PlayerMovement> Enabled = new();
+
+    /// <summary>켜져 있는 모든 몸. 조종 캐릭터를 찾을 때 씬을 뒤지지 않고 이 목록을 돈다.</summary>
+    public static IReadOnlyList<PlayerMovement> All => Enabled;
+
+    /// <summary>
+    /// 지금 조작 중인 몸. 파티의 조종 캐릭터를 먼저 쓰고, 파티가 없는 테스트 씬에서는 켜져 있는 몸(PlayerSwitcher가 조작하지 않는 몸은 끈다) 중 첫 번째를 쓴다.
+    /// </summary>
+    public static PlayerMovement FindControlled()
+    {
+        GameObject controlled = PartyControl.Controlled;
+        if (controlled != null && controlled.TryGetComponent(out PlayerMovement movement))
+            return movement;
+
+        return Enabled.Count > 0 ? Enabled[0] : null;
+    }
+
     // 도약 중에는 한 스텝이 최대 0.5m(25m/s)라 45도 경사에서 그만큼 오를 수 있어 더 높은 곳에서 땅을 찾는다
     private const float LeapProbeUp = 0.6f;
 
@@ -22,14 +39,8 @@ public class PlayerMovement : MonoBehaviour, IInterruptible
     // 이 값 미만이면 평지가 아니라 경사로 본다 (이음새 같은 평지 법선 오차에는 경사 처리를 하지 않는다)
     private const float FlatGroundNormalY = 0.999f;
 
-    // 기본 이동 속도는 직업 데이터에서 읽는다
+    // 기본 이동 속도·가속도·감속도는 직업 데이터에서 읽는다
     [SerializeField] private ClassStatsData _classStats;
-
-    [Tooltip("이동 입력을 시작하거나 방향을 바꿀 때 속도가 따라가는 가속도 (m/s²). 클수록 반응이 빠르다")]
-    [SerializeField, Min(1f)] private float _acceleration = 45f;
-
-    [Tooltip("이동 입력을 뗐을 때 멈추는 감속도 (m/s²). 클수록 빨리 멈춘다")]
-    [SerializeField, Min(1f)] private float _deceleration = 60f;
 
     private readonly List<(Object owner, float scale)> _speedScales = new();
 
@@ -63,6 +74,9 @@ public class PlayerMovement : MonoBehaviour, IInterruptible
         _capsule = GetComponent<CapsuleCollider>();
         _sweep = new PlayerBodySweep(_body, _capsule, transform);
         _control = GetComponent<CharacterControl>();
+        // 조종 전환이 없는 몸(테스트 더미)은 플레이어 레이어에 둔다. 있으면 CharacterControl이 모드에 맞춰 바꾼다
+        if (_control == null)
+            gameObject.layer = GameLayers.Player;
     }
 
     private void Update()
@@ -88,7 +102,7 @@ public class PlayerMovement : MonoBehaviour, IInterruptible
         Vector3 target = MoveDirection * (_classStats.MoveSpeed * CurrentSpeedScale());
         Vector3 current = _body.linearVelocity;
         current.y = 0f;
-        float rate = HasMoveInput ? _acceleration : _deceleration;
+        float rate = HasMoveInput ? _classStats.Acceleration : _classStats.Deceleration;
         var velocity = Vector3.MoveTowards(current, target, rate * Time.fixedDeltaTime);
         float feetY = _body.position.y;
         // 경사에서는 둥근 발 때문에 원점이 원래 면 위 radius*(1/cos-1)만큼 떠 있다. 그만큼은 정상이므로 공중으로 보지 않는다
@@ -112,8 +126,14 @@ public class PlayerMovement : MonoBehaviour, IInterruptible
         _body.linearVelocity = velocity;
     }
 
+    private void OnEnable()
+    {
+        Enabled.Add(this);
+    }
+
     private void OnDisable()
     {
+        Enabled.Remove(this);
         CancelLeap();
     }
 

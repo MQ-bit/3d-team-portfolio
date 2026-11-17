@@ -11059,7 +11059,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1538658931}
   - component: {fileID: 1538658932}
-  m_Layer: 0
+  m_Layer: 15
   m_Name: GroundCollider
   m_TagString: Untagged
   m_Icon: {fileID: 0}

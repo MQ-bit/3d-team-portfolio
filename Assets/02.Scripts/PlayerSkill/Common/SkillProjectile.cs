@@ -149,7 +149,7 @@ public class SkillProjectile : MonoBehaviour
     {
         best = default;
         bestTarget = null;
-        int count = Physics.SphereCastNonAlloc(transform.position, _radius, _direction, Hits, distance, ~0,
+        int count = Physics.SphereCastNonAlloc(transform.position, _radius, _direction, Hits, distance, GameLayers.ProjectileHitMask,
                                                QueryTriggerInteraction.Ignore);
         float nearest = float.MaxValue;
         bool found = false;

@@ -42,8 +42,8 @@ namespace BoneBreaker
             Interact = 3,
         }
 
-        // 레이어 배정 전이라 Everything. 배정 후 Enemy·Player·Companion·Interactable로 좁힌다
-        [SerializeField] private LayerMask _hoverMask = ~0;
+        // 커서가 고르는 대상: 적·파티·부서지는 소품·상호작용. 런타임에 만들어지는 오브젝트라 인스펙터 값 대신 공용 마스크를 쓴다
+        private static int HoverMask => GameLayers.TargetMask | GameLayers.InteractableMask;
 
         // shortcut: 커서 아래 겹친 콜라이더가 이보다 많으면 먼 것은 놓친다. 커서 한 점 아래라 16이면 충분하다
         private readonly RaycastHit[] _hits = new RaycastHit[16];
@@ -201,7 +201,7 @@ namespace BoneBreaker
         {
             enemy = null;
             GameObject player = PartyControl.Controlled;
-            int count = Physics.RaycastNonAlloc(ray, _hits, RayDistance, _hoverMask, QueryTriggerInteraction.Collide);
+            int count = Physics.RaycastNonAlloc(ray, _hits, RayDistance, HoverMask, QueryTriggerInteraction.Collide);
             float enemyDistance = float.MaxValue;
             float interactDistance = float.MaxValue;
             float allyDistance = float.MaxValue;

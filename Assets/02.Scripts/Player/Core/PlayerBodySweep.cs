@@ -55,6 +55,9 @@ public class PlayerBodySweep
     // 도약 동안 충돌을 꺼 둔 적 콜라이더 (RestoreEnemyCollisions에서 복구)
     private readonly List<Collider> _passedEnemies = new();
 
+    // 몸이 실제로 부딪히는 레이어 (충돌 매트릭스 기준). 조종 전환으로 몸 레이어가 Player↔Companion으로 바뀌므로 그때그때 읽는다
+    private int BodyCollisionMask => GameLayers.CollisionMaskOf(_transform.gameObject.layer);
+
     public PlayerBodySweep(Rigidbody body, CapsuleCollider capsule, Transform transform)
     {
         _body = body;
@@ -72,7 +75,7 @@ public class PlayerBodySweep
         // 경사면 위에서는 구가 처음부터 경사면과 겹쳐 아무것도 못 맞히므로, 위에서 시작해 그만큼 더 쏜다
         Vector3 start = center - Vector3.up * halfSegment + Vector3.up * GroundCheckLift;
         normal = Vector3.up;
-        if (!Physics.SphereCast(start, _capsule.radius * 0.9f, Vector3.down, out RaycastHit hit, GroundCheckLift + GroundCheckDistance, ~0, QueryTriggerInteraction.Ignore)
+        if (!Physics.SphereCast(start, _capsule.radius * 0.9f, Vector3.down, out RaycastHit hit, GroundCheckLift + GroundCheckDistance, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore)
             || hit.rigidbody != null || hit.normal.y < MinWalkableNormalY)
         {
             return false;
@@ -86,7 +89,7 @@ public class PlayerBodySweep
     public static bool TrySweepGroundHeight(Vector3 position, float refY, float probeUp, out float y)
     {
         var origin = new Vector3(position.x, refY + probeUp, position.z);
-        int count = Physics.RaycastNonAlloc(origin, Vector3.down, GroundHits, probeUp + SweepProbeDown, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.RaycastNonAlloc(origin, Vector3.down, GroundHits, probeUp + SweepProbeDown, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
         y = float.MinValue;
         for (int i = 0; i < count; i++)
         {
@@ -149,15 +152,16 @@ public class PlayerBodySweep
         Vector3 top = center + Vector3.up * halfSegment;
         Vector3 bottom = center - Vector3.up * halfSegment;
         float castDistance = distance + BackOff + WallSkin;
+        int blockMask = BodyCollisionMask;
 
         // 걸을 수 있는 경사면(법선이 위쪽에 가까운 면)은 벽이 아니므로 건너뛰고, 서 있는 몸으로 막는 면만 벽으로 센다.
         // NonAlloc은 처음부터 겹친 콜라이더(자기 몸, 몸에 붙은 적)를 거리 0에 접점 (0,0,0)으로 돌려주므로 단일 CapsuleCast처럼 무시한다.
-        int count = Physics.CapsuleCastNonAlloc(top, bottom, _capsule.radius, direction, CastHits, castDistance, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.CapsuleCastNonAlloc(top, bottom, _capsule.radius, direction, CastHits, castDistance, blockMask, QueryTriggerInteraction.Ignore);
 
         // 램프 끝과 플랫폼 모서리 같은 아주 낮은 턱은 막는 것이 아니다. 바닥을 StepHeight까지 띄운 몸으로 한 번 더 쏴서,
         // 그 몸이 닿지 않는 콜라이더(턱 높이 아래만 걸리는 것)는 넘을 수 있는 턱으로 보고 건너뛴다.
         Vector3 raisedBottom = bottom + Vector3.up * (StepHeight - FloorClearance);
-        int raisedCount = Physics.CapsuleCastNonAlloc(top, raisedBottom, _capsule.radius, direction, RaisedHits, castDistance, ~0, QueryTriggerInteraction.Ignore);
+        int raisedCount = Physics.CapsuleCastNonAlloc(top, raisedBottom, _capsule.radius, direction, RaisedHits, castDistance, blockMask, QueryTriggerInteraction.Ignore);
 
         float nearest = float.MaxValue;
         for (int i = 0; i < count; i++)
@@ -196,7 +200,7 @@ public class PlayerBodySweep
         y = position.y;
         float startY = _body.position.y;
         var origin = new Vector3(position.x, startY + TeleportProbeUp, position.z);
-        int count = Physics.RaycastNonAlloc(origin, Vector3.down, GroundHits, TeleportProbeUp + TeleportProbeDown, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.RaycastNonAlloc(origin, Vector3.down, GroundHits, TeleportProbeUp + TeleportProbeDown, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
         float bestGap = float.MaxValue;
         bool found = false;
         for (int i = 0; i < count; i++)
@@ -224,7 +228,7 @@ public class PlayerBodySweep
         float lift = Mathf.Max(FloorClearance, radius * (1f / groundNormalY - 1f) + 0.05f);
         Vector3 center = feet + _transform.TransformVector(_capsule.center) + Vector3.up * lift;
         float half = Mathf.Max(_capsule.height * 0.5f - radius, 0f);
-        int count = Physics.OverlapCapsuleNonAlloc(center + Vector3.up * half, center - Vector3.up * half, radius, Overlaps, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.OverlapCapsuleNonAlloc(center + Vector3.up * half, center - Vector3.up * half, radius, Overlaps, BodyCollisionMask, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < count; i++)
         {
             if (Overlaps[i] != _capsule)
@@ -248,7 +252,7 @@ public class PlayerBodySweep
         float radius = _capsule.radius * 0.9f;
         Vector3 center = feet + (_transform.TransformPoint(_capsule.center) - _transform.position) + Vector3.up * FloorClearance;
         float half = Mathf.Max(_capsule.height * 0.5f - radius, 0f);
-        int count = Physics.OverlapCapsuleNonAlloc(center + Vector3.up * half, center - Vector3.up * half, radius, Overlaps, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.OverlapCapsuleNonAlloc(center + Vector3.up * half, center - Vector3.up * half, radius, Overlaps, GameLayers.EnemyMask, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < count; i++)
         {
             if (Overlaps[i] != _capsule && IsPassable(Overlaps[i]))
@@ -267,7 +271,7 @@ public class PlayerBodySweep
         float reach = _capsule.radius + stepDistance + PassMargin;
         Vector3 center = _body.position + (_transform.TransformPoint(_capsule.center) - _transform.position);
         float half = Mathf.Max(_capsule.height * 0.5f - _capsule.radius, 0f);
-        int count = Physics.OverlapCapsuleNonAlloc(center + Vector3.up * half, center - Vector3.up * half, reach, NearHits, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.OverlapCapsuleNonAlloc(center + Vector3.up * half, center - Vector3.up * half, reach, NearHits, GameLayers.EnemyMask, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < count; i++)
         {
             Collider hit = NearHits[i];

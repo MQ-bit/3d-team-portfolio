@@ -27,8 +27,6 @@ namespace BoneBreaker
         [SerializeField] private CompanionSpawner _companionSpawner;
         [Tooltip("이 판의 맵 (Map_Fixed 또는 ProceduralDungeon의 DungeonLayout). 비워 두면 씬에서 찾는다")]
         [SerializeField] private DungeonLayout _layout;
-        [Tooltip("사망 후 결과 화면까지 기다리는 시간(초, 실제 시간)")]
-        [SerializeField, Min(0f)] private float _gameOverDelay = 1.5f;
 
         public RunState State { get; private set; } = RunState.Starting;
 
@@ -81,7 +79,8 @@ namespace BoneBreaker
 
         private void OnPlayerDied()
         {
-            End(RunState.GameOver, _gameOverDelay);
+            // 결과 화면까지 기다리는 시간은 GameConfig에서 읽는다
+            End(RunState.GameOver, _config != null ? _config.GameOverDelay : 0f);
         }
 
         // 먼저 온 사건만 처리한다 (탈출 지점에서 동시에 죽는 경우 등). 시작 전(Starting)에 온 사건도 무시한다.

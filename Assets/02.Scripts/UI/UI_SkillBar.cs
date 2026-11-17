@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>
 /// HUD 스킬 바: 조작 중인 캐릭터의 직업 데이터(ClassStatsData)에서 칸마다 아이콘을 넣고, 그 캐릭터의 SkillCooldowns를 각 칸에 연결한다.
 /// Tab으로 조작 캐릭터가 바뀌면 아이콘과 쿨타임 출처도 그 캐릭터로 바뀐다.
-/// 조작 중인 캐릭터를 못 찾으면 _classStats와 씬의 첫 SkillCooldowns를 쓴다 (HUD는 프리팹이라 플레이어를 직접 참조할 수 없음).
+/// 조작 중인 캐릭터를 못 찾으면 _classStats와 조작 중인 PlayerSkill의 SkillCooldowns를 쓴다 (HUD는 프리팹이라 플레이어를 직접 참조할 수 없음).
 /// </summary>
 public class UI_SkillBar : MonoBehaviour
 {
@@ -25,7 +25,8 @@ public class UI_SkillBar : MonoBehaviour
     {
         if (_cooldowns == null)
         {
-            _cooldowns = FindFirstObjectByType<SkillCooldowns>();
+            var controlled = PlayerSkill.FindControlled();
+            _cooldowns = controlled != null ? controlled.Cooldowns : null;
         }
 
         Show(_classStats, _cooldowns);

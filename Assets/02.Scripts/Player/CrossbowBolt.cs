@@ -95,7 +95,7 @@ public class CrossbowBolt : MonoBehaviour
     {
         best = default;
         bestTarget = null;
-        int count = Physics.SphereCastNonAlloc(transform.position, Radius, _direction, Hits, distance, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.SphereCastNonAlloc(transform.position, Radius, _direction, Hits, distance, GameLayers.ProjectileHitMask, QueryTriggerInteraction.Ignore);
         float nearest = float.MaxValue;
         bool found = false;
         for (int i = 0; i < count; i++)

@@ -15,10 +15,7 @@ using UnityEngine;
 /// </summary>
 public class RainOfVengeanceSkill : SkillBehaviour
 {
-    // 기획서에 없는 연출 수치. SkillData에 같은 키가 있으면 그 값을 쓴다.
-    private const float DefaultFallDelay = 0.6f;
-    private const float DefaultRowInterval = 0.12f;
-    private const int DefaultRows = 5;
+    // 발사 높이·판정 상자 높이 (연출·판정 여유값)
     private const float MuzzleHeight = 1.6f;
     private const float BoxHalfHeight = 2f;
     // 쏜 뒤 팔을 든 채로 머무는 시간
@@ -73,9 +70,9 @@ public class RainOfVengeanceSkill : SkillBehaviour
 
         yield return new WaitForSeconds(windup);
 
-        int rows = Mathf.Max(1, Mathf.RoundToInt(context.Value(SkillKeys.Rows, DefaultRows)));
-        float fallDelay = context.Value(SkillKeys.FallDelay, DefaultFallDelay);
-        float rowInterval = context.Value(SkillKeys.RowInterval, DefaultRowInterval);
+        int rows = Mathf.Max(1, Mathf.RoundToInt(context.Value(SkillKeys.Rows)));
+        float fallDelay = context.Value(SkillKeys.FallDelay);
+        float rowInterval = context.Value(SkillKeys.RowInterval);
         if (_rainPrefab != null)
         {
             ArrowRainVfx rain = Instantiate(_rainPrefab, center, Quaternion.LookRotation(forward));

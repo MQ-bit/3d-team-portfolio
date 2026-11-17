@@ -9,8 +9,8 @@ namespace BoneBreaker.Enemy
     /// </summary>
     public sealed class StaggerState : IEnemyState
     {
-        // 이보다 긴 경직이면 공격 슬롯을 내놓는다 (짧은 경직은 자리를 지킨다)
-        private const float LongStaggerSeconds = 3f;
+        // 이보다 긴 경직이면 공격 슬롯을 내놓는다 (짧은 경직은 자리를 지킨다). 값은 EnemyData
+        private float LongStaggerSeconds => _controller.Data.LongStaggerSeconds;
 
         private readonly EnemyController _controller;
         private float _remaining;

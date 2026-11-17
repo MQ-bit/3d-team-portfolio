@@ -16,7 +16,21 @@ public class QuarterViewCamera : MonoBehaviour
     private float _boostMultiplier = 1f;
     private float _boostUntil;
 
+    /// <summary>켜져 있는 쿼터뷰 카메라 (씬에 하나). 대상을 바꾸는 쪽이 씬을 뒤지지 않고 이것을 쓴다.</summary>
+    public static QuarterViewCamera Current { get; private set; }
+
     public void SetTarget(Transform target) => _target = target;
+
+    private void OnEnable()
+    {
+        Current = this;
+    }
+
+    private void OnDisable()
+    {
+        if (Current == this)
+            Current = null;
+    }
 
     /// <summary>seconds 동안 따라가는 속도를 multiplier배로 올린다. 순간이동처럼 대상이 멀리 옮겨 갔을 때 화면이 뒤늦게 길게 미끄러지지 않고 빠르게 따라붙게 한다.</summary>
     public void Boost(float multiplier, float seconds)

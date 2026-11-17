@@ -14,7 +14,6 @@ using UnityEngine;
 /// </summary>
 public class ArcaneOrbSkill : SkillBehaviour
 {
-    private const float DefaultSpeed = 14f;
     private const float OrbRadius = 0.3f;
     private const float MuzzleHeight = 1f;
     private const float MuzzleForward = 0.6f;
@@ -91,7 +90,7 @@ public class ArcaneOrbSkill : SkillBehaviour
         }
 
         bool arrived = false;
-        orb.LaunchStraight(gameObject, direction, cast.Value(SkillKeys.ProjectileSpeed, DefaultSpeed),
+        orb.LaunchStraight(gameObject, direction, cast.Value(SkillKeys.ProjectileSpeed),
                            cast.Value(SkillKeys.Range), OrbRadius,
                            (point, _) =>
                            {

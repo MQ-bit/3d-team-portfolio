@@ -18,6 +18,10 @@ namespace BoneBreaker
         [SerializeField] private SpawnTableData _spawnTable;
         [SerializeField] private GameFeelData _gameFeel;
 
+        [Header("판 진행")]
+        [Tooltip("사망 후 결과 화면까지 기다리는 시간(초, 실제 시간) (가안)")]
+        [SerializeField, Min(0f)] private float _gameOverDelay = 1.5f;
+
         public IReadOnlyList<ClassStatsData> Classes => _classes ?? System.Array.Empty<ClassStatsData>();
         public IReadOnlyList<EnemyData> Enemies => _enemies ?? System.Array.Empty<EnemyData>();
         public LevelTableData LevelTable => _levelTable;
@@ -25,6 +29,7 @@ namespace BoneBreaker
         public CompanionData Companion => _companion;
         public SpawnTableData SpawnTable => _spawnTable;
         public GameFeelData GameFeel => _gameFeel;
+        public float GameOverDelay => _gameOverDelay;
 
         /// <summary>직업의 수치. 없으면 null.</summary>
         public ClassStatsData GetClass(ClassType classType)

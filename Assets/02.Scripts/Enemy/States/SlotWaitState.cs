@@ -4,21 +4,21 @@ using UnityEngine.AI;
 namespace BoneBreaker.Enemy
 {
     /// <summary>
-    /// 공격 슬롯이 다 찼을 때(Minion) 대상 둘레 2.5~3.5m 원 위를 천천히 서성이며 기다린다 (HJ07).
-    /// 0.5초마다 슬롯을 다시 요청하고, 받으면 Chase로 돌아가 슬롯 자리로 간다.
+    /// 공격 슬롯이 다 찼을 때(Minion) 대상 둘레 원(EnemyData.SlotWaitRadiusRange) 위를 천천히 서성이며 기다린다 (HJ07).
+    /// EnemyData.SlotRetryInterval마다 슬롯을 다시 요청하고, 받으면 Chase로 돌아가 슬롯 자리로 간다.
     /// 대상이 바뀌거나 멀리 가면 Chase로 돌아간다.
     /// </summary>
     public sealed class SlotWaitState : IEnemyState
     {
-        public const float WaitRadiusMin = 2.5f;
-        public const float WaitRadiusMax = 3.5f;
-
-        private const float RetryInterval = 0.5f;
-        private const float WalkSpeedMultiplier = 0.5f;
+        // 대기 원 반지름·재요청 간격·걷는 속도 배율·떠나는 거리는 EnemyData에서 읽는다
+        private float WaitRadiusMin => _controller.Data.SlotWaitRadiusRange.x;
+        private float WaitRadiusMax => _controller.Data.SlotWaitRadiusRange.y;
+        private float RetryInterval => _controller.Data.SlotRetryInterval;
+        private float WalkSpeedMultiplier => _controller.Data.SlotWaitSpeedMultiplier;
         // 대기 지점에 서야 하므로 정지 거리를 작게 준다
         private const float WaitPointStoppingDistance = 0.2f;
         // 대상이 이만큼 멀어지면 기다리지 않고 다시 쫓는다
-        private const float LeaveDistance = WaitRadiusMax + 3f;
+        private float LeaveDistance => WaitRadiusMax + _controller.Data.SlotWaitLeaveMargin;
         // 대기 지점은 지금 서 있는 쪽 ±60° 안에서 고른다 (대상을 가로질러 반대편으로 가지 않게)
         private const float SideSpreadDegrees = 60f;
         private const float RepickSecondsMin = 1.5f;

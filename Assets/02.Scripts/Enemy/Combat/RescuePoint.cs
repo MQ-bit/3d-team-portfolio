@@ -19,7 +19,6 @@ namespace BoneBreaker.Enemy
         private const float TriggerHeight = 0.4f;
         private const string LiftPrompt = "일으키기";
         private const string RescuePrompt = "구출";
-        private const string InteractableLayerName = "Interactable";
 
         private static readonly List<RescuePoint> Points = new List<RescuePoint>();
 
@@ -107,11 +106,7 @@ namespace BoneBreaker.Enemy
         private static RescuePoint Create()
         {
             var go = new GameObject("RescuePoint");
-            int layer = LayerMask.NameToLayer(InteractableLayerName);
-            if (layer >= 0)
-                go.layer = layer;
-            else
-                Debug.LogWarning($"[RescuePoint] '{InteractableLayerName}' 레이어가 없어 F 상호작용으로 찾을 수 없습니다.");
+            go.layer = GameLayers.Interactable;
 
             SphereCollider trigger = go.AddComponent<SphereCollider>();
             trigger.isTrigger = true;

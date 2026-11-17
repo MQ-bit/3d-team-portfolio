@@ -11,6 +11,11 @@ public class TrainingDummy : MonoBehaviour, IDamageable
 
     public TargetKind Kind => TargetKind.Character;
 
+    private void Awake()
+    {
+        gameObject.layer = GameLayers.Enemy;
+    }
+
     public bool IsAlive => true;
 
     public int HitCount { get; private set; }
