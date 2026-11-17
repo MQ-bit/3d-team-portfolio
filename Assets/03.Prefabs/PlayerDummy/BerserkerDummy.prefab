@@ -17,7 +17,6 @@ GameObject:
   - component: {fileID: 546494432981190763}
   - component: {fileID: 2531159378936578190}
   - component: {fileID: 8569032684504160842}
-  - component: {fileID: 1416189087087643448}
   - component: {fileID: 174922364762357691}
   - component: {fileID: 3672956321485019203}
   - component: {fileID: 7447046665315378499}
@@ -33,6 +32,11 @@ GameObject:
   - component: {fileID: 7811550063305190423}
   - component: {fileID: 3414842830292941948}
   - component: {fileID: 736497892124739946}
+  - component: {fileID: 8473419658916624132}
+  - component: {fileID: 5326474189659598021}
+  - component: {fileID: 3692701112536099884}
+  - component: {fileID: 5232624718152130023}
+  - component: {fileID: 7779645304043855217}
   m_Layer: 0
   m_Name: BerserkerDummy
   m_TagString: Untagged
@@ -200,18 +204,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 458ac0c1d556e0541b7dd2950d6ffab8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SkillCooldowns
---- !u!114 &1416189087087643448
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2731619382034262831}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 07bcdd29d4a741299e3e216fe65e240e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.DefaultSkillBook
 --- !u!114 &174922364762357691
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -445,6 +437,86 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9ac4c59ab60e95b49867d0f0a16475a1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CompanionBody
+--- !u!114 &8473419658916624132
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7975b15fe6d88a42b569ef02e8a70ad, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TestLeveling
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+  _level: 6
+--- !u!114 &5326474189659598021
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31e253feddbd28f4295dc82bf45c120d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SkillBook
+  _rules: {fileID: 11400000, guid: 9c6fc2ca5447f5549bc7701ff82c9025, type: 2}
+--- !u!114 &3692701112536099884
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53411e19e91746be85b6791e92a26ab4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitRunner
+  _debugTraits: []
+--- !u!114 &5232624718152130023
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 583d5ed383767ba408c722850e2c06b2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TraitBook
+  _traits:
+  - {fileID: 11400000, guid: cfbcb435a0240c34899d049302211014, type: 2}
+  - {fileID: 11400000, guid: c5cf2e69109049c40863bedc59124bfe, type: 2}
+  - {fileID: 11400000, guid: 350203b98c614894ba82519586bc114a, type: 2}
+  - {fileID: 11400000, guid: 9ee36918af2b8dd4db250d9a0f4e61e4, type: 2}
+  - {fileID: 11400000, guid: b0ba046934d03cd4f9482e3a573f036f, type: 2}
+  - {fileID: 11400000, guid: c187fcdbbb84923419d012bcf77dc8da, type: 2}
+  - {fileID: 11400000, guid: 5d956740f09322443ad36dbc292f8e51, type: 2}
+  - {fileID: 11400000, guid: 2737a01de52442948850f0f25ce02ce1, type: 2}
+  - {fileID: 11400000, guid: 3744363bd3344f245930e5bc5399d0d6, type: 2}
+  - {fileID: 11400000, guid: 4110d6f861a90f7418ed030f0d2cbf2a, type: 2}
+  - {fileID: 11400000, guid: a22ab9d9ede45d3419f45e2461f78683, type: 2}
+  - {fileID: 11400000, guid: 2f55fdc28b035cf428bf180999fc7da5, type: 2}
+  - {fileID: 11400000, guid: 419313e1bba312d4eab18befd01d2a36, type: 2}
+  - {fileID: 11400000, guid: 3841d614c87af6b4481dfb824fb0078e, type: 2}
+--- !u!114 &7779645304043855217
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3f711a2d5bd5a5409bc9c982e8ee513, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BerserkerFury
+  _passive: {fileID: 11400000, guid: 42a148936a1326b418f4a5ce10ea2220, type: 2}
 --- !u!1 &3246999733145252822
 GameObject:
   m_ObjectHideFlags: 0
