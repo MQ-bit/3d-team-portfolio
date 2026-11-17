@@ -21,6 +21,8 @@ namespace BoneBreaker
         private float _holdElapsed;
 
         public IInteractable CurrentTarget => _targetComponent != null ? _target : null;
+        /// <summary>지금 대상의 위치. 안내를 대상 머리 위에 띄울 때 쓴다 (IInteractable에는 위치가 없다). 대상이 없으면 null.</summary>
+        public Transform TargetTransform => _targetComponent != null ? _targetComponent.transform : null;
         public string Prompt => CurrentTarget != null ? _target.Prompt ?? string.Empty : string.Empty;
         public float HoldSeconds => CurrentTarget != null ? Mathf.Max(0f, _target.HoldSeconds) : 0f;
         public float HoldProgress => HoldSeconds > 0f ? Mathf.Clamp01(_holdElapsed / HoldSeconds) : 0f;
