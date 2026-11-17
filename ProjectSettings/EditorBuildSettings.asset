@@ -9,15 +9,6 @@ EditorBuildSettings:
     path: Assets/01.Scenes/ClassSelect.unity
     guid: ad8f4610b38588343bc9975d65201748
   - enabled: 1
-    path: Assets/01.Scenes/Test_FixedMap.unity
-    guid: 2ad66e31e920f574481616fd7fc40f1c
-  - enabled: 1
-    path: Assets/01.Scenes/Test_GameFlow.unity
-    guid: 2ab861da08534404ab8e322e42ef29dd
-  - enabled: 1
-    path: Assets/01.Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
-  - enabled: 1
     path: Assets/01.Scenes/Dungeon.unity
     guid: 5efc1493206180a44b14b996bd4325cd
   m_configObjects:
