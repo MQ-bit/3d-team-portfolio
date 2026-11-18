@@ -6,6 +6,7 @@ namespace BoneBreaker.Enemy
     /// 기본 공격 한 번: 예비 동작(대상 쪽으로 회전) → 판정 정확히 한 번 → 판정 유지 → 복귀 → Chase.
     /// 타이밍은 타이머가 정하고 애니메이션은 총 시간에 맞춰 속도만 바꾼다 (애니메이션 이벤트 안 씀).
     /// 경직은 예비 동작 중에만 끊긴다. 판정이 나간 뒤에는 끝까지 간다.
+    /// 가속 버프(마법사)를 받으면 판정 뒤·회복 시간만 줄어든다 (예비 동작은 그대로라 피할 시간은 같다).
     /// </summary>
     public sealed class AttackState : IEnemyState
     {
@@ -23,6 +24,9 @@ namespace BoneBreaker.Enemy
 
         private Phase _phase;
         private float _elapsed;
+        // 이번 공격의 판정 뒤·회복 시간 (가속 버프면 줄어든다. 예비 동작은 그대로 → 피할 시간은 같다)
+        private float _activeNow;
+        private float _recoveryNow;
 
         public AttackState(EnemyController controller, float angle, LayerMask targetMask)
         {
@@ -49,9 +53,12 @@ namespace BoneBreaker.Enemy
         {
             _phase = Phase.Windup;
             _elapsed = 0f;
+            float attackSpeed = Mathf.Max(0.01f, _controller.Haste.AttackSpeedMultiplier);
+            _activeNow = _active / attackSpeed;
+            _recoveryNow = _recovery / attackSpeed;
             _controller.Motor.Stop();
             // 클립의 타격 지점이 판정 순간(Windup 끝)과 겹치도록 앞뒤를 따로 맞춘다
-            _controller.Anim.PlayAttack(_windup, _active + _recovery);
+            _controller.Anim.PlayAttack(_windup, _activeNow + _recoveryNow);
         }
 
         public void Tick(float deltaTime)
@@ -78,15 +85,15 @@ namespace BoneBreaker.Enemy
                     goto case Phase.Active;
 
                 case Phase.Active:
-                    if (_elapsed < _active)
+                    if (_elapsed < _activeNow)
                         return;
 
-                    _elapsed -= _active;
+                    _elapsed -= _activeNow;
                     _phase = Phase.Recovery;
                     goto case Phase.Recovery;
 
                 case Phase.Recovery:
-                    if (_elapsed < _recovery)
+                    if (_elapsed < _recoveryNow)
                         return;
 
                     _controller.ChangeState(_controller.ChaseState);

@@ -34,6 +34,7 @@ namespace BoneBreaker.Enemy
         private const float ReactionTurnSeconds = 0.1f;
         private Quaternion _turnFacing;
         private float _turnSpeed;
+        private EnemyHaste _haste;
 
         public EnemyType Type => _data.EnemyType;
         public EnemyData Data => _data;
@@ -67,6 +68,8 @@ namespace BoneBreaker.Enemy
         public float OffscreenSeconds { get; set; }
         /// <summary>가진 슬롯의 월드 위치. HasSlot일 때만 쓴다.</summary>
         public Vector3 SlotPosition => AttackSlotManager.GetSlotPosition(_slotTarget, _slotIndex);
+        /// <summary>가속 버프(마법사). 걸려 있지 않으면 배율 1.</summary>
+        public EnemyHaste Haste => _haste;
 
         private void Awake()
         {
@@ -100,6 +103,7 @@ namespace BoneBreaker.Enemy
                 return;
             }
 
+            _haste = new EnemyHaste(transform, _anim.transform);
             // 상태 인스턴스는 여기서 한 번만 만든다 (전환마다 new 하면 GC가 쌓인다)
             _behaviour.Build(this);
         }
@@ -115,6 +119,7 @@ namespace BoneBreaker.Enemy
             _health.Died -= OnDied;
             _health.Damaged -= OnDamaged;
             ReleaseSlot();
+            EnemyRegistry.Remove(this);
         }
 
         private void Update()
@@ -130,6 +135,8 @@ namespace BoneBreaker.Enemy
                 // 대상이 바뀌거나 사라지면 이전 대상의 슬롯을 돌려준다
                 if (HasSlot && (!_targets.HasCurrent || _targets.Current.Object != _slotTarget))
                     ReleaseSlot();
+                _haste.Tick(deltaTime);
+                _motor.HasteMultiplier = _haste.MoveSpeedMultiplier;
             }
 
             _fsm.Tick(deltaTime);
@@ -152,8 +159,10 @@ namespace BoneBreaker.Enemy
             SetCollidersEnabled(true);
             _health.Init(_data.MaxHp * hpScale);
             ClearAllStatus();
+            _haste.Clear();
             _targets.Clear();
             OffscreenSeconds = 0f;
+            EnemyRegistry.Add(this);
             _fsm.Change(SpawnState);
         }
 
@@ -171,6 +180,21 @@ namespace BoneBreaker.Enemy
             if (_scatter != null)
                 _scatter.ResetForReuse();
             ClearAllStatus();
+            _haste.Clear();
+            EnemyRegistry.Remove(this);
+        }
+
+        /// <summary>
+        /// 가속 버프를 건다 (마법사). 죽었으면 무시. 겹치지 않고 큰 배율·긴 시간으로 갱신한다.
+        /// 보이는 연출은 혼령이 도착할 때 Haste.ShowPossession으로 따로 켠다.
+        /// </summary>
+        public void ApplyHaste(float attackSpeedBonus, float moveSpeedBonus, float seconds)
+        {
+            if (!_health.IsAlive)
+                return;
+
+            _haste.Apply(attackSpeedBonus, moveSpeedBonus, seconds);
+            _motor.HasteMultiplier = _haste.MoveSpeedMultiplier;
         }
 
         public void ChangeState(IEnemyState next)
@@ -411,6 +435,9 @@ namespace BoneBreaker.Enemy
         // Health가 목숨당 한 번만 부른다. 처치 수는 풀 반환이 아니라 이 시점에 센다
         private void OnDied()
         {
+            // 죽으면 버프와 빙의 연출을 바로 거둔다
+            _haste.Clear();
+            _motor.HasteMultiplier = 1f;
             // 상태를 먼저 바꾼다. 처치 이벤트 구독자(다른 팀원 코드)가 예외를 던져도 이 적의 사망 처리는 끝난다
             _fsm.Change(DeadState);
             // 쓰러져 있는 1초 동안 자리를 막지 않게 바로 돌려준다
