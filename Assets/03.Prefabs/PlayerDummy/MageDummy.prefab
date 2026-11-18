@@ -10687,6 +10687,7 @@ GameObject:
   - component: {fileID: 4119639737400368312}
   - component: {fileID: 1710476184505170635}
   - component: {fileID: 7953277309970034486}
+  - component: {fileID: 7357550633933201779}
   m_Layer: 0
   m_Name: MageDummy
   m_TagString: Untagged
@@ -10774,6 +10775,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   _classStats: {fileID: 11400000, guid: 2e792de5c9d24b740a1d3d504bf99ef3, type: 2}
+  _displaceRules: {fileID: 0}
 --- !u!114 &4655275056073355714
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11165,6 +11167,23 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d80d73e7377e01d4a83f479fe708e6c6, type: 2}
   - {fileID: 11400000, guid: ca3018626e2838a45be4f6492083e3e4, type: 2}
   - {fileID: 11400000, guid: cd7737a284252c74ea832f03682a4969, type: 2}
+--- !u!114 &7357550633933201779
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d8b14babe8ab7ca43b074e359bd5320d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MageOrbMana
+  _data: {fileID: 11400000, guid: 525bd214ec2607242956e050fa1df70b, type: 2}
+  _orbs:
+  - {fileID: 3604553507711704201}
+  - {fileID: 6437215203270838443}
+  - {fileID: 3344236142116824201}
 --- !u!1 &8157318349508778086
 GameObject:
   m_ObjectHideFlags: 0

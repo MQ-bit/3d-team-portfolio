@@ -21,7 +21,7 @@ MonoBehaviour:
   _stats:
   - Key: Damage
     Values:
-    - 60
+    - 90
   - Key: Duration
     Values:
     - 1
@@ -33,7 +33,7 @@ MonoBehaviour:
     - 8
   - Key: Windup
     Values:
-    - 0.3
+    - 0.5
   - Key: KnockbackDistance
     Values:
     - 4
@@ -43,4 +43,7 @@ MonoBehaviour:
   - Key: Cooldown
     Values:
     - 15
+  - Key: OrbCost
+    Values:
+    - 1
   _effectPrefab: {fileID: 0}
