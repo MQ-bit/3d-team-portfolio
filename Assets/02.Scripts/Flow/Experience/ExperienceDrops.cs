@@ -26,11 +26,11 @@ namespace BoneBreaker
 
         // 연출 값
         [Tooltip("바닥에서 떠 있는 높이 (m)")]
-        [SerializeField] private float _hoverHeight = 0.5f;
+        [SerializeField] private float _hoverHeight = 0.15f;
         [Tooltip("흩어질 때 튀어 오르는 높이 (m)")]
         [SerializeField] private float _scatterArcHeight = 1.2f;
         [Tooltip("떠 있는 동안 위아래로 흔들리는 폭 (m)과 속도")]
-        [SerializeField] private float _bobAmplitude = 0.08f;
+        [SerializeField] private float _bobAmplitude = 0.04f;
         [SerializeField] private float _bobSpeed = 3f;
         [Tooltip("도는 속도 (도/초)")]
         [SerializeField] private float _spinSpeed = 180f;
@@ -201,13 +201,22 @@ namespace BoneBreaker
         private bool Tick(ExpShard shard, float deltaTime)
         {
             shard.Age += deltaTime;
-            shard.Visual.Rotate(0f, _spinSpeed * deltaTime, 0f, Space.World);
             if (shard.Age < _data.ScatterSeconds)
             {
+                shard.Visual.Rotate(0f, _spinSpeed * deltaTime, 0f, Space.World);
                 float t = shard.Age / _data.ScatterSeconds;
                 shard.transform.position = Vector3.Lerp(shard.From, shard.To, t) + Vector3.up * (_scatterArcHeight * 4f * t * (1f - t));
                 return false;
             }
+
+            // 떨어진 직후에는 바닥에 가만히 머물러 무엇이 떨어졌는지 보이게 한다
+            if (shard.Age < _data.ScatterSeconds + _data.RestSeconds)
+            {
+                shard.transform.position = shard.To;
+                return false;
+            }
+
+            shard.Visual.Rotate(0f, _spinSpeed * deltaTime, 0f, Space.World);
 
             Transform target = FindTarget(shard);
             if (target == null && shard.Speed <= 0f)

@@ -19,6 +19,8 @@ namespace BoneBreaker
         [SerializeField] private ClassType _debugClass = ClassType.Mage;
         [Tooltip("동료 쓰러짐·부활 수치와 연출 (06.ScriptableObjects/Flow/CompanionReviveData). 비우면 쓰러진 채로 남는다")]
         [SerializeField] private CompanionReviveData _revive;
+        [Tooltip("궁극기 지시 타이밍을 말풍선으로 요청하는 대사·기준 (06.ScriptableObjects/Companion/UltimateHintData). 비우면 요청하지 않는다")]
+        [SerializeField] private UltimateHintData _ultimateHint;
 
         private readonly List<Companion> _spawned = new List<Companion>();
 
@@ -55,6 +57,11 @@ namespace BoneBreaker
                 if (_revive != null)
                 {
                     body.AddComponent<CompanionRevival>().Init(_revive, companion);
+                }
+
+                if (_ultimateHint != null)
+                {
+                    body.AddComponent<CompanionUltimateHint>().Init(_ultimateHint, companion);
                 }
 
                 jail.Hold(companion);

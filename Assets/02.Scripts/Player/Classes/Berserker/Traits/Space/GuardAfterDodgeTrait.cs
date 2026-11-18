@@ -19,6 +19,9 @@ public class GuardAfterDodgeTrait : TraitBehaviour
     [Tooltip("다시 발동하기까지의 간격(초)")]
     [SerializeField, Min(0f)] private float _interval;
 
+    /// <summary>받는 피해에 곱하는 배율. 확인 화면이 기댓값으로 읽는다.</summary>
+    public float DamageMultiplier => _damageMultiplier;
+
     public override IDisposable Bind(TraitHost host)
     {
         return host.Owner.TryGetComponent(out Health health) && host.Owner.TryGetComponent(out PlayerAnimator animator)

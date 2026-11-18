@@ -67,7 +67,9 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     private ICombatEvents _combatEvents;
     private CharacterControl _control;
     private BerserkerFury _fury;   // 없으면 배율 1
-    private bool _heavyRequested;  // 우클릭이 방향을 돌고 있는 중에는 좌클릭 요청이 그것을 덮어쓰지 않게 한다
+    private ITraitRunner _traits;  // 없으면 특성이 바꾼 수치 없이 데이터 값을 쓴다
+    private SkillCooldowns _cooldowns;  // 우클릭 쿨타임을 맡긴다. 없으면 아래 _nextHeavyTime으로 센다
+    private bool _heavyRequested; // 우클릭이 방향을 돌고 있는 중에는 좌클릭 요청이 그것을 덮어쓰지 않게 한다
     private float _basicMoveScale;
     private float _heavyMoveScale;
     private float _comboResetSeconds;
@@ -90,6 +92,23 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     /// <summary>가장 최근에 시작한 평타의 타수(1~3). 평타 적중(HitLanded)은 베는 순간 안에서 올라오므로, 특성이 그 안에서 읽으면 방금 맞힌 타수다.</summary>
     public int SwingRank => _swingIndex + 1;
 
+    // 우클릭을 쓸 수 있는가: SkillCooldowns가 있으면 그 충전을, 없으면 직접 센 시각을 본다
+    private bool HeavyReady => _cooldowns != null ? _cooldowns.GetCharges(SkillSlot.Heavy) > 0 : Time.time >= _nextHeavyTime;
+
+    /// <summary>
+    /// 대지 베기 판정이 발생할 때마다(적을 맞혔는지와 상관없이, 피해를 주기 직전) 그 시전의 CastId와 함께 올라온다.
+    /// "N번째 시전마다" 같은 특성이 빗나간 시전도 세는 데 쓴다.
+    /// </summary>
+    public event System.Action<int> HeavyStruck;
+
+    /// <summary>지금(켜 둔 특성 반영) 대지 베기 충격파가 닿는 거리: 사거리 + 충격 거리. 확인 화면이 읽는다.</summary>
+    public float HeavyReach => HeavyRange() + HeavyStat("ShockDistance");
+
+    /// <summary>가장 최근 대지 베기의 사거리와 충격파가 닿은 거리(m). 아직 안 썼으면 0. 확인 화면이 읽는다.</summary>
+    public float LastHeavyRange { get; private set; }
+
+    public float LastHeavyReach { get; private set; }
+
     private void Reset()
     {
         _sightMask = GameLayers.TerrainMask;
@@ -103,6 +122,8 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         _combatEvents = GetComponent<ICombatEvents>();
         _control = GetComponent<CharacterControl>();
         TryGetComponent(out _fury);
+        TryGetComponent(out _traits);
+        TryGetComponent(out _cooldowns);
         _basic = _classStats.GetSkill(SkillSlot.Basic);
         _heavy = _classStats.GetSkill(SkillSlot.Heavy);
 
@@ -122,6 +143,11 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
 
     private System.Collections.IEnumerator Start()
     {
+        // 우클릭 쿨타임을 Heavy 슬롯에 등록한다: HUD가 읽고, 특성의 Cooldown 수정과 DebugManager의 쿨타임 끄기가 Q·E·R과 같게 적용된다
+        if (_cooldowns != null)
+            _cooldowns.Register(SkillSlot.Heavy, _heavy);
+
+
         // 지면 연출을 한 프레임 렌더링시켜 첫 사용 때의 끊김을 미리 치른다
         _groundFx.Warmup(FlatForward());
         yield return null;
@@ -172,7 +198,7 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         if (!_animator.IsCastingSkill && !hitDue)
         {
             bool isHeavyBusy = _isHeavy && Time.time < _actionEndTime;
-            if (heavyPressed && !isHeavyBusy && Time.time >= _nextHeavyTime)
+            if (heavyPressed && !isHeavyBusy && HeavyReady)
             {
                 _heavyRequested = true;
                 _aim.Face(_aim.AttackDirection, StartHeavy);
@@ -258,7 +284,11 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         // 휘두름 윈도우도 모션처럼 배속만큼 짧아진다 (구운 궤적은 같은 배율로 빠르게 재생한다)
         _swingTrail.Begin(Mathf.Max(Time.time, _hitTime - BerserkerSwingTrail.HeavyLead / _heavySpeed), _hitTime,
             _hitTime + BerserkerSwingTrail.HeavyTail / _heavySpeed, heavy: true, swingIndex: 0, _heavySpeed);
-        _nextHeavyTime = Time.time + _heavyCooldown;   // 쿨타임은 시전을 시작한 순간부터 센다
+        // 쿨타임은 시전을 시작한 순간부터 센다
+        if (_cooldowns != null)
+            _cooldowns.StartCooldown(SkillSlot.Heavy);
+        else
+            _nextHeavyTime = Time.time + _heavyCooldown;
         SetSlowed(true, _heavyMoveScale);
         _aim.Hold(_heavyWindup + _heavyRecovery);
     }
@@ -301,23 +331,32 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
     // 충격파가 내려친 지점에서 퍼져 나가는 거리: 사거리 + 충격 거리에서 내가 지점까지 이미 간 만큼을 뺀다
     private float WaveDistance(Vector3 impact)
     {
-        return Mathf.Max(0f, HeavyRange() + _heavy.Get("ShockDistance", 1)
+        return Mathf.Max(0f, HeavyRange() + HeavyStat("ShockDistance")
             - Vector3.Dot(impact - transform.position, FlatForward()));
     }
 
     // 우클릭 범위: 투지 최대 중첩이면 늘어난다
     private float HeavyRange()
     {
-        return _heavy.Get(Stat.Range, 1) * (_fury != null ? _fury.HeavyRangeMultiplier : 1f);
+        return HeavyStat(Stat.Range) * (_fury != null ? _fury.HeavyRangeMultiplier : 1f);
+    }
+
+    // 우클릭 수치. 켜 둔 특성이 바꾼 값(StatModifier)을 반영한다. 판정 순간에 읽으므로 그 시전에는 그 값이 쓰인다
+    private float HeavyStat(string key)
+    {
+        float value = _heavy.Get(key, 1);
+        return _traits != null ? _traits.Stats.Resolve(SkillSlot.Heavy, key, value) : value;
     }
 
     private void StrikeHeavy()
     {
-        float damage = _heavy.Get(Stat.Damage, 1);
-        float shockDamage = _heavy.Get("ShockDamage", 1);
+        float damage = HeavyStat(Stat.Damage);
+        float shockDamage = HeavyStat("ShockDamage");
         float range = HeavyRange();
-        float angle = _heavy.Get(Stat.Angle, 1);
-        float shockAngle = _heavy.Get("ShockAngle", 1);
+        float angle = HeavyStat(Stat.Angle);
+        float shockAngle = HeavyStat("ShockAngle");
+        LastHeavyRange = range;
+        LastHeavyReach = HeavyReach;
 
         Vector3 origin = transform.position;
         Vector3 forward = FlatForward();
@@ -329,6 +368,7 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         int castId = AttackIds.Next();
         int mainAttackId = AttackIds.Next();
         int shockAttackId = AttackIds.Next();
+        HeavyStruck?.Invoke(castId);
 
         int count = Gather(origin, Mathf.Max(range, Vector3.Distance(origin, impactPoint) + waveDistance));
 

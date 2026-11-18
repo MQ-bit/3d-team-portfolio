@@ -415,6 +415,9 @@ namespace BoneBreaker.Enemy
             _fsm.Change(DeadState);
             // 쓰러져 있는 1초 동안 자리를 막지 않게 바로 돌려준다
             ReleaseSlot();
+            // 경험치 뼛조각(JH23-1). 씬에 ExperienceDrops가 없거나 표에 없는 종류면 아무것도 떨어지지 않는다.
+            // 처치 이벤트 구독자가 예외를 던져도 떨어지도록 이벤트보다 먼저 부른다
+            ExperienceDrops.Drop(_data.EnemyType, transform.position);
             GameEvents.RaiseEnemyKilled(_data.EnemyType);
         }
 

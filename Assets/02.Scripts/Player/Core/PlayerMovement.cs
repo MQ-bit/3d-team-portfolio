@@ -48,6 +48,9 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
 
     public ClassStatsData ClassStats => _classStats;
 
+    /// <summary>SetSpeedScale로 건 배율의 곱(공격 중 감속, 특성 등). 확인 화면에서 읽는다.</summary>
+    public float SpeedScale => CurrentSpeedScale();
+
     /// <summary>밀릴 때 아군이 같이 밀리는 규칙. 다른 몸이 연쇄로 이 몸을 밀 때 쓴다.</summary>
     internal AllyDisplacement AllyDisplacement { get; private set; }
 

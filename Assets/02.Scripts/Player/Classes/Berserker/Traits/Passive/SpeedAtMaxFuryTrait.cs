@@ -12,6 +12,9 @@ public class SpeedAtMaxFuryTrait : TraitBehaviour
     [Tooltip("최대 중첩 동안 이동 속도에 곱하는 배율")]
     [SerializeField, Min(0f)] private float _speedMultiplier = 1f;
 
+    /// <summary>최대 중첩 동안 이동 속도에 곱하는 배율. 확인 화면이 기댓값으로 읽는다.</summary>
+    public float SpeedMultiplier => _speedMultiplier;
+
     public override IDisposable Bind(TraitHost host)
     {
         return host.Owner.TryGetComponent(out BerserkerFury fury) && host.Owner.TryGetComponent(out PlayerMovement movement)

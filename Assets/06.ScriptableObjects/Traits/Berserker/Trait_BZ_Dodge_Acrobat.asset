@@ -27,7 +27,7 @@ MonoBehaviour:
     Op: 2
     Value: 2
   - Slot: 2
-    Key: ChargeRegen
+    Key: Cooldown
     Op: 2
     Value: 1.5
   - Slot: 2

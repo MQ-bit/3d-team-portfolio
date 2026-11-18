@@ -3,10 +3,13 @@ using UnityEngine;
 
 namespace BoneBreaker
 {
-    /// <summary> 이동 성공 시에만 쿨타임과 도착 무적을 시작한다.</summary>
-    [DefaultExecutionOrder(ControlOrder.MageTeleport)]
-    [RequireComponent(typeof(PlayerMovement), typeof(PlayerAim), typeof(PlayerAnimator))]
-    public class MageTeleport : MonoBehaviour, IDamageModifier, IInterruptible
+    /// <summary>
+    /// 마법사 순간이동의 연출. 규칙(조건·쿨타임·충전·무적·이동)은 PlayerDodge(순간이동 방식)가 맡고, 이 컴포넌트는
+    /// PlayerDodge.Teleported(출발, 도착)를 받아 보이는 것만 만든다: 출발 지점의 잔상, 출발에서 도착으로 이어지는 빛줄기,
+    /// 도착할 때 몸이 가늘고 길게 나타났다 제 모양이 되는 것, 카메라가 빠르게 따라붙는 것. 그리고 공격 준비를 끊는다.
+    /// </summary>
+    [RequireComponent(typeof(PlayerDodge))]
+    public class MageTeleport : MonoBehaviour, IInterruptible
     {
         // 이펙트와 경로를 그리는 높이
         private const float EffectHeight = 0.9f;
@@ -17,8 +20,6 @@ namespace BoneBreaker
         // 이동 직후 카메라가 대상을 더 빨리 따라가는 배율과 시간
         private const float CameraBoost = 2.5f;
         private const float CameraBoostSeconds = 0.35f;
-
-        [SerializeField] private ClassStatsData _classStats;
 
         [Header("연출 (규칙에는 영향이 없다. 비우면 그 연출만 빠진다)")]
         [Tooltip("출발·도착 지점에 한 번씩 내는 입자")]
@@ -43,33 +44,13 @@ namespace BoneBreaker
 
         private Transform _visual;
         private Vector3 _visualScale = Vector3.one;
-        private PlayerMovement _movement;
-        private PlayerAim _aim;
-        private PlayerAnimator _animator;
+        private PlayerDodge _dodge;
         private MageAttack _attack;
-        private IHealth _health;
-        private IStatusReceiver _status;
-        private CharacterControl _control;
-        private Health _modifierHost;
-        private SkillData _dodge;
-        private float _nextUse;
-        private float _invulnerableUntil;
-        private int _teleportFrame = -1;
-
-        public bool IsTeleporting => _teleportFrame == Time.frameCount;
 
         private void Awake()
         {
-            _movement = GetComponent<PlayerMovement>();
-            _aim = GetComponent<PlayerAim>();
-            _animator = GetComponent<PlayerAnimator>();
+            _dodge = GetComponent<PlayerDodge>();
             _attack = GetComponent<MageAttack>();
-            _health = GetComponent<IHealth>();
-            _status = GetComponent<IStatusReceiver>();
-            _control = GetComponent<CharacterControl>();
-            // IHealth에는 수정자 등록 API가 없어 등록/해제에만 실제 호스트를 사용한다.
-            _modifierHost = GetComponent<Health>();
-            _dodge = _classStats.GetSkill(SkillSlot.Dodge);
 
             Animator modelAnimator = GetComponentInChildren<Animator>();
             if (modelAnimator != null)
@@ -81,23 +62,13 @@ namespace BoneBreaker
 
         private void OnEnable()
         {
-            if (_modifierHost != null)
-                _modifierHost.AddModifier(this);
+            _dodge.Teleported += OnTeleported;
         }
 
         private void OnDisable()
         {
+            _dodge.Teleported -= OnTeleported;
             RestoreVisualScale();
-            if (_modifierHost != null)
-                _modifierHost.RemoveModifier(this);
-            _invulnerableUntil = 0f;
-            _teleportFrame = -1;
-        }
-
-        private void Update()
-        {
-            if (_control.Intent.DodgePressed)
-                TryTeleport();
         }
 
         /// <summary>조종이 바뀔 때: 진행 중인 연출(도착 몸 늘어남, 빛줄기)을 끊고 몸 크기를 되돌린다.</summary>
@@ -107,38 +78,13 @@ namespace BoneBreaker
             RestoreVisualScale();
         }
 
-        public bool TryTeleport()
+        // 순간이동하면 준비 중이던 공격을 끊고 연출을 낸다
+        private void OnTeleported(Vector3 from, Vector3 to)
         {
-            // 스킬이 회피를 막는 동안(마법 준비 중)은 순간이동하지 않는다
-            if (!isActiveAndEnabled || Time.time < _nextUse || _aim.IsStopped || _movement.IsLeaping ||
-                PlayerSkill.BlocksDodge(gameObject) ||
-                (_health != null && !_health.IsAlive) ||
-                (_status != null && (_status.Has(StatusType.Grabbed) || _status.Has(StatusType.Knockdown))))
-            {
-                return false;
-            }
-
-            Vector3 direction = _movement.HasMoveInput ? _movement.MoveDirection : -_aim.AttackDirection;
-            Vector3 from = transform.position;
-            if (_movement.Teleport(direction, _dodge.Get("Distance", 1)) <= 0f)
-                return false;
-
-            PlayBlink(from, transform.position);
-            _teleportFrame = Time.frameCount;
-            _nextUse = Time.time + _dodge.Get(Stat.Cooldown, 1);
-            _invulnerableUntil = Time.time + _dodge.Get("InvincibleEnd", 1);
             if (_attack != null)
                 _attack.CancelAttack();
-            _aim.CancelFacing();
-            _animator.CancelSkill();
-            _animator.CancelAttackAnimation();
-            _animator.CancelHitReaction();   // 순간이동은 FullBody 모션이 없어서 피격 모션이 도착 뒤까지 이어지지 않게 끊는다
-            return true;
-        }
 
-        public float Modify(in DamageInfo info, float amount)
-        {
-            return Time.time < _invulnerableUntil ? 0f : amount;
+            PlayBlink(from, to);
         }
 
         // 이동 자체는 즉시이므로 눈이 따라갈 수 있게 연출을 더한다: 출발 지점에 남는 잔상, 출발에서 도착으로 이어지는 빛줄기,

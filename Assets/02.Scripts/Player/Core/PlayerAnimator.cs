@@ -28,7 +28,7 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     private Rigidbody _body;
     private int _fullBodyLayer;
     private int _skillLayer;
-    private BoneBreaker.MageTeleport _teleport;
+    private PlayerDodge _dodgeRule;   // 마법사 순간이동은 모션이 없어 이 컴포넌트가 이번 프레임에 순간이동했는지로 회피 중을 안다
     private bool _hasAttackSpeed;   // 컨트롤러에 AttackSpeed(float)가 있는가. 없으면 속도 인자는 무시한다
     private RuntimeAnimatorController _attackSpeedController;
 
@@ -62,7 +62,7 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     /// <summary>넘어짐·붙잡힘이 걸려 있는 동안 true. 일어나는 모션이 끝나기 전에도 false가 된다.</summary>
     public bool IsDown => _reaction.IsDown;
 
-    public bool IsDodging => (_teleport != null && _teleport.IsTeleporting) || _fullBodyLayer >= 0 &&
+    public bool IsDodging => (_dodgeRule != null && _dodgeRule.TeleportedThisFrame) || _fullBodyLayer >= 0 &&
         (_animator.GetCurrentAnimatorStateInfo(_fullBodyLayer).tagHash == DodgeTagHash ||
          (_animator.IsInTransition(_fullBodyLayer) &&
           _animator.GetNextAnimatorStateInfo(_fullBodyLayer).tagHash == DodgeTagHash));
@@ -70,7 +70,7 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     private void Awake()
     {
         _body = GetComponent<Rigidbody>();
-        _teleport = GetComponent<BoneBreaker.MageTeleport>();
+        _dodgeRule = GetComponent<PlayerDodge>();
         _fullBodyLayer = _animator.GetLayerIndex("FullBody");
         _skillLayer = _animator.GetLayerIndex("Skill");
         RefreshAttackSpeedParameter();
@@ -141,9 +141,6 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     public void PlayDodge(Vector3 direction)
     {
         if (_fullBodyLayer < 0)
-            return;
-        // 스킬이 회피를 막는 동안은 구르지 않는다 (어떤 스킬을 언제 막는지는 스킬 코드가 정한다)
-        if (PlayerSkill.BlocksDodge(gameObject))
             return;
 
         Vector3 local = transform.InverseTransformDirection(direction);

@@ -11,6 +11,8 @@ namespace BoneBreaker
     public class PingSystem : MonoBehaviour, IPingBoard
     {
         private const int CircleSegments = 40;
+        // 선이 바닥과 겹쳐 깜빡이지 않게 띄우는 높이 (연출값)
+        private const float GroundOffset = 0.08f;
 
         [Tooltip("핑 수치(연타 제한, 대상 붙이기 반경, 덮어쓰기 거리, 달성 조건)를 읽는다 (06.ScriptableObjects/Rules/CombatRules)")]
         [SerializeField] private CombatRulesData _rules;
@@ -233,7 +235,7 @@ namespace BoneBreaker
                 line.startColor = color;
                 line.endColor = color;
                 if (zone.IsCircle)
-                    SetCircle(line, zone.Origin, zone.Radius);
+                    SetCircle(line, zone.Origin, zone.Radius, zone.Origin.y + GroundOffset);
                 else
                     SetRectangle(line, zone);
             }
@@ -287,20 +289,21 @@ namespace BoneBreaker
             return line;
         }
 
-        private static void SetCircle(LineRenderer line, Vector3 center, float radius)
+        private static void SetCircle(LineRenderer line, Vector3 center, float radius, float y = GroundOffset)
         {
             line.positionCount = CircleSegments;
             for (int i = 0; i < CircleSegments; i++)
             {
                 float angle = i * Mathf.PI * 2f / CircleSegments;
-                line.SetPosition(i, new Vector3(center.x + Mathf.Cos(angle) * radius, 0.08f, center.z + Mathf.Sin(angle) * radius));
+                line.SetPosition(i, new Vector3(center.x + Mathf.Cos(angle) * radius, y, center.z + Mathf.Sin(angle) * radius));
             }
         }
 
+        // 위험 구역은 Origin 높이(바닥) 기준으로 그린다. 높은 층 바닥의 함정이 Y=0에 그려져 바닥에 묻히던 문제
         private static void SetRectangle(LineRenderer line, DangerZone zone)
         {
             Vector3 side = Vector3.Cross(Vector3.up, zone.Direction) * zone.HalfWidth;
-            var start = new Vector3(zone.Origin.x, 0.08f, zone.Origin.z);
+            var start = new Vector3(zone.Origin.x, zone.Origin.y + GroundOffset, zone.Origin.z);
             Vector3 end = start + zone.Direction * zone.Length;
             line.positionCount = 4;
             line.SetPosition(0, start - side);
