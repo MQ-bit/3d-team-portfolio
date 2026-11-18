@@ -98,12 +98,14 @@ namespace BoneBreaker
                     _phase = Phase.Warn;
                     _phaseEnd = Time.time + timing.WarnSeconds;
                     ShowZone(_phaseEnd + timing.ActiveSeconds);
+                    SoundManager.Play(SoundId.Gimmick_TrapWarn, transform.position);
                     break;
                 case Phase.Warn:
                     _phase = Phase.Active;
                     _phaseEnd = Time.time + timing.ActiveSeconds;
                     _hitThisCycle.Clear();
                     _attackId = AttackIds.Next();
+                    SoundManager.Play(SoundId.Gimmick_TrapSpike, transform.position);
                     break;
                 default:
                     _phase = Phase.Cooldown;

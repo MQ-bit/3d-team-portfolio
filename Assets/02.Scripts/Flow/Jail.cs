@@ -12,6 +12,9 @@ namespace BoneBreaker
     {
         private const string RescuePrompt = "구출";
 
+        // 사슬이 풀린 뒤 창살이 열리는 소리까지 (연출 간격, 「사운드 큐 설계표」)
+        private const float JailBarsDelay = 0.3f;
+
         [Tooltip("동료가 서는 자리 (감옥 안쪽). 앞쪽(파란 축)이 창살을 본다")]
         [SerializeField] private Transform _cellPoint;
         [Tooltip("닫힌 창살 (wall_gated). 열리면 숨긴다")]
@@ -58,6 +61,8 @@ namespace BoneBreaker
 
             _isOpened = true;
             SetOpenVisual(true);
+            SoundManager.Play(SoundId.Gimmick_JailChain, transform.position);
+            SoundManager.PlayTuned(SoundId.Gimmick_JailBars, transform.position, null, 1f, 1f, JailBarsDelay);
             if (_interactArea != null)
             {
                 _interactArea.enabled = false;

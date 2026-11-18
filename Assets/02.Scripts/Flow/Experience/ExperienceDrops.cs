@@ -287,6 +287,7 @@ namespace BoneBreaker
             }
 
             leveling.AddExp(shard.Value);
+            SoundManager.Play(SoundId.UI_ExpPickup);
             return true;
         }
     }
