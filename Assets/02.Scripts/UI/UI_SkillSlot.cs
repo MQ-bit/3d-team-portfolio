@@ -31,6 +31,9 @@ public class UI_SkillSlot : MonoBehaviour
 
     public SkillSlot Slot => _slot;
 
+    /// <summary>지금 보여 주는 스킬 아이콘 (특성 아이콘이 없을 때 대신 쓴다).</summary>
+    public Sprite Icon => _icon != null ? _icon.sprite : null;
+
     private void Awake()
     {
         if (_cooldownRing != null)
