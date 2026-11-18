@@ -55,4 +55,7 @@ MonoBehaviour:
   - Key: MoveSpeedMul
     Values:
     - 0
+  - Key: AttackSpeedMul
+    Values:
+    - 1.7
   _effectPrefab: {fileID: 0}
