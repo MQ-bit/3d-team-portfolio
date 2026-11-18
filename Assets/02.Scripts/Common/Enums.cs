@@ -4,11 +4,16 @@ namespace BoneBreaker
 {
     // 값 추가는 맨 끝에만 하고 번호를 직접 쓴다. 순서를 바꾸거나 지우지 않는다 (SO에 저장된 번호가 바뀐다).
 
-    /// <summary>진영. 플레이어와 동료는 Player.</summary>
+    /// <summary>
+    /// 진영. 플레이어와 동료는 Player.
+    /// Neutral은 공격하는 쪽(DamageInfo.AttackerTeam)에만 쓴다: 편을 가리지 않는 공격(폭탄병 폭발 등)이라 Player·Enemy 모두 맞는다.
+    /// Health 등 맞는 쪽의 팀으로 두지 않는다.
+    /// </summary>
     public enum Team
     {
         Player = 0,
-        Enemy = 1
+        Enemy = 1,
+        Neutral = 2
     }
 
     /// <summary>직업: 광전사, 쌍석궁, 메이지.</summary>
