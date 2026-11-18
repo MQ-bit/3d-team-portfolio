@@ -271,12 +271,14 @@ namespace BoneBreaker
 
         private void OnEnable()
         {
+            GameEvents.PlayerDied += OnPlayerDied;
             GameEvents.PlayerRespawned += OnPlayerRespawned;
             PartyControl.ControlledChanged += OnControlledChanged;
         }
 
         private void OnDisable()
         {
+            GameEvents.PlayerDied -= OnPlayerDied;
             GameEvents.PlayerRespawned -= OnPlayerRespawned;
             PartyControl.ControlledChanged -= OnControlledChanged;
         }
@@ -917,6 +919,18 @@ namespace BoneBreaker
         private void OnControlledChanged(GameObject previous, GameObject next)
         {
             SetUpListener();
+        }
+
+        // 플레이어가 쓰러지면 게임 쪽 반복 소리(스킬·붙잡힘·심지 등)를 정리한다. 원샷은 사망 효과로 줄인 채 끝까지 둔다
+        private void OnPlayerDied()
+        {
+            foreach (Voice voice in _voices)
+            {
+                if (voice.Active && voice.Source.loop && voice.Category != SoundCategory.UI)
+                {
+                    BeginStop(voice);
+                }
+            }
         }
 
         private void OnPlayerRespawned()
