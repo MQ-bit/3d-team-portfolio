@@ -1,0 +1,524 @@
+using System;
+using System.Collections.Generic;
+using BoneBreaker.Enemy;
+using UnityEngine;
+
+namespace BoneBreaker
+{
+    /// <summary>
+    /// 이미 있는 이벤트를 받아 소리를 낸다 (「사운드 연결 위치」 A). 팀원 코드는 건드리지 않는다.
+    /// 적중(CombatEvents.AnyHitLanded), 파티원별 시전·피격·붙잡힘·순간이동·쿨타임, 게임 이벤트(사망·레벨업·합류·쓰러짐·지시·핑·탈출),
+    /// 그리고 배경음악(탐색·전투·탈출 버티기)을 맡는다. SoundManager와 같은 오브젝트에 둔다.
+    /// </summary>
+    public sealed class SoundEventBridge : MonoBehaviour
+    {
+        // 파티원 목록을 다시 훑는 간격 (초). 등록 이벤트가 없어 수가 바뀔 때도 바로 훑는다
+        private const float MemberScanInterval = 0.5f;
+
+        // 전투 상태를 다시 보는 간격 (초)
+        private const float CombatScanInterval = 0.25f;
+
+        private sealed class MemberHooks
+        {
+            public GameObject Object;
+            public CombatEvents Combat;
+            public IHealth Health;
+            public PlayerGrabEscape Grab;
+            public PlayerDodge Dodge;
+            public SkillCooldowns Cooldowns;
+            public Action<SkillCastContext> OnCastStarted;
+            public Action<SkillCastContext> OnCastEnded;
+            public Action<DamageInfo, DamageResult> OnDamaged;
+            public Action<bool> OnGrabChanged;
+            public Action<Vector3, Vector3> OnTeleported;
+            public Action<SkillSlot> OnCooldownChanged;
+            public SoundHandle GrabLoop;
+            public readonly Dictionary<SkillSlot, int> Charges = new Dictionary<SkillSlot, int>();
+        }
+
+        [SerializeField] private SkillSoundMap _skillMap;
+
+        private readonly Dictionary<GameObject, MemberHooks> _members = new Dictionary<GameObject, MemberHooks>();
+        private readonly Dictionary<(GameObject, int), SoundHandle> _castLoops = new Dictionary<(GameObject, int), SoundHandle>();
+        private readonly List<GameObject> _removeBuffer = new List<GameObject>();
+
+        private int _knownMemberCount = -1;
+        private float _nextMemberScan;
+        private float _nextCombatScan;
+        private float _lastCombatTime = float.NegativeInfinity;
+        private bool _holdout;
+
+        private void OnEnable()
+        {
+            CombatEvents.AnyHitLanded += OnAnyHit;
+            GameEvents.PlayerDied += OnPlayerDied;
+            GameEvents.LevelChanged += OnLevelChanged;
+            GameEvents.CompanionJoined += OnCompanionJoined;
+            GameEvents.CompanionDowned += OnCompanionDowned;
+            GameEvents.CommandIssued += OnCommandIssued;
+            GameEvents.GimmickStarted += OnGimmickStarted;
+            GameEvents.GimmickEnded += OnGimmickEnded;
+            PingBoard.Issued += OnPingIssued;
+        }
+
+        private void OnDisable()
+        {
+            CombatEvents.AnyHitLanded -= OnAnyHit;
+            GameEvents.PlayerDied -= OnPlayerDied;
+            GameEvents.LevelChanged -= OnLevelChanged;
+            GameEvents.CompanionJoined -= OnCompanionJoined;
+            GameEvents.CompanionDowned -= OnCompanionDowned;
+            GameEvents.CommandIssued -= OnCommandIssued;
+            GameEvents.GimmickStarted -= OnGimmickStarted;
+            GameEvents.GimmickEnded -= OnGimmickEnded;
+            PingBoard.Issued -= OnPingIssued;
+
+            foreach (MemberHooks hooks in _members.Values)
+            {
+                Unhook(hooks);
+            }
+
+            _members.Clear();
+            _knownMemberCount = -1;
+        }
+
+        private void Update()
+        {
+            float now = Time.unscaledTime;
+            if (Party.Members.Count != _knownMemberCount || now >= _nextMemberScan)
+            {
+                _nextMemberScan = now + MemberScanInterval;
+                RefreshMembers();
+            }
+
+            if (now >= _nextCombatScan)
+            {
+                _nextCombatScan = now + CombatScanInterval;
+                UpdateMusic(now);
+            }
+        }
+
+        // ── 파티원 구독 ──
+
+        private void RefreshMembers()
+        {
+            _knownMemberCount = Party.Members.Count;
+            foreach (PartyMember member in Party.Members)
+            {
+                if (member.Object != null && !_members.ContainsKey(member.Object))
+                {
+                    _members.Add(member.Object, Hook(member));
+                }
+            }
+
+            _removeBuffer.Clear();
+            foreach (KeyValuePair<GameObject, MemberHooks> pair in _members)
+            {
+                if (pair.Key == null || !IsPartyObject(pair.Key))
+                {
+                    _removeBuffer.Add(pair.Key);
+                }
+            }
+
+            foreach (GameObject key in _removeBuffer)
+            {
+                Unhook(_members[key]);
+                _members.Remove(key);
+            }
+        }
+
+        private MemberHooks Hook(PartyMember member)
+        {
+            GameObject obj = member.Object;
+            var hooks = new MemberHooks { Object = obj, Health = member.Health };
+
+            // 소리 쪽 예외가 팀원 코드(시전·피격 처리)까지 멈추지 않게 모두 Guard로 감싼다
+            hooks.OnCastStarted = context => Guard(() => OnCastStarted(obj, context));
+            hooks.OnCastEnded = context => Guard(() => StopCastLoop(obj, context.CastId));
+            hooks.OnDamaged = (info, result) => Guard(() => OnMemberDamaged(obj, result));
+            hooks.OnGrabChanged = active => Guard(() => OnGrabChanged(hooks, active));
+            hooks.OnTeleported = (from, to) => Guard(() => SoundManager.Play(SoundId.Player_Dodge, to, obj));
+            hooks.OnCooldownChanged = slot => Guard(() => OnCooldownChanged(hooks, slot));
+
+            if (obj.TryGetComponent(out hooks.Combat))
+            {
+                hooks.Combat.CastStarted += hooks.OnCastStarted;
+                hooks.Combat.CastEnded += hooks.OnCastEnded;
+            }
+
+            if (hooks.Health != null)
+            {
+                hooks.Health.Damaged += hooks.OnDamaged;
+            }
+
+            if (obj.TryGetComponent(out hooks.Grab))
+            {
+                hooks.Grab.ActiveChanged += hooks.OnGrabChanged;
+            }
+
+            if (obj.TryGetComponent(out hooks.Dodge))
+            {
+                hooks.Dodge.Teleported += hooks.OnTeleported;
+            }
+
+            if (obj.TryGetComponent(out hooks.Cooldowns))
+            {
+                hooks.Cooldowns.CooldownChanged += hooks.OnCooldownChanged;
+            }
+
+            return hooks;
+        }
+
+        private static void Unhook(MemberHooks hooks)
+        {
+            if (hooks.Combat != null)
+            {
+                hooks.Combat.CastStarted -= hooks.OnCastStarted;
+                hooks.Combat.CastEnded -= hooks.OnCastEnded;
+            }
+
+            if (hooks.Health != null)
+            {
+                hooks.Health.Damaged -= hooks.OnDamaged;
+            }
+
+            if (hooks.Grab != null)
+            {
+                hooks.Grab.ActiveChanged -= hooks.OnGrabChanged;
+            }
+
+            if (hooks.Dodge != null)
+            {
+                hooks.Dodge.Teleported -= hooks.OnTeleported;
+            }
+
+            if (hooks.Cooldowns != null)
+            {
+                hooks.Cooldowns.CooldownChanged -= hooks.OnCooldownChanged;
+            }
+
+            hooks.GrabLoop.Stop();
+        }
+
+        private static bool IsPartyObject(GameObject obj)
+        {
+            return SoundManager.TryGetClass(obj, out _);
+        }
+
+        // ── 적중 ──
+
+        private void OnAnyHit(HitReport report)
+        {
+            Guard(() => PlayHit(report));
+        }
+
+        private static void Guard(Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+            }
+        }
+
+        private void PlayHit(HitReport report)
+        {
+            var targetComponent = report.Target as Component;
+            Vector3 position = report.Info.HitPoint;
+            if (position == Vector3.zero && targetComponent != null)
+            {
+                position = targetComponent.transform.position;
+            }
+
+            PlayAttackerHit(report, position);
+            PlayTargetReaction(report, targetComponent, position);
+        }
+
+        // 때린 쪽 소리. 2명 이상이 함께 때렸으면 일반 적중음 대신 연계 타격음만 낸다
+        private void PlayAttackerHit(HitReport report, Vector3 position)
+        {
+            GameObject attacker = report.Info.Attacker;
+            if (attacker == null || report.Info.AttackerTeam != Team.Player)
+            {
+                return;
+            }
+
+            int step = Mathf.Clamp(report.Result.ComboCount - 1, 0, 2);
+            SoundSettings settings = SoundManager.Settings;
+            if (step >= 1 && settings != null)
+            {
+                settings.GetCombo(step, out float volume, out float pitch);
+                SoundManager.PlayTuned(SoundId.Combo_Hit, position, attacker, pitch, volume);
+                if (step == 2)
+                {
+                    SoundManager.Duck(DuckPreset.Impact);
+                }
+
+                return;
+            }
+
+            string id = report.Info.Kind switch
+            {
+                DamageKind.Basic => SoundId.Player_BasicHit,
+                DamageKind.Heavy => SoundId.Player_HeavyHit,
+                _ => FindSkillHit(attacker, report.Info.Slot)
+            };
+
+            SoundManager.Play(id, position, attacker);
+        }
+
+        private string FindSkillHit(GameObject attacker, SkillSlot slot)
+        {
+            if (_skillMap == null || !SoundManager.TryGetClass(attacker, out ClassType classType))
+            {
+                return SoundId.None;
+            }
+
+            SkillSoundMap.Entry entry = _skillMap.Find(classType, slot);
+            return entry != null ? entry.Hit : SoundId.None;
+        }
+
+        // 맞은 쪽 소리: 적 피격·사망, 통·상자 부서짐. 파티원 피격은 Health.Damaged에서 낸다 (적의 공격은 이 이벤트를 거치지 않는다)
+        private static void PlayTargetReaction(HitReport report, Component targetComponent, Vector3 position)
+        {
+            if (report.Target.Kind == TargetKind.Prop)
+            {
+                if (report.Result.IsKilled)
+                {
+                    SoundManager.Play(SoundId.World_Break, position);
+                }
+
+                return;
+            }
+
+            if (report.Target.Team != Team.Enemy)
+            {
+                return;
+            }
+
+            float pitch = 1f;
+            EnemyController enemy = targetComponent != null ? targetComponent.GetComponentInParent<EnemyController>() : null;
+            SoundSettings settings = SoundManager.Settings;
+            if (enemy != null && settings != null)
+            {
+                pitch = settings.GetEnemyPitch(enemy.Type);
+            }
+
+            string id = report.Result.IsKilled ? SoundId.Enemy_Death : SoundId.Enemy_Hurt;
+            SoundManager.PlayTuned(id, position, null, pitch, 1f);
+        }
+
+        private static void OnMemberDamaged(GameObject member, DamageResult result)
+        {
+            if (member == null || !result.Accepted || result.AppliedAmount <= 0f)
+            {
+                return;
+            }
+
+            SoundManager.Play(SoundId.Player_Hurt, member.transform.position, member);
+        }
+
+        // ── 시전 ──
+
+        private void OnCastStarted(GameObject caster, SkillCastContext context)
+        {
+            if (_skillMap == null || caster == null || !SoundManager.TryGetClass(caster, out ClassType classType))
+            {
+                return;
+            }
+
+            SkillSoundMap.Entry entry = _skillMap.Find(classType, context.Slot);
+            if (entry == null)
+            {
+                return;
+            }
+
+            SoundManager.Play(entry.Cast, caster.transform.position, caster);
+            if (string.IsNullOrEmpty(entry.Loop))
+            {
+                return;
+            }
+
+            StopCastLoop(caster, context.CastId);
+            SoundHandle handle = SoundManager.PlayLoop(entry.Loop, caster, caster);
+            if (!handle.IsValid)
+            {
+                return;
+            }
+
+            _castLoops[(caster, context.CastId)] = handle;
+
+            // shortcut: 지금은 스킬 끝 알림(CastEnded)을 올리는 코드가 없다. 알림이 올 때까지 스킬 지속 시간으로 끈다
+            // 먼저 최대 길이를 걸어 두고, 지속 시간을 읽을 수 있으면 그 값으로 바꾼다 (읽다 실패해도 소리가 계속 남지 않게)
+            SoundSettings settings = SoundManager.Settings;
+            if (settings != null)
+            {
+                SoundManager.StopAfter(handle, settings.LoopFallbackSeconds);
+            }
+
+            if (settings != null && context.Skill != null)
+            {
+                float duration = context.Value(SkillKeys.Duration);
+                if (duration <= 0f)
+                {
+                    duration = context.Value(SkillKeys.MaxTicks) * context.Value(SkillKeys.TickInterval);
+                }
+
+                float seconds = duration > 0f ? duration + settings.LoopGraceSeconds : settings.LoopFallbackSeconds;
+                SoundManager.StopAfter(handle, seconds);
+            }
+        }
+
+        private void StopCastLoop(GameObject caster, int castId)
+        {
+            if (_castLoops.TryGetValue((caster, castId), out SoundHandle handle))
+            {
+                handle.Stop();
+                _castLoops.Remove((caster, castId));
+            }
+        }
+
+        // ── 붙잡힘·쿨타임 (조작 캐릭터만) ──
+
+        private static void OnGrabChanged(MemberHooks hooks, bool active)
+        {
+            hooks.GrabLoop.Stop();
+            hooks.GrabLoop = default;
+            if (!active || !SoundManager.IsControlled(hooks.Object))
+            {
+                return;
+            }
+
+            Vector3 position = hooks.Object.transform.position;
+            SoundManager.Play(SoundId.Player_GrabStart, position);
+            hooks.GrabLoop = SoundManager.PlayLoop(SoundId.Player_GrabLoop, hooks.Object);
+        }
+
+        private static void OnCooldownChanged(MemberHooks hooks, SkillSlot slot)
+        {
+            if (hooks.Cooldowns == null || slot < SkillSlot.Q || slot > SkillSlot.R)
+            {
+                return;
+            }
+
+            int charges = hooks.Cooldowns.GetCharges(slot);
+            bool known = hooks.Charges.TryGetValue(slot, out int previous);
+            hooks.Charges[slot] = charges;
+
+            // 처음 등록(시작할 때 가득 채움)은 완료음이 아니다
+            if (known && previous == 0 && charges > 0 && SoundManager.IsControlled(hooks.Object))
+            {
+                SoundManager.Play(SoundId.UI_SkillReady);
+            }
+        }
+
+        // ── 게임 이벤트 ──
+
+        private static void OnPlayerDied()
+        {
+            SoundManager.Play(SoundId.Player_Death);
+        }
+
+        private static void OnLevelChanged(int level)
+        {
+            SoundManager.Play(SoundId.UI_LevelUp);
+        }
+
+        private static void OnCompanionJoined(ClassType classType)
+        {
+            SoundManager.Play(SoundId.Gimmick_CompanionJoin);
+        }
+
+        private static void OnCompanionDowned(ClassType classType)
+        {
+            foreach (PartyMember member in Party.Members)
+            {
+                if (!member.IsPlayer && member.Class == classType && member.Object != null)
+                {
+                    SoundManager.Play(SoundId.Companion_Downed, member.Object.transform.position);
+                    return;
+                }
+            }
+        }
+
+        private static void OnCommandIssued(ClassType classType)
+        {
+            SoundManager.Play(SoundId.UI_Command);
+        }
+
+        private static void OnPingIssued(Ping ping)
+        {
+            SoundManager.Play(SoundId.UI_Ping);
+        }
+
+        private void OnGimmickStarted(GimmickKind kind)
+        {
+            if (kind != GimmickKind.EscapeHold)
+            {
+                return;
+            }
+
+            _holdout = true;
+            SoundManager.Play(SoundId.Gimmick_HoldoutStart);
+            UpdateMusic(Time.unscaledTime);
+        }
+
+        private void OnGimmickEnded(GimmickKind kind, bool success)
+        {
+            if (kind != GimmickKind.EscapeHold)
+            {
+                return;
+            }
+
+            _holdout = false;
+            if (success)
+            {
+                SoundManager.Play(SoundId.Gimmick_ExitOpen);
+            }
+
+            UpdateMusic(Time.unscaledTime);
+        }
+
+        // ── 배경음악 ──
+
+        // 전투 = 살아 있는 적 하나라도 파티원을 노리는 중. 아무도 안 노린 채 CombatExitDelay가 지나면 탐색으로
+        private void UpdateMusic(float now)
+        {
+            SoundSettings settings = SoundManager.Settings;
+            if (settings == null)
+            {
+                return;
+            }
+
+            foreach (ICompanionThreat threat in CombatRegistry.Threats)
+            {
+                if (threat != null && threat.Health != null && threat.Health.IsAlive &&
+                    threat.CurrentTarget != null && IsPartyObject(threat.CurrentTarget))
+                {
+                    _lastCombatTime = now;
+                    break;
+                }
+            }
+
+            if (_holdout && SoundManager.HasSound(SoundId.BGM_Holdout))
+            {
+                SoundManager.PlayMusic(SoundId.BGM_Holdout, settings.HoldoutCrossfadeSeconds);
+                return;
+            }
+
+            bool inCombat = now - _lastCombatTime < settings.CombatExitDelay;
+            if (inCombat && SoundManager.HasSound(SoundId.BGM_Combat))
+            {
+                SoundManager.PlayMusic(SoundId.BGM_Combat, settings.CombatCrossfadeSeconds);
+            }
+            else
+            {
+                float boost = inCombat ? settings.CombatBoostDecibels : 0f;
+                SoundManager.PlayMusic(SoundId.BGM_Explore, settings.CombatCrossfadeSeconds, boost);
+            }
+        }
+    }
+}

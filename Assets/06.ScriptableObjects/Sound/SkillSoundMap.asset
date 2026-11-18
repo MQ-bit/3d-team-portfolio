@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8ea933ca2ff04b94d929746a5b7d6451, type: 3}
+  m_Name: SkillSoundMap
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillSoundMap
+  _entries:
+  - Class: 0
+    Slot: 3
+    Cast: Skill_LeapSlam_Jump
+    Loop: 
+    Hit: 
+  - Class: 0
+    Slot: 4
+    Cast: 
+    Loop: Skill_Whirlwind_Loop
+    Hit: Skill_Whirlwind_Hit
+  - Class: 0
+    Slot: 5
+    Cast: Skill_Berserk
+    Loop: 
+    Hit: 
+  - Class: 1
+    Slot: 3
+    Cast: Skill_HungeringBolt_Fire
+    Loop: 
+    Hit: Skill_HungeringBolt_Hit
+  - Class: 1
+    Slot: 4
+    Cast: Skill_ArrowRain_Cast
+    Loop: 
+    Hit: Skill_ArrowRain_Hit
+  - Class: 1
+    Slot: 5
+    Cast: 
+    Loop: Skill_Strafe_Loop
+    Hit: Skill_Strafe_Hit
+  - Class: 2
+    Slot: 3
+    Cast: Skill_Beam_Charge
+    Loop: 
+    Hit: Skill_Beam_Hit
+  - Class: 2
+    Slot: 4
+    Cast: Skill_Storm_Cast
+    Loop: Skill_Storm_Loop
+    Hit: Skill_Storm_Hit
+  - Class: 2
+    Slot: 5
+    Cast: Skill_Orb_Cast
+    Loop: 
+    Hit: 

@@ -22,12 +22,16 @@ namespace BoneBreaker
         /// </summary>
         public static bool TryCommand(int slot)
         {
-            ICommandable companion = Find(slot);
+            ICommandable companion = Find(slot, out ClassType classType);
             if (companion == null)
                 return false;
 
             SayOrder(companion);
-            return companion.TryUseCompanionSkill();
+            if (!companion.TryUseCompanionSkill())
+                return false;
+
+            GameEvents.RaiseCommandIssued(classType);
+            return true;
         }
 
         private static void SayOrder(ICommandable companion)
@@ -41,8 +45,9 @@ namespace BoneBreaker
             SpeechBubbles.Say(Party.Player.Object.transform, line, SpeechKind.Player);
         }
 
-        private static ICommandable Find(int slot)
+        private static ICommandable Find(int slot, out ClassType classType)
         {
+            classType = default;
             if (slot < 0)
                 return null;
 
@@ -55,7 +60,10 @@ namespace BoneBreaker
                     continue;
 
                 if (index == slot)
+                {
+                    classType = member.Class;
                     return companion;
+                }
                 index++;
             }
 
