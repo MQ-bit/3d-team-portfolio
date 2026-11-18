@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8ea933ca2ff04b94d929746a5b7d6451, type: 3}
+  m_Name: SkillSoundMap
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillSoundMap
+  _entries:
+  - Class: 0
+    Slot: 3
+    Cast: 200
+    Loop: 0
+    Hit: 0
+  - Class: 0
+    Slot: 4
+    Cast: 0
+    Loop: 202
+    Hit: 203
+  - Class: 0
+    Slot: 5
+    Cast: 204
+    Loop: 0
+    Hit: 0
+  - Class: 1
+    Slot: 3
+    Cast: 205
+    Loop: 0
+    Hit: 206
+  - Class: 1
+    Slot: 4
+    Cast: 207
+    Loop: 0
+    Hit: 209
+  - Class: 1
+    Slot: 5
+    Cast: 0
+    Loop: 210
+    Hit: 211
+  - Class: 2
+    Slot: 3
+    Cast: 212
+    Loop: 0
+    Hit: 214
+  - Class: 2
+    Slot: 4
+    Cast: 215
+    Loop: 216
+    Hit: 217
+  - Class: 2
+    Slot: 5
+    Cast: 218
+    Loop: 0
+    Hit: 0

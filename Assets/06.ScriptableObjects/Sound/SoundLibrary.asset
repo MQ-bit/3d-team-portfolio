@@ -1,0 +1,330 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad5b0a23670f4064a898dcd03ab9fed2, type: 3}
+  m_Name: SoundLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundLibrary
+  _entries:
+  - Id: 100
+    Cue: {fileID: 11400000, guid: a5a8a2a43a7c6944ba13cdab823f7838, type: 2}
+    Berserker: {fileID: 11400000, guid: 951f44a7cc53fb84eb3cc4bc6a4104d6, type: 2}
+    Crossbow: {fileID: 11400000, guid: 5ff50d11fab5b8b40b435e6542e3813e, type: 2}
+    Mage: {fileID: 11400000, guid: f622a0362c3ffd048862a2ed5fd00244, type: 2}
+  - Id: 101
+    Cue: {fileID: 11400000, guid: 4b50bd94db8d8bb46b29e329b7874e6b, type: 2}
+    Berserker: {fileID: 11400000, guid: 24743920b18da2f40a0155fc4eb62364, type: 2}
+    Crossbow: {fileID: 11400000, guid: 2d0cd6dbd621027479a326b14e47241c, type: 2}
+    Mage: {fileID: 11400000, guid: 0909e2822a7cbb346a4b8628961e6223, type: 2}
+  - Id: 102
+    Cue: {fileID: 11400000, guid: 311cc3e2c61bfab48826b3c6820f14d7, type: 2}
+    Berserker: {fileID: 11400000, guid: ca2e5cdfeaef02b4f86acb5e242474ed, type: 2}
+    Crossbow: {fileID: 11400000, guid: bc0a8cd15cfb4334598d5aacf525868a, type: 2}
+    Mage: {fileID: 11400000, guid: 8a98fc3c997ff0e4391afe423d553d9f, type: 2}
+  - Id: 103
+    Cue: {fileID: 11400000, guid: e13f9c5fe7bd3c642a35cd0267097ac9, type: 2}
+    Berserker: {fileID: 11400000, guid: 015e98fe8130e7640b1f24a2744922fd, type: 2}
+    Crossbow: {fileID: 11400000, guid: 0dfe2ae947feb2a479da80fe875f3aaf, type: 2}
+    Mage: {fileID: 11400000, guid: b38525ac2e007c346b6d47e8b1819128, type: 2}
+  - Id: 104
+    Cue: {fileID: 11400000, guid: 94dbf8c630887bb4f952c05c46964369, type: 2}
+    Berserker: {fileID: 11400000, guid: 4fa8f121485c51341b9164c356207956, type: 2}
+    Crossbow: {fileID: 11400000, guid: 03940f4154dc4f74eaf9ed0d9260784e, type: 2}
+    Mage: {fileID: 11400000, guid: 944da9baf96f2dc4c8d6717c1eefbff6, type: 2}
+  - Id: 105
+    Cue: {fileID: 11400000, guid: 7befcc6d9ab5dc94a99b715f977a8062, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 106
+    Cue: {fileID: 11400000, guid: d4a796fa7401b364fb10d5f46830a78a, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 107
+    Cue: {fileID: 11400000, guid: 3aa217f395e5d5d4994862d6a5da56af, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 108
+    Cue: {fileID: 11400000, guid: b3011350a1450514a9e550b31d4421d2, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 109
+    Cue: {fileID: 11400000, guid: 66185d5d4aa928943bf9cf07488369e1, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 200
+    Cue: {fileID: 11400000, guid: 3c02880ee05a2414da4f34bc52aa7ed7, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 201
+    Cue: {fileID: 11400000, guid: 7968fc681a2aa8a4ea06e98a16f08761, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 202
+    Cue: {fileID: 11400000, guid: 8a4e0abed10832b4c90b43fba494fe18, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 203
+    Cue: {fileID: 11400000, guid: 5fa9336fb1037a64ea6a41482315fa59, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 204
+    Cue: {fileID: 11400000, guid: bfc936f5ae736784b92cca274d88fe17, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 205
+    Cue: {fileID: 11400000, guid: a5e472e7f787dfb4c8f01d94b467433e, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 206
+    Cue: {fileID: 11400000, guid: c654b4c754e42c04fa0bf10f8862ab04, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 207
+    Cue: {fileID: 11400000, guid: 8ed531a3e90af6645935994ce4e5f4f0, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 208
+    Cue: {fileID: 11400000, guid: e9b243d2b6df0094aa25e591fad567a8, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 209
+    Cue: {fileID: 11400000, guid: bd4c6fe34dcb49442a04848500bba3b8, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 210
+    Cue: {fileID: 11400000, guid: 366585a1656d0b548a5be09759bcf040, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 211
+    Cue: {fileID: 11400000, guid: 3841b3c07d6598242a95be299328a89c, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 212
+    Cue: {fileID: 11400000, guid: edb9dbb01bdbf3a45be325922989f674, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 213
+    Cue: {fileID: 11400000, guid: e4d53e46d24ea414fb327057adac26ec, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 214
+    Cue: {fileID: 11400000, guid: c8a54d4f2d7c04640be13e04a3caf5f8, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 215
+    Cue: {fileID: 11400000, guid: 3d0f92f626790e143bbce972c8161209, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 216
+    Cue: {fileID: 11400000, guid: 5d56c643641851b4196c011cc3dd6859, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 217
+    Cue: {fileID: 11400000, guid: f24b3aabf6857dc43826e77322482863, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 218
+    Cue: {fileID: 11400000, guid: bc913de5ce4b6934e8a317411115ebec, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 219
+    Cue: {fileID: 11400000, guid: f141eab0d88c7a342b1746312bef0ca0, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 220
+    Cue: {fileID: 11400000, guid: 3a6660c862981314fa460870f757f6b9, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 221
+    Cue: {fileID: 11400000, guid: fad06e5172aeccf45bba37fb790bb4a8, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 300
+    Cue: {fileID: 11400000, guid: 383f6b574c25bb64f8b7cc26f5808c36, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 301
+    Cue: {fileID: 11400000, guid: fbf25e137cf7b41409d0d7562bdcbb34, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 302
+    Cue: {fileID: 11400000, guid: 7441e08a404fb4a4db286a10c040c233, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 303
+    Cue: {fileID: 11400000, guid: e47d63bc9121e7f44b4d6e48bd5dbac7, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 304
+    Cue: {fileID: 11400000, guid: 7d32f37f9250eda429de65a24175e430, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 305
+    Cue: {fileID: 11400000, guid: 599002380390b03488d7c1f4a5da0003, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 306
+    Cue: {fileID: 11400000, guid: 1bd2056150b7c9d4591ef18f5f769a48, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 307
+    Cue: {fileID: 11400000, guid: 9fb8f8efbc0129648bcc678c6a37fc32, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 400
+    Cue: {fileID: 11400000, guid: a3328336e7b00b3408c0f7f0540f7fe5, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 401
+    Cue: {fileID: 11400000, guid: dbc642ac9d476f64f943e780dae1c292, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 402
+    Cue: {fileID: 11400000, guid: f0bf36811df358248bafc11ec4d836fe, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 500
+    Cue: {fileID: 11400000, guid: 64cf6e5d148725c4995fcce4e661d24b, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 501
+    Cue: {fileID: 11400000, guid: b81b51befbd3ec94cbecc029c647e50e, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 502
+    Cue: {fileID: 11400000, guid: 1bbcd278c9465214db47cb28e6795b73, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 503
+    Cue: {fileID: 11400000, guid: b59199bfbb369e34986bb6f4d247dd64, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 504
+    Cue: {fileID: 11400000, guid: eb788e2ac1187fb438ecc30131bab72f, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 505
+    Cue: {fileID: 11400000, guid: 8d6d8ff21453ecb42be47e5b6c9cb29a, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 506
+    Cue: {fileID: 11400000, guid: 19810b4409c96304b855acc8abcfcb15, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 507
+    Cue: {fileID: 11400000, guid: 2481eb67d3369ff41a7ff092c3601ebc, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 600
+    Cue: {fileID: 11400000, guid: 376dd92f8709eb34196e460bdad07177, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 601
+    Cue: {fileID: 11400000, guid: 63632329b46651546b06186d1ea497c9, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 602
+    Cue: {fileID: 11400000, guid: c1127a755107a104285161c6878498e8, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 603
+    Cue: {fileID: 11400000, guid: 131c7fc9d1eca7942b8e42ac6077e4cb, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 604
+    Cue: {fileID: 11400000, guid: 44a1e9442e93d4e438adb0def12f3c46, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 605
+    Cue: {fileID: 11400000, guid: 7316999f29db7f74a819a8e0cce32031, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 606
+    Cue: {fileID: 11400000, guid: 52421d7ce5470fe44937766417e95be9, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 607
+    Cue: {fileID: 11400000, guid: 2d0d2ddfff4fd364f8a9ecdad8e63be5, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 608
+    Cue: {fileID: 11400000, guid: a7c0c4d6979c098438dd1d7f6d6eca5e, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 609
+    Cue: {fileID: 11400000, guid: b5777625e36da1b489b76763be0a8731, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 610
+    Cue: {fileID: 11400000, guid: 897a8fbd1181b054eaa33693b81a981e, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
+  - Id: 611
+    Cue: {fileID: 11400000, guid: fe79c98a5d80d5e4099fc21b66389378, type: 2}
+    Berserker: {fileID: 0}
+    Crossbow: {fileID: 0}
+    Mage: {fileID: 0}
