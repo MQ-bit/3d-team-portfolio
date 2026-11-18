@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace BoneBreaker
 {
     /// <summary>
@@ -9,15 +11,34 @@ namespace BoneBreaker
     /// </summary>
     public static class CompanionCommands
     {
+        // 지시할 때 플레이어가 하는 말. 앞에 동료 이름이 붙는다
+        private static readonly string[] OrderLines = { "어떻게든 해 봐!", "부탁한다!", "한 방 보여 줘!", "지금 너밖에 없어!" };
+
         /// <summary>
         /// slot번째 동료에게 동료 스킬을 쓰라고 지시한다. 지시가 들어갔으면 true.
         /// 그 슬롯에 동료가 없거나, 쓰러졌거나, 쿨타임이거나, 노릴 적이 없으면 false.
         /// 넘어짐·붙잡힘·쿨타임 거절은 동료가 회색 말풍선으로 알리므로 여기서 걸러내지 않는다.
+        /// 그 슬롯에 동료가 있으면 플레이어가 먼저 "광전사, 어떻게든 해 봐!"처럼 말하고 (JU30), 동료는 조금 뒤에 대답한다.
         /// </summary>
         public static bool TryCommand(int slot)
         {
             ICommandable companion = Find(slot);
-            return companion != null && companion.TryUseCompanionSkill();
+            if (companion == null)
+                return false;
+
+            SayOrder(companion);
+            return companion.TryUseCompanionSkill();
+        }
+
+        private static void SayOrder(ICommandable companion)
+        {
+            if (!Party.HasPlayer || Party.Player.Object == null)
+                return;
+
+            string name = companion is IPingTarget target ? target.PingName : null;
+            string order = OrderLines[Random.Range(0, OrderLines.Length)];
+            string line = string.IsNullOrEmpty(name) ? order : name + ", " + order;
+            SpeechBubbles.Say(Party.Player.Object.transform, line, SpeechKind.Player);
         }
 
         private static ICommandable Find(int slot)

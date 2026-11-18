@@ -40,6 +40,8 @@ MonoBehaviour:
   _chargeEaseOut: 0
   _chargeKnockbackDistance: 0
   _chargeKnockbackSeconds: 0
+  _chargeBounceDistance: 0
+  _chargeBounceSeconds: 0
   _flankAngleRange: {x: 0, y: 0}
   _flankDistanceRange: {x: 0, y: 0}
   _pounceMinRange: 0

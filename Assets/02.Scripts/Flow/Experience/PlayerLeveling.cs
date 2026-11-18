@@ -31,6 +31,9 @@ namespace BoneBreaker
         public float LevelProgress => ExpToNext > 0 ? Mathf.Clamp01((float)Exp / ExpToNext) : 1f;
         public int MaxLevel => _data == null ? 1 : _table != null ? Mathf.Min(_data.MaxLevel, _table.MaxLevel) : _data.MaxLevel;
 
+        /// <summary>평타·강공격 기본 피해에 곱하는 레벨 배율 (CombatEvents.Deal이 파티 전원의 공격에 곱한다).</summary>
+        public float BasicDamageMultiplier => _table != null ? _table.GetBasicDamageMultiplier(Level) : 1f;
+
         public int SkillPoints => 0;
         public int TraitPoints { get; private set; }
 

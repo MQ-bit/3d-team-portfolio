@@ -6,7 +6,7 @@ namespace BoneBreaker
 {
     /// <summary>
     /// 감옥 동료의 구출 상태. 동료 AI의 행동 상태(CompanionBrain.CompanionState)와는 별개다.
-    /// 나중에 쓰러짐 등은 JH33에서 정한다.
+    /// 쓰러짐·부활은 CompanionRevival(JH33)이 맡는다.
     /// </summary>
     public enum RescueState
     {

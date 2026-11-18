@@ -69,6 +69,10 @@ public static class SkillKeys
     public const string FollowSpeed = "FollowSpeed";
     public const string Width = "Width";
     public const string TurnSpeed = "TurnSpeed";
+    // 마법 구슬 (쿨타임 대신 구슬을 쓴다). OrbCost는 스킬마다, MaxOrbs·OrbRechargeSeconds는 구슬 에셋(Mage_ArcaneOrbs)에 둔다
+    public const string OrbCost = "OrbCost";
+    public const string MaxOrbs = "MaxOrbs";
+    public const string OrbRechargeSeconds = "OrbRechargeSeconds";
 
     // 발사체 (굶주린 볼트의 ProjectileSpeed 24·MaxDistance 25·Windup 0.15는 가안)
     public const string ProjectileSpeed = "ProjectileSpeed";

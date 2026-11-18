@@ -73,6 +73,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerMotor
   _classStats: {fileID: 11400000, guid: cc02fd8007cac1e4cb612cd534fd1d1f, type: 2}
+  _displaceRules: {fileID: 0}
 --- !u!114 &7151008000598986199
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -320,7 +321,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RainOfVengeanceSkill
   _data: {fileID: 11400000, guid: 2a1eac87e7698e6489e005ad7a5342dd, type: 2}
   _rainPrefab: {fileID: 9034755910272041933, guid: a02a596acbec3184f825306bff12871c, type: 3}
-  _indicatorStyle: {fileID: 11400000, guid: 0cd4b818b1452694685c59914d750d3e, type: 2}
   _armRaiseDegrees: 70
   _armBoneNames:
   - upperarm.l

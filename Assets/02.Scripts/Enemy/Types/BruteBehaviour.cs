@@ -8,7 +8,7 @@ namespace BoneBreaker.Enemy
     /// 등장 1.2초, 공격 각도 100°는 프리팹(Brute Variant) 인스펙터 값이다.
     /// 돌진(HJ13): 대상이 최소 거리 ~ SpecialRange 안이고, 대기시간이 끝났고, 대상이 무력화(넘어짐·붙잡힘) 상태가 아니고,
     /// 대상까지 NavMesh 직선이 열려 있으면 ChargeState.
-    /// 벽에 부딪히면 WallStunState.
+    /// 벽에 부딪히면 WallStunState. 상태 이상 면역 대상(광폭화 광전사 등)에 부딪혀도 뒤로 튕겨 나며 WallStunState.
     /// </summary>
     public sealed class BruteBehaviour : EnemyBehaviour
     {

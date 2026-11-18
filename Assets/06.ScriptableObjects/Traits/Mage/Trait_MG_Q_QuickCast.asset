@@ -18,11 +18,11 @@ MonoBehaviour:
   _cost: 1
   _choiceIndex: -1
   _displayName: "\uBE60\uB978 \uC601\uCC3D"
-  _description: "\uAD00\uD1B5 \uAD11\uC120\uC758 \uB300\uAE30\uC2DC\uAC04\uC774 10\uCD08\uC5D0\uC11C
-    9\uCD08\uB85C \uC904\uC5B4\uB4E0\uB2E4."
+  _description: "\uAD00\uD1B5 \uAD11\uC120\uC758 \uC601\uCC3D \uC2DC\uAC04\uC774
+    30% \uC904\uC5B4\uB4E0\uB2E4."
   _modifiers:
   - Slot: 3
-    Key: Cooldown
+    Key: Windup
     Op: 1
-    Value: 0.9
+    Value: 0.7
   _behaviour: {fileID: 0}
