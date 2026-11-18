@@ -33,6 +33,7 @@ GameObject:
   - component: {fileID: 378988100771529521}
   - component: {fileID: 340144943660800788}
   - component: {fileID: 920060000000000102}
+  - component: {fileID: 4829105738291047302}
   - component: {fileID: 5231051049916396189}
   - component: {fileID: 3190482746051928374}
   m_Layer: 0
@@ -1138,6 +1139,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _passive: {fileID: 11400000, guid: 362225f67d0dbb24b80405e3ac2fb4e4, type: 2}
+--- !u!114 &4829105738291047302
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53411e19e91746be85b6791e92a26ab4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitRunner
+  _debugTraits: []
 --- !u!114 &5231051049916396189
 MonoBehaviour:
   m_ObjectHideFlags: 0

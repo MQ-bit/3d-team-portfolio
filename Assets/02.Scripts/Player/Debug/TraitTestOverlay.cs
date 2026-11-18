@@ -7,13 +7,15 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// 테스트 전용(에디터에서만 동작): Test_PlayerReaction에서 광전사 특성 6개를 실제 입력으로 확인하게 한다.
-/// ReactionTestOverlay가 붙여 준다. 정식 씬에는 두지 않는다.
+/// 테스트 전용(에디터에서만 동작): Test_PlayerReaction·Test_PlayerCombined에서 직업 특성을 실제 입력으로 확인하게 한다.
+/// ReactionTestOverlay가 붙여 준다. 정식 씬에는 두지 않는다. 조종 캐릭터(Tab)의 직업에 맞춰 다루는 특성·화면이 바뀐다.
 /// Y: 훈련용 표적 3개를 조종 캐릭터 앞에 세우거나 치운다 (마우스 좌·우클릭이 실제로 맞는다).
-/// U: 특성 6개(추격 본능·격발하는 투지·갈라진 대지·격노의 일격·철갑 구르기·연속 구르기)를 한 번에 켜고 끈다. 구매 규칙은 무시한다.
-/// F8: 자동 점검. 표적과 특성을 직접 켜고 위 특성을 차례로 시험해 PASS/FAIL을 화면에 적는다 (끝나면 켜 둔 특성을 원래대로 돌린다).
-/// 화면 왼쪽 아래에 투지·이동 속도·구르기 충전·우클릭 카운터와 충격파 거리, 최근 타격(추가 타격은 따로 표시)과 받은 피해(원래 → 실제),
-/// Space를 눌렀을 때의 성공/막힘(이유)이 나온다. 우클릭을 하면 사거리(주황)와 충격파 끝(빨강)을 바닥에 선으로 잠깐 그린다.
+/// U: 그 직업의 특성을 한 번에 켜고 끈다. 구매 규칙은 무시한다.
+///   광전사 6개(추격 본능·격발하는 투지·갈라진 대지·격노의 일격·철갑 구르기·연속 구르기), 쌍석궁 2개(추격자의 증오·끓어오르는 증오).
+/// F8: 자동 점검. 표적과 특성을 직접 켜고 그 직업의 특성을 차례로 시험해 PASS/FAIL을 화면에 적는다 (끝나면 켜 둔 특성을 원래대로 돌린다).
+/// 화면 왼쪽 아래에 그 직업의 상태(광전사: 투지·구르기 충전·우클릭 카운터와 충격파 거리, 쌍석궁: 증오 중첩·이동 배율), 이동 속도,
+/// 최근 타격(추가 타격은 따로 표시)과 받은 피해(원래 → 실제), Space를 눌렀을 때의 성공/막힘(이유)이 나온다.
+/// 광전사는 우클릭을 하면 사거리(주황)와 충격파 끝(빨강)을 바닥에 선으로 잠깐 그린다.
 /// </summary>
 public class TraitTestOverlay : MonoBehaviour
 {
@@ -30,14 +32,22 @@ public class TraitTestOverlay : MonoBehaviour
     private const float ReachLineSeconds = 1.5f;
     private const float ReachLineWidth = 0.12f;
 
-    private static readonly string[] TraitAssetNames =
+    // 직업마다 확인하는 특성. 쌍석궁·메이지 특성을 확인하려면 여기에 직업을 더하고 자동 점검(TraitAutoCheck)에 그 직업의 시험을 붙인다
+    private static readonly Dictionary<ClassType, string[]> TraitAssetNames = new Dictionary<ClassType, string[]>
     {
-        "Trait_BZ_Passive_NoEscape", "Trait_BZ_Passive_ShotOfFury", "Trait_BZ_Heavy_ShatteredGround",
-        "Trait_BZ_Heavy_FuriousBlow", "Trait_BZ_Dodge_ToughAsNails", "Trait_BZ_Dodge_Acrobat"
+        {
+            ClassType.Berserker, new[]
+            {
+                "Trait_BZ_Passive_NoEscape", "Trait_BZ_Passive_ShotOfFury", "Trait_BZ_Heavy_ShatteredGround",
+                "Trait_BZ_Heavy_FuriousBlow", "Trait_BZ_Dodge_ToughAsNails", "Trait_BZ_Dodge_Acrobat"
+            }
+        },
+        { ClassType.Crossbow, new[] { "Trait_CB_Passive_Pursuit", "Trait_CB_Passive_Boiling" } }
     };
 
-    // 에셋 검색은 한 번에 수십 ms가 걸려 OnGUI(프레임마다 여러 번)에서 부르면 끊긴다: 처음 한 번만 찾아 둔다
-    private List<TraitData> _traits;
+    // 에셋 검색은 한 번에 수십 ms가 걸려 OnGUI(프레임마다 여러 번)에서 부르면 끊긴다: 직업마다 처음 한 번만 찾아 둔다
+    private readonly Dictionary<ClassType, List<TraitData>> _traitsByClass = new Dictionary<ClassType, List<TraitData>>();
+    private ClassType _classType = ClassType.Berserker;
     private readonly List<GameObject> _dummies = new List<GameObject>();
     private readonly Dictionary<string, string> _dummyText = new Dictionary<string, string>();
     private readonly List<string> _log = new List<string>();
@@ -67,8 +77,8 @@ public class TraitTestOverlay : MonoBehaviour
     private Material _lineMaterial;
     private GUIStyle _style;
 
-    // 자동 점검(TraitTestOverlay 쪽 도구)이 쓰는 것
-    internal IReadOnlyList<TraitData> AllTraits => _traits ??= FindTraits();
+    // 자동 점검(TraitTestOverlay 쪽 도구)이 쓰는 것: 조종 캐릭터 직업의 특성
+    internal IReadOnlyList<TraitData> AllTraits => TraitsOf(_classType);
 
     internal IReadOnlyList<GameObject> Dummies => _dummies;
 
@@ -165,6 +175,7 @@ public class TraitTestOverlay : MonoBehaviour
         _dodge = controlled != null ? controlled.GetComponent<PlayerDodge>() : null;
         _movement = controlled != null ? controlled.GetComponent<PlayerMovement>() : null;
         _body = controlled != null ? controlled.GetComponent<Rigidbody>() : null;
+        _classType = _movement != null && _movement.ClassStats != null ? _movement.ClassStats.ClassType : ClassType.Berserker;
         _lastCharges = _dodge != null ? _dodge.Charges : 0;
         _lastCount = _dodge != null ? _dodge.DodgeCount : 0;
         _heavyStruck = 0;
@@ -359,10 +370,26 @@ public class TraitTestOverlay : MonoBehaviour
         _dummyText.Clear();
     }
 
-    private static List<TraitData> FindTraits()
+    private List<TraitData> TraitsOf(ClassType classType)
+    {
+        if (!_traitsByClass.TryGetValue(classType, out List<TraitData> traits))
+        {
+            traits = FindTraits(classType);
+            _traitsByClass[classType] = traits;
+        }
+
+        return traits;
+    }
+
+    private static List<TraitData> FindTraits(ClassType classType)
     {
         var traits = new List<TraitData>();
-        foreach (string assetName in TraitAssetNames)
+        if (!TraitAssetNames.TryGetValue(classType, out string[] names))
+        {
+            return traits;
+        }
+
+        foreach (string assetName in names)
         {
             foreach (string guid in AssetDatabase.FindAssets($"t:TraitData {assetName}"))
             {
@@ -436,17 +463,26 @@ public class TraitTestOverlay : MonoBehaviour
         GameObject controlled = _bound;
         ITraitRunner runner = controlled != null ? controlled.GetComponent<ITraitRunner>() : null;
         _text.Clear();
-        _text.Append("[특성 확인]  Y 표적 ").Append(_dummies.Count > 0 ? "치우기" : "세우기");
-        if (runner != null)
+        _text.Append($"[특성 확인 · {ClassLabel(_classType)}]  Y 표적 ").Append(_dummies.Count > 0 ? "치우기" : "세우기");
+        if (runner != null && AllTraits.Count > 0)
         {
-            _text.Append($"  ·  U 특성 6개 켜고 끄기 (켜짐 {CountActive(runner)}/{AllTraits.Count})  ·  F8 자동 점검");
+            _text.Append($"  ·  U 특성 {AllTraits.Count}개 켜고 끄기 (켜짐 {CountActive(runner)}/{AllTraits.Count})  ·  F8 자동 점검");
             _text.Append(_checking ? " (진행 중...)" : "");
+        }
+        else if (runner != null)
+        {
+            _text.Append("  ·  이 직업은 확인할 특성이 아직 없다");
         }
 
         _text.AppendLine();
         if (controlled != null && controlled.TryGetComponent(out BerserkerFury fury))
         {
             _text.AppendLine($"투지 {fury.Stacks}/{fury.MaxStacks}");
+        }
+
+        if (controlled != null && controlled.TryGetComponent(out RogueHatred hatred))
+        {
+            _text.AppendLine($"증오 {hatred.Stacks}/{hatred.MaxStacks}{(hatred.IsMaxed ? " (최대)" : "")}  ·  평타 피해 x{hatred.DamageMultiplier:F2}  ·  이동 중첩당 +{hatred.MoveBonusPerStack * 100f:F1}% (지금 x{hatred.MoveMultiplier:F2})");
         }
 
         if (_movement != null && _body != null)
@@ -478,6 +514,11 @@ public class TraitTestOverlay : MonoBehaviour
         }
 
         _hudText = _text.ToString();
+    }
+
+    private static string ClassLabel(ClassType classType)
+    {
+        return classType == ClassType.Berserker ? "광전사" : classType == ClassType.Crossbow ? "쌍석궁" : "메이지";
     }
 
     private string SpeedLine()
