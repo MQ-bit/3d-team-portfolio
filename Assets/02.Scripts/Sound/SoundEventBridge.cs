@@ -260,7 +260,7 @@ namespace BoneBreaker
                 return;
             }
 
-            SoundId id = report.Info.Kind switch
+            string id = report.Info.Kind switch
             {
                 DamageKind.Basic => SoundId.Player_BasicHit,
                 DamageKind.Heavy => SoundId.Player_HeavyHit,
@@ -270,7 +270,7 @@ namespace BoneBreaker
             SoundManager.Play(id, position, attacker);
         }
 
-        private SoundId FindSkillHit(GameObject attacker, SkillSlot slot)
+        private string FindSkillHit(GameObject attacker, SkillSlot slot)
         {
             if (_skillMap == null || !SoundManager.TryGetClass(attacker, out ClassType classType))
             {
@@ -307,7 +307,7 @@ namespace BoneBreaker
                 pitch = settings.GetEnemyPitch(enemy.Type);
             }
 
-            SoundId id = report.Result.IsKilled ? SoundId.Enemy_Death : SoundId.Enemy_Hurt;
+            string id = report.Result.IsKilled ? SoundId.Enemy_Death : SoundId.Enemy_Hurt;
             SoundManager.PlayTuned(id, position, null, pitch, 1f);
         }
 
@@ -337,7 +337,7 @@ namespace BoneBreaker
             }
 
             SoundManager.Play(entry.Cast, caster.transform.position, caster);
-            if (entry.Loop == SoundId.None)
+            if (string.IsNullOrEmpty(entry.Loop))
             {
                 return;
             }

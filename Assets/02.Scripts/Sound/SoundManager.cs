@@ -72,7 +72,7 @@ namespace BoneBreaker
         private AudioSource _musicA;
         private AudioSource _musicB;
         private AudioSource _musicCurrent;
-        private SoundId _musicId;
+        private string _musicId;
         private float _musicFadeStart;
         private float _musicFadeSeconds;
         private float _musicBoost = 1f;
@@ -84,7 +84,7 @@ namespace BoneBreaker
         public static SoundLibrary Library => _instance != null ? _instance._library : null;
 
         /// <summary>위치 없이 (UI·전역 신호). 3D 큐면 듣는 위치에서 난다.</summary>
-        public static SoundHandle Play(SoundId id)
+        public static SoundHandle Play(string id)
         {
             if (_instance == null)
             {
@@ -95,13 +95,13 @@ namespace BoneBreaker
         }
 
         /// <summary>원샷. caster를 넘기면 플레이어/동료 자동 변환과 직업별 큐 선택이 된다.</summary>
-        public static SoundHandle Play(SoundId id, Vector3 position, GameObject caster = null)
+        public static SoundHandle Play(string id, Vector3 position, GameObject caster = null)
         {
             return _instance != null ? _instance.PlayInternal(id, position, caster, 1f, 1f, 0f, null) : default;
         }
 
         /// <summary>음높이·볼륨 배율과 지연을 함께 준다 (적 종류별 음높이, 연계 단계, 순서가 있는 연출).</summary>
-        public static SoundHandle PlayTuned(SoundId id, Vector3 position, GameObject caster, float pitchScale,
+        public static SoundHandle PlayTuned(string id, Vector3 position, GameObject caster, float pitchScale,
             float volumeScale, float delay = 0f)
         {
             return _instance != null
@@ -110,7 +110,7 @@ namespace BoneBreaker
         }
 
         /// <summary>반복. follow가 꺼지거나 사라지면 자동으로 꺼진다. 핸들로 끈다.</summary>
-        public static SoundHandle PlayLoop(SoundId id, GameObject follow, GameObject caster = null)
+        public static SoundHandle PlayLoop(string id, GameObject follow, GameObject caster = null)
         {
             if (_instance == null || follow == null)
             {
@@ -184,7 +184,7 @@ namespace BoneBreaker
         }
 
         /// <summary>배경음악을 바꾼다. 같은 곡이면 키우는 양만 바꾼다. 곡이 비어 있으면 조용히 줄여 끈다.</summary>
-        public static void PlayMusic(SoundId id, float fadeSeconds, float boostDecibels = 0f)
+        public static void PlayMusic(string id, float fadeSeconds, float boostDecibels = 0f)
         {
             if (_instance != null)
             {
@@ -193,7 +193,7 @@ namespace BoneBreaker
         }
 
         /// <summary>이 이름표의 큐에 소리가 들어 있는가 (BGM 전투 곡이 비었는지 확인 등).</summary>
-        public static bool HasSound(SoundId id)
+        public static bool HasSound(string id)
         {
             if (_instance == null || _instance._library == null)
             {
@@ -311,10 +311,10 @@ namespace BoneBreaker
 
         // ── 재생 ──
 
-        private SoundHandle PlayInternal(SoundId id, Vector3 position, GameObject caster, float pitchScale,
+        private SoundHandle PlayInternal(string id, Vector3 position, GameObject caster, float pitchScale,
             float volumeScale, float delay, Transform follow)
         {
-            if (_library == null || _settings == null || id == SoundId.None)
+            if (_library == null || _settings == null || string.IsNullOrEmpty(id))
             {
                 return default;
             }
@@ -787,7 +787,7 @@ namespace BoneBreaker
 
         // ── 배경음악 ──
 
-        private void SwitchMusic(SoundId id, float fadeSeconds, float boostDecibels)
+        private void SwitchMusic(string id, float fadeSeconds, float boostDecibels)
         {
             _musicBoostTarget = DecibelsToGain(boostDecibels);
             if (id == _musicId)

@@ -1,37 +1,40 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace BoneBreaker
 {
     /// <summary>
-    /// 소리 목록. 이름표(SoundId)마다 큐 하나와, 필요하면 직업별 큐를 둔다. 매니저는 이 에셋 하나만 참조한다.
-    /// 직업별 큐가 비어 있으면 공통 큐를 쓴다. 에디터 메뉴 BoneBreaker/Sound에서 빈 소리를 점검한다.
+    /// 소리 목록. 06.ScriptableObjects/Sound 아래의 큐 에셋을 에디터가 자동으로 모아 둔다 (SoundLibraryBuilder). 사람이 고치지 않는다.
+    /// 머지 충돌이 나면 아무 쪽이나 받고 메뉴 BoneBreaker/Sound/소리 목록 다시 만들기를 누르면 된다.
+    /// 이름표 = 큐 이름에서 SFX_를 뗀 것. 이름 끝이 _Berserker·_Crossbow·_Mage면 그 직업용 큐다 (없으면 공통 큐를 쓴다).
     /// </summary>
     [CreateAssetMenu(menuName = "BoneBreaker/Sound/Sound Library", fileName = "SoundLibrary")]
     public sealed class SoundLibrary : ScriptableObject
     {
-        [Serializable]
-        public sealed class Entry
-        {
-            public SoundId Id;
-            public SoundCue Cue;
+        private const string SfxPrefix = "SFX_";
 
-            [Tooltip("직업별 소리가 따로 있을 때만 (비우면 공통 큐)")]
+        private sealed class Entry
+        {
+            public SoundCue Cue;
             public SoundCue Berserker;
             public SoundCue Crossbow;
             public SoundCue Mage;
         }
 
-        [SerializeField] private List<Entry> _entries = new List<Entry>();
+        [SerializeField] private List<SoundCue> _cues = new List<SoundCue>();
 
-        private Dictionary<SoundId, Entry> _lookup;
+        private Dictionary<string, Entry> _lookup;
 
-        public IReadOnlyList<Entry> Entries => _entries;
+        public IReadOnlyList<SoundCue> Cues => _cues;
 
         /// <summary>이름표의 큐. classType이 있으면 직업별 큐를 먼저 본다. 없으면 null.</summary>
-        public SoundCue Find(SoundId id, ClassType? classType)
+        public SoundCue Find(string id, ClassType? classType)
         {
+            if (string.IsNullOrEmpty(id))
+            {
+                return null;
+            }
+
             if (_lookup == null)
             {
                 BuildLookup();
@@ -61,14 +64,55 @@ namespace BoneBreaker
             return entry.Cue;
         }
 
+        /// <summary>큐 이름 → 이름표와 직업. 직업별 큐가 아니면 classType은 null.</summary>
+        public static string ParseKey(string cueName, out ClassType? classType)
+        {
+            string key = cueName.StartsWith(SfxPrefix) ? cueName.Substring(SfxPrefix.Length) : cueName;
+            classType = null;
+            foreach (ClassType type in new[] { ClassType.Berserker, ClassType.Crossbow, ClassType.Mage })
+            {
+                string suffix = "_" + type;
+                if (key.EndsWith(suffix))
+                {
+                    classType = type;
+                    return key.Substring(0, key.Length - suffix.Length);
+                }
+            }
+
+            return key;
+        }
+
         private void BuildLookup()
         {
-            _lookup = new Dictionary<SoundId, Entry>();
-            foreach (Entry entry in _entries)
+            _lookup = new Dictionary<string, Entry>();
+            foreach (SoundCue cue in _cues)
             {
-                if (entry != null && entry.Id != SoundId.None)
+                if (cue == null)
                 {
-                    _lookup[entry.Id] = entry;
+                    continue;
+                }
+
+                string key = ParseKey(cue.name, out ClassType? classType);
+                if (!_lookup.TryGetValue(key, out Entry entry))
+                {
+                    entry = new Entry();
+                    _lookup.Add(key, entry);
+                }
+
+                switch (classType)
+                {
+                    case ClassType.Berserker:
+                        entry.Berserker = cue;
+                        break;
+                    case ClassType.Crossbow:
+                        entry.Crossbow = cue;
+                        break;
+                    case ClassType.Mage:
+                        entry.Mage = cue;
+                        break;
+                    default:
+                        entry.Cue = cue;
+                        break;
                 }
             }
         }
@@ -79,21 +123,11 @@ namespace BoneBreaker
         }
 
 #if UNITY_EDITOR
-        /// <summary>에디터 생성기만 쓴다. 이미 있는 이름표는 건드리지 않는다.</summary>
-        public Entry EditorGetOrAdd(SoundId id)
+        /// <summary>SoundLibraryBuilder만 쓴다.</summary>
+        public void EditorSetCues(List<SoundCue> cues)
         {
-            foreach (Entry entry in _entries)
-            {
-                if (entry.Id == id)
-                {
-                    return entry;
-                }
-            }
-
-            var added = new Entry { Id = id };
-            _entries.Add(added);
+            _cues = cues;
             _lookup = null;
-            return added;
         }
 #endif
     }

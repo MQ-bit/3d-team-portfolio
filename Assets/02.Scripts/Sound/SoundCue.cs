@@ -90,7 +90,7 @@ namespace BoneBreaker
         }
 
 #if UNITY_EDITOR
-        /// <summary>에디터 생성기(SoundAssetGenerator)만 쓴다. 설계표 값을 처음 한 번 채운다.</summary>
+        /// <summary>에디터 도구·테스트에서 값을 한 번에 채울 때만 쓴다.</summary>
         public void EditorInit(SoundCategory category, SoundPriority priority, float volume, float pitchVariation,
             float minInterval, int maxConcurrent, bool is2D, float maxDistance, bool loop, DuckPreset duck, bool playerOnly)
         {
@@ -105,13 +105,6 @@ namespace BoneBreaker
             _loop = loop;
             _duck = duck;
             _playerOnly = playerOnly;
-        }
-
-        public void EditorInitRamp(float step, float max, float resetSeconds)
-        {
-            _rampStep = step;
-            _rampMax = max;
-            _rampResetSeconds = resetSeconds;
         }
 #endif
     }
