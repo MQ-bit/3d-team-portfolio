@@ -17,7 +17,7 @@ using UnityEngine.InputSystem;
 /// 최근 타격(추가 타격은 따로 표시)과 받은 피해(원래 → 실제), Space를 눌렀을 때의 성공/막힘(이유)이 나온다.
 /// 광전사는 우클릭을 하면 사거리(주황)와 충격파 끝(빨강)을 바닥에 선으로 잠깐 그린다.
 /// </summary>
-public class TraitTestOverlay : MonoBehaviour
+public partial class TraitTestOverlay : MonoBehaviour
 {
     // 확인용 값 (테스트 도구 값이라 게임 수치가 아니다)
     private const int DummyCount = 3;
@@ -29,8 +29,6 @@ public class TraitTestOverlay : MonoBehaviour
     private const float CheckWidth = 800f;   // 점검 결과는 줄이 길어 더 넓게 둔다 (아래 칸과 달리 스킬 바와 겹치지 않는다)
     private const float PanelPadding = 20f;
     private const float PeakHoldSeconds = 2f;
-    private const float ReachLineSeconds = 1.5f;
-    private const float ReachLineWidth = 0.12f;
 
     // 직업마다 확인하는 특성. 쌍석궁·메이지 특성을 확인하려면 여기에 직업을 더하고 자동 점검(TraitAutoCheck)에 그 직업의 시험을 붙인다
     private static readonly Dictionary<ClassType, string[]> TraitAssetNames = new Dictionary<ClassType, string[]>
@@ -56,7 +54,6 @@ public class TraitTestOverlay : MonoBehaviour
     private GameObject _bound;
     private ICombatEvents _combat;
     private Health _health;
-    private BerserkerAttack _attack;
     private PlayerDodge _dodge;
     private PlayerMovement _movement;
     private Rigidbody _body;
@@ -70,11 +67,8 @@ public class TraitTestOverlay : MonoBehaviour
     private int _beforeCount;
     private int _lastCharges;
     private int _lastCount;
-    private int _heavyStruck;
-    private bool _furiousWasActive;
     private float _peakSpeed;
     private float _peakAt;
-    private Material _lineMaterial;
     private GUIStyle _style;
 
     // 자동 점검(TraitTestOverlay 쪽 도구)이 쓰는 것: 조종 캐릭터 직업의 특성
@@ -163,22 +157,17 @@ public class TraitTestOverlay : MonoBehaviour
             _health.Damaged -= OnDamaged;
         }
 
-        if (_attack != null)
-        {
-            _attack.HeavyStruck -= OnHeavyStruck;
-        }
+        UnbindBerserker();
 
         _bound = controlled;
         _combat = controlled != null ? controlled.GetComponent<ICombatEvents>() : null;
         _health = controlled != null ? controlled.GetComponent<Health>() : null;
-        _attack = controlled != null ? controlled.GetComponent<BerserkerAttack>() : null;
         _dodge = controlled != null ? controlled.GetComponent<PlayerDodge>() : null;
         _movement = controlled != null ? controlled.GetComponent<PlayerMovement>() : null;
         _body = controlled != null ? controlled.GetComponent<Rigidbody>() : null;
         _classType = _movement != null && _movement.ClassStats != null ? _movement.ClassStats.ClassType : ClassType.Berserker;
         _lastCharges = _dodge != null ? _dodge.Charges : 0;
         _lastCount = _dodge != null ? _dodge.DodgeCount : 0;
-        _heavyStruck = 0;
         if (_combat != null)
         {
             _combat.HitLanded += OnHitLanded;
@@ -189,10 +178,7 @@ public class TraitTestOverlay : MonoBehaviour
             _health.Damaged += OnDamaged;
         }
 
-        if (_attack != null)
-        {
-            _attack.HeavyStruck += OnHeavyStruck;
-        }
+        BindBerserker(controlled);
     }
 
     private void OnHitLanded(HitReport report)
@@ -210,49 +196,6 @@ public class TraitTestOverlay : MonoBehaviour
     {
         bool reduced = result.FinalAmount < info.Amount - 0.01f;
         AddLog($"{Time.time:F1}s  받은 피해 {info.Amount:F1} → {result.FinalAmount:F1}{(reduced ? "  (감소)" : "")}");
-    }
-
-    // 대지 베기 판정이 날 때마다(빗나가도) 센다. 격노의 일격이 세는 것과 같다. 사거리와 충격파 끝을 바닥에 잠깐 그린다
-    private void OnHeavyStruck(int castId)
-    {
-        _heavyStruck++;
-        ShowReachLine();
-    }
-
-    private void ShowReachLine()
-    {
-        if (_bound == null || _attack == null || _attack.LastHeavyReach <= 0f)
-        {
-            return;
-        }
-
-        Vector3 forward = _bound.transform.forward;
-        forward.y = 0f;
-        forward.Normalize();
-        Vector3 start = _bound.transform.position + Vector3.up * 0.1f;
-        float range = _attack.LastHeavyRange;
-        float reach = _attack.LastHeavyReach;
-
-        _lineMaterial ??= new Material(Shader.Find("Sprites/Default"));
-        var go = new GameObject("ReachLine");
-        LineRenderer line = go.AddComponent<LineRenderer>();
-        line.sharedMaterial = _lineMaterial;
-        line.positionCount = 3;
-        line.SetPosition(0, start);
-        line.SetPosition(1, start + forward * range);
-        line.SetPosition(2, start + forward * reach);
-        line.widthMultiplier = ReachLineWidth;
-        float split = Mathf.Clamp01(range / reach);
-        var gradient = new Gradient();
-        gradient.SetKeys(
-            new[]
-            {
-                new GradientColorKey(new Color(1f, 0.6f, 0.1f), 0f), new GradientColorKey(new Color(1f, 0.6f, 0.1f), split),
-                new GradientColorKey(new Color(1f, 0.15f, 0.1f), Mathf.Min(split + 0.001f, 1f)), new GradientColorKey(new Color(1f, 0.15f, 0.1f), 1f)
-            },
-            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
-        line.colorGradient = gradient;
-        Destroy(go, ReachLineSeconds);
     }
 
     // Space를 눌렀을 때 회피가 나갔는지, 안 나갔다면 왜인지 적는다
@@ -337,7 +280,7 @@ public class TraitTestOverlay : MonoBehaviour
             _dummies.Add(CreateDummy($"표적{i + 1}", position));
         }
 
-        _heavyStruck = 0;
+        ResetBerserkerCounts();
     }
 
     // 맞으면 Health가 피해를 받는 캡슐. Enemy 레이어라 평타·우클릭 판정에 걸린다
@@ -475,10 +418,7 @@ public class TraitTestOverlay : MonoBehaviour
         }
 
         _text.AppendLine();
-        if (controlled != null && controlled.TryGetComponent(out BerserkerFury fury))
-        {
-            _text.AppendLine($"투지 {fury.Stacks}/{fury.MaxStacks}");
-        }
+        AppendBerserkerStatus(controlled);
 
         if (controlled != null && controlled.TryGetComponent(out RogueHatred hatred))
         {
@@ -498,10 +438,7 @@ public class TraitTestOverlay : MonoBehaviour
             _text.AppendLine($"구르기 충전 {charges}/{max} [{bar}]  ·  다음 충전 {_dodge.NextChargeIn:F1}초  ·  연속 간격 {_dodge.IntervalRemaining:F1}초 남음");
         }
 
-        if (_attack != null)
-        {
-            _text.AppendLine(HeavyLine(runner));
-        }
+        AppendBerserkerHeavy(runner);
 
         if (_log.Count == 0)
         {
@@ -537,30 +474,6 @@ public class TraitTestOverlay : MonoBehaviour
         float baseSpeed = _movement.ClassStats != null ? _movement.ClassStats.MoveSpeed : 0f;
         float scale = _movement.SpeedScale;
         return $"이동 {speed:F2} m/s  ·  최근 최고 {_peakSpeed:F2}  ·  기준 {baseSpeed * scale:F2} (기본 {baseSpeed:F2} x 배율 {scale:F2})";
-    }
-
-    // 우클릭 판정 횟수와 격노의 일격 카운터(켜져 있을 때), 마지막 우클릭의 사거리·충격파 끝
-    private string HeavyLine(ITraitRunner runner)
-    {
-        string furious = "";
-        TraitData trait = Find("Trait_BZ_Heavy_FuriousBlow");
-        bool active = runner != null && trait != null && IsActive(runner, trait);
-        if (active != _furiousWasActive)
-        {
-            // 특성을 켜고 끌 때 특성 안의 카운터도 처음부터 다시 센다
-            _furiousWasActive = active;
-            _heavyStruck = 0;
-        }
-
-        if (active && trait.Behaviour is EveryNthCastBonusTrait nth && nth.Every > 0)
-        {
-            furious = $"  ·  격노의 일격 {_heavyStruck % nth.Every}/{nth.Every}";
-        }
-
-        string reach = _attack.LastHeavyReach > 0f
-            ? $"마지막 사거리 {_attack.LastHeavyRange:F2}m, 충격파 끝 {_attack.LastHeavyReach:F2}m"
-            : $"지금 충격파 끝 {_attack.HeavyReach:F2}m (아직 우클릭 안 함)";
-        return $"우클릭 판정 {_heavyStruck}회{furious}  ·  {reach}";
     }
 
     private void OnGUI()
