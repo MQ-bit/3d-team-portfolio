@@ -17,6 +17,7 @@ public class TraitDebugPanel : MonoBehaviour
 
     private readonly List<TraitData> _traits = new List<TraitData>();
     private bool _open = true;
+    private Vector2 _scroll;
     private GUIStyle _label;
     private GUIStyle _toggle;
 
@@ -88,7 +89,7 @@ public class TraitDebugPanel : MonoBehaviour
         _label ??= new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold };
         _toggle ??= new GUIStyle(GUI.skin.toggle) { fontSize = 15 };
 
-        GUILayout.BeginArea(new Rect(Screen.width - PanelWidth - 10f, 10f, PanelWidth, 420f), GUI.skin.box);
+        GUILayout.BeginArea(new Rect(Screen.width - PanelWidth - 10f, 10f, PanelWidth, Screen.height - 20f), GUI.skin.box);
         if (!_open)
         {
             GUILayout.Label("특성 확인 (F6로 펴기)", _label);
@@ -110,6 +111,8 @@ public class TraitDebugPanel : MonoBehaviour
 
         ClassType classType = movement != null && movement.ClassStats != null ? movement.ClassStats.ClassType : ClassType.Berserker;
         int shown = 0;
+        // 직업 특성이 늘어 목록이 길어졌으므로 체력·쿨타임 줄이 잘리지 않게 목록만 스크롤한다
+        _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Height(Screen.height - 140f));
         foreach (TraitData trait in _traits)
         {
             if (trait.ClassType != classType)
@@ -130,6 +133,8 @@ public class TraitDebugPanel : MonoBehaviour
         {
             GUILayout.Label("이 직업의 특성 에셋이 아직 없다", _label);
         }
+
+        GUILayout.EndScrollView();
 
         IHealth health = controlled.GetComponent<IHealth>();
         ISkillCooldowns cooldowns = controlled.GetComponent<ISkillCooldowns>();

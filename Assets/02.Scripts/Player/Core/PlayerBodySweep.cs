@@ -164,6 +164,7 @@ public class PlayerBodySweep
         int blockMask = BodyCollisionMask;
 
         // 걸을 수 있는 경사면(법선이 위쪽에 가까운 면)은 벽이 아니므로 건너뛰고, 서 있는 몸으로 막는 면만 벽으로 센다.
+        // 단, 걸을 수 있는 경사처럼 보이거나 처음부터 겹친 첫 접촉이어도 띄운 몸이 같은 콜라이더의 수직에 가까운 면에 닿으면 벽이다 (아래 TryGetRaisedWall).
         // NonAlloc은 처음부터 겹친 콜라이더(자기 몸, 몸에 붙은 적)를 거리 0에 접점 (0,0,0)으로 돌려주므로 단일 CapsuleCast처럼 무시한다.
         int count = Physics.CapsuleCastNonAlloc(top, bottom, _capsule.radius, direction, CastHits, castDistance, blockMask, QueryTriggerInteraction.Ignore);
 
@@ -177,18 +178,48 @@ public class PlayerBodySweep
         for (int i = 0; i < count; i++)
         {
             RaycastHit hit = CastHits[i];
-            bool startedOverlapping = hit.distance <= 0f && hit.point == Vector3.zero;
-            if (startedOverlapping || hit.normal.y >= MinWalkableNormalY || !BlocksRaisedBody(hit.collider, raisedCount) || IsPassable(hit.collider))
+            if (IsPassable(hit.collider))
                 continue;
 
-            if (hit.distance < nearest)
+            // 첫 접촉이 서 있는 몸으로 막는 면(걸을 수 없는 면)이고 띄운 몸도 그 콜라이더에 닿으면 그 거리에서 막는다.
+            // 아니면(걸을 수 있는 경사로 보이거나, 처음부터 겹친 접촉) 그 첫 접촉이 같은 콜라이더의 벽 면을 가렸을 수 있으므로
+            // 띄운 몸이 수직에 가까운 면에 닿는지 따로 본다.
+            bool startedOverlapping = hit.distance <= 0f && hit.point == Vector3.zero;
+            float blockedAt = hit.distance;
+            bool firstContactBlocks = !startedOverlapping && hit.normal.y < MinWalkableNormalY && BlocksRaisedBody(hit.collider, raisedCount);
+            if (!firstContactBlocks && !TryGetRaisedWall(hit.collider, raisedCount, out blockedAt))
+                continue;
+
+            if (blockedAt < nearest)
             {
-                nearest = hit.distance;
+                nearest = blockedAt;
                 _sweepBlocker = hit.collider;
             }
         }
 
         return nearest < float.MaxValue ? Mathf.Max(nearest - BackOff, 0f) : -1f;
+    }
+
+    // 캡슐 쓸기는 콜라이더 하나당 첫 접촉만 돌려준다. 벽에 바짝 붙으면 몸 아래 반구가 벽 아래쪽의 경사진 몰딩에 먼저 닿거나(법선이 45도쯤)
+    // 몰딩 위로 오르는 걸음에서는 그 몰딩과 처음부터 겹쳐서, 첫 접촉이 걸을 수 있는 경사로 건너뛰어지거나 겹침으로 무시되고
+    // 같은 콜라이더의 수직 벽 면이 통째로 무시되어 벽을 뚫고 갔다.
+    // 바닥에서 띄운 몸은 그 몰딩에 닿지 않으므로, 같은 콜라이더에서 띄운 몸이 수직에 가까운 면(걸을 수 없는 면)에 닿으면 그것을 벽으로 보고 그 거리를 돌려준다.
+    // 띄운 몸 자신이 처음부터 겹친 접촉(거리 0, 접점 (0,0,0))은 면의 방향을 알 수 없어 쓰지 않는다.
+    private static bool TryGetRaisedWall(Collider collider, int raisedCount, out float distance)
+    {
+        for (int i = 0; i < raisedCount; i++)
+        {
+            RaycastHit raised = RaisedHits[i];
+            bool startedOverlapping = raised.distance <= 0f && raised.point == Vector3.zero;
+            if (raised.collider == collider && !startedOverlapping && raised.normal.y < MinWalkableNormalY)
+            {
+                distance = raised.distance;
+                return true;
+            }
+        }
+
+        distance = 0f;
+        return false;
     }
 
     // 바닥을 띄운 몸의 쓸기 결과(RaisedHits)에 collider가 있는가. 없으면 그 콜라이더는 StepHeight 아래만 가로막는 낮은 턱이다.

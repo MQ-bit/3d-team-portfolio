@@ -79,6 +79,10 @@ public class BerserkerFury : MonoBehaviour
 
     private void OnHitLanded(HitReport report)
     {
+        // 추가 타격(광폭화·격발하는 투지)은 같은 적에게 한 번 더 들어가는 것이라 세지 않는다: 적 1명당 1중첩
+        if (SkillDamage.IsDealingBonus)
+            return;
+
         // Q·E·R은 스킬 담당 작업이라 세지 않는다. E 소용돌이 틱은 슬롯이 E라 여기서 걸러진다
         SkillSlot slot = report.Info.Slot;
         if (slot != SkillSlot.Basic && slot != SkillSlot.Heavy)

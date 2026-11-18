@@ -14,6 +14,7 @@ using UnityEngine.InputSystem;
 /// 동료(AI 조종)를 붙잡으면 화면 아래 "구출 대상"에 올라온다. 가까이 있는 상호작용 대상은 "상호작용" 줄에 나온다 (둘 다 UI 연결점 값).
 /// 대상은 지금 조종 중인 캐릭터다. Tab으로 전환해 직업별로 확인한다. 화면에는 캐릭터마다 체력과 FullBody 레이어 상태를 보여 준다.
 /// X, Z: 진짜 Brute를 소환한다(에디터 전용). X는 동료를 조종 캐릭터 양옆에, Z는 Brute 쪽 일직선에 세운다. 돌진해 넘어뜨리고 민다. 한 번 더 누르면 지운다.
+/// Y, U: 광전사 특성 확인(훈련 표적 세우기, 특성 4개 켜기). TraitTestOverlay가 같이 붙는다.
 /// 정식 씬에는 두지 않는다.
 /// </summary>
 public class ReactionTestOverlay : MonoBehaviour
@@ -64,6 +65,15 @@ public class ReactionTestOverlay : MonoBehaviour
 
         return table;
     }
+
+#if UNITY_EDITOR
+    // 광전사 특성 확인 도구(Y 표적, U 특성)를 같이 붙인다: 씬을 고치지 않고 이 오버레이가 있는 씬에서만 나온다
+    private void Awake()
+    {
+        if (!TryGetComponent(out TraitTestOverlay _))
+            gameObject.AddComponent<TraitTestOverlay>();
+    }
+#endif
 
     private void OnDisable()
     {

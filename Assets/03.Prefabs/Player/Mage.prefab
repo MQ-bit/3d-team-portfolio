@@ -10668,6 +10668,7 @@ GameObject:
   - component: {fileID: 5059211431230564307}
   - component: {fileID: 7232830255668952883}
   - component: {fileID: 3777178066331593553}
+  - component: {fileID: 4829105738291047301}
   - component: {fileID: 920060000000000001}
   - component: {fileID: 7000255063562423098}
   - component: {fileID: 7000152754828336186}
@@ -10886,7 +10887,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 44102f9f0552a2c4fa60b025db4def28, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.MageTeleport
-  _classStats: {fileID: 11400000, guid: 2e792de5c9d24b740a1d3d504bf99ef3, type: 2}
   _blinkEffect: {fileID: 3013362069159166243, guid: 3791049ebd78e9c438ace8a1fa00cf63, type: 3}
   _trailPrefab: {fileID: 740043991188382912, guid: 032261bd0be9f4b4fbdcac1fd6d0a5b9, type: 3}
   _ghostMaterial: {fileID: 2100000, guid: aa29969aff3f2ba42bc8b01077e3ef23, type: 2}
@@ -10894,6 +10894,20 @@ MonoBehaviour:
   _ghostSeconds: 0.22
   _appearSeconds: 0.12
   _cameraSnap: 0.35
+--- !u!114 &4829105738291047301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e50dfbaad19d384b97b3e0bf0645448, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerDodge
+  _dodge: {fileID: 11400000, guid: 2d4a47ccc72894c41aafb2dcc95b7193, type: 2}
+  _teleport: 1
 --- !u!114 &920060000000000001
 MonoBehaviour:
   m_ObjectHideFlags: 0
