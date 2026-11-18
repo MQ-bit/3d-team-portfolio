@@ -36,10 +36,10 @@ MonoBehaviour:
     - 0.5
   - Key: KnockbackDistance
     Values:
-    - 4
+    - 7
   - Key: KnockbackTime
     Values:
-    - 0.3
+    - 0.4
   - Key: Cooldown
     Values:
     - 15
