@@ -125,6 +125,65 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerSpawner
   _experience: {fileID: 11400000, guid: 44bc9d8acac9905499ca89f11d653680, type: 2}
   _levelUpVfx: {fileID: 7769015798347483282, guid: ce205a48160c550459661c115ebd80e7, type: 3}
+--- !u!1 &1491467474370696554
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 580493318692808181}
+  - component: {fileID: 365486692524125368}
+  m_Layer: 0
+  m_Name: RescueMarkers
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &580493318692808181
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1491467474370696554}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3970184104871906769}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &365486692524125368
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1491467474370696554}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393fc6c7b1b6808409ef26d3fd5d53ba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.RescueMarkers
+  _spawner: {fileID: 1962999813482789877}
+  _portraits:
+  - ClassType: 0
+    Sprite: {fileID: 21300000, guid: 227e88d15e1ce664482207b2090427ea, type: 3}
+  - ClassType: 1
+    Sprite: {fileID: 21300000, guid: 2100aeeef1bf9f849984477261f61604, type: 3}
+  - ClassType: 2
+    Sprite: {fileID: 21300000, guid: 73b3e45d82c0c1841af4a633512cc377, type: 3}
+  _frame: {fileID: 21300000, guid: 3af5024e4d3a2314eb290a591ff5dcd5, type: 3}
+  _arrow: {fileID: 0}
+  _color: {r: 1, g: 0.65, b: 0.2, a: 1}
+  _iconSize: 64
+  _arrowSize: 30
+  _headHeight: 2.4
+  _edgePadding: 80
 --- !u!1 &1679997912260778611
 GameObject:
   m_ObjectHideFlags: 0
@@ -378,6 +437,7 @@ Transform:
   - {fileID: 4201215799073859679}
   - {fileID: 7496815942908544480}
   - {fileID: 1932105197812688007}
+  - {fileID: 580493318692808181}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6862088882407598083
