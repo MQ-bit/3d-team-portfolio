@@ -85,6 +85,22 @@ namespace BoneBreaker
         [Tooltip("Rogue 붙잡은 동안 초당 피해를 이 간격(초)마다 한 번씩 나눠 준다. 찌르기 모션도 이 간격으로 나온다 (가안)")]
         [SerializeField] private float _grabTickSeconds = 1f;
 
+        [Header("원거리 공격·버프 (Wizard)")]
+        [Tooltip("원거리 적이 대상과 두는 거리 (최소, 최대 m). 최소보다 가까우면 물러나고, 보통은 그 가운데쯤에 선다. 공격 사거리는 AttackRange. 가안 4~9 (11/18)")]
+        [SerializeField] private Vector2 _rangedKeepDistance;
+        [Tooltip("마법탄 속도(m/s). 가안 8 (11/18)")]
+        [SerializeField, Min(0f)] private float _projectileSpeed;
+        [Tooltip("버프 공격 속도 증가 비율. 0.3 = 30% 빠르게. 예비 동작은 그대로 두고 판정 뒤·회복 시간만 줄인다. 가안 0.3 (11/18)")]
+        [SerializeField, Min(0f)] private float _buffAttackSpeedBonus;
+        [Tooltip("버프 이동 속도 증가 비율. 0.3 = 30% 빠르게. 가안 0.3 (11/18)")]
+        [SerializeField, Min(0f)] private float _buffMoveSpeedBonus;
+        [Tooltip("버프 지속 시간(초). 다시 받으면 겹치지 않고 시간만 다시 채운다. 가안 6 (11/18)")]
+        [SerializeField, Min(0f)] private float _buffSeconds;
+        [Tooltip("반경(SpecialRange) 안에 버프를 받을 적이 이 수 이상일 때만 건다. 가안 2 (11/18)")]
+        [SerializeField, Min(1)] private int _buffMinAllies = 1;
+        [Tooltip("한 번에 버프를 거는 최대 수. 반경 안에서 가까운 적부터. 가안 5 (11/18)")]
+        [SerializeField, Min(1)] private int _buffMaxTargets = 5;
+
         [Header("상태 이상 내성")]
         [Tooltip("기본 공격·강공격 경직 내성. 1 = 경직 무시")]
         [SerializeField, Range(0f, 1f)] private float _staggerResistanceBasic;
@@ -167,6 +183,13 @@ namespace BoneBreaker
         public float GrabReleaseStunSeconds => _grabReleaseStunSeconds;
         public float GrabRetreatDistance => _grabRetreatDistance;
         public float GrabTickSeconds => _grabTickSeconds;
+        public Vector2 RangedKeepDistance => _rangedKeepDistance;
+        public float ProjectileSpeed => _projectileSpeed;
+        public float BuffAttackSpeedBonus => _buffAttackSpeedBonus;
+        public float BuffMoveSpeedBonus => _buffMoveSpeedBonus;
+        public float BuffSeconds => _buffSeconds;
+        public int BuffMinAllies => _buffMinAllies;
+        public int BuffMaxTargets => _buffMaxTargets;
         public float StaggerResistanceBasic => _staggerResistanceBasic;
         public float StaggerResistanceSkill => _staggerResistanceSkill;
         public bool PullImmune => _pullImmune;
