@@ -21,7 +21,7 @@ MonoBehaviour:
   _stats:
   - Key: TickDamage
     Values:
-    - 7
+    - 11
   - Key: TickInterval
     Values:
     - 0.25
@@ -45,7 +45,7 @@ MonoBehaviour:
     - 0.9
   - Key: Windup
     Values:
-    - 0.4
+    - 0.55
   - Key: MinBeams
     Values:
     - 6
@@ -61,4 +61,7 @@ MonoBehaviour:
   - Key: Cooldown
     Values:
     - 10
+  - Key: OrbCost
+    Values:
+    - 1
   _effectPrefab: {fileID: 0}

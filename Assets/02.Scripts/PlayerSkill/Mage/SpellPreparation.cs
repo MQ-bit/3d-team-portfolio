@@ -8,12 +8,14 @@ using UnityEngine;
 /// 준비가 끝나면 스킬이 Release를 부르고 발사 모션·효과로 넘어간다. 마법진과 오라는 입자로 흩어진다.
 /// 준비 중에 피해를 받으면(피해량 0 초과) 그 스킬의 시전을 취소한다. 회피·붙잡힘·사망으로 끊길 때와 같이
 /// 스킬의 OnFinished에서 Abort가 불려 마법진과 오라가 흩어진다 (취소 연출은 더 빠르고 어둡다).
+/// 왼손에 든 마법책(_book)을 연결해 두면 준비하는 동안 책이 펼쳐져 계속 넘어가고, 끝나면 덮인다.
 /// 이 컴포넌트가 없는 캐릭터(원본 마법사·동료)에서는 스킬이 지금처럼 선딜만큼 기다린다.
 /// </summary>
 public class SpellPreparation : MonoBehaviour
 {
     private const string SkillLayerName = "Skill";
     private const float CrossFadeSeconds = 0.08f;
+    private static readonly int BookOpenHash = Animator.StringToHash("IsOpen");
 
     [Tooltip("준비 중 바닥에 그릴 마법진 (MagicCircleVfx)")]
     [SerializeField] private MagicCircleVfx _circlePrefab;
@@ -21,6 +23,8 @@ public class SpellPreparation : MonoBehaviour
     [SerializeField] private MageAuraVfx _aura;
     [Tooltip("애니메이터 Skill 레이어의 준비 모션 상태 이름")]
     [SerializeField] private string _prepareState = "Prepare";
+    [Tooltip("왼손에 든 마법책의 Animator (MagicBook 프리팹). 준비 중에 펼친다. 없으면 비워 둠")]
+    [SerializeField] private Animator _book;
 
     private Animator _animator;
     private IHealth _health;
@@ -82,6 +86,7 @@ public class SpellPreparation : MonoBehaviour
             _aura.Show();
         }
 
+        OpenBook();
         yield return new WaitForSeconds(seconds);
     }
 
@@ -137,6 +142,24 @@ public class SpellPreparation : MonoBehaviour
         if (_aura != null)
         {
             _aura.Hide(aborted);
+        }
+
+        CloseBook();
+    }
+
+    private void OpenBook()
+    {
+        if (_book != null && _book.isActiveAndEnabled)
+        {
+            _book.SetBool(BookOpenHash, true);
+        }
+    }
+
+    private void CloseBook()
+    {
+        if (_book != null && _book.isActiveAndEnabled)
+        {
+            _book.SetBool(BookOpenHash, false);
         }
     }
 

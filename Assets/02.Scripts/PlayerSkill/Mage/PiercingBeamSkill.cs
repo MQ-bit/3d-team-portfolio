@@ -4,13 +4,14 @@ using BoneBreaker;
 using UnityEngine;
 
 /// <summary>
-/// 메이지 R 관통 광선: 마법 준비(Windup) 뒤 마법사 둘레의 구슬 하나가 조준 지점(메이지 기준 최대 Range)으로 날아가 공중에 멈추고,
+/// 메이지 Q 관통 광선(마법 구슬 1개): 마법 준비(Windup) 뒤 마법사 둘레의 구슬 하나가 조준 지점(메이지 기준 최대 Range)으로 날아가 공중에 멈추고,
 /// 그 자리에서 MinBeams~MaxBeams개의 광선을 사방으로 쏜다. 광선은 구슬에서 바닥까지 비스듬히 내리꽂히고,
 /// 광선마다 다른 동선(BeamPath: 나선·지그재그·꽃잎 고리·늦은 소용돌이·직선 돌진)으로 MinSweepSpeed~MaxSweepSpeed(도/초) 안에서 돌며
 /// Duration 동안 Radius에서 MinRadius까지 모여 들어 바닥을 긋는다.
 /// 벽에 막히면 그 앞까지만 닿는다.
 /// Duration 동안 TickInterval마다(최대 MaxTicks번) 어느 광선에든 닿은 적에게 TickDamage를 준다. 광선 여러 개에 닿아도 틱마다 한 번이다.
-/// 시전이 끝날 때까지 마법사는 제자리에 선다. 연출(광선·그을림 데칼)은 PrismBeamVfx가 맡는다.
+/// 시전(캐스팅)은 준비가 끝나면 끝난다: 그 뒤 구슬 비행·광선은 따로 돌고, 마법사는 바로 움직이거나 다음 마법을 쓸 수 있다.
+/// 준비 중에만 제자리에 선다. 연출(광선·그을림 데칼)은 PrismBeamVfx가 맡는다.
 /// </summary>
 public class PiercingBeamSkill : SkillBehaviour
 {
@@ -30,8 +31,15 @@ public class PiercingBeamSkill : SkillBehaviour
     private SpellPreparation _preparation;
     private PlayerAim _aim;
     private MageOrbLaunch _orbLaunch;
-    private MageOrbLaunch.Launch _launch;
-    private PrismBeamVfx _vfx;
+    private MageOrbMana _mana;
+    // 돌고 있는 광선들 (구슬이 있으면 시전마다 하나씩 겹쳐 돌 수 있다). 마법사가 꺼지면 함께 정리한다
+    private readonly List<BeamRun> _active = new();
+
+    private sealed class BeamRun
+    {
+        public MageOrbLaunch.Launch Launch;
+        public PrismBeamVfx Vfx;
+    }
 
     // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
     protected override bool DeferMotion => _preparation != null;
@@ -45,12 +53,17 @@ public class PiercingBeamSkill : SkillBehaviour
         _aim = GetComponent<PlayerAim>();
         _preparation = GetComponent<SpellPreparation>();
         _orbLaunch = GetComponent<MageOrbLaunch>();
+        _mana = GetComponent<MageOrbMana>();
     }
 
-    // 발사 모션은 광선을 쏘는 시간에 맞춘다
-    protected override float GetMotionDuration(in SkillCastContext context)
+    protected override void OnDisable()
     {
-        return context.Value(SkillKeys.Duration);
+        base.OnDisable();
+        // 꺼지면 광선 코루틴도 멈추므로 연출·구슬 복제본을 남기지 않는다
+        foreach (BeamRun run in _active.ToArray())
+        {
+            EndBeam(run);
+        }
     }
 
     protected override IEnumerator Run(SkillCastContext context)
@@ -72,11 +85,18 @@ public class PiercingBeamSkill : SkillBehaviour
         yield return SpellPreparation.Wait(_preparation, this, context.Value(SkillKeys.Windup),
                                            () => PlayCastMotion(context));
 
+        // 캐스팅은 여기서 끝난다. 구슬 비행·광선은 시전과 따로 돌아 마법사가 움직이거나 다음 마법을 써도 이어진다
+        var run = new BeamRun { Launch = new MageOrbLaunch.Launch() };
+        _active.Add(run);
+        StartCoroutine(Beam(context, ground, run));
+    }
+
+    private IEnumerator Beam(SkillCastContext context, Vector3 ground, BeamRun run)
+    {
         Vector3 hub = ground + Vector3.up * HubHeight;
-        _launch = new MageOrbLaunch.Launch();
         if (_orbLaunch != null)
         {
-            yield return _orbLaunch.Fly(hub, _hubDiameter, true, _launch);
+            yield return _orbLaunch.Fly(hub, _hubDiameter, true, run.Launch);
         }
 
         BeamPath[] beams = CreateBeams(context);
@@ -87,8 +107,8 @@ public class PiercingBeamSkill : SkillBehaviour
 
         if (_vfxPrefab != null)
         {
-            _vfx = Instantiate(_vfxPrefab, hub, Quaternion.identity);
-            _vfx.Play(beams.Length, _launch.Flyer != null ? _launch.Flyer.transform : null);
+            run.Vfx = Instantiate(_vfxPrefab, hub, Quaternion.identity);
+            run.Vfx.Play(beams.Length, run.Launch.Flyer != null ? run.Launch.Flyer.transform : null);
         }
 
         var ends = new Vector3[beams.Length];
@@ -103,9 +123,9 @@ public class PiercingBeamSkill : SkillBehaviour
             {
                 beams[i].Evaluate(elapsed, k, radius, innerRadius, out float angle, out float reach);
                 ends[i] = BeamEnd(ground, hub, angle, reach);
-                if (_vfx != null)
+                if (run.Vfx != null)
                 {
-                    _vfx.SetBeam(i, hub, ends[i]);
+                    run.Vfx.SetBeam(i, hub, ends[i]);
                 }
             }
 
@@ -118,6 +138,8 @@ public class PiercingBeamSkill : SkillBehaviour
 
             yield return null;
         }
+
+        EndBeam(run);
     }
 
     protected override void OnFinished()
@@ -127,31 +149,46 @@ public class PiercingBeamSkill : SkillBehaviour
             _preparation.Abort();
         }
 
-        if (_vfx != null)
+        // 광선을 쏘기 전(준비 중)에 끊기면 구슬을 돌려준다. 이미 날려 보낸 구슬은 쓴 것이다
+        if (_mana != null)
         {
-            _vfx.Stop();
-            _vfx = null;
+            _mana.RefundReserved();
+        }
+    }
+
+    // 광선 하나를 정리한다: 연출을 멈추고, 도착한 구슬 복제본은 연출이 줄여서 지우고, 날던 중이면 바로 지운다 (허공에 남지 않게).
+    // 원래 구슬은 잠시 뒤 마법사 곁에 다시 나타난다 (마나 구슬은 회복으로 다시 생긴다)
+    private void EndBeam(BeamRun run)
+    {
+        if (!_active.Remove(run))
+        {
+            return;
         }
 
-        // 구슬 복제본은 연출이 줄여서 지우고, 원래 구슬은 잠시 뒤 마법사 곁에 다시 나타난다
-        if (_launch != null)
+        if (run.Vfx != null)
         {
-            if (_launch.Flyer != null)
-            {
-                Destroy(_launch.Flyer, PrismBeamVfx.HubShrinkSeconds);
-            }
+            run.Vfx.Stop();
+            run.Vfx = null;
+        }
 
-            // 마법사가 꺼지는 중(OnDisable → Cancel)에는 코루틴을 시작할 수 없어 바로 되돌린다
-            if (_orbLaunch != null && isActiveAndEnabled)
-            {
-                StartCoroutine(ReturnOrb(_launch));
-            }
-            else if (_orbLaunch != null)
-            {
-                _orbLaunch.Return(_launch);
-            }
+        MageOrbLaunch.Launch launch = run.Launch;
+        if (launch.Flyer != null && launch.Arrived)
+        {
+            Destroy(launch.Flyer, PrismBeamVfx.HubShrinkSeconds);
+        }
+        else if (_orbLaunch != null)
+        {
+            _orbLaunch.Abort(launch);
+        }
 
-            _launch = null;
+        // 마법사가 꺼지는 중에는 코루틴을 시작할 수 없어 바로 되돌린다
+        if (_orbLaunch != null && isActiveAndEnabled)
+        {
+            StartCoroutine(ReturnOrb(launch));
+        }
+        else if (_orbLaunch != null)
+        {
+            _orbLaunch.Return(launch);
         }
     }
 

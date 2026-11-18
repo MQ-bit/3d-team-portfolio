@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// 화살비 연출. 화살은 오브젝트가 아니라 파티클 한 시스템의 메시 입자다 (화살 수십 발을 한 번에 그려 비용을 줄인다).
 /// Play를 부르면: 발사 순간 시전자 위치에서 화살 몇 발이 하늘로 솟고, 잠시 뒤 직사각형 구역에 가까운 줄부터 먼 줄까지
-/// 차례로 화살이 화면 밖 하늘에서 떨어져 바닥에 꽂힌다. 입자마다 얇은 꼬리(Trails 모듈)가 남는다.
+/// 차례로 화살이 화면 밖 하늘에서 떨어져 바닥에 꽂힌다. 떨어지는 화살은 앞머리(촉)에만 불꽃이 붙는다(_heads).
 /// 입자 위치·방향·시점은 여기서 Emit으로 직접 정한다 (줄 순서와 착탄 시각을 스킬 판정과 맞추기 위해).
 /// 판정은 하지 않는다: 피해는 스킬이 같은 시각표로 따로 준다. 다 끝나면 스스로 사라진다.
 /// 프리팹 조건: _arrows는 World 공간·Mesh 렌더·방출 0, 바닥 평면(Planes 충돌)에 닿으면 멈춰 꽂힌다.
@@ -11,6 +11,8 @@ using UnityEngine;
 public class ArrowRainVfx : MonoBehaviour
 {
     [SerializeField] private ParticleSystem _arrows;
+    [Tooltip("발사 순간 하늘로 솟는 화살 전용 파티클 (비우면 _arrows로 쏜다). 떨어지는 화살의 불꽃 꼬리가 카메라 가까이 솟아 화면을 가리지 않게 따로 둔다")]
+    [SerializeField] private ParticleSystem _launchArrowSystem;
     [Tooltip("줄 하나에 떨어지는 화살 수 (줄 수 × 이 값 = 전체 화살 수)")]
     [SerializeField, Min(1)] private int _arrowsPerRow = 12;
     [Tooltip("발사 순간 하늘로 솟는 화살 수")]
@@ -25,8 +27,10 @@ public class ArrowRainVfx : MonoBehaviour
     [SerializeField] private float _launchSpeed = 38f;
     [Tooltip("착탄 순간 줄마다 한 번 터뜨리는 먼지·불꽃 (없으면 비워 둠)")]
     [SerializeField] private ParticleSystem _impact;
-    [Tooltip("구역 예고 데칼 등, 구역 크기에 맞춰 키울 오브젝트 (한 변 1m 기준, 없으면 비워 둠)")]
-    [SerializeField] private Transform _areaVisual;
+    [Tooltip("떨어지는 화살의 앞머리 불꽃 파티클 (없으면 비워 둠). 화살과 같은 속도로 앞머리 자리에서 함께 떨어지고 착탄 순간 사라진다")]
+    [SerializeField] private ParticleSystem _heads;
+    [Tooltip("화살 피벗에서 앞머리(촉)까지 거리(m)")]
+    [SerializeField] private float _headOffset = 0.55f;
 
     private Vector3 _center;
     private Vector3 _forward;
@@ -67,21 +71,7 @@ public class ArrowRainVfx : MonoBehaviour
         _playing = true;
 
         transform.SetPositionAndRotation(center, Quaternion.LookRotation(_forward));
-        if (_areaVisual != null)
-        {
-            _areaVisual.localScale = new Vector3(halfWidth * 2f, _areaVisual.localScale.y, halfLength * 2f);
-        }
-
         EmitLaunch(muzzle);
-    }
-
-    /// <summary>구역 예고 데칼을 끈다. 스킬이 공용 바닥 표시(GroundIndicator)로 구역을 보여 줄 때 겹치지 않게 부른다.</summary>
-    public void HideArea()
-    {
-        if (_areaVisual != null)
-        {
-            _areaVisual.gameObject.SetActive(false);
-        }
     }
 
     private void Update()
@@ -133,17 +123,30 @@ public class ArrowRainVfx : MonoBehaviour
             startLifetime = _fallSeconds + _stickSeconds,
         };
 
+        // 앞머리 불꽃: 화살과 같이 떨어지다 촉이 바닥에 닿는 순간 사라진다
+        var head = new ParticleSystem.EmitParams
+        {
+            velocity = emit.velocity,
+            startLifetime = Mathf.Max(0.01f, _fallSeconds - _headOffset / _fallSpeed),
+        };
+
         for (int i = 0; i < _arrowsPerRow; i++)
         {
             Vector3 land = _center + _right * Random.Range(-_halfWidth, _halfWidth) + _forward * (rowNear + Random.Range(0f, depth));
             emit.position = land - direction * distance;
             _arrows.Emit(emit, 1);
+            if (_heads != null)
+            {
+                head.position = emit.position + direction * _headOffset;
+                _heads.Emit(head, 1);
+            }
         }
     }
 
     // 발사: 시전자 위에서 화살이 진행 방향으로 조금 기울어 하늘로 솟는다
     private void EmitLaunch(Vector3 muzzle)
     {
+        ParticleSystem system = _launchArrowSystem != null ? _launchArrowSystem : _arrows;
         for (int i = 0; i < _launchArrows; i++)
         {
             Vector3 direction = (Vector3.up + _forward * Random.Range(0.15f, 0.4f) + _right * Random.Range(-0.2f, 0.2f)).normalized;
@@ -154,7 +157,7 @@ public class ArrowRainVfx : MonoBehaviour
                 rotation3D = Quaternion.LookRotation(direction).eulerAngles,
                 startLifetime = 0.45f,
             };
-            _arrows.Emit(emit, 1);
+            system.Emit(emit, 1);
         }
     }
 

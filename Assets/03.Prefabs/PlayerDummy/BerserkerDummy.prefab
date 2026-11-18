@@ -77,6 +77,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerMotor
   _classStats: {fileID: 11400000, guid: 4d9fe63fc85d38a4db2805c5600a817c, type: 2}
+  _displaceRules: {fileID: 0}
 --- !u!114 &7151008000598986199
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -246,7 +247,6 @@ MonoBehaviour:
   _landingAnticipation: {fileID: 7310891071656319581, guid: d5b9ab4de840cd74c8eb6ceff16a2b0e, type: 3}
   _landingShockwave: {fileID: 5351077697360272060, guid: 110a425eca026424382786e43fec83b2, type: 3}
   _landingRocks: {fileID: 853955894185240966, guid: 10eba7320a5d35a42853dc4e79d506b3, type: 3}
-  _indicatorStyle: {fileID: 11400000, guid: b9703568130fbd943b3dbb8af0dac016, type: 2}
   _craterZone: {fileID: 575842470937628742, guid: 710c0e6c0ef98824fa2bc74cc2391679, type: 3}
 --- !u!114 &7447046665315378499
 MonoBehaviour:
