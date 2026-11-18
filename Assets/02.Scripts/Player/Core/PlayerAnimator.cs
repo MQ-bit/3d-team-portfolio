@@ -142,9 +142,6 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     {
         if (_fullBodyLayer < 0)
             return;
-        // 스킬이 회피를 막는 동안은 구르지 않는다 (어떤 스킬을 언제 막는지는 스킬 코드가 정한다)
-        if (PlayerSkill.BlocksDodge(gameObject))
-            return;
 
         Vector3 local = transform.InverseTransformDirection(direction);
         int clip = Mathf.Abs(local.z) >= Mathf.Abs(local.x) ? (local.z >= 0f ? 0 : 1) : (local.x < 0f ? 2 : 3);

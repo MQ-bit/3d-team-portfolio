@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// 회피(구르기·도약·순간이동)가 끝난 시각을 기록한다. 회피 뒤 일정 시간 동안 걸리는 특성(GuardAfterDodgeTrait)이 런타임에 붙였다 뗀다.
-/// 회피 코드가 끝을 알려 주지 않아서 PlayerAnimator.IsDodging이 꺼지는 순간을 본다.
+/// 회피의 "끝"은 이동(도약)이 아니라 모션이 끝나는 순간, 즉 PlayerAnimator.IsDodging이 꺼질 때로 정했다 (2026-11-18). 이동은 그보다 먼저 끝난다.
 /// </summary>
 public class DodgeEndWatcher : MonoBehaviour
 {

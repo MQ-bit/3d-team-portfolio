@@ -127,6 +127,10 @@ namespace BoneBreaker
             _teleportFrame = Time.frameCount;
             _nextUse = Time.time + _dodge.Get(Stat.Cooldown, 1);
             _invulnerableUntil = Time.time + _dodge.Get("InvincibleEnd", 1);
+            // 피해를 0으로 만드는 것은 위 수정자(Modify)가 하고, 시간 무적도 함께 건다: Rogue 덮치기처럼 피해 없이 붙잡기만 거는 공격은
+            // 수정자를 거치지 않고 Health.IsInvulnerable을 직접 보기 때문이다
+            if (_modifierHost != null)
+                _modifierHost.SetInvulnerable(_dodge.Get("InvincibleEnd", 1));
             if (_attack != null)
                 _attack.CancelAttack();
             _aim.CancelFacing();

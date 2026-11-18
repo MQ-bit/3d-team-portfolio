@@ -20,6 +20,12 @@ public class EmpoweredNextAttackTrait : TraitBehaviour
     [Tooltip("피해 증가 비율 (0.2 = +20%)")]
     [SerializeField, Min(0f)] private float _bonusRatio;
 
+    /// <summary>강화가 유지되는 시간(초). 확인 화면이 기댓값으로 읽는다.</summary>
+    public float WindowSeconds => _windowSeconds;
+
+    /// <summary>피해 증가 비율. 확인 화면이 기댓값으로 읽는다.</summary>
+    public float BonusRatio => _bonusRatio;
+
     public override IDisposable Bind(TraitHost host)
     {
         return host.Combat != null ? new Binding(this, host) : null;
