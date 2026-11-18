@@ -29,6 +29,13 @@ public partial class TraitTestOverlay : MonoBehaviour
     private const float CheckWidth = 800f;   // 점검 결과는 줄이 길어 더 넓게 둔다 (아래 칸과 달리 스킬 바와 겹치지 않는다)
     private const float PanelPadding = 20f;
     private const float CrossbowTraitRowHeight = 24f;
+    private static readonly string[] MageTraitNames =
+    {
+        "Trait_MG_Basic_FastBolts", "Trait_MG_Basic_FocusedFire",
+        "Trait_MG_Passive_RecoveryAfterKill", "Trait_MG_Passive_RelentlessSpells",
+        "Trait_MG_Heavy_WideShockwave", "Trait_MG_Heavy_CounterShot",
+        "Trait_MG_Dodge_AmbushShot", "Trait_MG_Dodge_EmergencyEscape"
+    };
     private static readonly (string Asset, string Detail)[] CrossbowAttackTraits =
     {
         ("Trait_CB_Basic_LongRangeVolley", "사거리 +15% · 증오 최대 +25%"),
@@ -55,7 +62,8 @@ public partial class TraitTestOverlay : MonoBehaviour
                 "Trait_CB_Dodge_FinishingShot", "Trait_CB_Basic_LongRangeVolley", "Trait_CB_Basic_HuntersVolley",
                 "Trait_CB_Heavy_FreeShot", "Trait_CB_Heavy_PunishmentShot"
             }
-        }
+        },
+        { ClassType.Mage, MageTraitNames }
     };
 
     // 에셋 검색은 한 번에 수십 ms가 걸려 OnGUI(프레임마다 여러 번)에서 부르면 끊긴다: 직업마다 처음 한 번만 찾아 둔다
@@ -115,7 +123,7 @@ public partial class TraitTestOverlay : MonoBehaviour
             ToggleTraits(controlled);
         }
 
-        if (keyboard.f8Key.wasPressedThisFrame && !_checking && controlled != null)
+        if (keyboard.f8Key.wasPressedThisFrame && !_checking && controlled != null && _classType != ClassType.Mage)
         {
             StartCoroutine(RunCheck(controlled));
         }
@@ -424,7 +432,9 @@ public partial class TraitTestOverlay : MonoBehaviour
         _text.Append($"[특성 확인 · {ClassLabel(_classType)}]  Y 표적 ").Append(_dummies.Count > 0 ? "치우기" : "세우기");
         if (runner != null && AllTraits.Count > 0)
         {
-            _text.Append($"  ·  U 특성 {AllTraits.Count}개 켜고 끄기 (켜짐 {CountActive(runner)}/{AllTraits.Count})  ·  F8 자동 점검");
+            _text.Append($"  ·  U 특성 {AllTraits.Count}개 켜고 끄기 (켜짐 {CountActive(runner)}/{AllTraits.Count})");
+            if (_classType != ClassType.Mage)
+                _text.Append("  ·  F8 자동 점검");
             _text.Append(_checking ? " (진행 중...)" : "");
         }
         else if (runner != null)
@@ -449,6 +459,13 @@ public partial class TraitTestOverlay : MonoBehaviour
 
         if (_classType == ClassType.Crossbow && controlled != null && controlled.TryGetComponent(out RogueAttack attack))
             _text.AppendLine($"평타 사거리 {attack.BasicRange:F2}m  ·  발사 간격 {attack.BasicInterval:F3}초");
+
+        if (_classType == ClassType.Mage && controlled != null && controlled.TryGetComponent(out MageAttack mage))
+        {
+            _text.AppendLine($"마력탄 {mage.BasicProjectileSpeed:F1}m/s  ·  충격파 반경 {mage.ShockwaveRadius:F2}m  ·  활성 표식 {mage.CounterShotMarks?.ActiveTargetCount ?? 0}");
+            if (controlled.TryGetComponent(out MageMomentum momentum) && controlled.GetComponent<ISkillCooldowns>() is { } manaCooldowns)
+                _text.AppendLine($"쿨타임 적용 {(DebugManager.ApplyCooldown ? "켜짐" : "꺼짐")}  ·  충격파 {manaCooldowns.GetRemaining(SkillSlot.Heavy):F2}초  ·  R {manaCooldowns.GetRemaining(SkillSlot.R):F2}초  ·  여세 최대 {momentum.MaxReduction:F1}초");
+        }
 
         if (_movement != null && _body != null)
         {
@@ -507,6 +524,7 @@ public partial class TraitTestOverlay : MonoBehaviour
     {
         _style ??= new GUIStyle(GUI.skin.label) { fontSize = 14, richText = false, wordWrap = true };
         TraitRunner crossbowRunner = _classType == ClassType.Crossbow && _bound != null ? _bound.GetComponent<TraitRunner>() : null;
+        TraitRunner mageRunner = _classType == ClassType.Mage && _bound != null ? _bound.GetComponent<TraitRunner>() : null;
         TraitData rapidBolt = crossbowRunner != null ? Find("Trait_CB_Dodge_RapidBolt") : null;
         TraitData finishingShot = crossbowRunner != null ? Find("Trait_CB_Dodge_FinishingShot") : null;
 
@@ -527,6 +545,8 @@ public partial class TraitTestOverlay : MonoBehaviour
                         _hudHeight += CrossbowTraitRowHeight;
                 }
             }
+            if (mageRunner != null)
+                _hudHeight += AllTraits.Count * CrossbowTraitRowHeight;
             _checkHeight = _checkLines.Count > 0 ? _style.CalcHeight(new GUIContent(_checkText), CheckWidth - PanelPadding) + PanelPadding : 0f;
         }
 
@@ -538,7 +558,17 @@ public partial class TraitTestOverlay : MonoBehaviour
         if (crossbowRunner != null)
         {
             foreach ((string Asset, string Detail) trait in CrossbowAttackTraits)
-                DrawCrossbowTrait(crossbowRunner, Find(trait.Asset), trait.Detail);
+                DrawTraitToggle(crossbowRunner, Find(trait.Asset), trait.Detail);
+        }
+        if (mageRunner != null)
+        {
+            foreach (TraitData trait in AllTraits)
+            {
+                string lastProc = mageRunner.TryGetLastProcTime(trait, out float time)
+                    ? $"최근 발동 {Time.time - time:F1}초 전"
+                    : "";
+                DrawTraitToggle(mageRunner, trait, lastProc);
+            }
         }
         GUILayout.Label(_hudText, _style);
         GUILayout.EndArea();
@@ -561,10 +591,10 @@ public partial class TraitTestOverlay : MonoBehaviour
         string lastProc = runner.TryGetLastProcTime(trait, out float time)
             ? $"최근 발동 {Time.time - time:F1}초 전"
             : "발동 기록 없음";
-        DrawCrossbowTrait(runner, trait, $"{trigger}  ·  {lastProc}");
+        DrawTraitToggle(runner, trait, $"{trigger}  ·  {lastProc}");
     }
 
-    private void DrawCrossbowTrait(TraitRunner runner, TraitData trait, string detail)
+    private void DrawTraitToggle(TraitRunner runner, TraitData trait, string detail)
     {
         if (trait == null)
             return;

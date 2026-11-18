@@ -15,6 +15,11 @@ namespace BoneBreaker
         private float _fireTime;
         private int _stroke;
 
+        internal FocusedFireTrait FocusedFire { get; set; }
+        internal IAmbushShot AmbushShot { get; set; }
+
+        public float BasicProjectileSpeed => TraitValue(SkillSlot.Basic, "ProjectileSpeed", _basic.Get("ProjectileSpeed", 1));
+
         private bool BasicHeld => _control.Intent.BasicHeld;
 
         // 평타 입력 순간의 조준점(세 발이 모이는 곳): 커서 방향으로 사거리까지, 높이는 경사를 따른다.
@@ -56,6 +61,10 @@ namespace BoneBreaker
         {
             int castId = AttackIds.Next();
             int count = Mathf.RoundToInt(_basic.Get("Projectiles", 1));
+            IBoltHitModifier modifier = count == 3 && FocusedFire != null ? FocusedFire.CreateVolley() : null;
+            float speed = BasicProjectileSpeed;
+            float damage = _basic.Get(Stat.Damage, 1);
+            bool fired = false;
             for (int i = 0; i < count; i++)
             {
                 float side = i - (count - 1) * 0.5f;
@@ -68,9 +77,14 @@ namespace BoneBreaker
                 Vector3 delta = _target - origin;
                 if (delta.sqrMagnitude <= Mathf.Epsilon)
                     continue;
+                if (!fired)
+                {
+                    fired = true;
+                    damage += AmbushShot?.ConsumeBonus() ?? 0f;
+                }
                 CrossbowBolt projectile = Instantiate(_projectilePrefab, origin, Quaternion.LookRotation(delta));
-                projectile.Launch(_combat, gameObject, delta.normalized, _basic.Get("ProjectileSpeed", 1),
-                    delta.magnitude + _basic.Get("DespawnAllowance", 1), _basic.Get(Stat.Damage, 1), AttackIds.Next(), castId);
+                projectile.Launch(_combat, gameObject, delta.normalized, speed,
+                    delta.magnitude + _basic.Get("DespawnAllowance", 1), damage, AttackIds.Next(), castId, hitModifier: modifier);
             }
         }
     }

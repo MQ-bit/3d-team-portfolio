@@ -23,6 +23,10 @@ namespace BoneBreaker
         private readonly HashSet<IDamageable> _heavyHits = new();
         private readonly Collider[] _heavyOverlaps = new Collider[MaxOverlapCount];
         private MageShockwaveEffect _shockwaveEffect;
+        private float _heavyRadius;
+        internal ICounterShotMarks CounterShotMarks { get; set; }
+
+        public float ShockwaveRadius => TraitValue(SkillSlot.Heavy, Stat.Radius, _heavy.Get(Stat.Radius, 1));
 
         // 입력은 조종 의도(Intent)에서만 읽는다: 플레이어(PlayerControl)든 AI(AIControl)든 같은 경로
         private bool HeavyPressed => _control.Intent.HeavyPressed;
@@ -48,6 +52,7 @@ namespace BoneBreaker
             CancelAttack();
             _animator.CancelAttackAnimation();
             _heavyTarget = point;
+            _heavyRadius = ShockwaveRadius;
             _heavyTime = Time.time + _heavy.Get(Stat.Windup, 1);
             _heavyPending = true;
             _cooldowns.StartCooldown(SkillSlot.Heavy);
@@ -60,7 +65,7 @@ namespace BoneBreaker
             int castId = AttackIds.Next();
             int attackId = AttackIds.Next();
             _heavyHits.Clear();
-            int count = Physics.OverlapSphereNonAlloc(_heavyTarget, _heavy.Get(Stat.Radius, 1), _heavyOverlaps,
+            int count = Physics.OverlapSphereNonAlloc(_heavyTarget, _heavyRadius, _heavyOverlaps,
                 GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
@@ -100,7 +105,7 @@ namespace BoneBreaker
                 normal = hit.normal;
             }
 
-            _shockwaveEffect = MageShockwaveEffect.Create(point, _heavy.Get(Stat.Radius, 1),
+            _shockwaveEffect = MageShockwaveEffect.Create(point, _heavyRadius,
                 _heavy.Get(Stat.Windup, 1), _shockwaveEffectMaterial, normal);
         }
 

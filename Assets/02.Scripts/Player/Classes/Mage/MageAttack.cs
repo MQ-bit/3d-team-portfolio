@@ -21,6 +21,12 @@ namespace BoneBreaker
         private IStatusReceiver _status;
         private CharacterControl _control;
         private SkillCooldowns _cooldowns;
+        private ITraitRunner _traits;
+
+        private float TraitValue(SkillSlot slot, string key, float value)
+        {
+            return _traits?.Stats.Resolve(slot, key, value) ?? value;
+        }
 
         private void Awake()
         {
@@ -32,6 +38,7 @@ namespace BoneBreaker
             _status = GetComponent<IStatusReceiver>();
             _control = GetComponent<CharacterControl>();
             _cooldowns = GetComponent<SkillCooldowns>();
+            _traits = GetComponent<ITraitRunner>();
             _basic = _classStats.GetSkill(SkillSlot.Basic);
             _heavy = _classStats.GetSkill(SkillSlot.Heavy);
         }

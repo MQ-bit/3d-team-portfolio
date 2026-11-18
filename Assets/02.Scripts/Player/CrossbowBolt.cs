@@ -1,6 +1,12 @@
 using BoneBreaker;
 using UnityEngine;
 
+public interface IBoltHitModifier
+{
+    float BonusDamage(IDamageable target);
+    void RecordHit(IDamageable target, DamageResult result);
+}
+
 /// <summary>
 /// 쌍석궁 볼트(MG10): 직선으로 날아가 처음 맞힌 적에게 피해를 주고 사라진다. 사거리를 다 날았거나 벽에 닿아도 사라진다.
 /// 같은 편(플레이어 팀)과 이미 죽은 대상은 통과한다. 피해는 발사한 캐릭터의 ICombatEvents.Deal로 준다.
@@ -29,15 +35,17 @@ public class CrossbowBolt : MonoBehaviour
     private int _castId;
     private bool _active;
     private bool _dealsDamage;
+    private IBoltHitModifier _hitModifier;
 
     /// <summary>
     /// 발사한다. direction은 3D 방향(경사를 따라 위아래로 기울 수 있다), range는 이 지점에서 날아갈 최대 거리다(경로를 따라 잰다).
     /// dealsDamage가 false면 피해를 주지 않는 연출용 볼트다 (다발 사격: 여러 발은 연출이고 판정은 부채꼴 한 번). 벽에는 똑같이 막히고 충돌 이펙트도 나온다.
     /// </summary>
     public void Launch(ICombatEvents combat, GameObject attacker, Vector3 direction, float speed, float range, float damage, int attackId, int castId,
-                       bool dealsDamage = true)
+                       bool dealsDamage = true, IBoltHitModifier hitModifier = null)
     {
         _dealsDamage = dealsDamage;
+        _hitModifier = hitModifier;
         _combat = combat;
         _attacker = attacker;
         _owner = attacker.transform;
@@ -72,8 +80,10 @@ public class CrossbowBolt : MonoBehaviour
                 if (_attacker != null && _attacker.TryGetComponent(out RogueHatred hatred))
                     damage *= hatred.DamageMultiplier;
 
+                damage += _hitModifier?.BonusDamage(target) ?? 0f;
                 var info = new DamageInfo(damage, _attacker, Team.Player, hit.point, DamageKind.Basic, SkillSlot.Basic, _attackId, _castId);
-                _combat.Deal(target, in info);
+                DamageResult result = _combat.Deal(target, in info);
+                _hitModifier?.RecordHit(target, result);
             }
 
             // 불꽃이 쏜 쪽으로 튀도록 맞은 면 바깥(볼트가 온 방향)을 바라보게 만든다

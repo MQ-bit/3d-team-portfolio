@@ -19,6 +19,16 @@ namespace BoneBreaker
 
         private ICombatEvents _combat;
         private ISkillCooldowns _cooldowns;
+        private ITraitRunner _traits;
+        public event System.Action<float> Triggered;
+        public float MaxReduction
+        {
+            get
+            {
+                float value = _passive != null ? _passive.Get(MaxReductionKey) : 0f;
+                return _traits?.Stats.Resolve(SkillSlot.Passive, MaxReductionKey, value) ?? value;
+            }
+        }
         private float _nextProc;
         private int _lastAttackId;
         private int _lastCastId;
@@ -27,6 +37,7 @@ namespace BoneBreaker
         {
             _combat = GetComponent<ICombatEvents>();
             _cooldowns = GetComponent<ISkillCooldowns>();
+            _traits = GetComponent<ITraitRunner>();
             if (_passive == null)
                 Debug.LogWarning("MageMomentum: Passive_Momentum이 연결되지 않았다.", this);
         }
@@ -56,7 +67,7 @@ namespace BoneBreaker
             if (heavy <= 0f && orb <= 0f)
                 return;
 
-            float max = _passive.Get(MaxReductionKey);
+            float max = MaxReduction;
             SkillSlot slot = heavy > orb ? SkillSlot.Heavy : SkillSlot.R;
             float reduced = slot == SkillSlot.Heavy
                 ? _cooldowns.Reduce(SkillSlot.Heavy, max)
@@ -67,6 +78,7 @@ namespace BoneBreaker
             _nextProc = Time.time + _passive.Get(ProcIntervalKey);
             _lastAttackId = report.Info.AttackId;
             _lastCastId = report.Info.CastId;
+            Triggered?.Invoke(reduced);
         }
     }
 }
