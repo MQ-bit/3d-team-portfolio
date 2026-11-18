@@ -27,6 +27,8 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
 
     public string CostKey => SkillKeys.OrbCost;
     public int Count => _count;
+    /// <summary>지금 시전이 쓰려고 잡아 둔 구슬 수 (아직 날려 보내지 않은 것).</summary>
+    public int ReservedCount => _reserved.Count;
     public int Max => Mathf.Min(_orbs != null ? _orbs.Length : 0, Mathf.RoundToInt(Get(SkillKeys.MaxOrbs, 3f)));
     public float RechargeSeconds => Mathf.Max(0.01f, Get(SkillKeys.OrbRechargeSeconds, 5f));
 

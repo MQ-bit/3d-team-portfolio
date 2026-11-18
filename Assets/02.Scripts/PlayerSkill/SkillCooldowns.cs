@@ -130,12 +130,6 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
 
     public void StartCooldown(SkillSlot slot)
     {
-        // 개발 중 DebugManager에서 쿨타임 적용을 끄면 쿨타임과 충전을 소모하지 않는다 (출시 빌드에서는 항상 적용)
-        if (!DebugManager.ApplyCooldown)
-        {
-            return;
-        }
-
         if (!_slots.TryGetValue(slot, out SlotState state))
         {
             return;
@@ -143,10 +137,17 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
 
         state.ReducedThisCast = 0f;
         state.ReducedByKey.Clear();
+        // 자원(마법 구슬)은 쿨타임이 아니라 스킬을 쓰는 재료라서 쿨타임 적용을 꺼도 항상 쓴다 (구슬 연출도 이 소모에 맞춰 돈다)
         if (UsesResource(slot, state, out int cost))
         {
             _resource.Spend(cost);
             CooldownChanged?.Invoke(slot);
+            return;
+        }
+
+        // 개발 중 DebugManager에서 쿨타임 적용을 끄면 쿨타임과 충전을 소모하지 않는다 (출시 빌드에서는 항상 적용)
+        if (!DebugManager.ApplyCooldown)
+        {
             return;
         }
 
@@ -275,9 +276,13 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
             return;
         }
 
-        foreach (SkillSlot slot in _slots.Keys)
+        foreach (KeyValuePair<SkillSlot, SlotState> pair in _slots)
         {
-            ResetCooldown(slot);
+            // 자원 슬롯은 쿨타임이 아니라서 채우지 않는다
+            if (!UsesResource(pair.Key, pair.Value, out _))
+            {
+                ResetCooldown(pair.Key);
+            }
         }
     }
 
