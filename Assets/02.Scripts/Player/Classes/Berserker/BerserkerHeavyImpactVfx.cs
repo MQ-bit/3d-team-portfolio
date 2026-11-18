@@ -1,3 +1,4 @@
+using BoneBreaker;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -9,6 +10,17 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
     public const float SpreadDuration = 0.36f;
     private const float Lifetime = 1.6f;
     private const int VerticesPerSegment = 8;
+
+    // 균열 데칼이 지면을 덮는 깊이(m). 경사면에 붙여도 완만한 굴곡에서 끊기지 않도록 여유를 둔다
+    private const float CrackDepth = 1.5f;
+
+    // 지면을 찾는 레이: 내려친 지점 위 ProbeUp에서 ProbeLength만큼 아래로 쏜다. 이 값 이상 위를 보는 면만 바닥으로 본다(약 60도 경사까지)
+    private const float ProbeUp = 2.5f;
+    private const float ProbeLength = 6f;
+    private const float MinGroundNormalY = 0.5f;
+
+    // 경사에서 균열을 늘이는 배율의 상한 (판정은 수평 거리라 경사면 길이는 거리 / 수평 성분이다)
+    private const float MinFlatLength = 0.5f;
 
     private Vector2[] _samples;
     private Vector4[] _lightSegments;
@@ -45,7 +57,7 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
         ground.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
         effect._crack = ground.AddComponent<DecalProjector>();
         effect._crack.material = crack;
-        effect._crack.pivot = new Vector3(0f, 0f, 0.3f);
+        effect._crack.pivot = new Vector3(0f, 0f, CrackDepth * 0.5f);
         if (heat != null)
         {
             var glow = new GameObject("Brief warmth inside opening cracks");
@@ -53,19 +65,31 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
             glow.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             effect._heat = glow.AddComponent<DecalProjector>();
             effect._heat.material = heat;
-            effect._heat.pivot = new Vector3(0f, 0f, 0.3f);
+            effect._heat.pivot = new Vector3(0f, 0f, CrackDepth * 0.5f);
             effect._heat.fadeFactor = 0f;
         }
         return effect;
     }
 
-    /// <summary>타격점 origin에서 facing 방향으로 distance·angle 만큼 펼쳐지는 균열을 처음부터 다시 재생한다.</summary>
+    /// <summary>
+    /// 타격점 origin에서 facing 방향으로 distance·angle 만큼 펼쳐지는 균열을 처음부터 다시 재생한다.
+    /// 타격점 아래에 지면이 있으면 효과 전체를 그 지면 위에 두고 법선에 맞춰 기울여 경사면에 붙인다 (판정은 수평 기준 그대로다).
+    /// </summary>
     public void Play(Vector3 origin, Quaternion facing, float distance, float angle)
     {
+        float lengthScale = 1f;
+        if (TryGround(origin, out Vector3 ground, out Vector3 normal))
+        {
+            origin = ground;
+            facing = Quaternion.FromToRotation(Vector3.up, normal) * facing;
+            Vector3 along = facing * Vector3.forward;
+            lengthScale = 1f / Mathf.Max(new Vector2(along.x, along.z).magnitude, MinFlatLength);
+        }
+
         transform.SetPositionAndRotation(origin, facing);
         _started = Time.time;
         _next = 0;
-        float length = Mathf.Max(1.5f, distance);
+        float length = Mathf.Max(1.5f, distance * lengthScale);
         float width = Mathf.Max(1.5f, distance * 1.7f * Mathf.Sin(angle * 0.5f * Mathf.Deg2Rad));
         _size = new Vector2(width, length);
         _waveAngle = angle;
@@ -85,6 +109,22 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
     public void Stop()
     {
         gameObject.SetActive(false);
+    }
+
+    // 내려친 지점 아래의 걸을 수 있는 지면(위치·법선). 벽 옆면이거나 지면이 없으면 false라 수평 배치로 대신한다
+    private static bool TryGround(Vector3 point, out Vector3 ground, out Vector3 normal)
+    {
+        if (Physics.Raycast(point + Vector3.up * ProbeUp, Vector3.down, out RaycastHit hit, ProbeLength, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore)
+            && hit.normal.y >= MinGroundNormalY)
+        {
+            ground = hit.point;
+            normal = hit.normal;
+            return true;
+        }
+
+        ground = point;
+        normal = Vector3.up;
+        return false;
     }
 
     private ParticleSystem CreateDust(Material material, bool groundLayer = false)
@@ -269,7 +309,7 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
         float widthReveal = 0.12f + 0.88f * Mathf.Sqrt(reveal);
         float length = _size.y * reveal;
         _crack.transform.localPosition = new Vector3(0f, 0.04f, length * 0.5f);
-        _crack.size = new Vector3(_size.x * widthReveal, length, 0.6f);
+        _crack.size = new Vector3(_size.x * widthReveal, length, CrackDepth);
         _crack.uvScale = new Vector2(widthReveal, reveal * 0.5f);
         _crack.uvBias = new Vector2((1f - widthReveal) * 0.5f, 0.5f);
         _crack.fadeFactor = fade;
@@ -302,7 +342,7 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
             float band = reveal - behind;
             float widthReveal = 0.12f + 0.88f * Mathf.Sqrt(reveal);
             _heat.transform.localPosition = new Vector3(0f, 0.045f, _size.y * (behind + reveal) * 0.5f);
-            _heat.size = new Vector3(_size.x * widthReveal, _size.y * band, 0.6f);
+            _heat.size = new Vector3(_size.x * widthReveal, _size.y * band, CrackDepth);
             _heat.uvScale = new Vector2(widthReveal, band * 0.5f);
             _heat.uvBias = new Vector2((1f - widthReveal) * 0.5f, 0.5f + behind * 0.5f);
             float cool = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SpreadDuration, SpreadDuration + 0.3f, elapsed));

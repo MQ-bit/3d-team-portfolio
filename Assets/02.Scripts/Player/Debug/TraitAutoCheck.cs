@@ -7,12 +7,13 @@ using BoneBreaker;
 using UnityEngine;
 
 /// <summary>
-/// 테스트 전용(에디터에서만 동작): 광전사 특성 6개를 차례로 시험해 PASS/FAIL을 적는다. TraitTestOverlay의 F8이 시작한다.
+/// 테스트 전용(에디터에서만 동작): 조종 캐릭터 직업의 특성을 차례로 시험해 PASS/FAIL을 적는다. TraitTestOverlay의 F8이 시작한다.
+/// 이 파일은 광전사 6개, 쌍석궁 2개는 TraitAutoCheck.Crossbow.cs. 직업은 RogueHatred가 있으면 쌍석궁, 아니면 광전사로 가른다.
 /// 평타·우클릭·회피는 입력을 흉내 내지 않고 광전사의 실제 판정·회피 함수를 직접 불러 표적(Health)에 닿게 한다.
 /// 기댓값(+1m, +30%, +20%, x1.08, x0.7, 충전 회복 시간)은 특성 에셋에서 읽으므로 수치를 바꿔도 점검이 따라간다.
 /// 끝나면 켜 둔 특성을 처음 상태로 돌린다. 시간이 걸리는 시험(4초 해제, 2초 만료, 충전 회복)은 실시간으로 기다린다.
 /// </summary>
-public static class TraitAutoCheck
+public static partial class TraitAutoCheck
 {
     private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     private const float TestDamage = 10f;
@@ -33,6 +34,12 @@ public static class TraitAutoCheck
         _bz = bz;
         _origin = bz.transform.position;
 
+        if (bz.TryGetComponent(out RogueHatred _))
+        {
+            yield return RunCrossbow(overlay, bz, lines);
+            yield break;
+        }
+
         ITraitRunner runner = bz.GetComponent<ITraitRunner>();
         bz.TryGetComponent(out BerserkerAttack attack);
         bz.TryGetComponent(out BerserkerFury fury);
@@ -43,7 +50,7 @@ public static class TraitAutoCheck
         bz.TryGetComponent(out SkillCooldowns cooldowns);
         if (runner == null || attack == null || fury == null || dodge == null || movement == null || animator == null || health == null || cooldowns == null)
         {
-            lines.Add("점검 불가: 조종 캐릭터가 광전사가 아니다 (TraitRunner·BerserkerAttack·BerserkerFury·PlayerDodge·SkillCooldowns 필요). Tab으로 광전사로 바꾼 뒤 F8");
+            lines.Add("점검 불가: 조종 캐릭터가 광전사·쌍석궁이 아니다 (광전사는 TraitRunner·BerserkerAttack·BerserkerFury·PlayerDodge·SkillCooldowns 필요). Tab으로 광전사나 쌍석궁으로 바꾼 뒤 F8");
             yield break;
         }
 

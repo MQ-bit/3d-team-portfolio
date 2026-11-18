@@ -23,6 +23,7 @@ public class RogueHatred : MonoBehaviour
 
     private PlayerMovement _movement;
     private ICombatEvents _combatEvents;
+    private ITraitRunner _traits;   // 없으면 특성이 바꾼 수치 없이 데이터 값을 쓴다
     private int _stackPerHit;
     private int _maxStacksPerAttack;
     private int _maxStacks;
@@ -41,8 +42,17 @@ public class RogueHatred : MonoBehaviour
 
     public int MaxStacks => _maxStacks;
 
+    /// <summary>최대 중첩인지. 끓어오르는 증오 같은 최대 중첩 조건 특성이 읽는다.</summary>
+    public bool IsMaxed => _maxStacks > 0 && _stacks >= _maxStacks;
+
     /// <summary>기본 공격 피해에 곱할 배율 (중첩이 없으면 1).</summary>
     public float DamageMultiplier => 1f + _stacks * _damageBonus;
+
+    /// <summary>중첩 하나당 이동 속도 증가 비율 (특성 반영: 추격자의 증오).</summary>
+    public float MoveBonusPerStack => _traits != null ? _traits.Stats.Resolve(SkillSlot.Passive, MoveBonusKey, _moveBonus) : _moveBonus;
+
+    /// <summary>지금 증오가 거는 이동 속도 배율 (중첩이 없으면 1).</summary>
+    public float MoveMultiplier => 1f + _stacks * MoveBonusPerStack;
 
     /// <summary>중첩 수가 바뀔 때마다 (증가·초기화 모두).</summary>
     public event Action StacksChanged;
@@ -51,6 +61,7 @@ public class RogueHatred : MonoBehaviour
     {
         _movement = GetComponent<PlayerMovement>();
         _combatEvents = GetComponent<ICombatEvents>();
+        TryGetComponent(out _traits);
 
         if (_passive == null)
         {
@@ -71,12 +82,24 @@ public class RogueHatred : MonoBehaviour
     private void OnEnable()
     {
         _combatEvents.HitLanded += OnHitLanded;
+        if (_traits != null)
+            _traits.Changed += ApplyMoveSpeed;
     }
 
     private void OnDisable()
     {
         _combatEvents.HitLanded -= OnHitLanded;
+        if (_traits != null)
+            _traits.Changed -= ApplyMoveSpeed;
+
         SetStacks(0);
+    }
+
+    // 특성을 켜고 끌 때 이미 쌓인 중첩의 이동 배율을 새 수치로 다시 건다
+    private void ApplyMoveSpeed()
+    {
+        if (_stacks > 0)
+            _movement.SetSpeedScale(this, MoveMultiplier);
     }
 
     private void Update()
@@ -119,7 +142,7 @@ public class RogueHatred : MonoBehaviour
         if (_stacks > 0)
         {
             // 다른 이동 배율(공격 중 감속 등)과 곱해지므로 owner를 this로 따로 건다
-            _movement.SetSpeedScale(this, 1f + _stacks * _moveBonus);
+            _movement.SetSpeedScale(this, MoveMultiplier);
         }
         else
         {
