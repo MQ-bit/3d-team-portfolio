@@ -24,6 +24,8 @@ public partial class RogueAttack
     private float _heavyHitTime;
     private Vector3 _heavyDirection;
 
+    private bool HeavyReady => _cooldowns != null ? _cooldowns.GetCharges(SkillSlot.Heavy) > 0 : Time.time >= _nextHeavyTime;
+
     private void StartHeavy()
     {
         _heavyRequested = false;
@@ -40,7 +42,10 @@ public partial class RogueAttack
         _hasPendingHeavy = true;
         _heavyHitTime = Time.time + _heavyWindup;
         _actionEndTime = _heavyHitTime + _heavyRecovery;
-        _nextHeavyTime = Time.time + _heavyCooldown;   // 쿨타임은 시전을 시작한 순간부터 센다
+        if (_cooldowns != null)
+            _cooldowns.StartCooldown(SkillSlot.Heavy);
+        else
+            _nextHeavyTime = Time.time + _heavyCooldown;
         _aim.Hold(_heavyWindup + _heavyRecovery);
         SetSlowed(true, _heavyMoveScale);
     }

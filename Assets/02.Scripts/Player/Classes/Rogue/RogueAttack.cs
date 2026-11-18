@@ -35,6 +35,9 @@ public partial class RogueAttack : MonoBehaviour, IInterruptible
     private PlayerMovement _movement;
     private PlayerAim _aim;
     private ICombatEvents _combatEvents;
+    private ITraitRunner _traits;
+    private SkillCooldowns _cooldowns;
+    private RogueHatred _hatred;
     private CharacterControl _control;
     private RogueMotionBake _arms;
     private float _actionEndTime;
@@ -46,6 +49,9 @@ public partial class RogueAttack : MonoBehaviour, IInterruptible
         _movement = GetComponent<PlayerMovement>();
         _aim = GetComponent<PlayerAim>();
         _combatEvents = GetComponent<ICombatEvents>();
+        _traits = GetComponent<ITraitRunner>();
+        TryGetComponent(out _cooldowns);
+        TryGetComponent(out _hatred);
         _control = GetComponent<CharacterControl>();
         _fan = new MeleeFanQuery(transform, 0);
         _arms = GetComponent<RogueMotionBake>();   // 없으면 반동 연출만 빠진다
@@ -65,6 +71,12 @@ public partial class RogueAttack : MonoBehaviour, IInterruptible
         _heavyRecovery = _heavy.Get(Stat.Recovery, 1);
         _heavyCooldown = _heavy.Get(Stat.Cooldown, 1);
         _heavyMoveScale = _heavy.Get(Stat.MoveSpeedMul, 1, 1f);
+    }
+
+    private void Start()
+    {
+        if (_cooldowns != null)
+            _cooldowns.Register(SkillSlot.Heavy, _heavy);
     }
 
     private void Update()
@@ -102,8 +114,8 @@ public partial class RogueAttack : MonoBehaviour, IInterruptible
         bool basicHeld = _control.Intent.BasicHeld;
         if (!_animator.IsCastingSkill)
         {
-            // 쿨타임(2.5초)이 모션(0.4초)보다 길어서 쿨타임만 보면 시전 중 재입력도 막힌다
-            if (heavyPressed && Time.time >= _nextHeavyTime)
+            // 쿨타임을 끈 테스트에서도 아직 나가지 않은 다발 사격은 덮어쓰지 않는다
+            if (heavyPressed && !_hasPendingHeavy && HeavyReady)
             {
                 // 방향을 입력 순간에 고정한다 (회전 대기·준비 동작 중 마우스가 움직여도 이번 시전은 바뀌지 않는다)
                 _heavyRequested = true;

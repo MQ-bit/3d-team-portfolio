@@ -11,7 +11,7 @@ using UnityEngine.InputSystem;
 /// ReactionTestOverlay가 붙여 준다. 정식 씬에는 두지 않는다. 조종 캐릭터(Tab)의 직업에 맞춰 다루는 특성·화면이 바뀐다.
 /// Y: 훈련용 표적 3개를 조종 캐릭터 앞에 세우거나 치운다 (마우스 좌·우클릭이 실제로 맞는다).
 /// U: 그 직업의 특성을 한 번에 켜고 끈다. 구매 규칙은 무시한다.
-///   광전사 6개(추격 본능·격발하는 투지·갈라진 대지·격노의 일격·철갑 구르기·연속 구르기), 쌍석궁 2개(추격자의 증오·끓어오르는 증오).
+///   쌍석궁 회피 특성은 오버레이에서 개별 적용과 최근 발동도 확인할 수 있다.
 /// F8: 자동 점검. 표적과 특성을 직접 켜고 그 직업의 특성을 차례로 시험해 PASS/FAIL을 화면에 적는다 (끝나면 켜 둔 특성을 원래대로 돌린다).
 /// 화면 왼쪽 아래에 그 직업의 상태(광전사: 투지·구르기 충전·우클릭 카운터와 충격파 거리, 쌍석궁: 증오 중첩·이동 배율), 이동 속도,
 /// 최근 타격(추가 타격은 따로 표시)과 받은 피해(원래 → 실제), Space를 눌렀을 때의 성공/막힘(이유)이 나온다.
@@ -28,6 +28,21 @@ public partial class TraitTestOverlay : MonoBehaviour
     private const float PanelWidth = 560f;
     private const float CheckWidth = 800f;   // 점검 결과는 줄이 길어 더 넓게 둔다 (아래 칸과 달리 스킬 바와 겹치지 않는다)
     private const float PanelPadding = 20f;
+    private const float CrossbowTraitRowHeight = 24f;
+    private static readonly string[] MageTraitNames =
+    {
+        "Trait_MG_Basic_FastBolts", "Trait_MG_Basic_FocusedFire",
+        "Trait_MG_Passive_RecoveryAfterKill", "Trait_MG_Passive_RelentlessSpells",
+        "Trait_MG_Heavy_WideShockwave", "Trait_MG_Heavy_CounterShot",
+        "Trait_MG_Dodge_AmbushShot", "Trait_MG_Dodge_EmergencyEscape"
+    };
+    private static readonly (string Asset, string Detail)[] CrossbowAttackTraits =
+    {
+        ("Trait_CB_Basic_LongRangeVolley", "사거리 +15% · 증오 최대 +25%"),
+        ("Trait_CB_Basic_HuntersVolley", "평타 발사 간격 12% 감소"),
+        ("Trait_CB_Heavy_FreeShot", "적당 증오 +1 · 시전당 최대 +3"),
+        ("Trait_CB_Heavy_PunishmentShot", "증오 최대 · 우클릭 쿨타임 가속")
+    };
     private const float PeakHoldSeconds = 2f;
 
     // 직업마다 확인하는 특성. 쌍석궁·메이지 특성을 확인하려면 여기에 직업을 더하고 자동 점검(TraitAutoCheck)에 그 직업의 시험을 붙인다
@@ -40,7 +55,15 @@ public partial class TraitTestOverlay : MonoBehaviour
                 "Trait_BZ_Heavy_FuriousBlow", "Trait_BZ_Dodge_ToughAsNails", "Trait_BZ_Dodge_Acrobat"
             }
         },
-        { ClassType.Crossbow, new[] { "Trait_CB_Passive_Pursuit", "Trait_CB_Passive_Boiling" } }
+        {
+            ClassType.Crossbow, new[]
+            {
+                "Trait_CB_Passive_Pursuit", "Trait_CB_Passive_Boiling", "Trait_CB_Dodge_RapidBolt",
+                "Trait_CB_Dodge_FinishingShot", "Trait_CB_Basic_LongRangeVolley", "Trait_CB_Basic_HuntersVolley",
+                "Trait_CB_Heavy_FreeShot", "Trait_CB_Heavy_PunishmentShot"
+            }
+        },
+        { ClassType.Mage, MageTraitNames }
     };
 
     // 에셋 검색은 한 번에 수십 ms가 걸려 OnGUI(프레임마다 여러 번)에서 부르면 끊긴다: 직업마다 처음 한 번만 찾아 둔다
@@ -100,7 +123,7 @@ public partial class TraitTestOverlay : MonoBehaviour
             ToggleTraits(controlled);
         }
 
-        if (keyboard.f8Key.wasPressedThisFrame && !_checking && controlled != null)
+        if (keyboard.f8Key.wasPressedThisFrame && !_checking && controlled != null && _classType != ClassType.Mage)
         {
             StartCoroutine(RunCheck(controlled));
         }
@@ -409,7 +432,9 @@ public partial class TraitTestOverlay : MonoBehaviour
         _text.Append($"[특성 확인 · {ClassLabel(_classType)}]  Y 표적 ").Append(_dummies.Count > 0 ? "치우기" : "세우기");
         if (runner != null && AllTraits.Count > 0)
         {
-            _text.Append($"  ·  U 특성 {AllTraits.Count}개 켜고 끄기 (켜짐 {CountActive(runner)}/{AllTraits.Count})  ·  F8 자동 점검");
+            _text.Append($"  ·  U 특성 {AllTraits.Count}개 켜고 끄기 (켜짐 {CountActive(runner)}/{AllTraits.Count})");
+            if (_classType != ClassType.Mage)
+                _text.Append("  ·  F8 자동 점검");
             _text.Append(_checking ? " (진행 중...)" : "");
         }
         else if (runner != null)
@@ -423,6 +448,23 @@ public partial class TraitTestOverlay : MonoBehaviour
         if (controlled != null && controlled.TryGetComponent(out RogueHatred hatred))
         {
             _text.AppendLine($"증오 {hatred.Stacks}/{hatred.MaxStacks}{(hatred.IsMaxed ? " (최대)" : "")}  ·  평타 피해 x{hatred.DamageMultiplier:F2}  ·  이동 중첩당 +{hatred.MoveBonusPerStack * 100f:F1}% (지금 x{hatred.MoveMultiplier:F2})");
+            if (controlled.GetComponent<ISkillCooldowns>() is { } heavyCooldowns)
+            {
+                TraitData punishment = Find("Trait_CB_Heavy_PunishmentShot");
+                float rate = hatred.IsMaxed && runner != null && punishment != null && IsActive(runner, punishment)
+                    && punishment.Behaviour is PunishmentShotTrait effect ? effect.CooldownRate : 1f;
+                _text.AppendLine($"다발 사격 쿨타임 {heavyCooldowns.GetRemaining(SkillSlot.Heavy):F2}초  ·  회복 배속 x{rate:F1}");
+            }
+        }
+
+        if (_classType == ClassType.Crossbow && controlled != null && controlled.TryGetComponent(out RogueAttack attack))
+            _text.AppendLine($"평타 사거리 {attack.BasicRange:F2}m  ·  발사 간격 {attack.BasicInterval:F3}초");
+
+        if (_classType == ClassType.Mage && controlled != null && controlled.TryGetComponent(out MageAttack mage))
+        {
+            _text.AppendLine($"마력탄 {mage.BasicProjectileSpeed:F1}m/s  ·  충격파 반경 {mage.ShockwaveRadius:F2}m  ·  활성 표식 {mage.CounterShotMarks?.ActiveTargetCount ?? 0}");
+            if (controlled.TryGetComponent(out MageMomentum momentum) && controlled.GetComponent<ISkillCooldowns>() is { } manaCooldowns)
+                _text.AppendLine($"쿨타임 적용 {(DebugManager.ApplyCooldown ? "켜짐" : "꺼짐")}  ·  충격파 {manaCooldowns.GetRemaining(SkillSlot.Heavy):F2}초  ·  R {manaCooldowns.GetRemaining(SkillSlot.R):F2}초  ·  여세 최대 {momentum.MaxReduction:F1}초");
         }
 
         if (_movement != null && _body != null)
@@ -435,7 +477,9 @@ public partial class TraitTestOverlay : MonoBehaviour
             int charges = _dodge.Charges;
             int max = _dodge.MaxCharges;
             string bar = new string('#', charges) + new string('-', Mathf.Max(max - charges, 0));
-            _text.AppendLine($"구르기 충전 {charges}/{max} [{bar}]  ·  다음 충전 {_dodge.NextChargeIn:F1}초  ·  연속 간격 {_dodge.IntervalRemaining:F1}초 남음");
+            _text.AppendLine($"회피 충전 {charges}/{max} [{bar}]  ·  다음 충전 {_dodge.NextChargeIn:F1}초  ·  연속 간격 {_dodge.IntervalRemaining:F1}초 남음");
+            if (_classType == ClassType.Crossbow && controlled.GetComponent<ISkillCooldowns>() is { } cooldowns)
+                _text.AppendLine($"쿨타임 적용 {(DebugManager.ApplyCooldown ? "켜짐" : "꺼짐")}  ·  Q 남은 쿨타임 {cooldowns.GetRemaining(SkillSlot.Q):F1}초");
         }
 
         AppendBerserkerHeavy(runner);
@@ -479,18 +523,53 @@ public partial class TraitTestOverlay : MonoBehaviour
     private void OnGUI()
     {
         _style ??= new GUIStyle(GUI.skin.label) { fontSize = 14, richText = false, wordWrap = true };
+        TraitRunner crossbowRunner = _classType == ClassType.Crossbow && _bound != null ? _bound.GetComponent<TraitRunner>() : null;
+        TraitRunner mageRunner = _classType == ClassType.Mage && _bound != null ? _bound.GetComponent<TraitRunner>() : null;
+        TraitData rapidBolt = crossbowRunner != null ? Find("Trait_CB_Dodge_RapidBolt") : null;
+        TraitData finishingShot = crossbowRunner != null ? Find("Trait_CB_Dodge_FinishingShot") : null;
 
         // 줄이 길어 줄바꿈되면 칸이 모자라 아래가 잘리므로, 글이 실제로 차지하는 높이를 재서 칸을 잡는다 (프레임당 한 번만)
         if (Event.current.type == EventType.Layout)
         {
             _checkText = string.Join("\n", _checkLines);
             _hudHeight = _style.CalcHeight(new GUIContent(_hudText), PanelWidth - PanelPadding) + PanelPadding;
+            if (rapidBolt != null)
+                _hudHeight += CrossbowTraitRowHeight;
+            if (finishingShot != null)
+                _hudHeight += CrossbowTraitRowHeight;
+            if (crossbowRunner != null)
+            {
+                foreach ((string Asset, string Detail) trait in CrossbowAttackTraits)
+                {
+                    if (Find(trait.Asset) != null)
+                        _hudHeight += CrossbowTraitRowHeight;
+                }
+            }
+            if (mageRunner != null)
+                _hudHeight += AllTraits.Count * CrossbowTraitRowHeight;
             _checkHeight = _checkLines.Count > 0 ? _style.CalcHeight(new GUIContent(_checkText), CheckWidth - PanelPadding) + PanelPadding : 0f;
         }
 
         // 기존 오버레이 글자(왼쪽 위)와 겹치지 않게 왼쪽 아래에 둔다
         float top = Screen.height - _hudHeight - 10f;
         GUILayout.BeginArea(new Rect(10f, top, PanelWidth, _hudHeight), GUI.skin.box);
+        DrawCrossbowDodgeTrait(crossbowRunner, rapidBolt, "도약 완료 → Q 감소");
+        DrawCrossbowDodgeTrait(crossbowRunner, finishingShot, "Q 직접 처치 → 도약 초기화");
+        if (crossbowRunner != null)
+        {
+            foreach ((string Asset, string Detail) trait in CrossbowAttackTraits)
+                DrawTraitToggle(crossbowRunner, Find(trait.Asset), trait.Detail);
+        }
+        if (mageRunner != null)
+        {
+            foreach (TraitData trait in AllTraits)
+            {
+                string lastProc = mageRunner.TryGetLastProcTime(trait, out float time)
+                    ? $"최근 발동 {Time.time - time:F1}초 전"
+                    : "";
+                DrawTraitToggle(mageRunner, trait, lastProc);
+            }
+        }
         GUILayout.Label(_hudText, _style);
         GUILayout.EndArea();
 
@@ -502,6 +581,32 @@ public partial class TraitTestOverlay : MonoBehaviour
         }
 
         DrawDummyLabels();
+    }
+
+    private void DrawCrossbowDodgeTrait(TraitRunner runner, TraitData trait, string trigger)
+    {
+        if (trait == null)
+            return;
+
+        string lastProc = runner.TryGetLastProcTime(trait, out float time)
+            ? $"최근 발동 {Time.time - time:F1}초 전"
+            : "발동 기록 없음";
+        DrawTraitToggle(runner, trait, $"{trigger}  ·  {lastProc}");
+    }
+
+    private void DrawTraitToggle(TraitRunner runner, TraitData trait, string detail)
+    {
+        if (trait == null)
+            return;
+
+        GUILayout.BeginHorizontal(GUILayout.Height(CrossbowTraitRowHeight));
+        bool active = IsActive(runner, trait);
+        bool requested = GUILayout.Toggle(active, trait.DisplayName, GUILayout.Width(125f));
+        if (requested != active && !_checking)
+            TraitDebugPanel.SetTrait(runner, trait, requested);
+
+        GUILayout.Label(detail, _style);
+        GUILayout.EndHorizontal();
     }
 
     // 표적 머리 위에 마지막으로 들어간 피해를 띄운다 (추가 타격은 괄호로 붙는다)
