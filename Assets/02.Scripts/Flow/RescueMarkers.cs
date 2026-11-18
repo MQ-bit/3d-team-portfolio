@@ -8,6 +8,7 @@ namespace BoneBreaker
     /// <summary>
     /// 감옥에 붙잡힌 동료 표시 (JU19). 갇힌 동료 머리 위에 직업 초상화 아이콘을 띄우고,
     /// 화면 밖(뒤쪽 포함)이면 아이콘을 화면 가장자리에 붙이고 동료 쪽을 가리키는 화살표를 함께 띄운다. 구출(합류)되면 숨긴다.
+    /// 테두리·화살표는 그 동료의 직업색(CompanionData 직업 성격의 Tint)으로 칠한다.
     /// 동료 목록은 CompanionSpawner가 만든 것을 직접 돈다. HUD 프리팹을 고치지 않도록 화면 덮개 캔버스를 스스로 만든다
     /// (HUD보다 아래에 그린다).
     /// </summary>
@@ -29,11 +30,11 @@ namespace BoneBreaker
         [SerializeField] private CompanionSpawner _spawner;
         [Tooltip("직업별 초상화 (04.Art/UI/HUD/Portrait_*)")]
         [SerializeField] private Portrait[] _portraits;
-        [Tooltip("초상화 테두리 (HUD_Frame_Ring). 아래 색으로 칠한다")]
+        [Tooltip("초상화 테두리 (HUD_Frame_Ring). 동료 직업색으로 칠한다")]
         [SerializeField] private Sprite _frame;
         [Tooltip("방향 화살표 그림 (위가 앞). 비우면 삼각형을 만들어 쓴다")]
         [SerializeField] private Sprite _arrow;
-        [Tooltip("테두리·화살표 색 (미니맵 감옥 아이콘과 같은 주황)")]
+        [Tooltip("직업색을 찾지 못했을 때 테두리·화살표 색 (미니맵 감옥 아이콘과 같은 주황)")]
         [SerializeField] private Color _color = new Color(1f, 0.65f, 0.2f);
 
         [Header("크기·위치 (1920×1080 기준)")]
@@ -97,7 +98,7 @@ namespace BoneBreaker
                         continue;
                     }
 
-                    marker = CreateMarker(companion.Class);
+                    marker = CreateMarker(companion);
                     _markers.Add(companion, marker);
                 }
 
@@ -174,9 +175,11 @@ namespace BoneBreaker
             return canvas;
         }
 
-        private Marker CreateMarker(ClassType classType)
+        private Marker CreateMarker(Companion companion)
         {
-            RectTransform root = CreateImage("RescueMarker_" + classType, _canvas.transform, _frame, _color, _iconSize);
+            ClassType classType = companion.Class;
+            Color color = ClassColor(companion);
+            RectTransform root = CreateImage("RescueMarker_" + classType, _canvas.transform, _frame, color, _iconSize);
             Sprite portrait = FindPortrait(classType);
             if (portrait != null)
             {
@@ -184,7 +187,7 @@ namespace BoneBreaker
                 face.SetAsFirstSibling();
             }
 
-            RectTransform arrow = CreateImage("Arrow", root, _arrow, _color, _arrowSize);
+            RectTransform arrow = CreateImage("Arrow", root, _arrow, color, _arrowSize);
             arrow.gameObject.SetActive(false);
             return new Marker { Root = root, Arrow = arrow };
         }
@@ -201,6 +204,18 @@ namespace BoneBreaker
             image.preserveAspect = true;
             image.raycastTarget = false;
             return rect;
+        }
+
+        // 동료 뇌가 들고 있는 설정(GameConfig)에서 직업색을 읽는다. 갇힌 동안 뇌는 꺼져 있어도 설정은 있다
+        private Color ClassColor(Companion companion)
+        {
+            if (companion.TryGetComponent(out CompanionBrain brain) && brain.Config != null && brain.Config.Companion != null
+                && brain.Config.Companion.TryGetProfile(companion.Class, out CompanionClassProfile profile))
+            {
+                return new Color(profile.Tint.r, profile.Tint.g, profile.Tint.b, 1f);
+            }
+
+            return _color;
         }
 
         private Sprite FindPortrait(ClassType classType)
