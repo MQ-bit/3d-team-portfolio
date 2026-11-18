@@ -5,7 +5,8 @@ using UnityEngine;
 
 /// <summary>
 /// 메이지 E 마력 폭풍: 마법 준비(Windup) 뒤 마법사 둘레를 돌던 구슬 하나가 검은 잔상을 남기며 조준 지점(메이지 기준 최대 Range)으로
-/// 날아가 커지고, 그 자리에서 마력 폭풍 구체로 바뀌어 띠가 휘감겨 든다. 터진 뒤 구슬은 마법사 곁에 다시 나타난다.
+/// 날아가 커지고, 그 자리에서 마력 폭풍 구체로 바뀌어 띠가 휘감겨 든다. 날려 보낸 구슬은 소모되어 마법 구슬 회복 시간이 지나야 다시 생긴다
+/// (MageOrbMana가 없으면 터진 뒤 마법사 곁에 다시 나타난다).
 /// Duration 동안 띠들이 구체 둘레를 돌며 늘어나고 진해지다가 구체를 감싸 조이고, 그 순간 터져
 /// Radius 안의 적에게 Damage를 한 번 주고 폭풍 중심에서 바깥으로 KnockbackDistance만큼 KnockbackTime 동안 밀어낸다.
 /// 연출은 ArcaneStormVfx(3D 구체·띠·마력 파편)가 같은 시각표로 맡고, 피해와 넉백은 여기서 준다.
@@ -17,6 +18,8 @@ public class ArcaneStormSkill : SkillBehaviour
     private const float EffectHeight = 1.2f;
     // 끌어당길 때 중심에서 이만큼 떨어진 곳에서 멈춘다 (적끼리 한 점에 겹치지 않게, 판정 여유값)
     private const float PullStopDistance = 0.6f;
+    // 폭풍에 맞아 죽는 적은 뼈 조각이 이 배율로 세게 흩어진다 (밀어내기와 같은 느낌, 폭탄병 자폭 2.2와 비슷하게)
+    private const float DeathBlastScale = 2.4f;
 
     // 터진 뒤 구슬이 마법사 곁으로 돌아오기까지 (연출)
     private const float OrbReturnDelay = 0.4f;
@@ -72,6 +75,9 @@ public class ArcaneStormSkill : SkillBehaviour
             center.y = groundY;
         }
 
+        // 폭풍을 띄울 곳으로 몸을 돌리고, 준비하는 동안 그 방향을 유지한다
+        SkillFacing.FaceAim(_aim, transform.position, center, context.Value(SkillKeys.Windup));
+
         yield return SpellPreparation.Wait(_preparation, this, context.Value(SkillKeys.Windup),
                                            () => PlayCastMotion(context));
 
@@ -92,10 +98,11 @@ public class ArcaneStormSkill : SkillBehaviour
             yield return _orbLaunch.Fly(stormPosition, _stormPrefab.CoreDiameter * 0.9f, false, launch);
         }
 
-        // 날려 보내지 못하고 남은 구슬이 있으면 여기서 쓴다
-        if (_mana != null)
+        // 구슬을 날려 보내지 못했으면(구슬 발사 없음) 잡아 둔 구슬 하나를 여기서 쓴다.
+        // 잡아 둔 구슬을 모두 지우면 그사이 영창 중인 다음 마법의 구슬까지 사라지므로 하나만 쓴다
+        if (_mana != null && launch.Source == null)
         {
-            _mana.ConsumeReserved();
+            _mana.TakeReserved();
         }
 
         if (_stormPrefab != null)
@@ -124,7 +131,7 @@ public class ArcaneStormSkill : SkillBehaviour
         SkillTargeting.FindEnemies(context.Caster, center + Vector3.up * EffectHeight, radius, _targets);
         foreach (IDamageable target in _targets)
         {
-            SkillDamage.Deal(context, target, damage, DamageKind.Skill);
+            DealPushing(context, target, damage, knockback > 0f);
             if (Mathf.Approximately(knockback, 0f) || target is not Component component ||
                 !component.TryGetComponent(out IDisplaceable displaceable))
             {
@@ -152,6 +159,28 @@ public class ArcaneStormSkill : SkillBehaviour
             }
 
             displaceable.Displace(away.normalized, knockback, knockbackTime);
+        }
+    }
+
+    // 피해를 준다. 밀어내는 폭풍에 맞아 죽는 적은 그 자리에서 쓰러지는 대신 뼈 조각이 세게 흩어져 날아간다.
+    // 죽었는지는 피해를 줘야 알 수 있어, 미리 폭발 흩어짐을 걸어 두고 살아남으면 되돌린다 (흩어짐은 사망 순간에 한 번 쓰인다)
+    private static void DealPushing(in SkillCastContext context, IDamageable target, float damage, bool pushes)
+    {
+        BoneBreaker.Enemy.BoneScatter scatter = null;
+        if (pushes && target is Component component)
+        {
+            scatter = component.GetComponentInParent<BoneBreaker.Enemy.BoneScatter>();
+        }
+
+        if (scatter != null)
+        {
+            scatter.PrepareExplosion(DeathBlastScale);
+        }
+
+        DamageResult result = SkillDamage.Deal(context, target, damage, DamageKind.Skill);
+        if (scatter != null && !result.IsKilled)
+        {
+            scatter.PrepareExplosion(0f);
         }
     }
 

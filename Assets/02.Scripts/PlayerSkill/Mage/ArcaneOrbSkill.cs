@@ -4,8 +4,9 @@ using BoneBreaker;
 using UnityEngine;
 
 /// <summary>
-/// 메이지 R 마력 구체(궁극기, 마법 구슬 3개): Windup 뒤 조준 지점으로 블랙홀 같은 구체를 쏜다. ProjectileSpeed로 느리게 직선으로 날아가며
-/// 적은 관통하고, 조준 지점(MinDistance~Range로 자른 거리)이나 벽에서 폭발한다. 날아가는 동안 PullRadius 안의 적을 최대 PullSpeed로 구체 쪽으로 끌어당긴다(GravityPull),
+/// 메이지 R 마력 구체(궁극기, 마법 구슬 3개): Windup 뒤 마법사 둘레의 구슬 3개가 모두 손앞으로 날아와 하나로 모이고,
+/// 그 자리에서 블랙홀 같은 구체가 조준 방향으로 날아간다. 조준은 방향만 정한다: ProjectileSpeed로 느리게 Range까지 직선으로 날아가며(늘 같은 시간)
+/// 적은 관통하고, 벽에 막혀 더 못 갈 때만 일찍 멈춰 그 자리에서 폭발한다. 날아가는 동안 PullRadius 안의 적을 최대 PullSpeed로 구체 쪽으로 끌어당긴다(GravityPull),
 /// 그동안 TickInterval마다 TickDamage의 약한 지속 피해를 준다. 마무리 피해는 폭발 한 번이다.
 /// 조작 중인 캐릭터가 쏘면 카메라가 구체를 따라가다가, 폭발을 잠깐 보여 준 뒤 캐릭터에게 돌아온다(CameraFocus).
 /// 궁극기라서 시전(캐스팅)이 준비 → 구체 비행 → 폭발 뒤 잠깐까지 이어진다: 그동안 마법사는 움직이지 못하고 회피·다른 마법도 쓸 수 없다.
@@ -34,7 +35,11 @@ public class ArcaneOrbSkill : SkillBehaviour
 
     private readonly List<IDamageable> _targets = new();
     private SpellPreparation _preparation;
+    private PlayerAim _aim;
     private MageOrbMana _mana;
+    // 마법사 둘레의 구슬 3개를 손앞으로 날려 보내 구체로 모은다 (없으면 구체가 바로 생긴다)
+    private MageOrbLaunch _orbLaunch;
+    private readonly List<MageOrbLaunch.Launch> _gathering = new();
 
     // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
     protected override bool DeferMotion => _preparation != null;
@@ -46,7 +51,9 @@ public class ArcaneOrbSkill : SkillBehaviour
     {
         base.Awake();
         _preparation = GetComponent<SpellPreparation>();
+        _aim = GetComponent<PlayerAim>();
         _mana = GetComponent<MageOrbMana>();
+        _orbLaunch = GetComponent<MageOrbLaunch>();
     }
 
     protected override void OnFinished()
@@ -67,20 +74,15 @@ public class ArcaneOrbSkill : SkillBehaviour
     {
         // 준비부터 구체가 터지고 카메라가 돌아올 때까지 제자리에 선다
         SetMoveSpeedScale(0f);
+        // 구체를 쏠 방향으로 몸을 돌리고, 준비하는 동안 그 방향을 유지한다
+        SkillFacing.FaceAim(_aim, transform.position, context.AimPoint, context.Value(SkillKeys.Windup));
 
         yield return SpellPreparation.Wait(_preparation, this, context.Value(SkillKeys.Windup),
                                            () => PlayCastMotion(context));
 
-        // 궁극기는 잡아 둔 구슬을 모두 한 번에 쏟아 붓는다
-        if (_mana != null)
-        {
-            _mana.ConsumeReserved();
-        }
-
+        // 조준은 방향만 정한다: 구체는 늘 같은 속도로 Range까지(같은 시간 동안) 날아가고, 벽에 막혀야만 일찍 멈춘다
         Vector3 direction = context.AimPoint - transform.position;
         direction.y = 0f;
-        // 조준 지점에서 터진다 (너무 가까우면 MinDistance까지는 날아가고, 멀면 Range에서 터진다)
-        float flightDistance = Mathf.Clamp(direction.magnitude, context.Value(SkillKeys.MinDistance), context.Value(SkillKeys.Range));
         if (direction.sqrMagnitude < 0.0001f)
         {
             direction = transform.forward;
@@ -89,9 +91,12 @@ public class ArcaneOrbSkill : SkillBehaviour
         direction.Normalize();
         float groundY = transform.position.y;
         SkillCastContext cast = context;
+        Vector3 muzzle = transform.position + Vector3.up * MuzzleHeight + direction * MuzzleForward;
 
-        var orb = SkillProjectile.Spawn(_orbPrefab,
-                                        transform.position + Vector3.up * MuzzleHeight + direction * MuzzleForward);
+        // 궁극기는 마법 구슬 3개를 모두 손앞으로 날려 보내 하나의 마력 구체로 모은다
+        yield return GatherOrbs(muzzle);
+
+        var orb = SkillProjectile.Spawn(_orbPrefab, muzzle);
         orb.PierceEnemies = true;
         orb.transform.localScale = Vector3.one * StartOrbScale;
         orb.Moved += projectile => projectile.transform.localScale = Vector3.one * OrbScale(projectile.Traveled);
@@ -111,7 +116,7 @@ public class ArcaneOrbSkill : SkillBehaviour
 
         bool arrived = false;
         orb.LaunchStraight(gameObject, direction, cast.Value(SkillKeys.ProjectileSpeed),
-                           flightDistance, OrbRadius,
+                           cast.Value(SkillKeys.Range), OrbRadius,
                            (point, _) =>
                            {
                                arrived = true;
@@ -130,6 +135,40 @@ public class ArcaneOrbSkill : SkillBehaviour
         }
 
         yield return new WaitForSeconds(CameraHoldSeconds);
+    }
+
+    // 잡아 둔 구슬을 모두 동시에 point로 날려 보내고, 다 모일 때까지 기다린다 (구슬 발사가 없으면 그냥 쓴다)
+    private IEnumerator GatherOrbs(Vector3 point)
+    {
+        if (_mana == null)
+        {
+            yield break;
+        }
+
+        if (_orbLaunch != null)
+        {
+            _gathering.Clear();
+            int count = _mana.ReservedCount;
+            for (int i = 0; i < count; i++)
+            {
+                var launch = new MageOrbLaunch.Launch();
+                _gathering.Add(launch);
+                StartCoroutine(_orbLaunch.Fly(point, StartOrbScale, false, launch));
+            }
+
+            foreach (MageOrbLaunch.Launch launch in _gathering)
+            {
+                while (launch.Source != null && !launch.Arrived)
+                {
+                    yield return null;
+                }
+            }
+
+            _gathering.Clear();
+        }
+
+        // 날려 보내지 못하고 남은 구슬이 있으면 여기서 쓴다
+        _mana.ConsumeReserved();
     }
 
     // 처음엔 빠르게, 다 커 갈수록 천천히 부푼다
