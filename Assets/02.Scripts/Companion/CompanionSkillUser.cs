@@ -182,6 +182,34 @@ namespace BoneBreaker
             return true;
         }
 
+        /// <summary>
+        /// 궁극기 지시 힌트용 (CompanionUltimateHint). 지금 지시하면 자리 잡으러 가지 않고 바로 쓸 수 있으면 true이고,
+        /// 노릴 무리의 점수(범위 안 적 수, 특수 몬스터는 specialScore점)를 돌려준다.
+        /// 지시를 받아들이는 조건(TryCommandUltimate)과 시전 조건(InCastPosition·IsSafeToCast)을 그대로 쓴다.
+        /// </summary>
+        public bool TryGetUltimateChance(float specialScore, out float score)
+        {
+            score = 0f;
+            if (!_brain.enabled || _caster == null || Stats == null || _brain.Health == null || !_brain.Health.IsAlive
+                || !_brain.IsAvailable || _settingUp || !_caster.CanCast(UltimateSlot))
+            {
+                return false;
+            }
+
+            SkillData skill = Stats.GetSkill(UltimateSlot);
+            if (!FindUltimateCenter(out Vector3 center) || !InCastPosition(skill, center) || !IsSafeToCast())
+                return false;
+
+            float radiusSqr = AreaRadius(skill) * AreaRadius(skill);
+            foreach (ICompanionThreat threat in CombatRegistry.Threats)
+            {
+                if (CombatRegistry.IsAlive(threat) && CombatRegistry.FlatSqr(threat.PingTransform.position - center) <= radiusSqr)
+                    score += threat.IsSpecial ? specialScore : 1f;
+            }
+
+            return true;
+        }
+
         // 궁극기를 노릴 무리: 탐지 거리 안의 적 중 범위 안에 가장 많이 모인 곳 (자리를 잡으러 갈 수 있으므로 사거리 밖도 본다)
         private bool FindUltimateCenter(out Vector3 center)
         {
