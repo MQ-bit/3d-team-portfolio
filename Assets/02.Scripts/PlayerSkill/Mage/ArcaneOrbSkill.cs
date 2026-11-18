@@ -37,6 +37,9 @@ public class ArcaneOrbSkill : SkillBehaviour
     // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
     protected override bool DeferMotion => _preparation != null;
 
+    // 마법 준비(캐스팅) 중에만 회피를 막는다. 준비가 끝난 뒤에는 회피로 끊을 수 있다
+    public override bool BlocksDodge => IsCasting && _preparation != null && _preparation.IsPreparing;
+
     protected override void Awake()
     {
         base.Awake();

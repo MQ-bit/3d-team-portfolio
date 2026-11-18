@@ -36,6 +36,9 @@ public class PiercingBeamSkill : SkillBehaviour
     // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
     protected override bool DeferMotion => _preparation != null;
 
+    // 마법 준비(캐스팅) 중에만 회피를 막는다. 준비가 끝난 뒤에는 회피로 끊을 수 있다
+    public override bool BlocksDodge => IsCasting && _preparation != null && _preparation.IsPreparing;
+
     protected override void Awake()
     {
         base.Awake();
@@ -138,9 +141,14 @@ public class PiercingBeamSkill : SkillBehaviour
                 Destroy(_launch.Flyer, PrismBeamVfx.HubShrinkSeconds);
             }
 
-            if (_orbLaunch != null)
+            // 마법사가 꺼지는 중(OnDisable → Cancel)에는 코루틴을 시작할 수 없어 바로 되돌린다
+            if (_orbLaunch != null && isActiveAndEnabled)
             {
                 StartCoroutine(ReturnOrb(_launch));
+            }
+            else if (_orbLaunch != null)
+            {
+                _orbLaunch.Return(_launch);
             }
 
             _launch = null;

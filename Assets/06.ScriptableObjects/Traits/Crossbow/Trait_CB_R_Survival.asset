@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_CB_R_Survival
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 1
+  _slot: 5
+  _tier: 2
+  _cost: 1
+  _choiceIndex: -1
+  _displayName: "\uC0DD\uC874 \uB09C\uC0AC"
+  _description: "\uB09C\uC0AC\uAC00 \uC2E4\uC81C\uB85C \uC900 \uD53C\uD574\uC758
+    8%\uB9CC\uD07C \uD68C\uBCF5\uD55C\uB2E4. \uC2DC\uC804\uB2F9 \uCD5C\uB300 \uCCB4\uB825\uC758
+    8%\uAE4C\uC9C0 \uD68C\uBCF5\uD55C\uB2E4."
+  _modifiers: []
+  _behaviour: {fileID: 11400000, guid: 81d2bfe659067594792d18b2857692db, type: 2}

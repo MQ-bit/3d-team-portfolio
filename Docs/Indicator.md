@@ -40,7 +40,7 @@ private GroundIndicator _indicator;
 |---|---|---|
 | `IndicatorStyle_Enemy` | 빨강 | 적 공격 경고 |
 | `IndicatorStyle_Berserker` | 버건디 `#8B1E3F` | 광전사의 스킬 범위·조준 |
-| `IndicatorStyle_Crossbow` | 에메랄드 청록 `#00A896` | 쌍석궁의 스킬 범위·조준 |
+| `IndicatorStyle_Crossbow` | 금빛 `#FFD159` (쌍석궁 스킬 이펙트와 같은 색) | 쌍석궁의 스킬 범위·조준 |
 | `IndicatorStyle_Mage` | 진보라 `#6A0DAD` | 마법사의 스킬 범위·조준 |
 | `IndicatorStyle_Gimmick` | 주황 | 함정·기믹 위험 지역 |
 

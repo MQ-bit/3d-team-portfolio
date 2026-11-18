@@ -26,6 +26,7 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
     private PlayerMovement _movement;
     private CharacterControl _control;
     private ISkillBook _skillBook;
+    private SkillBook _levelBook;
     private ITraitRunner _traitRunner;
     private PlayerAnimator _animator;
 
@@ -47,6 +48,28 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
 
     /// <summary>켜져 있는 모든 PlayerSkill. 씬을 뒤지지 않고 이 목록을 돈다.</summary>
     public static IReadOnlyList<PlayerSkill> All => Enabled;
+
+    /// <summary>
+    /// body가 지금 스킬 때문에 회피(Space)를 할 수 없는지. 회피를 시작하는 코드가 부른다.
+    /// PlayerSkill이 꺼져 있어도(동료) 스킬은 시전될 수 있으므로 스킬 컴포넌트를 직접 본다.
+    /// </summary>
+    public static bool BlocksDodge(GameObject body)
+    {
+        if (body == null)
+        {
+            return false;
+        }
+
+        foreach (SkillBehaviour skill in body.GetComponents<SkillBehaviour>())
+        {
+            if (skill.BlocksDodge)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>씬에서 지금 조작 중인 캐릭터의 PlayerSkill. 없으면 null.</summary>
     public static PlayerSkill FindControlled()
@@ -79,6 +102,7 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
         _movement = GetComponent<PlayerMovement>();
         _control = GetComponent<CharacterControl>();
         _skillBook = GetComponent<ISkillBook>();
+        _levelBook = GetComponent<SkillBook>();   // 없으면 레벨 성장 없음
         _traitRunner = GetComponent<ITraitRunner>();
         _animator = GetComponent<PlayerAnimator>();
         FillEmptySlots();
@@ -162,8 +186,10 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
             ? _traitRunner.GetActiveTraits(slot)
             : Array.Empty<TraitData>();
 
+        // Q·E·R은 해금 뒤 레벨에 따라 피해만 오른다 (랭크 없음)
+        float damageScale = PlayerDamageScale * (_levelBook != null ? _levelBook.DamageMultiplier : 1f);
         var context = new SkillCastContext(gameObject, slot, skill.Data, aimPoint, rank, AttackIds.Next(),
-                                           PlayerDamageScale, stats, traits);
+                                           damageScale, stats, traits);
 
         _cooldowns.StartCooldown(slot);
         skill.Execute(context);

@@ -75,6 +75,15 @@ public class ArrowRainVfx : MonoBehaviour
         EmitLaunch(muzzle);
     }
 
+    /// <summary>구역 예고 데칼을 끈다. 스킬이 공용 바닥 표시(GroundIndicator)로 구역을 보여 줄 때 겹치지 않게 부른다.</summary>
+    public void HideArea()
+    {
+        if (_areaVisual != null)
+        {
+            _areaVisual.gameObject.SetActive(false);
+        }
+    }
+
     private void Update()
     {
         if (!_playing)

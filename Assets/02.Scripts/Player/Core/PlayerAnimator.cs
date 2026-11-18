@@ -151,6 +151,9 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     {
         if (_reaction.IsDead || _reaction.IsDown || _dodge == null || _fullBodyLayer < 0 || IsDodging || Time.time < _nextDodgeTime)
             return;
+        // 스킬이 회피를 막는 동안은 구르지 않는다 (어떤 스킬을 언제 막는지는 스킬 코드가 정한다)
+        if (PlayerSkill.BlocksDodge(gameObject))
+            return;
 
         Vector3 direction = _movement.HasMoveInput ? _movement.MoveDirection : -_aim.AttackDirection;
         float distance = _movement.Leap(direction, _dodge.Get("Distance", 1), _dodge.Get("Duration", 1));

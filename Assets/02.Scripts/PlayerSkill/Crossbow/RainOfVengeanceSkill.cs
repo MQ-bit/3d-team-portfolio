@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using BoneBreaker;
+using BoneBreaker.Indicators;
 using UnityEngine;
 
 /// <summary>
@@ -24,6 +25,8 @@ public class RainOfVengeanceSkill : SkillBehaviour
 
     [Tooltip("화살비 연출 프리팹 (ArrowRainVfx)")]
     [SerializeField] private ArrowRainVfx _rainPrefab;
+    [Tooltip("구역 바닥 표시 (IndicatorStyle_Crossbow). 비어 있으면 표시하지 않는다")]
+    [SerializeField] private IndicatorStyle _indicatorStyle;
     [Tooltip("겨눌 때 팔을 들어 올리는 각도(도)")]
     [SerializeField] private float _armRaiseDegrees = 70f;
     [Tooltip("들어 올릴 팔 본 이름 (모델 아래에서 찾는다)")]
@@ -64,6 +67,15 @@ public class RainOfVengeanceSkill : SkillBehaviour
         }
 
         float windup = context.Value(SkillKeys.Windup);
+        // 구역이 가까운 쪽부터 차오르고, 마지막 줄이 떨어질 때 다 차서 스스로 사라진다 (화살이 가까운 줄부터 떨어지는 순서와 같다)
+        if (_indicatorStyle != null)
+        {
+            float landSeconds = windup + context.Value(SkillKeys.FallDelay)
+                + Mathf.Max(1, Mathf.RoundToInt(context.Value(SkillKeys.Rows))) * context.Value(SkillKeys.RowInterval);
+            GroundIndicator.Get(_indicatorStyle, gameObject)
+                           .Rect(center - forward * halfLength, center + forward * halfLength, halfWidth * 2f).FillOver(landSeconds);
+        }
+
         Face(forward, windup + AfterShotSeconds);
         SetMoveSpeedScale(0f);
         _armsUp = true;
@@ -76,6 +88,11 @@ public class RainOfVengeanceSkill : SkillBehaviour
         if (_rainPrefab != null)
         {
             ArrowRainVfx rain = Instantiate(_rainPrefab, center, Quaternion.LookRotation(forward));
+            if (_indicatorStyle != null)
+            {
+                rain.HideArea();   // 구역은 바닥 표시가 이미 보여 준다
+            }
+
             rain.Play(transform.position + Vector3.up * MuzzleHeight, center, forward, halfWidth, halfLength, rows, fallDelay,
                       rowInterval);
         }

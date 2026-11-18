@@ -1,0 +1,75 @@
+using System;
+using BoneBreaker;
+using UnityEngine;
+
+/// <summary>
+/// 조건 특성: 회피가 끝난 뒤 일정 시간 안에 처음 받는 적의 공격(지정한 종류) 피해를 줄인다. 발동 간격이 있다.
+/// 예) 광전사 Space 기본 특성 "철갑 구르기" (구르기 뒤 1초 안 첫 일반 공격 −30%, 6초에 한 번).
+/// 회피가 끝난 시각은 DodgeEndWatcher가 PlayerAnimator를 보고 기록한다 (회피 코드는 고치지 않는다).
+/// </summary>
+[CreateAssetMenu(menuName = "BoneBreaker/Trait Effects/Guard After Dodge", fileName = "TraitFx_")]
+public class GuardAfterDodgeTrait : TraitBehaviour
+{
+    [Tooltip("회피가 끝난 뒤 효과가 유지되는 시간(초)")]
+    [SerializeField, Min(0f)] private float _windowSeconds;
+    [Tooltip("줄이는 공격의 종류 (적의 일반 공격은 Basic)")]
+    [SerializeField] private DamageKind _kind = DamageKind.Basic;
+    [Tooltip("받는 피해에 곱하는 배율 (0.7 = 30% 감소)")]
+    [SerializeField, Range(0f, 1f)] private float _damageMultiplier = 1f;
+    [Tooltip("다시 발동하기까지의 간격(초)")]
+    [SerializeField, Min(0f)] private float _interval;
+
+    public override IDisposable Bind(TraitHost host)
+    {
+        return host.Owner.TryGetComponent(out Health health) && host.Owner.TryGetComponent(out PlayerAnimator animator)
+            ? new Binding(this, host, health, animator)
+            : null;
+    }
+
+    private sealed class Binding : IDisposable, IDamageModifier
+    {
+        private readonly GuardAfterDodgeTrait _trait;
+        private readonly TraitHost _host;
+        private readonly Health _health;
+        private readonly DodgeEndWatcher _watcher;
+
+        public Binding(GuardAfterDodgeTrait trait, TraitHost host, Health health, PlayerAnimator animator)
+        {
+            _trait = trait;
+            _host = host;
+            _health = health;
+            _watcher = host.Owner.AddComponent<DodgeEndWatcher>();
+            _watcher.Watch(animator);
+            _health.AddModifier(this);
+        }
+
+        public void Dispose()
+        {
+            if (_health != null)
+            {
+                _health.RemoveModifier(this);
+            }
+
+            if (_watcher != null)
+            {
+                UnityEngine.Object.Destroy(_watcher);
+            }
+        }
+
+        public float Modify(in DamageInfo info, float amount)
+        {
+            if (amount <= 0f || info.Kind != _trait._kind || info.AttackerTeam == _health.Team || _watcher == null)
+            {
+                return amount;
+            }
+
+            float sinceDodge = Time.time - _watcher.LastEndTime;
+            if (sinceDodge < 0f || sinceDodge > _trait._windowSeconds || !_host.Timers.TryProc(_host.Trait, _trait._interval))
+            {
+                return amount;
+            }
+
+            return amount * _trait._damageMultiplier;
+        }
+    }
+}

@@ -33,6 +33,12 @@ public abstract class SkillBehaviour : MonoBehaviour
     /// <summary>스킬 자체 조건 (예: 공중이면 불가, 탈진으로 잠김). 해금·쿨타임은 PlayerSkill이 따로 확인한다.</summary>
     public virtual bool CanExecute => !LockedCasters.Contains(gameObject);
 
+    /// <summary>
+    /// 지금 회피(Space)를 막는지. 기본은 시전 내내 막아서 회피로 끊기지 않는다 (광전사·쌍석궁).
+    /// 메이지처럼 일부 구간만 막는 스킬은 재정의한다. 회피 코드(PlayerAnimator·MageTeleport)가 PlayerSkill.BlocksDodge로 확인한다.
+    /// </summary>
+    public virtual bool BlocksDodge => IsCasting;
+
     /// <summary>소용돌이처럼 유지되는 스킬이면 true. 유지 중에 다시 입력하면 Recast가 호출된다.</summary>
     public virtual bool IsChanneling => false;
 
