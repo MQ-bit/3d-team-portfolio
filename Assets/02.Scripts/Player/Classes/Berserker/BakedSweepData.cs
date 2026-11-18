@@ -35,6 +35,7 @@ public sealed class BakedSweepPlayer
     private readonly GameObject _object;
     private readonly MeshFilter _filter;
     private float _start;
+    private float _speed = 1f;
     private bool _playing;
 
     public BakedSweepPlayer(Transform owner, BakedSweepData data, Material material)
@@ -49,9 +50,11 @@ public sealed class BakedSweepPlayer
         renderer.receiveShadows = false;
     }
 
-    public void Play(float startTime)
+    /// <summary>speed는 모션 재생 속도 배율이다. 궤적은 1배속 기준으로 구워져 있어 같은 배율로 빠르게 재생한다.</summary>
+    public void Play(float startTime, float speed = 1f)
     {
         _start = startTime;
+        _speed = speed;
         _playing = true;
         _filter.sharedMesh = null;
     }
@@ -67,7 +70,7 @@ public sealed class BakedSweepPlayer
         if (!_playing)
             return;
 
-        float elapsed = now - _start;
+        float elapsed = (now - _start) * _speed;
         Mesh frame = _data.GetFrame(elapsed);
         if (_filter.sharedMesh != frame)
             _filter.sharedMesh = frame;

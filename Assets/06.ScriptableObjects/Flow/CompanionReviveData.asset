@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a8e6349697a91641abb50e70dc32b3b, type: 3}
+  m_Name: CompanionReviveData
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CompanionReviveData
+  _baseWaitSeconds: 15
+  _waitPerDown: 10
+  _maxWaitSeconds: 45
+  _hideBodySeconds: 2
+  _reviveDistance: 4
+  _reviveHpRatio: 0.5
+  _invulnerableSeconds: 2
+  _portalLeadSeconds: 0.8
+  _downVfx: {fileID: 8832799338056340295, guid: aedf91e9305f6554c9a1c0ad6970b3cd, type: 3}
+  _portalVfx: {fileID: 4410749852961635054, guid: bdca835ea0868624a9c83cfc647ed074, type: 3}
+  _reviveClip: {fileID: 2613239370480212521, guid: ec0d06073c5b191458c4ab180443d852, type: 3}
+  _originalReviveClip: {fileID: 7400000, guid: 8825ae71aa426554faca55352d1ac136, type: 2}
+  _vfxLifetime: 4

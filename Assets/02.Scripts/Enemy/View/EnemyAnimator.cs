@@ -24,6 +24,7 @@ namespace BoneBreaker.Enemy
         [SerializeField] private string _chargeStateName = "Charge";
         [Tooltip("돌진 경고 앞부분(조준) 포효 상태 (Brute). 컨트롤러에 없으면 웅크림으로 대신한다")]
         [SerializeField] private string _chargeRoarStateName = "ChargeRoar";
+        [SerializeField] private string _fuseStateName = "Fuse";
         [Tooltip("돌진 경고 뒷부분(방향 고정) 웅크림 상태 (Brute). 컨트롤러에 없으면 서 있는다")]
         [SerializeField] private string _chargeWindupStateName = "ChargeWindup";
         [Tooltip("돌진 뒤 숨 고르기 상태 (Brute, 몸을 일으키며 복귀). 컨트롤러에 없으면 서 있는다")]
@@ -107,6 +108,18 @@ namespace BoneBreaker.Enemy
         [Tooltip("포효 클립 이름. 조준 시간에 맞춰 한 번 재생한다")]
         [SerializeField] private string _chargeRoarClipName = "Skeletons_Taunt";
         [SerializeField] private float _fallbackChargeRoarClipLength = 1.03f;
+        [Header("Locomotion 발 속도 맞추기")]
+        [Tooltip("켜면 이동 속도가 블렌드 트리 최고 속도보다 빠를 때 그만큼 달리기를 빠르게 재생한다(발 미끄러짐 방지). 폭탄병 달리기용")]
+        [SerializeField] private bool _matchFootSpeed;
+        [Tooltip("Locomotion 블렌드 트리의 가장 빠른 클립 속도 (Running_A = 3.5)")]
+        [SerializeField, Min(0.1f)] private float _locomotionTopSpeed = 3.5f;
+        [Tooltip("발 속도 맞추기의 최대 재생 배속")]
+        [SerializeField, Min(1f)] private float _maxLocomotionPlayback = 2.2f;
+
+        [Header("Fuse (폭탄병 심지)")]
+        [Tooltip("심지 타는 동안 재생할 클립 이름. 심지 시간에 맞춰 한 번 재생한다")]
+        [SerializeField] private string _fuseClipName = "Skeletons_Taunt";
+        [SerializeField] private float _fallbackFuseClipLength = 1.03f;
         [Tooltip("웅크림 클립 이름. 방향 고정 시간에 맞춰 한 번 재생한다")]
         [SerializeField] private string _chargeWindupClipName = "Crouching";
         [SerializeField] private float _fallbackChargeWindupClipLength = 1.07f;
@@ -136,6 +149,9 @@ namespace BoneBreaker.Enemy
         private bool _hasChargeWindupState;
         private float _chargeWindupClipLength;
         private int _stateChargeRoar;
+        private int _stateFuse;
+        private bool _hasFuseState;
+        private float _fuseClipLength;
         private bool _hasChargeRoarState;
         private float _chargeRoarClipLength;
         private int _stateChargeRecover;
@@ -216,6 +232,8 @@ namespace BoneBreaker.Enemy
             _hasChargeWindupState = _animator != null && _animator.HasState(0, _stateChargeWindup);
             _stateChargeRoar = Animator.StringToHash(_chargeRoarStateName);
             _hasChargeRoarState = _animator != null && _animator.HasState(0, _stateChargeRoar);
+            _stateFuse = Animator.StringToHash(_fuseStateName);
+            _hasFuseState = _animator != null && _animator.HasState(0, _stateFuse);
             _stateChargeRecover = Animator.StringToHash(_chargeRecoverStateName);
             _hasChargeRecoverState = _animator != null && _animator.HasState(0, _stateChargeRecover);
             _statePulled = Animator.StringToHash(_pulledStateName);
@@ -256,6 +274,9 @@ namespace BoneBreaker.Enemy
                 : 0f;
             _chargeRoarClipLength = _hasChargeRoarState
                 ? FindClipLength(clips, _chargeRoarClipName, _fallbackChargeRoarClipLength)
+                : 0f;
+            _fuseClipLength = _hasFuseState
+                ? FindClipLength(clips, _fuseClipName, _fallbackFuseClipLength)
                 : 0f;
             _chargeRecoverClipLength = _hasChargeRecoverState
                 ? FindClipLength(clips, _chargeRecoverClipName, _fallbackChargeRecoverClipLength)
@@ -335,6 +356,13 @@ namespace BoneBreaker.Enemy
         /// <summary>
         /// 돌진 경고 앞부분: 포효를 seconds(조준 시간)에 맞춰 한 번 재생한다. 상태가 없으면 웅크림으로 대신한다.
         /// </summary>
+        /// <summary>폭탄병 심지: 심지가 타는 시간에 맞춰 한 번 재생한다. 상태가 없으면 서 있는다.</summary>
+        public void PlayFuse(float seconds)
+        {
+            if (!PlayTimed(_hasFuseState, _stateFuse, _fuseClipLength, seconds))
+                SetMoveSpeed(0f);
+        }
+
         public void PlayChargeRoar(float seconds)
         {
             if (!PlayTimed(_hasChargeRoarState, _stateChargeRoar, _chargeRoarClipLength, seconds))
@@ -640,13 +668,16 @@ namespace BoneBreaker.Enemy
             }
 
             // 돌진 뒤 Locomotion을 빠르게 틀던 경우(Charge 상태 없음)도 속도를 되돌린다
+            float playback = _matchFootSpeed && v > _locomotionTopSpeed
+                ? Mathf.Min(v / _locomotionTopSpeed, _maxLocomotionPlayback)
+                : 1f;
             if (_currentState == _stateLocomotion)
             {
-                _animator.speed = 1f;
+                _animator.speed = playback;
                 return;
             }
 
-            _animator.speed = 1f;
+            _animator.speed = playback;
             Play(_stateLocomotion);
         }
 

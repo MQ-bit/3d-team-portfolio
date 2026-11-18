@@ -1,0 +1,108 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace BoneBreaker.Enemy
+{
+    /// <summary>
+    /// 폭탄병 폭발 판정. 자폭(FuseState)과 죽은 뒤 떨어진 폭탄(DroppedBomb)이 같이 쓴다.
+    /// 반경 안 대상 중 폭발 지점에서 벽(NavMesh 가장자리)에 막히지 않은 대상만 맞는다. 한 폭발 = AttackId 하나.
+    /// 편을 가리지 않는다: 파티원과 다른 적·통·상자(Team.Enemy)가 모두 맞는다.
+    /// </summary>
+    public static class BomberBlast
+    {
+        // 판정 중심을 몸 가운데 높이로 올린다 (바닥 기준이면 반경 끝의 대상 콜라이더를 놓칠 수 있음)
+        private const float BlastHeight = 1f;
+        // 폭발 지점이 NavMesh에서 살짝 떠 있거나 벗어나 있을 때 가장 가까운 NavMesh 점을 찾는 거리
+        private const float NavMeshSnapDistance = 1f;
+        // 적까지 맞추는 폭발은 마스크가 넓어(레이어 배정 전 Everything) 바닥·소품도 걸리므로 넉넉히 둔다
+        private const int MaxOverlapCount = 64;
+
+        private static readonly Collider[] Overlaps = new Collider[MaxOverlapCount];
+        private static readonly HashSet<IDamageable> HitThisBlast = new HashSet<IDamageable>();
+
+        private static bool _warnedBufferFull;
+
+        // Domain Reload를 꺼도 Play마다 경고가 다시 나오게 한다
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _warnedBufferFull = false;
+        }
+
+        /// <summary>
+        /// groundPoint(바닥)에서 터진다. 연출을 만들고, 반경 안의 보이는 대상에게 피해를 준다. 맞은 대상 수를 돌려준다.
+        /// attacker는 폭탄병(죽은 뒤라도). 자기 자신·죽은 대상만 거른다.
+        /// </summary>
+        public static int Explode(GameObject attacker, Vector3 groundPoint, float radius, float damage, LayerMask targetMask,
+                                  GameObject explosionVfx)
+        {
+            if (explosionVfx != null)
+                Object.Instantiate(explosionVfx, groundPoint, Quaternion.identity);
+
+            if (radius <= 0f || damage <= 0f)
+                return 0;
+
+            int attackId = AttackIds.Next();
+            HitThisBlast.Clear();
+            Vector3 center = groundPoint + Vector3.up * BlastHeight;
+            bool canCheckWalls = NavMesh.SamplePosition(groundPoint, out NavMeshHit snapped, NavMeshSnapDistance, NavMesh.AllAreas);
+
+            // shortcut: 버퍼 64칸 상한. 가득 차면 재조회하지 않고 경고만 한다(누락 가능). 레이어 배정 후 마스크를 좁히면 넘칠 일이 없다
+            int count = Physics.OverlapSphereNonAlloc(center, radius, Overlaps, targetMask, QueryTriggerInteraction.Ignore);
+            if (count >= Overlaps.Length && !_warnedBufferFull)
+            {
+                _warnedBufferFull = true;
+                Debug.LogWarning($"[BomberBlast] 판정 버퍼({Overlaps.Length}칸)가 가득 찼습니다. 대상이 누락될 수 있습니다. 레이어 마스크를 좁히세요.");
+            }
+
+            int hits = 0;
+            for (int i = 0; i < count; i++)
+            {
+                Collider overlap = Overlaps[i];
+                if (!TryResolveTarget(attacker, overlap, out IDamageable target))
+                    continue;
+
+                // 벽 너머 대상은 맞지 않는다. 폭발 지점이 NavMesh 밖이면(드문 경우) 확인하지 않는다
+                if (canCheckWalls && IsBehindWall(snapped.position, overlap.transform.position))
+                    continue;
+
+                // 한 대상의 콜라이더가 여럿 잡혀도 한 번만 맞는다
+                if (!HitThisBlast.Add(target))
+                    continue;
+
+                // Health는 같은 편 공격을 거부하므로, 적·통·상자를 맞힐 때는 반대편(Player) 공격으로 보낸다 (Team에 중립이 없음)
+                Team attackerTeam = target.Team == Team.Enemy ? Team.Player : Team.Enemy;
+                var info = new DamageInfo(damage, attacker, attackerTeam, overlap.ClosestPoint(center), DamageKind.Skill,
+                                          SkillSlot.None, attackId, attackId);
+                if (target.TakeDamage(in info).Accepted)
+                    hits++;
+            }
+
+            // 다음 폭발까지 대상 참조를 붙잡아 두지 않는다
+            HitThisBlast.Clear();
+            return hits;
+        }
+
+        // EnemyHitbox.TryResolveTarget과 같되, 같은 편(Team.Enemy)도 대상으로 본다
+        private static bool TryResolveTarget(GameObject attacker, Collider collider, out IDamageable target)
+        {
+            target = null;
+            if (attacker != null && collider.transform.IsChildOf(attacker.transform))
+                return false;
+
+            IDamageable found = collider.GetComponentInParent<IDamageable>();
+            if (found == null || !found.IsAlive)
+                return false;
+
+            target = found;
+            return true;
+        }
+
+        private static bool IsBehindWall(Vector3 from, Vector3 to)
+        {
+            to.y = from.y;
+            return EnemyMotor.RaycastWall(from, to, NavMesh.AllAreas, out _);
+        }
+    }
+}
