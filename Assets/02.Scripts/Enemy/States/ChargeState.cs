@@ -340,7 +340,9 @@ namespace BoneBreaker.Enemy
                 length = toWall.magnitude;
             }
 
-            _telegraph.ShowRect(origin, direction, _radius * 2f, length, WarningProgress, IsDirectionLocked);
+            // 판정은 반지름 _radius 구를 몸 중심이 간 거리만큼 훑으므로, 끝에서 _radius만큼 더 닿는다 (멈춘 몸의 앞면).
+            // 폭(_radius × 2)과 함께 '몸이 이 안에 걸치면 맞는다' 범위가 된다. 끝의 둥근 부분은 사각형으로 조금 넉넉하게 그린다
+            _telegraph.ShowRect(origin, direction, _radius * 2f, length + _radius, WarningProgress, IsDirectionLocked);
         }
 
         private void HideTelegraph()
