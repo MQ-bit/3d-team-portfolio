@@ -38,6 +38,7 @@ GameObject:
   - component: {fileID: 3692701112536099884}
   - component: {fileID: 5232624718152130023}
   - component: {fileID: 7779645304043855217}
+  - component: {fileID: 5960859526063926697}
   m_Layer: 0
   m_Name: BerserkerDummy
   m_TagString: Untagged
@@ -361,6 +362,9 @@ MonoBehaviour:
   _burstPrefab: {fileID: 5351077697360272060, guid: 110a425eca026424382786e43fec83b2, type: 3}
   _stunPrefab: {fileID: 8143958474764236380, guid: 9235f20befe44164bbd99d55f174ff56, type: 3}
   _stunEffectHeight: 2.6
+  _auraPrefab: {fileID: 5663629625860394762, guid: 83c94088a26d366458edf5c0ea96180c, type: 3}
+  _auraFadeSeconds: 0.8
+  _bodyAura: {fileID: 5960859526063926697}
 --- !u!114 &920120000000000001
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -532,6 +536,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BerserkerFury
   _passive: {fileID: 11400000, guid: 42a148936a1326b418f4a5ce10ea2220, type: 2}
+--- !u!114 &5960859526063926697
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d8e0c80c5f6659b489a7d35e740a0955, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MageAuraVfx
+  _auraMaterial: {fileID: 2100000, guid: b5606004714bc0548b0a1d4eef6f7751, type: 2}
+  _embers: {fileID: 0}
+  _fadeInSeconds: 0.25
+  _fadeOutSeconds: 0.5
+  _scatterCount: 24
 --- !u!1 &3246999733145252822
 GameObject:
   m_ObjectHideFlags: 0

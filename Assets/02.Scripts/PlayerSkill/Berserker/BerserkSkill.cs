@@ -7,13 +7,17 @@ using UnityEngine;
 /// 광전사 R 광폭화: 잔상을 남기며 단계적으로 커진 뒤 큰 모델로 변신해 Duration 동안 강해진다.
 /// 강화: 준 피해의 DamageBonus만큼 추가 피해, 최대 체력 × MaxHpMul, 이동 속도 × MoveSpeedMul. 대신 피격 몸체도 × HitboxMul.
 /// 변신 중에는 Q·E·R을 잠그고 평타 콤보와 우클릭 강공격만 쓴다.
+/// 광폭화 중에는 모든 상태 이상(Brute 돌진 넘어짐, Rogue 붙잡힘, 둔화, 경직, 표식)을 받지 않는다 (IStatusFilter). 변신하는 순간 걸려 있던 상태 이상도 푼다.
+/// 돌진은 넘어짐이 걸려야 밀어내므로 밀려나지도 않는다. 변신을 마치면 몸 둘레로 붉은 불꽃이 솟는 오라(_auraPrefab)와 몸 윤곽이 붉게 일렁이는 껍질(_bodyAura)을 두르고, 광폭화가 끝나면 사그라든다.
 /// 끝나면 단계적으로 줄어 원래 모델로 돌아오고 StunTime 동안 탈진(이동·공격·스킬·회피 불가)한다. 사망하면 탈진 없이 바로 풀린다.
 /// 시전(IsCasting)은 커지는 동안만이다: 시전 중에는 평타가 막히므로 지속·축소·탈진은 별도 코루틴으로 돈다.
 /// 큰 모델은 같은 Animator 아래에 붙여 두고 컨트롤러만 바꿔 끼운다 (PlayerAnimator가 Animator 하나만 알기 때문).
 /// TODO: 평타 범위·공격 속도 강화는 BerserkerAttack(다른 파트)에 배율을 받는 곳이 생기면 연결한다.
 /// </summary>
-public class BerserkSkill : SkillBehaviour
+public class BerserkSkill : SkillBehaviour, IStatusFilter
 {
+    private static readonly StatusType[] AllStatusTypes = (StatusType[])System.Enum.GetValues(typeof(StatusType));
+
     private static readonly int IsMovingHash = UnityEngine.Animator.StringToHash("IsMoving");
 
     // 커질 때는 원래 모델이 1.1 → 1.2 → 1.3, 줄어들 때는 큰 모델이 0.9 → 0.8 → 0.7
@@ -37,6 +41,12 @@ public class BerserkSkill : SkillBehaviour
     [Tooltip("탈진 중 머리 위에 붙는 표시")]
     [SerializeField] private GameObject _stunPrefab;
     [SerializeField] private float _stunEffectHeight = 2.6f;
+    [Tooltip("광폭화 동안 몸에 붙는 붉은 불꽃 오라 (끝나면 방출을 멈추고 남은 불꽃이 사그라든 뒤 사라진다)")]
+    [SerializeField] private ParticleSystem _auraPrefab;
+    [Tooltip("오라가 사그라드는 시간 (방출을 멈춘 뒤 지울 때까지)")]
+    [SerializeField] private float _auraFadeSeconds = 0.8f;
+    [Tooltip("광폭화 동안 몸 윤곽이 붉게 일렁이는 껍질 (붉은 오라 머티리얼을 쓴 MageAuraVfx, 비우면 쓰지 않는다)")]
+    [SerializeField] private MageAuraVfx _bodyAura;
 
     private readonly List<GameObject> _normalParts = new();
     private readonly List<GameObject> _largeParts = new();
@@ -47,6 +57,8 @@ public class BerserkSkill : SkillBehaviour
     private CapsuleCollider _capsule;
     private Coroutine _state;
     private GameObject _stunEffect;
+    private ParticleSystem _aura;
+    private IStatusReceiver _status;
 
     private bool _isLarge;
     private bool _buffed;
@@ -68,6 +80,7 @@ public class BerserkSkill : SkillBehaviour
         _aim = GetComponent<PlayerAim>();
         _playerAnimator = GetComponent<PlayerAnimator>();
         _capsule = GetComponent<CapsuleCollider>();
+        _status = GetComponent<IStatusReceiver>();
         _animator = _model != null ? _model.GetComponent<Animator>() : GetComponentInChildren<Animator>();
         if (_animator == null)
         {
@@ -187,6 +200,12 @@ public class BerserkSkill : SkillBehaviour
     /// <summary>광폭화 중인지 (변신을 마치고 버프가 걸린 동안). 탈진 중은 아니다.</summary>
     public bool IsBerserk => _buffed;
 
+    /// <summary>광폭화 중에는 어떤 상태 이상도 받지 않는다 (StatusReceiver가 Apply 때 묻는다). 탈진 중에는 다시 받는다.</summary>
+    public bool Filter(in StatusEffect effect, ref float duration)
+    {
+        return !_buffed || _exhausted;
+    }
+
     /// <summary>
     /// 광폭화 유지 시간을 seconds만큼 늘린다. 한 번의 광폭화에서 늘린 합이 maxTotal을 넘지 않는다. 실제로 늘린 초를 돌려준다.
     /// 광폭화 중이 아니면 0.
@@ -283,6 +302,8 @@ public class BerserkSkill : SkillBehaviour
     {
         _buffed = true;
         _damageBonus = context.Value(SkillKeys.DamageBonus);
+        ClearStatuses();
+        StartAura();
 
         if (Movement != null && _capsule != null)
         {
@@ -317,6 +338,7 @@ public class BerserkSkill : SkillBehaviour
 
         _buffed = false;
         _damageBonus = 0f;
+        StopAura();
 
         if (Health != null && _baseMaxHp > 0f)
         {
@@ -333,6 +355,57 @@ public class BerserkSkill : SkillBehaviour
                 Movement.ClearSpeedScale(_capsule);
             }
         }
+    }
+
+    // 변신하는 순간 걸려 있던 상태 이상(둔화·경직·표식 등)을 모두 푼다
+    private void ClearStatuses()
+    {
+        if (_status == null)
+        {
+            return;
+        }
+
+        foreach (StatusType type in AllStatusTypes)
+        {
+            _status.Remove(type);
+        }
+    }
+
+    // 붉은 오라를 캐릭터 루트 아래에 붙여 함께 움직이게 한다 (크기는 프리팹이 큰 모델에 맞춰 둔다)
+    private void StartAura()
+    {
+        StopAura();
+        if (_bodyAura != null)
+        {
+            _bodyAura.Show();
+        }
+
+        if (_auraPrefab == null)
+        {
+            return;
+        }
+
+        _aura = Instantiate(_auraPrefab, transform);
+        _aura.transform.localPosition = Vector3.zero;
+        _aura.transform.localRotation = Quaternion.identity;
+    }
+
+    // 방출을 멈추고, 남은 불꽃이 사그라든 뒤 지운다
+    private void StopAura()
+    {
+        if (_bodyAura != null)
+        {
+            _bodyAura.Hide(false);
+        }
+
+        if (_aura == null)
+        {
+            return;
+        }
+
+        _aura.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        Destroy(_aura.gameObject, _auraFadeSeconds);
+        _aura = null;
     }
 
     // 준 피해의 일부를 추가 타격으로 한 번 더 준다 (평타·강공격·스킬 모두). 추가 타격이 다시 추가 타격을 부르지 않게 막는다.
@@ -359,6 +432,8 @@ public class BerserkSkill : SkillBehaviour
     private void BeginExhaustion()
     {
         _exhausted = true;
+        // 광폭화가 끝나는 순간 오라가 사그라든다 (줄어드는 동안은 이미 지쳐 있다)
+        StopAura();
         if (_aim != null)
         {
             _aim.Interrupt();
