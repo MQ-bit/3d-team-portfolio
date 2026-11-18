@@ -15,46 +15,46 @@ MonoBehaviour:
   _entries:
   - Class: 0
     Slot: 3
-    Cast: 200
-    Loop: 0
-    Hit: 0
+    Cast: Skill_LeapSlam_Jump
+    Loop: 
+    Hit: 
   - Class: 0
     Slot: 4
-    Cast: 0
-    Loop: 202
-    Hit: 203
+    Cast: 
+    Loop: Skill_Whirlwind_Loop
+    Hit: Skill_Whirlwind_Hit
   - Class: 0
     Slot: 5
-    Cast: 204
-    Loop: 0
-    Hit: 0
+    Cast: Skill_Berserk
+    Loop: 
+    Hit: 
   - Class: 1
     Slot: 3
-    Cast: 205
-    Loop: 0
-    Hit: 206
+    Cast: Skill_HungeringBolt_Fire
+    Loop: 
+    Hit: Skill_HungeringBolt_Hit
   - Class: 1
     Slot: 4
-    Cast: 207
-    Loop: 0
-    Hit: 209
+    Cast: Skill_ArrowRain_Cast
+    Loop: 
+    Hit: Skill_ArrowRain_Hit
   - Class: 1
     Slot: 5
-    Cast: 0
-    Loop: 210
-    Hit: 211
+    Cast: 
+    Loop: Skill_Strafe_Loop
+    Hit: Skill_Strafe_Hit
   - Class: 2
     Slot: 3
-    Cast: 212
-    Loop: 0
-    Hit: 214
+    Cast: Skill_Beam_Charge
+    Loop: 
+    Hit: Skill_Beam_Hit
   - Class: 2
     Slot: 4
-    Cast: 215
-    Loop: 216
-    Hit: 217
+    Cast: Skill_Storm_Cast
+    Loop: Skill_Storm_Loop
+    Hit: Skill_Storm_Hit
   - Class: 2
     Slot: 5
-    Cast: 218
-    Loop: 0
-    Hit: 0
+    Cast: Skill_Orb_Cast
+    Loop: 
+    Hit: 
