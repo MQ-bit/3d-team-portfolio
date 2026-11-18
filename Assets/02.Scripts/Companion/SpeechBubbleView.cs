@@ -12,6 +12,7 @@ namespace BoneBreaker
 
         private GUIStyle _style;
         private PingType? _lastPingType;
+        private int _lastPingFrame = -1;
 
         private void OnEnable()
         {
@@ -25,10 +26,11 @@ namespace BoneBreaker
             GameEvents.PingIssued -= OnPingIssued;
         }
 
-        // 핑 시스템은 핑을 올린 직후 플레이어 말을 올린다. 그 말을 핑 색으로 칠하려고 마지막 핑 종류를 기억한다
+        // 핑 시스템은 핑을 올린 직후(같은 프레임) 플레이어 말을 올린다. 그 말을 핑 색으로 칠하려고 마지막 핑 종류를 기억한다
         private void OnPingIssued(PingInfo ping)
         {
             _lastPingType = ping.Type;
+            _lastPingFrame = Time.frameCount;
         }
 
         private void OnSpoke(GameObject speaker, SpeechKind kind, string text)
@@ -36,7 +38,8 @@ namespace BoneBreaker
             if (speaker == null)
                 return;
 
-            Color tint = kind == SpeechKind.Player && _lastPingType.HasValue
+            // 같은 프레임에 핑이 올라왔을 때만 핑 색. 숫자 키 지시(JU30)처럼 핑 없는 플레이어 말은 기본색
+            Color tint = kind == SpeechKind.Player && _lastPingType.HasValue && _lastPingFrame == Time.frameCount
                 ? PingNames.ColorOf(_lastPingType.Value)
                 : SpeechBubbles.DefaultTint(kind);
             SpeechBubbles.Show(speaker.transform, text, kind, tint);

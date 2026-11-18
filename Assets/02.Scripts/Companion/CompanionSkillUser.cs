@@ -16,6 +16,9 @@ namespace BoneBreaker
         // 범위 반경을 SkillData에서 찾을 때 보는 이름 (재설계로 스킬마다 이름이 다르다)
         private static readonly string[] AreaKeys = { Stat.Radius, "SplitRadius", "PullRadius", "MaxRadius" };
 
+        // 연출: 지시하는 플레이어 말풍선을 먼저 읽게 동료 대답을 조금 늦춘다 (핑 대답과 같은 값)
+        private const float CommandReplyDelay = 0.3f;
+
         // 동료끼리 스킬 간격: 마지막으로 어느 동료든 스킬을 쓴 시각
         private static float _partyLastCast = float.NegativeInfinity;
 
@@ -64,7 +67,7 @@ namespace BoneBreaker
 
             if (!_brain.IsAvailable)
             {
-                Say("지금은 못 써!", SpeechKind.Unable);
+                Say("지금은 못 써!", SpeechKind.Unable, CommandReplyDelay);
                 return false;
             }
 
@@ -74,19 +77,19 @@ namespace BoneBreaker
             SkillSlot slot = UltimateSlot;
             if (!_caster.CanCast(slot))
             {
-                Say("아직 못 써!", SpeechKind.Unable);
+                Say("아직 못 써!", SpeechKind.Unable, CommandReplyDelay);
                 return false;
             }
 
             if (!FindUltimateCenter(out _))
             {
-                Say("칠 게 없어!", SpeechKind.Unable);
+                Say("칠 게 없어!", SpeechKind.Unable, CommandReplyDelay);
                 return false;
             }
 
             _settingUp = true;
             _setupDeadline = Time.time + Data.UltSetupSeconds;
-            Say("간다!", SpeechKind.Accept);
+            Say("간다!", SpeechKind.Accept, CommandReplyDelay);
             return true;
         }
 
@@ -358,9 +361,9 @@ namespace BoneBreaker
             return Data.CrowdRadius;
         }
 
-        private void Say(string line, SpeechKind kind)
+        private void Say(string line, SpeechKind kind, float delay = 0f)
         {
-            SpeechBubbles.Say(transform, line, kind);
+            SpeechBubbles.Say(transform, line, kind, delay);
         }
     }
 }
