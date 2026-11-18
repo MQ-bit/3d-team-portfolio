@@ -12404,6 +12404,54 @@ MonoBehaviour:
   m_IgnoreFromBuild: 0
   m_ApplyToChildren: 1
   m_AffectedAgents: ffffffff
+--- !u!1 &1786551683
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1786551684}
+  - component: {fileID: 1786551685}
+  m_Layer: 0
+  m_Name: DebugBomberSpawner
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1786551684
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1786551683}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: 0}
+  m_LocalPosition: {x: 0, y: 0.05, z: 9}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2085861639}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1786551685
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1786551683}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de6f28d9fabe68740a7edd5a5bb764df, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.DebugEnemySpawner
+  _type: 3
+  _respawnDelay: 2
+  _disableSpawnDirector: 0
+  _playerInvulnerable: 0
 --- !u!1001 &1787799079
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -14347,6 +14395,9 @@ MonoBehaviour:
   - Type: 2
     Prefab: {fileID: 8138529359425832287, guid: 684bd5575b674d04d8ec9eaf9ae207d1, type: 3}
     Size: 3
+  - Type: 3
+    Prefab: {fileID: 26337693439344428, guid: d9e914bf5dbfef34280c03e67d58cd6a, type: 3}
+    Size: 4
 --- !u!4 &2085861639
 Transform:
   m_ObjectHideFlags: 0
@@ -14362,6 +14413,7 @@ Transform:
   m_Children:
   - {fileID: 580420588}
   - {fileID: 520098240}
+  - {fileID: 1786551684}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2085861640

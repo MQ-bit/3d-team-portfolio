@@ -63,6 +63,11 @@ namespace BoneBreaker.Enemy
         public virtual bool AvoidsIncapacitatedTargets => false;
 
         /// <summary>
+        /// ChaseState가 매 Tick 이동 속도에 곱한다. 기본 1. 폭탄병처럼 대상이 가까우면 달려가는 종류가 바꾼다.
+        /// </summary>
+        public virtual float ChaseSpeedMultiplier => 1f;
+
+        /// <summary>
         /// ChaseState가 매 Tick 묻는다. 돌진·덮치기 조건이 맞으면 그 상태를 돌려준다. 기본은 없음(null).
         /// </summary>
         public virtual IEnemyState PickSpecialState()
