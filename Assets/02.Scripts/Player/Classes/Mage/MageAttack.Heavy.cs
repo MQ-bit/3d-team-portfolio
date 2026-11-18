@@ -19,23 +19,10 @@ namespace BoneBreaker
         private SkillData _heavy;
         private bool _heavyPending;
         private float _heavyTime;
-        private float _nextHeavy;
         private Vector3 _heavyTarget;
         private readonly HashSet<IDamageable> _heavyHits = new();
         private readonly Collider[] _heavyOverlaps = new Collider[MaxOverlapCount];
         private MageShockwaveEffect _shockwaveEffect;
-
-        public float HeavyCooldownRemaining => Mathf.Max(0f, _nextHeavy - Time.time);
-
-        /// <summary>충격파 쿨은 ISkillCooldowns에 등록되지 않고 여기서 센다. 여세가 쓴다. 실제로 줄어든 초를 돌려준다.</summary>
-        public float ReduceHeavyCooldown(float seconds)
-        {
-            float amount = Mathf.Min(seconds, HeavyCooldownRemaining);
-            if (amount <= 0f)
-                return 0f;
-            _nextHeavy -= amount;
-            return amount;
-        }
 
         // 입력은 조종 의도(Intent)에서만 읽는다: 플레이어(PlayerControl)든 AI(AIControl)든 같은 경로
         private bool HeavyPressed => _control.Intent.HeavyPressed;
@@ -44,7 +31,7 @@ namespace BoneBreaker
         public bool TryShockwave(Vector3 point)
         {
             if (!isActiveAndEnabled || _heavy == null || Blocked || _animator.IsDodging ||
-                _animator.IsCastingSkill || _heavyPending || Time.time < _nextHeavy)
+                _animator.IsCastingSkill || _heavyPending || _cooldowns.GetCharges(SkillSlot.Heavy) <= 0)
             {
                 return false;
             }
@@ -62,8 +49,8 @@ namespace BoneBreaker
             _animator.CancelAttackAnimation();
             _heavyTarget = point;
             _heavyTime = Time.time + _heavy.Get(Stat.Windup, 1);
-            _nextHeavy = Time.time + _heavy.Get(Stat.Cooldown, 1);
             _heavyPending = true;
+            _cooldowns.StartCooldown(SkillSlot.Heavy);
             CreateShockwaveVisual();
             return true;
         }

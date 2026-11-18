@@ -5,6 +5,7 @@ namespace BoneBreaker
     /// <summary>MG11: 한 시전의 세 탄은 같은 CastId, 서로 다른 AttackId를 사용한다.</summary>
     [DefaultExecutionOrder(ControlOrder.MageAttack)]
     [RequireComponent(typeof(PlayerMovement), typeof(PlayerAim), typeof(PlayerAnimator))]
+    [RequireComponent(typeof(SkillCooldowns))]
     public partial class MageAttack : MonoBehaviour, IInterruptible
     {
         [SerializeField] private ClassStatsData _classStats;
@@ -19,6 +20,7 @@ namespace BoneBreaker
         private IHealth _health;
         private IStatusReceiver _status;
         private CharacterControl _control;
+        private SkillCooldowns _cooldowns;
 
         private void Awake()
         {
@@ -29,8 +31,14 @@ namespace BoneBreaker
             _health = GetComponent<IHealth>();
             _status = GetComponent<IStatusReceiver>();
             _control = GetComponent<CharacterControl>();
+            _cooldowns = GetComponent<SkillCooldowns>();
             _basic = _classStats.GetSkill(SkillSlot.Basic);
             _heavy = _classStats.GetSkill(SkillSlot.Heavy);
+        }
+
+        private void Start()
+        {
+            _cooldowns.Register(SkillSlot.Heavy, _heavy);
         }
 
         private bool Blocked => _aim.IsStopped || (_health != null && !_health.IsAlive) ||
