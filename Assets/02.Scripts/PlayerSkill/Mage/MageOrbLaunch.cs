@@ -6,6 +6,8 @@ using UnityEngine;
 /// 마법사 둘레를 도는 구슬을 스킬 지점으로 날려 보낸다 (마력 폭풍 E, 광선 R이 같이 쓴다).
 /// 쉬고 있는 구슬 하나를 숨기고, 같은 모습의 복제본이 검은 잔상을 남기며 살짝 휘어 날아가 targetDiameter까지 커진다.
 /// 다 쓰면 Return으로 원래 구슬을 다시 보이게 한다. 구슬이 모두 나가 있으면 날리지 않고 바로 끝난다.
+/// 마법 구슬 마나(MageOrbMana)가 있으면 이번 시전이 잡아 둔 구슬을 날리고, 그 구슬은 Return으로 돌아오지 않고 마나 회복으로 다시 생긴다.
+/// 날아가는 중인 복제본은 기억해 두었다가, 시전이 끊기거나(Abort) 마법사가 꺼지면(OnDisable) 지운다 (허공에 남지 않게).
 /// </summary>
 public class MageOrbLaunch : MonoBehaviour
 {
@@ -13,11 +15,12 @@ public class MageOrbLaunch : MonoBehaviour
     private const float FlightArc = 0.8f;
     private const float GhostInterval = 0.025f;
 
-    /// <summary>날려 보낸 구슬 하나. Flyer는 도착한 뒤 남겨 둔 복제본(keepFlyer일 때)이다.</summary>
+    /// <summary>날려 보낸 구슬 하나. Flyer는 날아가는 복제본이고, Arrived는 도착했는지다 (keepFlyer면 도착한 뒤에도 남는다).</summary>
     public class Launch
     {
         public Transform Source;
         public GameObject Flyer;
+        public bool Arrived;
     }
 
     [Tooltip("날려 보낼 수 있는 구슬들 (쉬고 있는 것부터 쓴다)")]
@@ -29,12 +32,24 @@ public class MageOrbLaunch : MonoBehaviour
     [SerializeField] private float _ghostSeconds = 0.4f;
 
     private readonly System.Collections.Generic.HashSet<Transform> _away = new();
+    private readonly System.Collections.Generic.HashSet<GameObject> _inFlight = new();
+    private MageOrbMana _mana;
+
+    private void Awake()
+    {
+        _mana = GetComponent<MageOrbMana>();
+    }
 
     /// <summary>날릴 수 있는 구슬이 하나라도 있는지.</summary>
     public bool CanLaunch
     {
         get
         {
+            if (_mana != null)
+            {
+                return true;
+            }
+
             if (_orbs == null)
             {
                 return false;
@@ -60,6 +75,29 @@ public class MageOrbLaunch : MonoBehaviour
         }
 
         _away.Clear();
+
+        // 꺼지면 날던 코루틴도 멈추므로, 날던 복제본을 허공에 남기지 않는다
+        foreach (GameObject flyer in _inFlight)
+        {
+            if (flyer != null)
+            {
+                Destroy(flyer);
+            }
+        }
+
+        _inFlight.Clear();
+    }
+
+    /// <summary>시전이 끊겨 아직 날던 복제본을 지운다 (도착한 복제본은 스킬이 지운다).</summary>
+    public void Abort(Launch launch)
+    {
+        if (launch == null || launch.Flyer == null || !_inFlight.Remove(launch.Flyer))
+        {
+            return;
+        }
+
+        Destroy(launch.Flyer);
+        launch.Flyer = null;
     }
 
     /// <summary>
@@ -83,6 +121,10 @@ public class MageOrbLaunch : MonoBehaviour
             Destroy(behaviour);
         }
 
+        // 마나에서 꺼낸 구슬은 이미 숨겨져 있어 복제본도 숨은 채로 만들어진다
+        SetVisible(flyer.transform, true);
+        result.Flyer = flyer;
+        _inFlight.Add(flyer);
         SetVisible(source, false);
         Vector3 start = flyer.transform.position;
         float startDiameter = source.lossyScale.x;
@@ -104,13 +146,12 @@ public class MageOrbLaunch : MonoBehaviour
 
         flyer.transform.position = target;
         flyer.transform.localScale = Vector3.one * targetDiameter;
-        if (keepFlyer)
-        {
-            result.Flyer = flyer;
-        }
-        else
+        _inFlight.Remove(flyer);
+        result.Arrived = true;
+        if (!keepFlyer)
         {
             Destroy(flyer);
+            result.Flyer = null;
         }
     }
 
@@ -122,6 +163,13 @@ public class MageOrbLaunch : MonoBehaviour
             return;
         }
 
+        // 마나 구슬은 돌아오지 않고 회복 시간이 지나면 다시 생긴다
+        if (_mana != null)
+        {
+            launch.Source = null;
+            return;
+        }
+
         _away.Remove(launch.Source);
         SetVisible(launch.Source, true);
         launch.Source = null;
@@ -129,6 +177,11 @@ public class MageOrbLaunch : MonoBehaviour
 
     private Transform TakeOrb()
     {
+        if (_mana != null)
+        {
+            return _mana.TakeReserved();
+        }
+
         if (_orbs == null)
         {
             return null;

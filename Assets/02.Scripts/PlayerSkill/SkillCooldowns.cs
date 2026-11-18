@@ -6,6 +6,8 @@ using UnityEngine;
 /// <summary>
 /// 슬롯별 쿨타임·충전 관리 (ISkillCooldowns). 쿨타임 길이는 SkillData의 "Cooldown" 값에 특성 수정을 적용한 값이다.
 /// 충전 수는 "Charges" 값이며 없으면 1이다. 등록하지 않은 슬롯은 무시한다.
+/// 같은 오브젝트에 ISkillResource(예: 마법사의 마법 구슬)가 있으면, SkillData에 그 비용 키가 있는 슬롯은 쿨타임 대신 자원으로 막는다:
+/// 남은 시간은 비용만큼 모일 때까지의 시간, 충전 수는 지금 쓸 수 있는 횟수, 시전하면 비용을 쓰고, 쿨 감소는 회복을 앞당긴다.
 /// </summary>
 public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
 {
@@ -26,6 +28,7 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
 
     private ISkillBook _skillBook;
     private ITraitRunner _traitRunner;
+    private ISkillResource _resource;
 
     public event Action<SkillSlot> CooldownChanged;
 
@@ -33,16 +36,25 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
     {
         _skillBook = GetComponent<ISkillBook>();
         _traitRunner = GetComponent<ITraitRunner>();
+        _resource = GetComponent<ISkillResource>();
     }
 
     private void OnEnable()
     {
         DebugManager.Changed += OnDebugSettingsChanged;
+        if (_resource != null)
+        {
+            _resource.Changed += OnResourceChanged;
+        }
     }
 
     private void OnDisable()
     {
         DebugManager.Changed -= OnDebugSettingsChanged;
+        if (_resource != null)
+        {
+            _resource.Changed -= OnResourceChanged;
+        }
     }
 
     private void Update()
@@ -50,6 +62,11 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
         foreach (KeyValuePair<SkillSlot, SlotState> pair in _slots)
         {
             SlotState state = pair.Value;
+            if (UsesResource(pair.Key, state, out _))
+            {
+                continue;
+            }
+
             int maxCharges = GetMaxCharges(pair.Key, state);
             if (state.Charges >= maxCharges)
             {
@@ -83,17 +100,32 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
     /// <summary>현재 쿨타임 전체 길이 (UI 진행률 계산용).</summary>
     public float GetDuration(SkillSlot slot)
     {
-        return _slots.TryGetValue(slot, out SlotState state) ? GetDuration(slot, state) : 0f;
+        if (!_slots.TryGetValue(slot, out SlotState state))
+        {
+            return 0f;
+        }
+
+        return UsesResource(slot, state, out int cost) ? _resource.GetDuration(cost) : GetDuration(slot, state);
     }
 
     public float GetRemaining(SkillSlot slot)
     {
-        return _slots.TryGetValue(slot, out SlotState state) ? Mathf.Max(0f, state.Remaining) : 0f;
+        if (!_slots.TryGetValue(slot, out SlotState state))
+        {
+            return 0f;
+        }
+
+        return UsesResource(slot, state, out int cost) ? _resource.GetRemaining(cost) : Mathf.Max(0f, state.Remaining);
     }
 
     public int GetCharges(SkillSlot slot)
     {
-        return _slots.TryGetValue(slot, out SlotState state) ? state.Charges : 0;
+        if (!_slots.TryGetValue(slot, out SlotState state))
+        {
+            return 0;
+        }
+
+        return UsesResource(slot, state, out int cost) ? _resource.GetUses(cost) : state.Charges;
     }
 
     public void StartCooldown(SkillSlot slot)
@@ -106,6 +138,15 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
 
         if (!_slots.TryGetValue(slot, out SlotState state))
         {
+            return;
+        }
+
+        state.ReducedThisCast = 0f;
+        state.ReducedByKey.Clear();
+        if (UsesResource(slot, state, out int cost))
+        {
+            _resource.Spend(cost);
+            CooldownChanged?.Invoke(slot);
             return;
         }
 
@@ -127,12 +168,19 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
 
     public float Reduce(SkillSlot slot, float seconds, string capKey = null, float capPerCast = 0f)
     {
-        if (!_slots.TryGetValue(slot, out SlotState state) || seconds <= 0f || state.Remaining <= 0f)
+        if (!_slots.TryGetValue(slot, out SlotState state) || seconds <= 0f)
         {
             return 0f;
         }
 
-        float amount = Mathf.Min(seconds, state.Remaining);
+        bool usesResource = UsesResource(slot, state, out int cost);
+        float remaining = usesResource ? _resource.GetRemaining(cost) : state.Remaining;
+        if (remaining <= 0f)
+        {
+            return 0f;
+        }
+
+        float amount = Mathf.Min(seconds, remaining);
 
         float slotCap = state.Data.MaxReductionPerCast;
         if (slotCap > 0f)
@@ -150,6 +198,19 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
         if (amount <= 0f)
         {
             return 0f;
+        }
+
+        // 자원 슬롯은 구슬 회복을 앞당긴다 (예: 여세의 R 쿨 감소가 구슬 회복으로 이어진다)
+        if (usesResource)
+        {
+            amount = _resource.Advance(amount);
+            state.ReducedThisCast += amount;
+            if (capKey != null)
+            {
+                state.ReducedByKey[capKey] = keyReduced + amount;
+            }
+
+            return amount;
         }
 
         state.Remaining -= amount;
@@ -175,6 +236,12 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
     {
         if (!_slots.TryGetValue(slot, out SlotState state))
         {
+            return;
+        }
+
+        if (UsesResource(slot, state, out _))
+        {
+            _resource.Refill();
             return;
         }
 
@@ -211,6 +278,31 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
         foreach (SkillSlot slot in _slots.Keys)
         {
             ResetCooldown(slot);
+        }
+    }
+
+    // 비용 키가 있는 슬롯은 자원으로 막는다. 비용에도 특성 수정이 적용된다
+    private bool UsesResource(SkillSlot slot, SlotState state, out int cost)
+    {
+        cost = 0;
+        if (_resource == null || state.Data == null || !state.Data.Has(_resource.CostKey))
+        {
+            return false;
+        }
+
+        float baseValue = state.Data.Get(_resource.CostKey, GetRank(slot));
+        cost = Mathf.Max(0, Mathf.RoundToInt(GetStats().Resolve(slot, _resource.CostKey, baseValue)));
+        return true;
+    }
+
+    private void OnResourceChanged()
+    {
+        foreach (KeyValuePair<SkillSlot, SlotState> pair in _slots)
+        {
+            if (UsesResource(pair.Key, pair.Value, out _))
+            {
+                CooldownChanged?.Invoke(pair.Key);
+            }
         }
     }
 

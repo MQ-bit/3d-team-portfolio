@@ -20,6 +20,8 @@ public class MageAuraVfx : MonoBehaviour
     [SerializeField] private int _scatterCount = 24;
 
     private readonly List<Renderer> _shells = new();
+    // 껍질마다의 원본. 원본이 꺼져 있으면(예: 다 쓴 마법 구슬) 껍질도 그리지 않는다
+    private readonly List<Renderer> _sources = new();
     private Material _material;
     private float _intensity;
     private float _target;
@@ -46,6 +48,7 @@ public class MageAuraVfx : MonoBehaviour
             {
                 shell.enabled = false;
                 _shells.Add(shell);
+                _sources.Add(source);
             }
         }
     }
@@ -107,11 +110,14 @@ public class MageAuraVfx : MonoBehaviour
 
         _material.SetFloat(IntensityId, _intensity);
         bool visible = _intensity > 0.001f;
-        foreach (Renderer shell in _shells)
+        for (int i = 0; i < _shells.Count; i++)
         {
-            if (shell != null && shell.enabled != visible)
+            Renderer shell = _shells[i];
+            Renderer source = _sources[i];
+            bool show = visible && source != null && source.enabled;
+            if (shell != null && shell.enabled != show)
             {
-                shell.enabled = visible;
+                shell.enabled = show;
             }
         }
     }

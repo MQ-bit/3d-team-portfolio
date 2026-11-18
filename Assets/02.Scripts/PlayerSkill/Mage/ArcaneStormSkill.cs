@@ -28,6 +28,9 @@ public class ArcaneStormSkill : SkillBehaviour
     private PlayerAim _aim;
     // 마법사 둘레의 구슬을 폭풍 자리로 날려 보낸다 (없으면 폭풍이 그 자리에 바로 생긴다)
     private MageOrbLaunch _orbLaunch;
+    private MageOrbMana _mana;
+    // 이번 시전이 폭풍을 띄웠는지 (구슬은 폭풍이 날려 보낸다)
+    private bool _released;
 
     // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
     protected override bool DeferMotion => _preparation != null;
@@ -41,6 +44,7 @@ public class ArcaneStormSkill : SkillBehaviour
         _preparation = GetComponent<SpellPreparation>();
         _aim = GetComponent<PlayerAim>();
         _orbLaunch = GetComponent<MageOrbLaunch>();
+        _mana = GetComponent<MageOrbMana>();
     }
 
     protected override void OnFinished()
@@ -49,10 +53,19 @@ public class ArcaneStormSkill : SkillBehaviour
         {
             _preparation.Abort();
         }
+
+        // 폭풍을 띄우기 전에 끊겼으면 잡아 둔 구슬을 돌려준다 (띄웠으면 폭풍이 구슬을 날려 보낸다)
+        if (!_released && _mana != null)
+        {
+            _mana.RefundReserved();
+        }
     }
 
     protected override IEnumerator Run(SkillCastContext context)
     {
+        _released = false;
+        // 캐스팅(준비) 동안만 제자리에 선다. 폭풍을 띄우면 시전이 끝나 다시 움직인다
+        SetMoveSpeedScale(0f);
         Vector3 center = ClampToRange(context.AimPoint, context.Value(SkillKeys.Range));
         if (_aim != null && _aim.TryGroundHeight(center, out float groundY))
         {
@@ -63,6 +76,7 @@ public class ArcaneStormSkill : SkillBehaviour
                                            () => PlayCastMotion(context));
 
         // 구체 비행·폭풍·폭발은 시전(Run)과 따로 돈다: 마법사가 움직이거나 다른 스킬을 써도 폭풍은 제자리에서 터진다
+        _released = true;
         StartCoroutine(Storm(context, center));
     }
 
@@ -76,6 +90,12 @@ public class ArcaneStormSkill : SkillBehaviour
         if (_orbLaunch != null && _stormPrefab != null)
         {
             yield return _orbLaunch.Fly(stormPosition, _stormPrefab.CoreDiameter * 0.9f, false, launch);
+        }
+
+        // 날려 보내지 못하고 남은 구슬이 있으면 여기서 쓴다
+        if (_mana != null)
+        {
+            _mana.ConsumeReserved();
         }
 
         if (_stormPrefab != null)
