@@ -22,12 +22,14 @@ namespace BoneBreaker
         private float _age;
         private bool _burst;
 
-        public static MageShockwaveEffect Create(Vector3 point, float radius, float windup, Material material)
+        /// <summary>point는 지면 위의 점이고 normal은 그 지면의 법선이다 (경사면에 붙여 기울인다). 비우면 수평이다.</summary>
+        public static MageShockwaveEffect Create(Vector3 point, float radius, float windup, Material material, Vector3 normal = default)
         {
             if (material == null) return null;
+            if (normal.sqrMagnitude < 0.0001f) normal = Vector3.up;
             var root = new GameObject("Mage force wave");
             root.hideFlags = HideFlags.DontSave;
-            root.transform.position = point + Vector3.up * 0.09f;
+            root.transform.SetPositionAndRotation(point + normal * 0.09f, Quaternion.FromToRotation(Vector3.up, normal));
             MageShockwaveEffect effect = root.AddComponent<MageShockwaveEffect>();
             effect._properties = new MaterialPropertyBlock();
             effect._radius = radius;

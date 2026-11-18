@@ -11,6 +11,11 @@ namespace BoneBreaker
         // shortcut: 충격파 범위 안 콜라이더가 이 수를 넘으면 넘친 만큼은 맞지 않는다. 적이 이만큼 몰릴 일이 생기면 늘린다.
         private const int MaxOverlapCount = 64;
 
+        // 충격파 이펙트를 놓을 지면을 찾는 레이(조준 지면 점 위 VisualProbeUp에서 VisualProbeLength만큼 아래로)와 걸을 수 있는 면의 최소 법선 y(약 60도까지)
+        private const float VisualProbeUp = 2.5f;
+        private const float VisualProbeLength = 6f;
+        private const float VisualMinNormalY = 0.5f;
+
         [SerializeField] private ClassStatsData _classStats;
         [SerializeField] private CrossbowBolt _projectilePrefab;
         [SerializeField] private Material _shockwaveEffectMaterial;
@@ -112,17 +117,27 @@ namespace BoneBreaker
 
             if (!_turning && !_pending && !_animator.IsCastingSkill && Time.time >= _nextShot && BasicHeld)
             {
-                Vector3 direction = _aim.AttackDirection;
-                Vector3 offset = _aim.HasAimInput ? _aim.AimPoint - transform.position : direction * _basic.Get(Stat.Range, 1);
-                offset.y = 0f;
-                offset = Vector3.ClampMagnitude(offset, _basic.Get(Stat.Range, 1));
-                _target = transform.position + offset;
-                if (_aim.TryGroundHeight(_target, out float height))
-                    _target.y = height;
-                _target.y += _basic.Get("MuzzleHeight", 1);
+                _target = AimTarget();
                 _turning = true;
-                _aim.Face(direction, StartAttack);
+                _aim.Face(_aim.AttackDirection, StartAttack);
             }
+        }
+
+        // 평타 입력 순간의 조준점(세 발이 모이는 곳): 커서 방향으로 사거리까지, 높이는 경사를 따른다.
+        // 사거리 안이면 커서가 가리킨 실제 지면 높이를 쓴다. 사거리 끝에서 잘렸거나 커서가 없으면 입력 순간의 조준 각도(AimPitch)로 이어서 올린다.
+        // 지면을 다시 쏴서 찾으면 위 1.5m·아래 1m 밖의 경사에서 놓쳐 볼트가 수평으로 나간다(사거리 8m에서 오르막 약 12°, 내리막 약 8°부터).
+        private Vector3 AimTarget()
+        {
+            float range = _basic.Get(Stat.Range, 1);
+            Vector3 offset = _aim.HasAimInput ? _aim.AimPoint - transform.position : _aim.AttackDirection * range;
+            float cursorHeight = offset.y;   // 커서가 가리킨 지면이 내 발보다 높은(낮은) 만큼
+            offset.y = 0f;
+            bool beyondRange = offset.magnitude > range;
+            offset = Vector3.ClampMagnitude(offset, range);
+
+            float pitch = _aim.HasAimInput ? _aim.AimPitch : 0f;
+            float height = _aim.HasAimInput && !beyondRange ? cursorHeight : offset.magnitude * Mathf.Tan(pitch * Mathf.Deg2Rad);
+            return transform.position + offset + Vector3.up * (height + _basic.Get("MuzzleHeight", 1));
         }
 
         /// <summary>입력과 분리된 실행 진입점. 동료도 지점만 넘겨 같은 충격파를 사용한다.</summary>
@@ -134,12 +149,14 @@ namespace BoneBreaker
                 return false;
             }
 
-            Vector3 offset = point - transform.position;
-            offset.y = 0f;
-            point = transform.position + Vector3.ClampMagnitude(offset, _heavy.Get(Stat.Range, 1));
-            if (!_aim.TryGroundHeight(point, out float ground))
-                return false;
-            point.y = ground;
+            // 사거리에서 잘리면 높이도 같은 비율로 줄여 조준점이 경사를 따르게 한다 (입력의 조준점 y는 커서가 가리킨 실제 지면 높이다).
+            // 지면을 다시 쏴서 찾으면 위 1.5m·아래 1m 밖의 경사에서 놓치므로, 찾았을 때만 그 높이로 맞추고 못 찾아도 시전을 포기하지 않는다
+            Vector3 delta = point - transform.position;
+            float flat = new Vector2(delta.x, delta.z).magnitude;
+            float range = _heavy.Get(Stat.Range, 1);
+            point = transform.position + (flat > range ? delta * (range / flat) : delta);
+            if (_aim.TryGroundHeight(point, out float ground))
+                point.y = ground;
 
             CancelAttack();
             _animator.CancelAttackAnimation();
@@ -183,10 +200,21 @@ namespace BoneBreaker
             }
         }
 
+        // 충격파는 조준 지면 점을 중심으로 한 구로 판정하므로 경사면에서는 경사면 위의 원이다. 이펙트도 지면 법선에 맞춰 기울여 판정과 같은 모양으로 보이게 한다.
+        // 걸을 수 없는 면이거나 지면이 없으면 수평으로 둔다
         private void CreateShockwaveVisual()
         {
-            _shockwaveEffect = MageShockwaveEffect.Create(_heavyTarget, _heavy.Get(Stat.Radius, 1),
-                _heavy.Get(Stat.Windup, 1), _shockwaveEffectMaterial);
+            Vector3 point = _heavyTarget;
+            Vector3 normal = Vector3.up;
+            if (Physics.Raycast(point + Vector3.up * VisualProbeUp, Vector3.down, out RaycastHit hit, VisualProbeLength, GameLayers.TerrainMask,
+                    QueryTriggerInteraction.Ignore) && hit.normal.y >= VisualMinNormalY)
+            {
+                point = hit.point;
+                normal = hit.normal;
+            }
+
+            _shockwaveEffect = MageShockwaveEffect.Create(point, _heavy.Get(Stat.Radius, 1),
+                _heavy.Get(Stat.Windup, 1), _shockwaveEffectMaterial, normal);
         }
 
         private void ClearShockwaveVisual()

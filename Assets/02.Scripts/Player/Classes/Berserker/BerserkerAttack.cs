@@ -423,11 +423,12 @@ public class BerserkerAttack : MonoBehaviour, IInterruptible
         return forward.normalized;
     }
 
-    // 반경 안의 콜라이더를 모으고 이번 판정의 중복 방지 목록을 비운다
+    // 반경 안의 콜라이더를 모으고 이번 판정의 중복 방지 목록을 비운다.
+    // 후보만 경사 여유(SlopeReachScale)만큼 넓게 모은다. 거리·각도는 이후 수평 기준으로 다시 검사한다
     private int Gather(Vector3 origin, float radius)
     {
         _hitTargets.Clear();
-        return Physics.OverlapSphereNonAlloc(origin, radius, _overlaps, GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
+        return Physics.OverlapSphereNonAlloc(origin, radius * PlayerAim.SlopeReachScale, _overlaps, GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
     }
 
     private static bool IsInFan(Vector3 toTarget, Vector3 forward, float range, float angle)

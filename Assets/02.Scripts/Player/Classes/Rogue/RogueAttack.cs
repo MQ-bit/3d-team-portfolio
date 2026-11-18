@@ -270,7 +270,8 @@ public class RogueAttack : MonoBehaviour, IInterruptible
         // 한 발은 시전 하나이자 판정 하나다
         int castId = AttackIds.Next();
         int attackId = AttackIds.Next();
-        bolt.Launch(_combatEvents, gameObject, direction, _boltSpeed, _range, _damage, attackId, castId);
+        // 경사에서는 볼트가 경사 방향으로 날아가므로, 수평으로 사거리만큼 가도록 경사면 길이로 늘린다
+        bolt.Launch(_combatEvents, gameObject, direction, _boltSpeed, _range / Mathf.Cos(_shotPitch * Mathf.Deg2Rad), _damage, attackId, castId);
     }
 
     // 부채꼴 판정은 한 번이고, 볼트 여러 발은 연출이다
@@ -286,7 +287,8 @@ public class RogueAttack : MonoBehaviour, IInterruptible
         Vector3 origin = transform.position;
         Vector3 forward = _heavyDirection;
         _hitTargets.Clear();
-        int count = Physics.OverlapSphereNonAlloc(origin, range, _overlaps, GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
+        // 후보만 경사 여유(SlopeReachScale)만큼 넓게 모은다. 거리·각도는 아래에서 수평 기준으로 다시 검사한다
+        int count = Physics.OverlapSphereNonAlloc(origin, range * PlayerAim.SlopeReachScale, _overlaps, GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < count; i++)
         {
             Collider overlap = _overlaps[i];
@@ -325,7 +327,7 @@ public class RogueAttack : MonoBehaviour, IInterruptible
             Vector3 origin = MuzzlePosition(k % 2 == 0 ? _rightMuzzle : _leftMuzzle) + Vector3.up * VisualHeights[k % VisualHeights.Length];
             Vector3 direction = _aim.WithPitch(Quaternion.AngleAxis(yaw, Vector3.up) * forward, _heavyPitch);
             CrossbowBolt bolt = Instantiate(_boltPrefab, origin, Quaternion.LookRotation(direction));
-            bolt.Launch(_combatEvents, gameObject, direction, _boltSpeed, range, 0f, 0, 0, false);
+            bolt.Launch(_combatEvents, gameObject, direction, _boltSpeed, range / Mathf.Cos(_heavyPitch * Mathf.Deg2Rad), 0f, 0, 0, false);
         }
 
         // 총구 섬광은 각 석궁이 맡은 절반의 바깥쪽 끝을 향한다

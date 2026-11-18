@@ -19,6 +19,12 @@ public class PlayerAim : MonoBehaviour, IInterruptible
     // 조준 각도의 한계(도): 걸어 설 수 있는 경사(45도)까지 따라가고 더 가파른 면은 이 각도로 자른다
     private const float MaxAimPitch = 45f;
 
+    /// <summary>
+    /// 근접·부채꼴 판정이 후보를 모으는 구의 반경에 곱하는 여유 배율. 구는 발 기준 3D 거리라 경사에서는 수평 사거리가 cos(경사각)만큼 짧아진다.
+    /// 후보만 넓히고 정확한 거리·각도 검사는 수평 기준으로 다시 하므로 과하게 맞지 않는다. 1.3배는 약 40도 경사까지 덮는다.
+    /// </summary>
+    public const float SlopeReachScale = 1.3f;
+
     // 이 값 이상 위를 보는 면만 바닥으로 본다 (0.5면 약 60도까지의 경사)
     private const float MinGroundNormalY = 0.5f;
 
