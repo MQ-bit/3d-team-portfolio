@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="440" viewBox="0 0 1100 440" font-family="Malgun Gothic, sans-serif">
+  <rect width="1100" height="440" fill="#15121c"/>
+  <text x="40" y="44" fill="#f2ecff" font-size="24" font-weight="700">캐스팅 규칙: 캐스팅형(Q·E)과 지속형(R)</text>
+  <text x="40" y="72" fill="#b9aed0" font-size="15">캐스팅 = 마법사가 제자리에 서서 이동·회피·다른 마법을 못 하는 시간 (보라·분홍 막대)</text>
+
+  <!-- axis -->
+  <g fill="#8d82a6" font-size="13" text-anchor="middle">
+    <text x="200" y="420">0초</text><text x="350" y="420">1</text><text x="500" y="420">2</text><text x="650" y="420">3</text><text x="800" y="420">4</text><text x="950" y="420">5</text>
+  </g>
+  <line x1="200" y1="400" x2="1000" y2="400" stroke="#6b6080" stroke-width="2"/>
+
+  <!-- Q -->
+  <text x="40" y="140" fill="#ffd36b" font-size="18" font-weight="700">Q 관통 광선</text>
+  <text x="40" y="162" fill="#8d82a6" font-size="13">구슬 1</text>
+  <rect x="200" y="118" width="83" height="34" rx="6" fill="#6A0DAD"/>
+  <text x="241" y="140" fill="#fff" font-size="13" text-anchor="middle">영창 0.55</text>
+  <rect x="283" y="118" width="352" height="34" rx="6" fill="none" stroke="#ffd36b" stroke-dasharray="6 4"/>
+  <text x="459" y="140" fill="#ffd36b" font-size="13" text-anchor="middle">구슬 비행 → 광선 2초 (마법이 혼자 돈다)</text>
+  <text x="290" y="182" fill="#7ee08f" font-size="13">▲ 영창이 끝나면 바로 이동·다음 마법 가능</text>
+
+  <!-- E -->
+  <text x="40" y="240" fill="#7fd4ff" font-size="18" font-weight="700">E 마력 폭풍</text>
+  <text x="40" y="262" fill="#8d82a6" font-size="13">구슬 1</text>
+  <rect x="200" y="218" width="75" height="34" rx="6" fill="#6A0DAD"/>
+  <text x="237" y="240" fill="#fff" font-size="13" text-anchor="middle">영창 0.5</text>
+  <rect x="275" y="218" width="203" height="34" rx="6" fill="none" stroke="#7fd4ff" stroke-dasharray="6 4"/>
+  <text x="376" y="240" fill="#7fd4ff" font-size="13" text-anchor="middle">구슬 비행 → 폭풍 1초 → 폭발</text>
+  <text x="282" y="282" fill="#7ee08f" font-size="13">▲ 영창이 끝나면 바로 이동·다음 마법 가능</text>
+
+  <!-- R -->
+  <text x="40" y="340" fill="#ff6b9a" font-size="18" font-weight="700">R 마력 구체</text>
+  <text x="40" y="362" fill="#8d82a6" font-size="13">구슬 3 (궁극기)</text>
+  <rect x="200" y="318" width="120" height="34" rx="6" fill="#6A0DAD"/>
+  <text x="260" y="340" fill="#fff" font-size="13" text-anchor="middle">영창 0.8</text>
+  <rect x="320" y="318" width="322" height="34" rx="6" fill="#8a2a55"/>
+  <text x="481" y="340" fill="#fff" font-size="13" text-anchor="middle">구체 비행·끌어당김 → 폭발 → 잠깐 (캐스팅 계속)</text>
+  <text x="648" y="340" fill="#7ee08f" font-size="13">▲ 폭발이 끝나야 이동 가능 (약 2.9초)</text>
+  <text x="200" y="384" fill="#b9aed0" font-size="12">영창 중 피격: Q·E·R 모두 끊기고 구슬을 돌려받는다 · 영창 중 회피 불가 · R은 끝날 때까지 회피 불가</text>
+</svg>
