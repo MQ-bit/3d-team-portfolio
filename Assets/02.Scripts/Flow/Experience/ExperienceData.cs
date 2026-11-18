@@ -32,6 +32,8 @@ namespace BoneBreaker
         [SerializeField] private float _scatterRadius = 1.4f;
         [Tooltip("흩어지는 데 걸리는 시간 (초). 이 동안은 줍지 않는다")]
         [SerializeField] private float _scatterSeconds = 0.35f;
+        [Tooltip("가안. 흩어진 뒤 이 시간(초) 동안 바닥에 머문다. 가까이 있어도 빨려 가지 않는다")]
+        [SerializeField, Min(0f)] private float _restSeconds = 1.2f;
         [Tooltip("이 거리(m) 안에 파티원이 오면 빨려 간다")]
         [SerializeField] private float _magnetRadius = 5f;
         [Tooltip("이 거리(m) 안에 닿으면 줍는다")]
@@ -53,6 +55,7 @@ namespace BoneBreaker
         public int MinExpPerShard => _minExpPerShard;
         public float ScatterRadius => _scatterRadius;
         public float ScatterSeconds => _scatterSeconds;
+        public float RestSeconds => _restSeconds;
         public float MagnetRadius => _magnetRadius;
         public float PickupRadius => _pickupRadius;
         public float MagnetAcceleration => _magnetAcceleration;

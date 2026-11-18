@@ -608,9 +608,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ExperienceDrops
   _data: {fileID: 11400000, guid: 44bc9d8acac9905499ca89f11d653680, type: 2}
   _prefab: {fileID: 3320833268296759281, guid: 8f509c13ccc9c134783eb51608bdbab8, type: 3}
-  _hoverHeight: 0.5
+  _hoverHeight: 0.15
   _scatterArcHeight: 1.2
-  _bobAmplitude: 0.08
+  _bobAmplitude: 0.04
   _bobSpeed: 3
   _spinSpeed: 180
   _targetHeight: 1
