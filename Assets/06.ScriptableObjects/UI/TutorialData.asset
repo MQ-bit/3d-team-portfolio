@@ -1,0 +1,114 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86e96e992349b01488a1260c7a28e81e, type: 3}
+  m_Name: TutorialData
+  m_EditorClassIdentifier: Assembly-CSharp::TutorialData
+  _seenKey: Tutorial.Seen
+  _steps:
+  - Title: "\uB358\uC804\uC5D0 \uB4E4\uC5B4\uC654\uC2B5\uB2C8\uB2E4!"
+    Body: "\uCC98\uC74C \uD50C\uB808\uC774\uD558\uC2DC\uB294\uAD70\uC694.\n\uC870\uC791\uBC95\uACFC
+      \uD654\uBA74 \uAD6C\uC131\uC744 \uC9E7\uAC8C \uC548\uB0B4\uD574 \uB4DC\uB9B4\uAC8C\uC694.\n\uBAA9\uD45C:
+      \uB3D9\uB8CC\uB97C \uAD6C\uCD9C\uD558\uACE0 \uD0C8\uCD9C\uAD6C\uB97C \uCC3E\uC544
+      \uB098\uAC00\uAE30"
+    Keys: []
+    Target: 0
+    Placement: 1
+  - Title: "\uC774\uB3D9"
+    Body: "W A S D \uB85C \uCE90\uB9AD\uD130\uB97C \uC6C0\uC9C1\uC785\uB2C8\uB2E4.\n\uBC29\uD5A5\uC740
+      \uCE74\uBA54\uB77C \uAE30\uC900\uC774\uC5D0\uC694."
+    Keys:
+    - W
+    - A
+    - S
+    - D
+    Target: 1
+    Placement: 5
+  - Title: "\uACF5\uACA9"
+    Body: "\uC88C\uD074\uB9AD: \uAE30\uBCF8 \uACF5\uACA9 (\uB204\uB974\uACE0 \uC788\uC73C\uBA74
+      \uC5F0\uC18D)\n\uC6B0\uD074\uB9AD: \uAC15\uACF5\uACA9\n\uB9C8\uC6B0\uC2A4 \uCEE4\uC11C
+      \uBC29\uD5A5\uC73C\uB85C \uACF5\uACA9\uD569\uB2C8\uB2E4."
+    Keys:
+    - "\uC88C\uD074\uB9AD"
+    - "\uC6B0\uD074\uB9AD"
+    Target: 9
+    Placement: 2
+  - Title: "\uD68C\uD53C"
+    Body: "Space: \uAD6C\uB974\uAE30\uB85C \uACF5\uACA9\uC744 \uD53C\uD569\uB2C8\uB2E4.\n\uAC00\uC6B4\uB370
+      \uD070 \uCE78\uC5D0 \uD68C\uD53C \uCFE8\uD0C0\uC784\uC774 \uD45C\uC2DC\uB3FC\uC694."
+    Keys:
+    - Space
+    Target: 8
+    Placement: 2
+  - Title: "\uC2A4\uD0AC"
+    Body: "Q \xB7 E \xB7 R: \uC9C1\uC5C5 \uACE0\uC720 \uC2A4\uD0AC\n\uC0AC\uC6A9\uD558\uBA74
+      \uC544\uC774\uCF58\uC5D0 \uCFE8\uD0C0\uC784\uC774 \uD45C\uC2DC\uB429\uB2C8\uB2E4.\n\uB9E8
+      \uC624\uB978\uCABD \uCE78\uC740 \uC790\uB3D9\uC73C\uB85C \uC801\uC6A9\uB418\uB294
+      \uD328\uC2DC\uBE0C\uC608\uC694."
+    Keys:
+    - Q
+    - E
+    - R
+    Target: 7
+    Placement: 2
+  - Title: "\uCCB4\uB825"
+    Body: "\uC870\uC885 \uC911\uC778 \uCE90\uB9AD\uD130\uC758 \uCCB4\uB825\uC774\uC5D0\uC694.\n0\uC774
+      \uB418\uBA74 \uC4F0\uB7EC\uC9D1\uB2C8\uB2E4."
+    Keys: []
+    Target: 2
+    Placement: 3
+  - Title: "\uBD80\uC21C \uBF08"
+    Body: "\uC9C0\uAE08\uAE4C\uC9C0 \uC4F0\uB7EC\uB728\uB9B0 \uC801\uC758 \uC218\uC608\uC694.\n\uACB0\uACFC
+      \uD654\uBA74\uC5D0 \uAE30\uB85D\uB429\uB2C8\uB2E4."
+    Keys: []
+    Target: 3
+    Placement: 3
+  - Title: "\uB808\uBCA8\uACFC \uACBD\uD5D8\uCE58"
+    Body: "\uC801\uC774 \uB5A8\uC5B4\uB728\uB9B0 \uBF1B\uC870\uAC01\uC744 \uBAA8\uC73C\uBA74
+      \uACBD\uD5D8\uCE58\uAC00 \uCC39\uB2C8\uB2E4.\n\uB808\uBCA8\uC774 \uC624\uB974\uBA74
+      \uD2B9\uC131 \uD3EC\uC778\uD2B8\uB97C \uC5BB\uC5B4\uC694."
+    Keys: []
+    Target: 4
+    Placement: 2
+  - Title: "\uBBF8\uB2C8\uB9F5"
+    Body: "\uC8FC\uBCC0 \uBC29 \uAD6C\uC870\uC640 \uB0B4 \uC704\uCE58\uB97C \uBCF4\uC5EC
+      \uC90D\uB2C8\uB2E4."
+    Keys: []
+    Target: 5
+    Placement: 3
+  - Title: "\uB3D9\uB8CC"
+    Body: "\uAD6C\uCD9C\uD55C \uB3D9\uB8CC\uAC00 \uC67C\uCABD \uC704\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4.\n1
+      \xB7 2: \uB3D9\uB8CC\uC5D0\uAC8C \uC2A4\uD0AC \uC9C0\uC2DC\n\uCD08\uC0C1\uD654\uAC00
+      \uBC18\uC9DD\uC774\uBA74 \uC9C0\uC2DC\uD558\uAE30 \uC88B\uC740 \uD0C0\uC774\uBC0D!"
+    Keys:
+    - 1
+    - 2
+    Target: 6
+    Placement: 3
+  - Title: "\uAD6C\uCD9C\uACFC \uD551"
+    Body: "F: \uAC07\uD788\uAC70\uB098 \uBD99\uC7A1\uD78C \uB3D9\uB8CC \uAD6C\uCD9C
+      \xB7 \uC0C1\uD638\uC791\uC6A9\nG (V \xB7 \uC67C\uCABD Ctrl): \uC9E7\uAC8C \uB204\uB974\uBA74
+      \uACF5\uACA9 \uD551\n    \uAFB9 \uB204\uB974\uBA74 \uD551 \uD720 (\uACF5\uACA9
+      \xB7 \uD68C\uD53C \xB7 \uC774\uB3D9 \xB7 \uBC29\uC5B4)\n\uB0B4\uAC00 \uBD99\uC7A1\uD788\uBA74
+      Space \uC5F0\uD0C0\uB85C \uBE60\uC838\uB098\uC640\uC694."
+    Keys:
+    - F
+    - G
+    - Space
+    Target: 0
+    Placement: 1
+  - Title: "\uC900\uBE44 \uC644\uB8CC!"
+    Body: "\uC774 \uC548\uB0B4\uB294 \uCC98\uC74C \uD50C\uB808\uC774\uD560 \uB54C
+      \uD55C \uBC88\uB9CC \uB098\uC640\uC694.\n\uD589\uC6B4\uC744 \uBE55\uB2C8\uB2E4.
+      \uBF08 \uBD80\uC218\uB7EC \uAC00 \uBCFC\uAE4C\uC694?"
+    Keys: []
+    Target: 0
+    Placement: 1
