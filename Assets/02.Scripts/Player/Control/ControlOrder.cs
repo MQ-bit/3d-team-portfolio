@@ -16,8 +16,8 @@ namespace BoneBreaker
         /// <summary>PlayerAim: 이동 뒤에 바라볼 방향과 조준점을 정한다.</summary>
         public const int Aim = -100;
 
-        /// <summary>MageTeleport: 메이지 회피(순간이동). MageAttack보다 먼저 돈다.</summary>
-        public const int MageTeleport = -75;
+        /// <summary>PlayerDodge: 회피(마법사는 순간이동). 공격보다 먼저 돌아야 같은 프레임에 공격 준비를 끊고 공격이 회피 중임을 안다.</summary>
+        public const int Dodge = -75;
 
         /// <summary>MageAttack: 메이지 평타·충격파.</summary>
         public const int MageAttack = -50;

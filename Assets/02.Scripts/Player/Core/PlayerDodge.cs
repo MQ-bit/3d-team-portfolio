@@ -2,14 +2,16 @@ using BoneBreaker;
 using UnityEngine;
 
 /// <summary>
-/// 광전사·쌍석궁의 회피(구르기·도약): 도약 이동, 무적 구간, 연속 사용 간격을 맡는다. 모션은 PlayerAnimator.PlayDodge가 재생한다.
+/// 세 직업의 회피(Space) 규칙: 막히는 조건, 쿨타임·충전, 무적 구간, 연속 사용 간격을 맡는다.
+/// 이동 방식은 둘이다: 광전사·쌍석궁은 도약(Leap)하고 모션을 재생한다(PlayerAnimator.PlayDodge), 마법사(_teleport)는 즉시 순간이동하고
+/// 연출은 Teleported 이벤트를 받는 MageTeleport가 맡는다. 수치는 SkillData(Dodge 슬롯)에서 읽는다.
 /// 무적은 두 가지를 함께 건다: 피해를 0으로 만드는 IDamageModifier(설계서 방식, 아래 Modify)와 Health의 시간 무적(SetInvulnerable).
 /// 시간 무적은 Rogue 덮치기처럼 피해 없이 붙잡기만 거는 공격이 Health.IsInvulnerable을 직접 보기 때문에 필요하다.
 /// 쿨타임·충전은 SkillCooldowns(ISkillCooldowns)의 Dodge 슬롯에 등록해 맡긴다: HUD가 같은 값을 읽고, 특성의 Charges·Cooldown 수정과
 /// DebugManager의 쿨타임 끄기가 Q·E·R과 똑같이 적용된다. SkillCooldowns가 없는 몸은 단순 쿨타임으로 대신한다.
-/// 마법사는 순간이동이라 MageTeleport가 따로 맡는다(이 컴포넌트를 붙이지 않는다). 수치는 SkillData(Dodge 슬롯)에서 읽는다.
 /// 동료 AI도 Intent.DodgePressed로 같은 길을 쓴다.
 /// </summary>
+[DefaultExecutionOrder(ControlOrder.Dodge)]
 [RequireComponent(typeof(PlayerMovement), typeof(PlayerAim), typeof(PlayerAnimator))]
 public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
 {
@@ -17,6 +19,8 @@ public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
     private const string MinIntervalKey = "MinInterval";
 
     [SerializeField] private SkillData _dodge;
+    [Tooltip("켜면 도약 대신 즉시 순간이동한다(마법사). 모션은 재생하지 않고 Teleported 이벤트로 연출을 알린다")]
+    [SerializeField] private bool _teleport;
 
     private PlayerMovement _movement;
     private PlayerAim _aim;
@@ -29,6 +33,13 @@ public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
     private float _nextDodgeTime;       // 연속 사용 최소 간격(MinInterval)이 끝나는 시각
     private float _invulnerableFrom;    // 회피 무적 구간(Time.time). 회피가 없었으면 0, 0이라 구간이 비어 있다
     private float _invulnerableTo;
+    private int _teleportFrame = -1;
+
+    /// <summary>순간이동(_teleport)한 프레임에 true. 모션이 없는 순간이동을 PlayerAnimator.IsDodging이 회피 중으로 알아보는 데 쓴다.</summary>
+    public bool TeleportedThisFrame => _teleportFrame == Time.frameCount;
+
+    /// <summary>순간이동했을 때 (출발, 도착) 위치와 함께. 연출(MageTeleport)이 받는다. 도약 방식에서는 오지 않는다.</summary>
+    public event System.Action<Vector3, Vector3> Teleported;
 
     /// <summary>남은 충전 수. 확인 화면이 읽는다 (HUD는 ISkillCooldowns.GetCharges로 같은 값을 읽는다).</summary>
     public int Charges => _cooldowns != null ? _cooldowns.GetCharges(SkillSlot.Dodge) : (Time.time >= _fallbackReadyAt ? 1 : 0);
@@ -85,6 +96,7 @@ public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
 
         _invulnerableFrom = 0f;
         _invulnerableTo = 0f;
+        _teleportFrame = -1;
     }
 
     /// <summary>회피 무적 구간 안에서는 받는 피해를 0으로 만든다 (콜라이더는 끄지 않는다).</summary>
@@ -105,8 +117,13 @@ public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
         if (_control.Intent.DodgePressed)
             TryDodge();
 
-        // 회피 무적: 구간 안에서는 끝까지 남은 시간만큼 시간 무적도 건다 (Health는 더 긴 쪽을 유지하므로 매 프레임 불러도 된다).
-        // 덮치기는 피해가 없어 위 수정자를 거치지 않고 IsInvulnerable을 직접 본다
+        ApplyTimedInvulnerability();
+    }
+
+    // 회피 무적: 구간 안에서는 끝까지 남은 시간만큼 시간 무적도 건다 (Health는 더 긴 쪽을 유지하므로 매 프레임 불러도 된다).
+    // 덮치기는 피해가 없어 수정자(Modify)를 거치지 않고 IsInvulnerable을 직접 본다
+    private void ApplyTimedInvulnerability()
+    {
         if (_health != null && Time.time >= _invulnerableFrom && Time.time < _invulnerableTo)
             _health.SetInvulnerable(_invulnerableTo - Time.time);
     }
@@ -115,15 +132,23 @@ public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
     // 무적 구간은 회피 시작 기준 InvincibleStart~InvincibleEnd초다.
     private void TryDodge()
     {
-        // 스킬이 회피를 막는 동안은 구르지 않는다 (어떤 스킬을 언제 막는지는 스킬 코드가 정한다). 이동·충전 소모보다 먼저 확인해야 한다
-        if (_dodge == null || _animator.IsDead || _animator.IsDown || !_animator.HasDodgeMotion || _animator.IsDodging ||
-            PlayerSkill.BlocksDodge(gameObject) || Charges <= 0 || Time.time < _nextDodgeTime)
+        // 스킬이 회피를 막는 동안은 회피하지 않는다 (어떤 스킬을 언제 막는지는 스킬 코드가 정한다). 이동·충전 소모보다 먼저 확인해야 한다.
+        // PlayerMovement가 꺼져 있으면(CharacterInput이 끈 몸) 입력을 무시한다. 조준이 멈춘 동안(IsStopped)도 같다
+        if (_dodge == null || !_movement.isActiveAndEnabled || _aim.IsStopped || _animator.IsDead || _animator.IsDown ||
+            _animator.IsDodging || PlayerSkill.BlocksDodge(gameObject) || Charges <= 0 || Time.time < _nextDodgeTime)
         {
             return;
         }
 
+        // 도약은 회피 모션이 있어야 한다 (FullBody 레이어가 없는 컨트롤러는 회피하지 않는다). 순간이동은 모션이 필요 없다
+        if (!_teleport && !_animator.HasDodgeMotion)
+            return;
+
         Vector3 direction = _movement.HasMoveInput ? _movement.MoveDirection : -_aim.AttackDirection;
-        float distance = _movement.Leap(direction, _dodge.Get("Distance", 1), _dodge.Get("Duration", 1));
+        Vector3 from = transform.position;
+        float distance = _teleport
+            ? (_movement.IsLeaping ? 0f : _movement.Teleport(direction, _dodge.Get("Distance", 1)))
+            : _movement.Leap(direction, _dodge.Get("Distance", 1), _dodge.Get("Duration", 1));
         if (distance <= 0f)
             return;
 
@@ -137,7 +162,23 @@ public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
         DodgeCount++;
         _invulnerableFrom = Time.time + _dodge.Get("InvincibleStart", 1);
         _invulnerableTo = Time.time + _dodge.Get("InvincibleEnd", 1);
-        _animator.PlayDodge(direction);
+        ApplyTimedInvulnerability();   // 구간이 바로 시작하면(순간이동) 다음 Update를 기다리지 않는다
+
+        if (_teleport)
+            FinishTeleport(from);
+        else
+            _animator.PlayDodge(direction);
+    }
+
+    // 순간이동은 모션이 없다: 진행 중이던 동작을 끊고 연출에 출발·도착 위치를 알린다
+    private void FinishTeleport(Vector3 from)
+    {
+        _teleportFrame = Time.frameCount;
+        _aim.CancelFacing();
+        _animator.CancelSkill();
+        _animator.CancelAttackAnimation();
+        _animator.CancelHitReaction();   // FullBody 모션이 없어서 피격 모션이 도착 뒤까지 이어지지 않게 끊는다
+        Teleported?.Invoke(from, transform.position);
     }
 
     // 켜 둔 특성이 바꾼 회피 수치(StatModifier). 특성이 없으면 baseValue 그대로
