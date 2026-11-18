@@ -38,8 +38,16 @@ public class UI_Party : MonoBehaviour
     [SerializeField] private Member[] _members;
     [SerializeField] private Slot[] _slots;
 
+    [Header("쓰러짐 표시 (JH33, 송재현)")]
+    [Tooltip("쓰러진 동료 초상화 위에 덮는 색")]
+    [SerializeField] private Color _downedShade = new Color(0f, 0f, 0f, 0.65f);
+    [SerializeField] private Color _reviveTextColor = new Color(1f, 0.85f, 0.5f);
+    [SerializeField] private int _reviveFontSize = 26;
+
     // 칸마다 지금 보여 주는 동료 (없으면 null)
     private GameObject[] _shown = Array.Empty<GameObject>();
+    // 칸마다 쓰러짐 덮개와 남은 부활 시간 글자 (처음 쓰러질 때 만든다)
+    private Text[] _reviveTexts = Array.Empty<Text>();
     private UI_CommandHint[] _hints = Array.Empty<UI_CommandHint>();
     private float _nextRefreshTime;
 
@@ -84,6 +92,7 @@ public class UI_Party : MonoBehaviour
         if (_shown.Length != _slots.Length)
         {
             _shown = new GameObject[_slots.Length];
+            _reviveTexts = new Text[_slots.Length];
         }
 
         int slotIndex = 0;
@@ -142,6 +151,78 @@ public class UI_Party : MonoBehaviour
         {
             _hints[index].Bind(companion.Object, companion.Class);
         }
+
+        ShowRevive(index, companion.Object.TryGetComponent(out CompanionRevival revival) && revival.IsDowned
+            ? Mathf.CeilToInt(revival.RemainingSeconds)
+            : -1);
+    }
+
+    // 쓰러진 동료: 초상화를 어둡게 덮고 가운데에 남은 부활 시간(초). seconds < 0이면 숨긴다
+    private void ShowRevive(int index, int seconds)
+    {
+        Text text = _reviveTexts[index];
+        if (seconds < 0)
+        {
+            if (text != null && text.transform.parent.gameObject.activeSelf)
+            {
+                text.transform.parent.gameObject.SetActive(false);
+            }
+
+            return;
+        }
+
+        if (text == null)
+        {
+            text = _reviveTexts[index] = CreateReviveOverlay(_slots[index]);
+            if (text == null)
+            {
+                return;
+            }
+        }
+
+        text.transform.parent.gameObject.SetActive(true);
+        text.text = seconds.ToString();
+    }
+
+    private Text CreateReviveOverlay(Slot slot)
+    {
+        Transform portrait = slot.Portrait != null ? slot.Portrait.transform : slot.Root != null ? slot.Root.transform : null;
+        if (portrait == null)
+        {
+            return null;
+        }
+
+        var shadeObject = new GameObject("ReviveShade", typeof(RectTransform), typeof(Image));
+        shadeObject.transform.SetParent(portrait, false);
+        var shadeRect = (RectTransform)shadeObject.transform;
+        shadeRect.anchorMin = Vector2.zero;
+        shadeRect.anchorMax = Vector2.one;
+        shadeRect.offsetMin = shadeRect.offsetMax = Vector2.zero;
+        Image shade = shadeObject.GetComponent<Image>();
+        shade.color = _downedShade;
+        shade.raycastTarget = false;
+        // 원형 초상화면 같은 모양으로 덮는다
+        if (slot.Portrait != null)
+        {
+            shade.sprite = slot.Portrait.sprite;
+            shade.type = slot.Portrait.type;
+        }
+
+        var textObject = new GameObject("ReviveSeconds", typeof(RectTransform), typeof(Text), typeof(Outline));
+        textObject.transform.SetParent(shadeRect, false);
+        var textRect = (RectTransform)textObject.transform;
+        textRect.anchorMin = Vector2.zero;
+        textRect.anchorMax = Vector2.one;
+        textRect.offsetMin = textRect.offsetMax = Vector2.zero;
+        Text text = textObject.GetComponent<Text>();
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.fontSize = _reviveFontSize;
+        text.fontStyle = FontStyle.Bold;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.color = _reviveTextColor;
+        text.raycastTarget = false;
+        textObject.GetComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+        return text;
     }
 
     private void Hide(int index)
@@ -158,6 +239,7 @@ public class UI_Party : MonoBehaviour
             slot.Health.Bind(null);
         }
 
+        ShowRevive(index, -1);
         if (index < _hints.Length && _hints[index] != null)
         {
             _hints[index].Bind(null, default);
