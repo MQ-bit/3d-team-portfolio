@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: IndicatorStyle_Crossbow
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Indicators.IndicatorStyle
   _material: {fileID: 2100000, guid: 325534d8b4b5d584196d5c044fde7b69, type: 2}
-  _color: {r: 0, g: 0.65882355, b: 0.5882353, a: 1}
+  _color: {r: 1, g: 0.82, b: 0.35, a: 1}
   _areaAlpha: 0.28
   _fillAlpha: 0.45
   _edgeAlpha: 0.85

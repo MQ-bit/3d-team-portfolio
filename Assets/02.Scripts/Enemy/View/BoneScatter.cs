@@ -46,6 +46,8 @@ namespace BoneBreaker.Enemy
         private readonly List<Piece> _pieces = new List<Piece>();
         private bool _built;
         private bool _scattered;
+        // 다음 한 번의 흩어짐을 폭발(사방·위로)로 할 때의 세기 배율. 0이면 보통(맞은 방향)
+        private float _explosionScale;
         private float _groundY;
         private float _elapsed;
 
@@ -86,6 +88,15 @@ namespace BoneBreaker.Enemy
         /// <summary>
         /// 지금 자세 그대로 모델을 조각으로 바꾸고 원래 모델을 숨긴다. pushDirection은 수평 단위 벡터(맞은 방향).
         /// </summary>
+        /// <summary>
+        /// 다음 Scatter 한 번을 폭발로 바꾼다: 맞은 방향을 무시하고 몸 가운데서 사방·위로 scale배 세게 퍼진다 (폭탄병 자폭).
+        /// Scatter가 쓰고 나면 지워진다.
+        /// </summary>
+        public void PrepareExplosion(float scale)
+        {
+            _explosionScale = Mathf.Max(0f, scale);
+        }
+
         public void Scatter(Vector3 pushDirection)
         {
             if (!enabled || _scattered)
@@ -95,6 +106,10 @@ namespace BoneBreaker.Enemy
                 Build();
 
             _scattered = true;
+            float explosion = _explosionScale;
+            _explosionScale = 0f;
+            if (explosion > 0f)
+                pushDirection = Vector3.zero;
             _elapsed = 0f;
             _groundY = transform.position.y;
 
@@ -113,6 +128,12 @@ namespace BoneBreaker.Enemy
 
                 PlacePiece(piece);
                 Launch(piece, pushDirection, bodyCenter);
+                if (explosion > 0f)
+                {
+                    // 바깥·위 성분을 키운다 (Launch의 무작위·바깥 퍼짐은 그대로 두고 세기만 곱한다)
+                    Vector3 velocity = piece.Velocity;
+                    piece.Velocity = new Vector3(velocity.x * explosion, velocity.y * Mathf.Sqrt(explosion), velocity.z * explosion);
+                }
                 piece.Root.gameObject.SetActive(true);
             }
         }
@@ -176,6 +197,7 @@ namespace BoneBreaker.Enemy
         /// <summary>조각을 숨기고 원래 모델을 다시 보이게 한다. 스폰·반환 때 EnemyController가 부른다.</summary>
         public void ResetForReuse()
         {
+            _explosionScale = 0f;
             if (!_scattered)
                 return;
 

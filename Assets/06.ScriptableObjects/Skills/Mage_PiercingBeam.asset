@@ -16,12 +16,12 @@ MonoBehaviour:
   _icon: {fileID: 21300000, guid: fdc1a4924a618fe45b929e01fe20cd15, type: 3}
   _classType: 2
   _slot: 3
-  _maxRank: 3
+  _maxRank: 1
   _maxReductionPerCast: 0
   _stats:
   - Key: TickDamage
     Values:
-    - 6
+    - 7
   - Key: TickInterval
     Values:
     - 0.25
@@ -45,7 +45,7 @@ MonoBehaviour:
     - 0.9
   - Key: Windup
     Values:
-    - 0.8
+    - 0.4
   - Key: MinBeams
     Values:
     - 6
@@ -60,5 +60,5 @@ MonoBehaviour:
     - 130
   - Key: Cooldown
     Values:
-    - 4
+    - 10
   _effectPrefab: {fileID: 0}

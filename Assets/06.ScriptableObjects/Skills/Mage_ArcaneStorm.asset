@@ -16,16 +16,12 @@ MonoBehaviour:
   _icon: {fileID: 21300000, guid: 2148e8ea94003a24f9e518fb4d92eafe, type: 3}
   _classType: 2
   _slot: 4
-  _maxRank: 5
+  _maxRank: 1
   _maxReductionPerCast: 0
   _stats:
   - Key: Damage
     Values:
-    - 40
-    - 44
-    - 48
-    - 52
-    - 56
+    - 60
   - Key: Duration
     Values:
     - 1
@@ -37,7 +33,7 @@ MonoBehaviour:
     - 8
   - Key: Windup
     Values:
-    - 0.6
+    - 0.3
   - Key: KnockbackDistance
     Values:
     - 4
@@ -46,5 +42,5 @@ MonoBehaviour:
     - 0.3
   - Key: Cooldown
     Values:
-    - 12
+    - 15
   _effectPrefab: {fileID: 0}

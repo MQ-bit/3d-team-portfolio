@@ -3504,6 +3504,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 070f5d75e29c24b488ffbb93d447e757, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UI_Party
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
   _members:
   - ClassType: 0
     Name: "\uAD11\uC804\uC0AC"

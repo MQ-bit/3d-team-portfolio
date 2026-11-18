@@ -16,7 +16,7 @@ MonoBehaviour:
   _icon: {fileID: 21300000, guid: d5bf23897e5bc824c9e2166b769b2842, type: 3}
   _classType: 1
   _slot: 4
-  _maxRank: 5
+  _maxRank: 1
   _maxReductionPerCast: 0
   _stats:
   - Key: Damage
@@ -37,10 +37,6 @@ MonoBehaviour:
   - Key: Cooldown
     Values:
     - 12
-    - 11.4
-    - 10.8
-    - 10.2
-    - 9.6
   - Key: FallDelay
     Values:
     - 0.6

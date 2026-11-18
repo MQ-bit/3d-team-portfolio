@@ -8,6 +8,7 @@ using UnityEngine.UI;
 /// 칸마다 그 동료 직업의 초상화와 이름을 보여 주고, 원형 체력 링(UI_HealthGauge)을 그 동료의 체력에 연결한다.
 /// 동료는 나중에 합류하거나(구출) 빠질 수 있고 조종 캐릭터도 바뀌므로, Party를 주기적으로 다시 읽는다 (Party에는 이벤트가 없다).
 /// 합류하지 않은 직업의 칸은 숨긴다.
+/// 칸마다 동료 스킬 지시 타이밍 힌트(UI_CommandHint)를 붙여, 지시하기 좋은 때 초상화 둘레가 빛나고 별빛이 반짝이게 한다.
 /// </summary>
 public class UI_Party : MonoBehaviour
 {
@@ -31,6 +32,8 @@ public class UI_Party : MonoBehaviour
         public UI_HealthGauge Health;
     }
 
+    [Tooltip("동료 스킬 지시 힌트가 직업 스킬과 힌트 기준 적 수(GameFeel)를 읽는다. 비어 있으면 힌트를 띄우지 않는다")]
+    [SerializeField] private GameConfig _config;
     [Tooltip("직업별 초상화와 이름. 이 순서대로 파티 칸을 채운다.")]
     [SerializeField] private Member[] _members;
     [SerializeField] private Slot[] _slots;
@@ -45,7 +48,28 @@ public class UI_Party : MonoBehaviour
     private GameObject[] _shown = Array.Empty<GameObject>();
     // 칸마다 쓰러짐 덮개와 남은 부활 시간 글자 (처음 쓰러질 때 만든다)
     private Text[] _reviveTexts = Array.Empty<Text>();
+    private UI_CommandHint[] _hints = Array.Empty<UI_CommandHint>();
     private float _nextRefreshTime;
+
+    private void Awake()
+    {
+        _hints = new UI_CommandHint[_slots.Length];
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            Slot slot = _slots[i];
+            if (slot.Root == null)
+            {
+                continue;
+            }
+
+            // 빛과 별은 체력 링 둘레에 두르고, 링이 없으면 초상화 둘레에 두른다
+            RectTransform area = slot.Health != null ? (RectTransform)slot.Health.transform
+                : slot.Portrait != null ? slot.Portrait.rectTransform
+                : null;
+            _hints[i] = slot.Root.AddComponent<UI_CommandHint>();
+            _hints[i].Init(_config, area);
+        }
+    }
 
     private void OnEnable()
     {
@@ -121,6 +145,11 @@ public class UI_Party : MonoBehaviour
         if (slot.Health != null)
         {
             slot.Health.Bind(companion.Health);
+        }
+
+        if (index < _hints.Length && _hints[index] != null)
+        {
+            _hints[index].Bind(companion.Object, companion.Class);
         }
 
         ShowRevive(index, companion.Object.TryGetComponent(out CompanionRevival revival) && revival.IsDowned
@@ -211,5 +240,9 @@ public class UI_Party : MonoBehaviour
         }
 
         ShowRevive(index, -1);
+        if (index < _hints.Length && _hints[index] != null)
+        {
+            _hints[index].Bind(null, default);
+        }
     }
 }

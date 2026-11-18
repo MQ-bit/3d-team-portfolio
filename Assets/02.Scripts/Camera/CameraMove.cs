@@ -15,10 +15,22 @@ public class CameraMove : MonoBehaviour
         Move();
     }
 
-    // Tab으로 캐릭터를 바꾸면(PlayerSwitcher) 조작하지 않는 캐릭터의 PlayerMovement가 꺼진다.
-    // 지금 따라가는 캐릭터가 꺼지면 켜져 있는(조작 중인) 캐릭터로 대상을 바꾼다.
+    // 조종 캐릭터는 파티가 안다(PartyControl). 조종 구조에서는 조작하지 않는 캐릭터도 PlayerMovement가 켜져 있으므로 먼저 본다.
+    // 파티에 조종 캐릭터가 없으면 PlayerMovement가 켜진 캐릭터를 따라간다.
     private void FollowControlledPlayer()
     {
+        GameObject controlled = BoneBreaker.PartyControl.Controlled;
+        if (controlled != null)
+        {
+            if (_playerTransform != controlled.transform)
+            {
+                _followed = controlled.GetComponent<PlayerMovement>();
+                _playerTransform = controlled.transform;
+            }
+
+            return;
+        }
+
         if (_followed != null && _followed.enabled)
             return;
 

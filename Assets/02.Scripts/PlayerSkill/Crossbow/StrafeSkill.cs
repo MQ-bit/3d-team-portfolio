@@ -12,6 +12,8 @@ using UnityEngine;
 /// 피해는 슬로우가 풀리는 순간 한 번: 캐릭터 둘레 Range 안의 적 모두에게 Damage를 준다.
 /// 회피로 중간에 끊기면 그때까지 쏜 발 수의 비율만큼만 준다 (1발 쏘고 끊어서 전체 피해를 받는 것을 막는다).
 /// 시전 중에는 PlayerAim을 멈춰 이동 방향 회전과 평타 입력을 막는다.
+/// StrafeArmAim이 붙어 있으면 발마다 팔 자세를 바꾼다: 한 팔로 비스듬히 쏘기, 가슴 앞을 가로질러 쏘기, 몇 발마다(그리고 마지막 발) 양팔을 벌려 양옆으로 쏘기.
+/// 화살은 팔이 겨눈 방향으로 나간다. 화살은 연출이라 피해 범위(캐릭터 둘레)는 그대로다.
 /// shortcut: 잔상(Afterimage)은 발마다 메시를 새로 굽는다. 20발 안팎이라 충분하고, 발 수를 크게 늘리면 풀링한다.
 /// shortcut: 슬로우는 게임 전체에 걸린다. 동료가 이 스킬을 쓰게 되면 슬로우를 뺀 흐름을 따로 정한다.
 /// shortcut: 벽 뒤의 적도 범위 안이면 맞는다 (화살비·강공격과 같다).
@@ -58,6 +60,22 @@ public class StrafeSkill : SkillBehaviour
     [Tooltip("잔상이 사라지는 데 걸리는 시간(게임 시간 초). 슬로우 중에는 그만큼 오래 남는다.")]
     [SerializeField, Range(0.05f, 1f)] private float _ghostSeconds = 0.35f;
 
+    [Header("팔 자세 (StrafeArmAim이 붙어 있을 때, 몸 기준 각도)")]
+    [Tooltip("한 팔로 쏠 때 쏜 팔이 바깥으로 벌어지는 각도 범위(도)")]
+    [SerializeField] private Vector2 _singleYaw = new(5f, 55f);
+    [Tooltip("팔을 위아래로 드는 각도 범위(도, 위가 +)")]
+    [SerializeField] private Vector2 _aimPitch = new(-6f, 10f);
+    [Tooltip("양팔을 활짝 벌려 양옆으로 쏠 때 벌어지는 각도 범위(도)")]
+    [SerializeField] private Vector2 _spreadYaw = new(70f, 100f);
+    [Tooltip("이 발 수마다 한 번 양팔을 벌려 두 발을 쏜다. 마지막 발도 양팔로 쏜다. 0이면 마지막 발만")]
+    [SerializeField, Min(0)] private int _spreadEvery = 4;
+    [Tooltip("쏜 팔이 가슴 앞을 가로질러 반대편을 쏠 확률")]
+    [SerializeField, Range(0f, 1f)] private float _crossChance = 0.2f;
+    [Tooltip("가로질러 쏠 때 반대편으로 넘어가는 각도 범위(도)")]
+    [SerializeField] private Vector2 _crossYaw = new(25f, 50f);
+    [Tooltip("쏘지 않는 팔이 벌어져 있는 각도 범위(도)")]
+    [SerializeField] private Vector2 _restYaw = new(15f, 50f);
+
     [Header("발사 순간 번쩍임")]
     [Tooltip("쏘는 순간 몸에 덮어씌울 머티리얼 (피격 번쩍임과 같은 흰색 Unlit)")]
     [SerializeField] private Material _flashMaterial;
@@ -69,6 +87,7 @@ public class StrafeSkill : SkillBehaviour
 
     private PlayerAim _aim;
     private RogueMotionBake _arms;
+    private StrafeArmAim _armAim;
     private Animator _model;
     private bool _hasAttackSpeed;
     private AnimatorUpdateMode _modelUpdateMode;
@@ -92,6 +111,7 @@ public class StrafeSkill : SkillBehaviour
         base.Awake();
         _aim = GetComponent<PlayerAim>();
         _arms = GetComponent<RogueMotionBake>();   // 없으면 반동 연출만 빠진다
+        _armAim = GetComponent<StrafeArmAim>();    // 없으면 팔은 클립 자세 그대로, 화살은 몸 정면으로 나간다
         _model = GetComponentInChildren<Animator>();
         if (_model == null)
         {
@@ -136,6 +156,7 @@ public class StrafeSkill : SkillBehaviour
 
             LeaveAfterimage();
             TurnTo(Quaternion.AngleAxis(Random.Range(MinTurnDegrees, 360f - MinTurnDegrees), Vector3.up) * transform.forward);
+            bool both = AimArms(shot, side);
 
             if (_hasAttackSpeed)
             {
@@ -150,7 +171,13 @@ public class StrafeSkill : SkillBehaviour
 
             yield return WaitRealtime(fireDelay);
 
+            // 피해는 쏜 발 수(_fired)의 비율로 정하므로 양팔로 쏴도 한 발로 센다
+            _fired++;
             Fire(side, slowSpeed);
+            if (both)
+            {
+                Fire(1 - side, slowSpeed);
+            }
 
             SetFrozen(true);
             yield return WaitRealtime(freeze);
@@ -160,6 +187,15 @@ public class StrafeSkill : SkillBehaviour
             if (_arms != null && Time.timeScale > 0f)
             {
                 _arms.Kick(side == Right ? RogueMotionBake.Right : RogueMotionBake.Left, motionSpeed / Time.timeScale);
+            }
+
+            if (_armAim != null)
+            {
+                _armAim.Recoil(side);
+                if (both)
+                {
+                    _armAim.Recoil(1 - side);
+                }
             }
 
             yield return WaitRealtime(motionSeconds - fireDelay);
@@ -172,6 +208,10 @@ public class StrafeSkill : SkillBehaviour
     {
         TimeControl.Release(this);
         SetFrozen(false);
+        if (_armAim != null)
+        {
+            _armAim.End();
+        }
 
         if (_modelTaken)
         {
@@ -214,6 +254,13 @@ public class StrafeSkill : SkillBehaviour
             _stoppedAim = true;
         }
 
+        if (_armAim != null)
+        {
+            _armAim.SetAim(StrafeArmAim.Right, _restYaw.x, 0f, 0f, true);
+            _armAim.SetAim(StrafeArmAim.Left, -_restYaw.x, 0f, 0f, true);
+            _armAim.Begin();
+        }
+
         if (_strafePrefab != null)
         {
             _strafeEffect = Instantiate(_strafePrefab, transform);
@@ -253,12 +300,45 @@ public class StrafeSkill : SkillBehaviour
         system.Play();
     }
 
-    // 화살 한 발(메시 입자)과 촉의 빛을 바라보는 방향으로 띄운다. 판정은 없다.
+    // 이번 발의 팔 자세를 정한다. 쏘는 팔은 바로 그 자세가 되고(몸도 바로 돌아서므로), 쏘지 않는 팔은 새 자세로 흘러간다.
+    // 양팔로 쏘면 true. 오른팔은 바깥이 +yaw, 왼팔은 바깥이 -yaw다.
+    private bool AimArms(int shot, int side)
+    {
+        if (_armAim == null)
+        {
+            return false;
+        }
+
+        float pitch = Random.Range(_aimPitch.x, _aimPitch.y);
+        bool spread = shot == _shots - 1 || (_spreadEvery > 0 && shot % _spreadEvery == _spreadEvery - 1);
+        if (spread)
+        {
+            float open = Random.Range(_spreadYaw.x, _spreadYaw.y);
+            _armAim.SetAim(StrafeArmAim.Right, open, pitch, 1f, true);
+            _armAim.SetAim(StrafeArmAim.Left, -open, pitch, 1f, true);
+            return true;
+        }
+
+        float outward = side == Right ? 1f : -1f;
+        int off = 1 - side;
+        if (Random.value < _crossChance)
+        {
+            // 쏜 팔은 가슴 앞을 가로질러 반대편을 겨누고, 쏘지 않는 팔은 같은 쪽으로 활짝 벌어져 비켜 준다
+            _armAim.SetAim(side, -outward * Random.Range(_crossYaw.x, _crossYaw.y), pitch, 0.3f, true);
+            _armAim.SetAim(off, -outward * Random.Range(_spreadYaw.x, _spreadYaw.y), Random.Range(_aimPitch.x, _aimPitch.y), 0.8f);
+            return false;
+        }
+
+        _armAim.SetAim(side, outward * Random.Range(_singleYaw.x, _singleYaw.y), pitch, Random.Range(0.2f, 0.9f), true);
+        _armAim.SetAim(off, -outward * Random.Range(_restYaw.x, _restYaw.y), Random.Range(_aimPitch.x, _aimPitch.y), 0.3f);
+        return false;
+    }
+
+    // 화살 한 발(메시 입자)과 촉의 빛을 팔이 겨눈 방향(팔 보정이 없으면 몸 정면)으로 띄운다. 판정은 없다.
     private void Fire(int side, float speed)
     {
-        _fired++;
-        Vector3 direction = transform.forward;
-        Vector3 muzzle = transform.TransformPoint(side == Right ? _rightMuzzle : _leftMuzzle);
+        Vector3 direction = _armAim != null ? _armAim.AimDirection(side) : transform.forward;
+        Vector3 muzzle = _armAim != null ? _armAim.Muzzle(side) : transform.TransformPoint(side == Right ? _rightMuzzle : _leftMuzzle);
         if (_muzzleFlashPrefab != null)
         {
             Instantiate(_muzzleFlashPrefab, muzzle, Quaternion.LookRotation(direction));

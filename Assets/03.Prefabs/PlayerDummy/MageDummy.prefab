@@ -10678,6 +10678,15 @@ GameObject:
   - component: {fileID: 7095201353227825789}
   - component: {fileID: 5664671382029193590}
   - component: {fileID: 920120000000000001}
+  - component: {fileID: 4260467363548941706}
+  - component: {fileID: 9012187848261736345}
+  - component: {fileID: 175138086629631657}
+  - component: {fileID: 7052833277883474203}
+  - component: {fileID: 7566801430299240242}
+  - component: {fileID: 1040423165336731447}
+  - component: {fileID: 4119639737400368312}
+  - component: {fileID: 1710476184505170635}
+  - component: {fileID: 7953277309970034486}
   m_Layer: 0
   m_Name: MageDummy
   m_TagString: Untagged
@@ -10765,8 +10774,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   _classStats: {fileID: 11400000, guid: 2e792de5c9d24b740a1d3d504bf99ef3, type: 2}
-  _acceleration: 45
-  _deceleration: 60
 --- !u!114 &4655275056073355714
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10779,8 +10786,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 80c5a55a89e2839408b79a178a6c5119, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAim
-  _turnSpeed: 1440
-  _moveTurnSpeed: 900
   _facingTolerance: 5
 --- !u!114 &496306839035607107
 MonoBehaviour:
@@ -10795,7 +10800,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAnimator
   _animator: {fileID: 9019450617219077935}
-  _dodge: {fileID: 0}
   _trail: {fileID: 0}
 --- !u!114 &6774266603294510774
 MonoBehaviour:
@@ -10852,18 +10856,6 @@ MonoBehaviour:
   _kind: 0
   _maxHp: 140
   _config: {fileID: 0}
---- !u!114 &920120000000000001
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8010647671318529109}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f3c1e09d12dc4acab248b9aca7081773, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.StatusReceiver
 --- !u!114 &7232830255668952883
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10925,7 +10917,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 458ac0c1d556e0541b7dd2950d6ffab8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SkillCooldowns
-  _ignoreCooldownInEditor: 1
 --- !u!114 &5825645556423479415
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11037,6 +11028,143 @@ MonoBehaviour:
   _ghostMaterial: {fileID: 2100000, guid: 5850c1bff36c5ea4ba409a76ac8d9bee, type: 2}
   _ghostColor: {r: 0.03, g: 0.02, b: 0.05, a: 0.8}
   _ghostSeconds: 0.4
+--- !u!114 &920120000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3c1e09d12dc4acab248b9aca7081773, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.StatusReceiver
+--- !u!114 &4260467363548941706
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fd6c2193176c0e46a72d8e5d02de54a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerControl
+--- !u!114 &9012187848261736345
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ccd057ca5315de448ce066257224bc7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.AIControl
+--- !u!114 &175138086629631657
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d72c148ca4e8bb64bafc5ede8114698e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CharacterControl
+  _mode: 0
+--- !u!114 &7052833277883474203
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5144194d064f6cd46af68093774f933a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.NavSteering
+--- !u!114 &7566801430299240242
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 77223c7595c59c34e896987764a04b2c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CompanionBrain
+  _class: 1
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+  _paintBody: 0
+  _lateReaction: {x: -0.15, y: 0.2}
+--- !u!114 &1040423165336731447
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ac4c59ab60e95b49867d0f0a16475a1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CompanionBody
+--- !u!114 &4119639737400368312
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53411e19e91746be85b6791e92a26ab4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitRunner
+  _debugTraits: []
+--- !u!114 &1710476184505170635
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7975b15fe6d88a42b569ef02e8a70ad, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TestLeveling
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+  _level: 20
+--- !u!114 &7953277309970034486
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 583d5ed383767ba408c722850e2c06b2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TraitBook
+  _traits:
+  - {fileID: 11400000, guid: 5c62641a17824c84d8e3ddfd67604ddf, type: 2}
+  - {fileID: 11400000, guid: 1411cfb929a192a4fb7849508a6ccf3b, type: 2}
+  - {fileID: 11400000, guid: 83c3d82f51220eb4c82107d754375b0f, type: 2}
+  - {fileID: 11400000, guid: 006f6842298139d42a18b5435fd3c787, type: 2}
+  - {fileID: 11400000, guid: 6e6a709ce3843e54f8c3b5d89e193786, type: 2}
+  - {fileID: 11400000, guid: d80d73e7377e01d4a83f479fe708e6c6, type: 2}
+  - {fileID: 11400000, guid: ca3018626e2838a45be4f6492083e3e4, type: 2}
+  - {fileID: 11400000, guid: cd7737a284252c74ea832f03682a4969, type: 2}
 --- !u!1 &8157318349508778086
 GameObject:
   m_ObjectHideFlags: 0

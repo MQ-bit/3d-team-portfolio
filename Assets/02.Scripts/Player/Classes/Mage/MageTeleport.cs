@@ -109,7 +109,9 @@ namespace BoneBreaker
 
         public bool TryTeleport()
         {
+            // 스킬이 회피를 막는 동안(마법 준비 중)은 순간이동하지 않는다
             if (!isActiveAndEnabled || Time.time < _nextUse || _aim.IsStopped || _movement.IsLeaping ||
+                PlayerSkill.BlocksDodge(gameObject) ||
                 (_health != null && !_health.IsAlive) ||
                 (_status != null && (_status.Has(StatusType.Grabbed) || _status.Has(StatusType.Knockdown))))
             {

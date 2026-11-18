@@ -23,14 +23,9 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     private const float MoveSpeedThresholdSqr = 0.25f;
 
     [SerializeField] private Animator _animator;
-    [SerializeField] private BoneBreaker.SkillData _dodge;
     [SerializeField] private TrailRenderer _trail;   // 임시 회피 트레일. 회피 중에만 켠다
 
     private Rigidbody _body;
-    private PlayerMovement _movement;
-    private PlayerAim _aim;
-    private BoneBreaker.CharacterControl _control;
-    private float _nextDodgeTime;
     private int _fullBodyLayer;
     private int _skillLayer;
     private BoneBreaker.MageTeleport _teleport;
@@ -75,10 +70,7 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     private void Awake()
     {
         _body = GetComponent<Rigidbody>();
-        _movement = GetComponent<PlayerMovement>();
-        _aim = GetComponent<PlayerAim>();
         _teleport = GetComponent<BoneBreaker.MageTeleport>();
-        _control = GetComponent<BoneBreaker.CharacterControl>();
         _fullBodyLayer = _animator.GetLayerIndex("FullBody");
         _skillLayer = _animator.GetLayerIndex("Skill");
         RefreshAttackSpeedParameter();
@@ -132,9 +124,6 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
         _animator.SetBool(IsMovingHash, horizontalVelocity.sqrMagnitude > MoveSpeedThresholdSqr);
         if (_trail != null)
             _trail.emitting = IsDodging;
-        if (_control.Intent.DodgePressed)
-            TryDodge();
-
         _reaction.Tick();
     }
 
@@ -145,19 +134,18 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
         CancelSkill();
     }
 
-    // 입력이 없으면 조준 반대 방향으로 회피한다. 이제 몸은 조준이 아니라 이동 방향을 보므로 조준 방향은 PlayerAim에서 가져온다.
-    // shortcut: 무적(IDamageModifier)은 아직 없다.
-    private void TryDodge()
+    /// <summary>회피 모션을 재생할 수 있는가. FullBody 레이어가 없는 컨트롤러는 회피하지 않는다. 규칙은 PlayerDodge가 정한다.</summary>
+    public bool HasDodgeMotion => _fullBodyLayer >= 0;
+
+    /// <summary>회피 모션을 재생한다. 몸 정면 기준으로 어느 쪽인지(앞·뒤·왼·오)에 맞는 클립을 고른다. 스킬 모션은 끊는다.</summary>
+    public void PlayDodge(Vector3 direction)
     {
-        if (_reaction.IsDead || _reaction.IsDown || _dodge == null || _fullBodyLayer < 0 || IsDodging || Time.time < _nextDodgeTime)
+        if (_fullBodyLayer < 0)
+            return;
+        // 스킬이 회피를 막는 동안은 구르지 않는다 (어떤 스킬을 언제 막는지는 스킬 코드가 정한다)
+        if (PlayerSkill.BlocksDodge(gameObject))
             return;
 
-        Vector3 direction = _movement.HasMoveInput ? _movement.MoveDirection : -_aim.AttackDirection;
-        float distance = _movement.Leap(direction, _dodge.Get("Distance", 1), _dodge.Get("Duration", 1));
-        if (distance <= 0f)
-            return;
-
-        _nextDodgeTime = Time.time + _dodge.Get("Cooldown", 1);
         Vector3 local = transform.InverseTransformDirection(direction);
         int clip = Mathf.Abs(local.z) >= Mathf.Abs(local.x) ? (local.z >= 0f ? 0 : 1) : (local.x < 0f ? 2 : 3);
         _animator.ResetTrigger(AttackHash);
@@ -201,6 +189,17 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
         int layer = _animator.GetLayerIndex("Basic");
         if (layer >= 0)
             _animator.Play("Basic.Empty", layer, 0f);
+    }
+
+    /// <summary>강공격 모션을 speed배속으로 재생한다 (컨트롤러의 AttackSpeed). 강공격 상태에 속도 파라미터가 걸린 컨트롤러만 따른다.</summary>
+    public void PlayHeavy(float speed)
+    {
+        if (IsDodging) return;
+        if (_attackSpeedController != _animator.runtimeAnimatorController)
+            RefreshAttackSpeedParameter();
+        if (_hasAttackSpeed)
+            _animator.SetFloat(AttackSpeedHash, speed);
+        PlayHeavy();
     }
 
     public void PlayHeavy()

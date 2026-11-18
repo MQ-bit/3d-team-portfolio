@@ -15,6 +15,8 @@ public class ArcaneStormSkill : SkillBehaviour
 {
     // 폭풍 구체 중심의 바닥 위 높이 (연출)
     private const float EffectHeight = 1.2f;
+    // 끌어당길 때 중심에서 이만큼 떨어진 곳에서 멈춘다 (적끼리 한 점에 겹치지 않게, 판정 여유값)
+    private const float PullStopDistance = 0.6f;
 
     // 터진 뒤 구슬이 마법사 곁으로 돌아오기까지 (연출)
     private const float OrbReturnDelay = 0.4f;
@@ -29,6 +31,9 @@ public class ArcaneStormSkill : SkillBehaviour
 
     // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
     protected override bool DeferMotion => _preparation != null;
+
+    // 마법 준비(캐스팅) 중에만 회피를 막는다. 준비가 끝난 뒤에는 회피로 끊을 수 있다
+    public override bool BlocksDodge => IsCasting && _preparation != null && _preparation.IsPreparing;
 
     protected override void Awake()
     {
@@ -100,7 +105,7 @@ public class ArcaneStormSkill : SkillBehaviour
         foreach (IDamageable target in _targets)
         {
             SkillDamage.Deal(context, target, damage, DamageKind.Skill);
-            if (knockback <= 0f || target is not Component component ||
+            if (Mathf.Approximately(knockback, 0f) || target is not Component component ||
                 !component.TryGetComponent(out IDisplaceable displaceable))
             {
                 continue;
@@ -108,6 +113,18 @@ public class ArcaneStormSkill : SkillBehaviour
 
             Vector3 away = component.transform.position - center;
             away.y = 0f;
+            if (knockback < 0f)
+            {
+                // 음수면 중심으로 끌어당긴다 (특성 "응집하는 폭풍"). 중심을 지나치지 않게 남은 거리까지만
+                float pull = Mathf.Min(-knockback, Mathf.Max(0f, away.magnitude - PullStopDistance));
+                if (pull > 0f)
+                {
+                    displaceable.Displace(-away.normalized, pull, knockbackTime);
+                }
+
+                continue;
+            }
+
             if (away.sqrMagnitude < 0.0001f)
             {
                 away = Random.insideUnitCircle.normalized;

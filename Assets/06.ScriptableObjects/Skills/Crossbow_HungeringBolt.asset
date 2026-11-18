@@ -16,23 +16,15 @@ MonoBehaviour:
   _icon: {fileID: 21300000, guid: 11937c285d9256e42bb510c97f8a197c, type: 3}
   _classType: 1
   _slot: 3
-  _maxRank: 5
+  _maxRank: 1
   _maxReductionPerCast: 0
   _stats:
   - Key: FirstHitDamage
     Values:
     - 28
-    - 30.8
-    - 33.6
-    - 36.4
-    - 39.2
   - Key: SplitDamage
     Values:
     - 14
-    - 15.4
-    - 16.8
-    - 18.2
-    - 19.6
   - Key: SplitRadius
     Values:
     - 3

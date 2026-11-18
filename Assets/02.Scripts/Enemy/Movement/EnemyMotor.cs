@@ -27,6 +27,16 @@ namespace BoneBreaker.Enemy
         private float _displaceRemaining;
 
         public float CurrentSpeed => _agent.velocity.magnitude;
+        /// <summary>지금 이동 속도 벡터 (수평). 멈추기 전에 읽어 두면 미끄러지며 멈추는 연출에 쓸 수 있다.</summary>
+        public Vector3 HorizontalVelocity
+        {
+            get
+            {
+                Vector3 velocity = _agent.velocity;
+                velocity.y = 0f;
+                return velocity;
+            }
+        }
         /// <summary>끌려가거나 밀려나는 중인지. 이 동안 MoveTo는 무시된다.</summary>
         public bool IsDisplaced => _displaceRemaining > 0f;
         /// <summary>상태별 속도 배율 (추격 1, 대기 중 천천히 걷기 등). 상태가 Enter에서 정한다.</summary>
