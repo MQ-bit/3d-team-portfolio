@@ -73,6 +73,7 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
 
     /// <summary>도약이 끝났을 때(중단 포함) 한 번 호출된다.</summary>
     public event System.Action LeapFinished;
+    internal event System.Action<bool> LeapEnded;
 
     // ---------------------------------------------------------------- Unity 생명주기
 
@@ -202,7 +203,7 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
     public void CancelLeap()
     {
         if (IsLeaping)
-            EndLeap();
+            EndLeap(completed: false);
     }
 
     /// <summary>
@@ -290,7 +291,7 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
         // 마지막 물리 스텝까지 속도를 적용한 뒤 다음 스텝에서 끝낸다 (바로 끝내면 마지막 스텝이 정지로 지나가 거리가 모자란다)
         if (_leapRemaining <= 0f)
         {
-            EndLeap();
+            EndLeap(completed: true);
             return;
         }
 
@@ -318,13 +319,14 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
         _leapRemaining -= step;
     }
 
-    private void EndLeap()
+    private void EndLeap(bool completed)
     {
         IsLeaping = false;
         _leapRemaining = 0f;
         _sweep.RestoreEnemyCollisions();
         // 경사를 따라 오르던 위쪽 속도가 남아 도약이 끝나는 순간 몸이 튀어 오르지 않게 한다
         _body.linearVelocity = new Vector3(0f, Mathf.Min(_body.linearVelocity.y, 0f), 0f);
+        LeapEnded?.Invoke(completed);
         LeapFinished?.Invoke();
     }
 }

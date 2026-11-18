@@ -27,6 +27,8 @@ public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
     private PlayerAnimator _animator;
     private CharacterControl _control;
     private Health _health;
+    private ICombatEvents _combat;
+    private SkillCastContext? _leapCast;
     private ITraitRunner _traits;       // 없으면 특성이 바꾼 수치 없이 데이터 값을 쓴다
     private SkillCooldowns _cooldowns;  // 없으면 아래 단순 쿨타임을 쓴다
     private float _fallbackReadyAt;     // SkillCooldowns가 없을 때만: 다음 회피가 가능한 시각
@@ -79,18 +81,22 @@ public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
         _animator = GetComponent<PlayerAnimator>();
         _control = GetComponent<CharacterControl>();
         _health = GetComponent<Health>();
+        _combat = GetComponent<ICombatEvents>();
         TryGetComponent(out _traits);
         TryGetComponent(out _cooldowns);
     }
 
     private void OnEnable()
     {
+        _movement.LeapEnded += OnLeapEnded;
         if (_health != null)
             _health.AddModifier(this);
     }
 
     private void OnDisable()
     {
+        _movement.LeapEnded -= OnLeapEnded;
+        _leapCast = null;
         if (_health != null)
             _health.RemoveModifier(this);
 
@@ -165,9 +171,27 @@ public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
         ApplyTimedInvulnerability();   // 구간이 바로 시작하면(순간이동) 다음 Update를 기다리지 않는다
 
         if (_teleport)
+        {
             FinishTeleport(from);
+        }
         else
+        {
             _animator.PlayDodge(direction);
+            if (_combat != null)
+            {
+                _leapCast = new SkillCastContext(gameObject, SkillSlot.Dodge, _dodge, _aim.AimPoint, 1,
+                    AttackIds.Next(), 1f, _traits?.Stats ?? StatSnapshot.Empty,
+                    _traits?.GetActiveTraits(SkillSlot.Dodge) ?? System.Array.Empty<TraitData>());
+            }
+        }
+    }
+
+    private void OnLeapEnded(bool completed)
+    {
+        SkillCastContext? cast = _leapCast;
+        _leapCast = null;
+        if (completed && cast.HasValue)
+            _combat.RaiseCastEnded(cast.Value);
     }
 
     // 순간이동은 모션이 없다: 진행 중이던 동작을 끊고 연출에 출발·도착 위치를 알린다

@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_CB_Basic_HuntersVolley
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 1
+  _slot: 0
+  _tier: 1
+  _cost: 2
+  _choiceIndex: -1
+  _displayName: "\uC0AC\uB0E5\uAFBC\uC758 \uC5F0\uC0AC"
+  _description: "\uD3C9\uD0C0 \uBC1C\uC0AC \uAC04\uACA9\uC774 12% \uC904\uC5B4\uB4E0\uB2E4."
+  _modifiers:
+  - Slot: 0
+    Key: Interval
+    Op: 1
+    Value: 0.88
+  _behaviour: {fileID: 0}
