@@ -8,8 +8,11 @@ using UnityEngine.UI;
 /// 데미지 숫자. HitFeedbackHub.Hit을 받아 맞은 적 머리 위에 숫자를 띄우고, DamageNumberSeconds(GameFeelData) 동안 위로 뜨며 사라지게 한다.
 /// 자기 화면 캔버스(Screen Space Overlay)와 Text 풀을 직접 만들어 쓰므로 씬·HUD에 따로 놓을 것이 없다 (HUD와 같은 legacy Text + Outline).
 /// 스타일: 평타 흰색, 강공격·스킬 크게 노랑, 지속 틱 작게, 처치한 타격은 가장 크게. 0 피해는 띄우지 않는다.
-/// 연계 타격(2명 이상이 함께 때린 타격, DamageResult.ComboCount ≥ 2)은 진한 외곽선을 두르고,
-/// 같은 적에게 연계가 이어질 때마다 한 단계씩 글자가 커지고 색이 진해진다. 최대 단계 다음에는 다시 작은 단계부터 커진다.
+/// 플레이어·동료의 타격은 연계 강조 3단계로 띄운다. 적마다 최근 _comboMemorySeconds 동안 때린 파티원을 기억하고,
+/// 맞을 때마다 지금 때린 사람을 뺀 나머지 기억된 인원으로 단계를 정한다 (0명 1단계, 1명 2단계, 2명 3단계).
+/// 1단계는 흰 글자(혼자 때림), 2단계 노랑, 3단계 빨강이고, 단계가 높을수록 글자가 커지고 외곽선이 두꺼워진다. 적이 때린 타격은 기존 스타일 그대로다.
+/// 적이 아주 많이 나오므로 타격마다 할당하지 않는다: 기억은 적마다 값 형식 한 칸(파티 최대 3명)이고,
+/// 끊긴 기록은 기억 시간마다 한 번만 정리하며, 머리 위치 콜라이더와 숫자 문자열도 캐시한다.
 /// </summary>
 public class DamageNumberSpawner : MonoBehaviour
 {
@@ -20,8 +23,10 @@ public class DamageNumberSpawner : MonoBehaviour
     private const float PopScale = 1.5f;
     private const float FadeStart = 0.6f;
     private const float ComboPopScale = 1.9f;
-    // 연계 단계 기록이 이만큼 쌓이면 끊긴 기록을 정리한다
-    private const int ComboChainCleanupCount = 64;
+    // 파티 최대 인원 = 강조 단계 수
+    private const int ComboSteps = 3;
+    // 숫자 문자열을 캐시하는 범위 (이 이상은 매번 만든다)
+    private const int CachedNumberCount = 10000;
     private static readonly Color DefaultOutlineColor = new(0f, 0f, 0f, 0.85f);
     private static readonly Vector2 DefaultOutlineDistance = new(2f, -2f);
 
@@ -45,14 +50,14 @@ public class DamageNumberSpawner : MonoBehaviour
     [SerializeField] private Style _kill = new() { Color = new Color(1f, 0.42f, 0.24f), FontSize = 52 };
 
     [Header("연계 강조")]
-    [Tooltip("연계 첫 단계: 가장 작고 밝은 글자")]
-    [SerializeField] private Style _comboFirst = new() { Color = new Color(1f, 0.86f, 0.35f), FontSize = 40 };
-    [Tooltip("연계 마지막 단계: 가장 크고 진한 글자. 다음 연계는 다시 첫 단계부터")]
+    [Tooltip("1단계 (지금 때린 사람 혼자): 흰 글자, 기본 외곽선")]
+    [SerializeField] private Style _comboFirst = new() { Color = Color.white, FontSize = 40 };
+    [Tooltip("2단계 (다른 파티원 1명이 최근에 함께 때림) 글자 색. 크기는 1·3단계 사이")]
+    [SerializeField] private Color _comboMiddleColor = new(1f, 0.86f, 0.35f);
+    [Tooltip("3단계 (다른 파티원 2명이 최근에 함께 때림): 가장 크고 진한 글자")]
     [SerializeField] private Style _comboLast = new() { Color = new Color(0.9f, 0.08f, 0.04f), FontSize = 74 };
-    [Tooltip("첫 단계부터 마지막 단계까지의 단계 수")]
-    [SerializeField, Min(2)] private int _comboSteps = 5;
-    [Tooltip("같은 적에게 이 시간(초) 안에 연계가 다시 들어오면 다음 단계로 간다. 넘으면 첫 단계부터")]
-    [SerializeField] private float _comboChainSeconds = 1.5f;
+    [Tooltip("적마다 때린 파티원을 기억하는 시간 (초). 이 안에 다른 파티원이 때렸으면 단계가 오른다")]
+    [SerializeField, Min(0.1f)] private float _comboMemorySeconds = 1.5f;
     [Tooltip("연계 숫자 외곽선 색. 단계가 오를수록 외곽선이 두꺼워진다")]
     [SerializeField] private Color _comboOutlineColor = new(0.3f, 0f, 0f, 1f);
     [SerializeField] private float _comboOutlineMin = 2.5f;
@@ -60,10 +65,18 @@ public class DamageNumberSpawner : MonoBehaviour
     [Tooltip("연계로 처치했을 때 더하는 글자 크기")]
     [SerializeField] private int _comboKillBonusSize = 8;
 
-    private struct ComboChain
+    // 적 하나의 기억: 최근에 때린 파티원 3칸(파티 최대 3명)과 머리 위치 콜라이더. 값 형식이라 할당이 없다
+    private struct TargetMemory
     {
-        public int Step;
+        public GameObject Attacker0;
+        public GameObject Attacker1;
+        public GameObject Attacker2;
+        public float Time0;
+        public float Time1;
+        public float Time2;
         public float LastTime;
+        public Collider Body;
+        public bool BodyCached;
     }
 
     private sealed class Entry
@@ -79,9 +92,11 @@ public class DamageNumberSpawner : MonoBehaviour
 
     private readonly Queue<Entry> _free = new();
     private readonly List<Entry> _active = new();
-    // 적마다 이어지고 있는 연계 단계
-    private readonly Dictionary<Component, ComboChain> _comboChains = new();
-    private readonly List<Component> _staleChains = new();
+    // 적마다 최근에 때린 파티원
+    private readonly Dictionary<Component, TargetMemory> _memories = new();
+    private readonly List<Component> _staleMemories = new();
+    private static string[] _numberTexts;
+    private float _nextCleanup;
     private Camera _camera;
     private float _seconds;
 
@@ -152,11 +167,25 @@ public class DamageNumberSpawner : MonoBehaviour
             : report.Info.Kind == DamageKind.Basic ? _basic
             : _strong;
 
-        Entry entry = _free.Count > 0 ? _free.Dequeue() : TakeOldest();
-        entry.Text.text = Mathf.Max(1, Mathf.RoundToInt(amount)).ToString();
-        if (report.Result.ComboCount >= 2)
+        float now = Time.time;
+        if (now >= _nextCleanup)
         {
-            ApplyComboStyle(entry, NextComboStep(target), report.Result.IsKilled);
+            RemoveStaleMemories(now);
+            _nextCleanup = now + _comboMemorySeconds;
+        }
+
+        _memories.TryGetValue(target, out TargetMemory memory);
+        bool partyHit = report.Info.AttackerTeam == Team.Player && report.Info.Attacker != null;
+        int step = partyHit ? Remember(ref memory, report.Info.Attacker, now) : 0;
+        Vector3 head = GetHeadPoint(target, ref memory);
+        memory.LastTime = now;
+        _memories[target] = memory;
+
+        Entry entry = _free.Count > 0 ? _free.Dequeue() : TakeOldest();
+        entry.Text.text = NumberText(Mathf.Max(1, Mathf.RoundToInt(amount)));
+        if (partyHit)
+        {
+            ApplyComboStyle(entry, step, report.Result.IsKilled);
         }
         else
         {
@@ -168,7 +197,7 @@ public class DamageNumberSpawner : MonoBehaviour
         }
 
         entry.Text.color = entry.Color;
-        entry.Anchor = GetHeadPoint(target) + new Vector3(UnityEngine.Random.Range(-_jitter, _jitter), 0f,
+        entry.Anchor = head + new Vector3(UnityEngine.Random.Range(-_jitter, _jitter), 0f,
                                                           UnityEngine.Random.Range(-_jitter, _jitter));
         entry.Elapsed = 0f;
         entry.Text.gameObject.SetActive(true);
@@ -176,60 +205,130 @@ public class DamageNumberSpawner : MonoBehaviour
         _active.Add(entry);
     }
 
-    // 단계(0 = 첫 단계)가 오를수록 크고 진한 글자, 두꺼운 외곽선
+    // 단계(0 = 1단계)가 오를수록 크고 진한 글자, 두꺼운 외곽선
     private void ApplyComboStyle(Entry entry, int step, bool killed)
     {
-        float t = (float)step / (_comboSteps - 1);
+        float t = (float)step / (ComboSteps - 1);
         int size = Mathf.RoundToInt(Mathf.Lerp(_comboFirst.FontSize, _comboLast.FontSize, t));
         entry.Text.fontSize = killed ? size + _comboKillBonusSize : size;
-        entry.Color = Color.Lerp(_comboFirst.Color, _comboLast.Color, t);
+        entry.Color = step == 0 ? _comboFirst.Color : step == 1 ? _comboMiddleColor : _comboLast.Color;
+        if (step == 0)
+        {
+            // 혼자 때린 타격은 일반 숫자처럼 흰 글자에 기본 외곽선
+            entry.PopScale = PopScale;
+            entry.Outline.effectColor = DefaultOutlineColor;
+            entry.Outline.effectDistance = DefaultOutlineDistance;
+            return;
+        }
+
         entry.PopScale = ComboPopScale;
         entry.Outline.effectColor = _comboOutlineColor;
         float outline = Mathf.Lerp(_comboOutlineMin, _comboOutlineMax, t);
         entry.Outline.effectDistance = new Vector2(outline, -outline);
     }
 
-    // 이 적의 다음 연계 단계. 끊겼으면(시간 초과) 첫 단계, 마지막 단계 다음은 다시 첫 단계
-    private int NextComboStep(Component target)
+    // attacker의 타격을 기억하고, 기억 시간 안에 이 적을 때린 다른 파티원 수로 단계(0~2)를 돌려준다
+    private int Remember(ref TargetMemory memory, GameObject attacker, float now)
     {
-        float now = Time.time;
-        int step = 0;
-        if (_comboChains.TryGetValue(target, out ComboChain chain) && now - chain.LastTime <= _comboChainSeconds)
+        int others = 0;
+        if (IsOther(memory.Attacker0, memory.Time0, attacker, now))
         {
-            step = (chain.Step + 1) % _comboSteps;
+            others++;
         }
 
-        if (_comboChains.Count >= ComboChainCleanupCount)
+        if (IsOther(memory.Attacker1, memory.Time1, attacker, now))
         {
-            RemoveStaleChains(now);
+            others++;
         }
 
-        _comboChains[target] = new ComboChain { Step = step, LastTime = now };
-        return step;
-    }
-
-    private void RemoveStaleChains(float now)
-    {
-        _staleChains.Clear();
-        foreach (KeyValuePair<Component, ComboChain> pair in _comboChains)
+        if (IsOther(memory.Attacker2, memory.Time2, attacker, now))
         {
-            // 풀로 돌아가거나 파괴된 적, 끊긴 연계
-            if (pair.Key == null || now - pair.Value.LastTime > _comboChainSeconds)
+            others++;
+        }
+
+        // 같은 사람 칸이 있으면 시간만 갱신하고, 없으면 비었거나 가장 오래된 칸을 쓴다
+        if (memory.Attacker0 == attacker)
+        {
+            memory.Time0 = now;
+        }
+        else if (memory.Attacker1 == attacker)
+        {
+            memory.Time1 = now;
+        }
+        else if (memory.Attacker2 == attacker)
+        {
+            memory.Time2 = now;
+        }
+        else
+        {
+            float age0 = memory.Attacker0 == null ? float.NegativeInfinity : memory.Time0;
+            float age1 = memory.Attacker1 == null ? float.NegativeInfinity : memory.Time1;
+            float age2 = memory.Attacker2 == null ? float.NegativeInfinity : memory.Time2;
+            if (age0 <= age1 && age0 <= age2)
             {
-                _staleChains.Add(pair.Key);
+                memory.Attacker0 = attacker;
+                memory.Time0 = now;
+            }
+            else if (age1 <= age2)
+            {
+                memory.Attacker1 = attacker;
+                memory.Time1 = now;
+            }
+            else
+            {
+                memory.Attacker2 = attacker;
+                memory.Time2 = now;
             }
         }
 
-        foreach (Component key in _staleChains)
+        return Mathf.Min(others, ComboSteps - 1);
+    }
+
+    private bool IsOther(GameObject remembered, float time, GameObject attacker, float now)
+    {
+        return remembered != null && remembered != attacker && now - time <= _comboMemorySeconds;
+    }
+
+    // 끊긴 기록(기억 시간이 지남)과 풀로 돌아가거나 파괴된 적을 지운다. OnHit이 기억 시간마다 한 번만 부른다
+    private void RemoveStaleMemories(float now)
+    {
+        _staleMemories.Clear();
+        foreach (KeyValuePair<Component, TargetMemory> pair in _memories)
         {
-            _comboChains.Remove(key);
+            if (pair.Key == null || now - pair.Value.LastTime > _comboMemorySeconds)
+            {
+                _staleMemories.Add(pair.Key);
+            }
+        }
+
+        foreach (Component key in _staleMemories)
+        {
+            _memories.Remove(key);
         }
     }
 
-    // 몸 콜라이더 꼭대기. 콜라이더가 없으면 발밑에서 2m 위
-    private static Vector3 GetHeadPoint(Component target)
+    // 자주 나오는 숫자는 문자열을 한 번만 만든다
+    private static string NumberText(int value)
     {
-        Collider body = target.GetComponentInChildren<Collider>();
+        if (value >= CachedNumberCount)
+        {
+            return value.ToString();
+        }
+
+        _numberTexts ??= new string[CachedNumberCount];
+        return _numberTexts[value] ??= value.ToString();
+    }
+
+    // 몸 콜라이더 꼭대기. 콜라이더가 없으면 발밑에서 2m 위. 콜라이더는 적의 기억 칸에 캐시한다
+    private static Vector3 GetHeadPoint(Component target, ref TargetMemory memory)
+    {
+        if (!memory.BodyCached)
+        {
+            memory.Body = target.GetComponentInChildren<Collider>();
+            memory.BodyCached = true;
+        }
+
+        Collider body = memory.Body;
         if (body == null)
         {
             return target.transform.position + Vector3.up * 2f;
