@@ -11010,6 +11010,7 @@ MonoBehaviour:
   _circlePrefab: {fileID: 6099069390697173239, guid: 02fa8b53de5c5e24a825b9e0d6d82ca9, type: 3}
   _aura: {fileID: 3973707409989914542}
   _prepareState: Prepare
+  _book: {fileID: 6325132169803747642}
 --- !u!114 &5664671382029193590
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -21467,6 +21468,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 8052791189861519797, guid: 42a8ff4bf1923854aab953c3c193ad72, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2052302066716722491}
+    - targetCorrespondingSourceObject: {fileID: 7214371169738337839, guid: 42a8ff4bf1923854aab953c3c193ad72, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7294937254565645786}
     - targetCorrespondingSourceObject: {fileID: 7397162098512366591, guid: 42a8ff4bf1923854aab953c3c193ad72, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3873197501433194569}
@@ -21630,4 +21634,75 @@ Transform:
 Transform:
   m_CorrespondingSourceObject: {fileID: -5066192883554295893, guid: 42a8ff4bf1923854aab953c3c193ad72, type: 3}
   m_PrefabInstance: {fileID: 5165535744282604188}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &9022393211147020721
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2571893208596257971}
+    m_Modifications:
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4704615927906679855, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_Name
+      value: MagicBook_Blue
+      objectReference: {fileID: 0}
+    - target: {fileID: 4704615927906679855, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+--- !u!95 &6325132169803747642 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 3094703985770903691, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+  m_PrefabInstance: {fileID: 9022393211147020721}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &7294937254565645786 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+  m_PrefabInstance: {fileID: 9022393211147020721}
   m_PrefabAsset: {fileID: 0}
