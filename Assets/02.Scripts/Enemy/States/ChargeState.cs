@@ -43,6 +43,8 @@ namespace BoneBreaker.Enemy
         private readonly StatusType _hitStatus;
         private readonly float _knockbackDistance;
         private readonly float _knockbackSeconds;
+        private readonly float _bounceDistance;
+        private readonly float _bounceSeconds;
         private readonly LayerMask _targetMask;
         private readonly TelegraphView _telegraph;     // 없으면 표시 없이 돌진만 한다
         private readonly HashSet<IDamageable> _alreadyHit = new HashSet<IDamageable>();
@@ -92,6 +94,8 @@ namespace BoneBreaker.Enemy
             _hitStatus = data.SpecialStatus;
             _knockbackDistance = Mathf.Max(0f, data.ChargeKnockbackDistance);
             _knockbackSeconds = Mathf.Max(0f, data.ChargeKnockbackSeconds);
+            _bounceDistance = Mathf.Max(0f, data.ChargeBounceDistance);
+            _bounceSeconds = Mathf.Max(0f, data.ChargeBounceSeconds);
 
             controller.GetComponentsInChildren(true, _colliderBuffer);
             foreach (Collider body in _colliderBuffer)
@@ -225,7 +229,8 @@ namespace BoneBreaker.Enemy
             _dashed += moved;
 
             // 이번 프레임에 지나간 구간을 훑는다. 벽에 막혀 덜 갔으면 간 만큼만
-            if (Sweep(from + Vector3.up * CastHeight, moved, out float hitDistance))
+            SweepResult result = Sweep(from + Vector3.up * CastHeight, moved, out float hitDistance);
+            if (result != SweepResult.None)
             {
                 // 판정이 일으킨 연쇄(대상 사망 이벤트 등)로 이미 상태가 바뀌었으면 손대지 않는다
                 if (_controller.CurrentState != this)
@@ -235,6 +240,15 @@ namespace BoneBreaker.Enemy
                 float overshoot = moved - hitDistance;
                 if (overshoot > 0f)
                     _controller.Motor.DashStep(-_direction, overshoot, out _);
+
+                if (result == SweepResult.Resisted)
+                {
+                    // 넘어뜨리지 못하는 대상(상태 이상 면역)에 막혔다: 벽에 부딪힌 것처럼 뒤로 튕겨 나며 기절한다
+                    _behaviour.WallStunState.PrepareRecoil(-_direction, _bounceDistance, _bounceSeconds);
+                    _controller.ChangeState(_behaviour.WallStunState);
+                    return;
+                }
+
                 BeginRecover();
                 return;
             }
@@ -252,8 +266,22 @@ namespace BoneBreaker.Enemy
                 BeginRecover();
         }
 
-        // 넘어뜨림이 걸린 대상이 있으면 true (돌진을 멈춘다). hitDistance = 그 대상에 닿은 이동 거리
-        private bool Sweep(Vector3 origin, float distance, out float hitDistance)
+        private enum SweepResult
+        {
+            None,       // 아무도 안 맞았거나, 회피(무적)·이미 다른 쪽에 넘어진 대상이라 계속 달린다
+            KnockedDown, // 넘어뜨렸다: 그 자리에서 멈추고 숨 고르기
+            Resisted    // 피해는 들어갔지만 넘어짐을 거부했다(상태 이상 면역): 튕겨 나며 기절
+        }
+
+        private enum StatusOutcome
+        {
+            Applied,
+            Resisted,
+            AlreadyDown
+        }
+
+        // 맞은 대상에 따라 돌진을 멈출지 정한다. hitDistance = 그 대상에 닿은 이동 거리
+        private SweepResult Sweep(Vector3 origin, float distance, out float hitDistance)
         {
             hitDistance = 0f;
             GameObject self = _controller.gameObject;
@@ -284,32 +312,42 @@ namespace BoneBreaker.Enemy
                 if (!result.Accepted || result.FinalAmount <= 0f)
                     continue;
 
-                if (TryApplyHitStatus(hit.collider))
+                StatusOutcome outcome = ApplyHitStatus(hit.collider);
+                if (outcome == StatusOutcome.Applied)
                 {
                     Knockback(hit.collider);
                     hitDistance = hit.distance;
-                    return true;
+                    return SweepResult.KnockedDown;
+                }
+
+                if (outcome == StatusOutcome.Resisted)
+                {
+                    hitDistance = hit.distance;
+                    return SweepResult.Resisted;
                 }
             }
 
-            return false;
+            return SweepResult.None;
         }
 
-        // 맞은 대상에게 넘어뜨림을 건다. 걸렸으면 true.
+        // 맞은 대상에게 넘어뜨림을 건다.
         // 플레이어·동료 모두 ChargeKnockdownSeconds 뒤 저절로 일어난다 (11/16 기획, 구출 없음)
-        private bool TryApplyHitStatus(Collider collider)
+        private StatusOutcome ApplyHitStatus(Collider collider)
         {
             IStatusReceiver status = collider.GetComponentInParent<IStatusReceiver>();
             // TODO(MG): 플레이어 프리팹에 상태 수신기(StatusReceiver)가 아직 안 붙었다. 없으면 피해가 들어간 것만으로 맞은 것으로 보고 멈춘다.
             // 수신기가 붙으면 아래 Apply → TryGet 확인 경로로 자동 전환된다
             if (status == null)
-                return true;
+                return StatusOutcome.Applied;
 
             GameObject self = _controller.gameObject;
             float seconds = Mathf.Max(0f, _controller.Data.ChargeKnockdownSeconds);
             status.Apply(new StatusEffect(_hitStatus, seconds, 0f, self, null, DamageKind.Skill));
             // Apply가 void라 걸렸는지 직접 확인한다. 다른 적이 건 같은 상태와 구분하려고 Source를 본다
-            return status.TryGet(_hitStatus, out StatusEffect effect) && effect.Source == self;
+            if (status.TryGet(_hitStatus, out StatusEffect effect))
+                return effect.Source == self ? StatusOutcome.Applied : StatusOutcome.AlreadyDown;
+            // 아무 넘어짐도 없다 = 받는 쪽 필터(IStatusFilter)가 거부했다 (광폭화 등 상태 이상 면역)
+            return StatusOutcome.Resisted;
         }
 
         // 맞은 대상을 돌진 방향으로 밀어낸다. 이동·벽 처리는 받는 쪽(IDisplaceable 구현)이 한다.
@@ -340,7 +378,9 @@ namespace BoneBreaker.Enemy
                 length = toWall.magnitude;
             }
 
-            _telegraph.ShowRect(origin, direction, _radius * 2f, length, WarningProgress, IsDirectionLocked);
+            // 판정은 반지름 _radius 구를 몸 중심이 간 거리만큼 훑으므로, 끝에서 _radius만큼 더 닿는다 (멈춘 몸의 앞면).
+            // 폭(_radius × 2)과 함께 '몸이 이 안에 걸치면 맞는다' 범위가 된다. 끝의 둥근 부분은 사각형으로 조금 넉넉하게 그린다
+            _telegraph.ShowRect(origin, direction, _radius * 2f, length + _radius, WarningProgress, IsDirectionLocked);
         }
 
         private void HideTelegraph()

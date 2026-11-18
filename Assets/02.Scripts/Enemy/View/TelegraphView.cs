@@ -1,3 +1,4 @@
+using BoneBreaker.Indicators;
 using UnityEngine;
 
 namespace BoneBreaker.Enemy
@@ -8,6 +9,9 @@ namespace BoneBreaker.Enemy
     /// 방향·지점이 고정되면 차오른 부분이 진하게 깜빡인다.
     /// 언제 보이고 숨길지는 상태(ChargeState·PounceState)가 정한다: 경고 동안 매 프레임 Show…, 끝나거나 끊기면 Hide.
     /// 색·투명도·깜빡임은 연출 값이라 여기 둔다. 폭·길이는 부르는 쪽이 EnemyData에서 읽어 넘긴다.
+    /// 스타일(IndicatorStyle_Enemy_Brute·Rogue·Bomber)을 넣으면 팀 공용 바닥 표시(GroundIndicator, 데칼·거친 테두리)로 그린다.
+    /// 적마다 특색: 폭탄병은 차오를수록 주황→빨강(_tintWithFill), Brute는 경로 안에 진행 방향 화살표(TelegraphArrows).
+    /// 비우면 아래 머티리얼로 그리는 예전 방식이다 (Test_Indicator 씬의 전후 비교가 이 방식을 쓴다).
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class TelegraphView : MonoBehaviour
@@ -19,6 +23,30 @@ namespace BoneBreaker.Enemy
         private const int CircleSegments = 48;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
+        [Tooltip("공용 바닥 표시 스타일 (06.ScriptableObjects/Indicator/IndicatorStyle_Enemy). 넣으면 아래 예전 방식 값은 쓰지 않는다")]
+        [SerializeField] private IndicatorStyle _style;
+
+        [Header("차오름에 따라 색 바꾸기 (폭탄병 심지)")]
+        [Tooltip("켜면 차오름 0에서 아래 색으로 시작해 1에서 스타일 색이 된다")]
+        [SerializeField] private bool _tintWithFill;
+        [SerializeField] private Color _tintStartColor = new Color(1f, 0.5f, 0.05f, 1f);
+
+        [Header("직사각형 안 진행 방향 화살표 (Brute 돌진)")]
+        [Tooltip("켜면 직사각형 경고 안에 >>> 화살표를 그린다")]
+        [SerializeField] private bool _rectArrows;
+        [Tooltip("화살표용 반투명 Unlit 머티리얼 (M_Enemy_Telegraph). 색은 아래 값으로 덮어쓴다")]
+        [SerializeField] private Material _arrowMaterial;
+        [SerializeField] private Color _arrowColor = new Color(1f, 0.45f, 0.35f, 1f);
+        [Tooltip("화살표 사이 간격(m)")]
+        [SerializeField, Min(0.2f)] private float _arrowSpacing = 0.9f;
+        [Tooltip("경로 폭 대비 화살표 폭")]
+        [SerializeField, Range(0.1f, 1f)] private float _arrowWidthRatio = 0.45f;
+        [Tooltip("투명도 (x = 조준 중, y = 방향 고정 뒤)")]
+        [SerializeField] private Vector2 _arrowAlpha = new Vector2(0.5f, 0.9f);
+        [Tooltip("앞으로 흐르는 속도 m/s (x = 조준 중, y = 방향 고정 뒤)")]
+        [SerializeField] private Vector2 _arrowFlowSpeed = new Vector2(0.8f, 4f);
+
+        [Header("예전 방식 (스타일이 비었을 때만)")]
         [Tooltip("반투명 Unlit 머티리얼 (M_Enemy_Telegraph). 색은 아래 값으로 덮어쓴다")]
         [SerializeField] private Material _material;
         [SerializeField] private Color _color = new Color(0.95f, 0.15f, 0.1f, 1f);
@@ -46,13 +74,35 @@ namespace BoneBreaker.Enemy
         private MeshFilter _areaFilter;
         private MeshFilter _fillFilter;
 
+        // 공용 바닥 표시. 보이는 동안만 풀에서 빌리고 Hide에서 돌려준다
+        private GroundIndicator _indicator;
+        private TelegraphArrows _arrows;
+
         // 반지름 1, 위를 보는 원. 모든 TelegraphView가 함께 쓴다
         private static Mesh _circleMesh;
 
-        public bool IsVisible => _root != null && _root.gameObject.activeSelf;
+        public bool IsVisible => _indicator != null || (_root != null && _root.gameObject.activeSelf);
+
+        private bool UsesSharedIndicator => _style != null;
 
         private void Awake()
         {
+            if (_rectArrows)
+            {
+                if (_arrowMaterial != null)
+                {
+                    _arrows = new TelegraphArrows(transform, _arrowMaterial, _arrowColor, _arrowSpacing, _arrowWidthRatio,
+                                                  _arrowAlpha, _arrowFlowSpeed);
+                }
+                else
+                {
+                    Debug.LogWarning($"[TelegraphView] {name}: 화살표 머티리얼이 없어 화살표 없이 그립니다.", this);
+                }
+            }
+
+            if (UsesSharedIndicator)
+                return;
+
             if (_material == null)
             {
                 Debug.LogWarning($"[TelegraphView] {name}: 머티리얼이 없어 경고 표시를 그리지 않습니다.", this);
@@ -80,6 +130,15 @@ namespace BoneBreaker.Enemy
         /// </summary>
         public void ShowRect(Vector3 origin, Vector3 direction, float width, float length, float fill, bool locked)
         {
+            if (UsesSharedIndicator)
+            {
+                // 크기가 0이거나 방향이 없으면 GroundIndicator가 알아서 숨긴다
+                Borrow(fill).Rect(origin, direction, width, length).SetFill(fill).SetLocked(locked);
+                if (_arrows != null)
+                    _arrows.Show(origin, direction, width, length, fill, locked);
+                return;
+            }
+
             if (_root == null)
                 return;
 
@@ -110,6 +169,12 @@ namespace BoneBreaker.Enemy
         /// </summary>
         public void ShowCircle(Vector3 center, float radius, float fill, bool locked)
         {
+            if (UsesSharedIndicator)
+            {
+                Borrow(fill).Circle(center, radius).SetFill(fill).SetLocked(locked);
+                return;
+            }
+
             if (_root == null)
                 return;
 
@@ -136,9 +201,23 @@ namespace BoneBreaker.Enemy
 
         public void Hide()
         {
+            GroundIndicator.Release(ref _indicator);
+            if (_arrows != null)
+                _arrows.Hide();
             _wasLocked = false;
             if (_root != null && _root.gameObject.activeSelf)
                 _root.gameObject.SetActive(false);
+        }
+
+        // owner = 이 적(또는 떨어진 폭탄). 꺼지면 OnDisable → Hide에서 먼저 돌려주므로 자동 반납에 기대지 않는다.
+        // 씬이 바뀌어 파괴된 표시는 Unity의 == null로 걸러 새로 빌린다 (??=는 파괴된 오브젝트를 못 거른다)
+        private GroundIndicator Borrow(float fill)
+        {
+            if (_indicator == null)
+                _indicator = GroundIndicator.Get(_style, gameObject);
+            if (_tintWithFill)
+                _indicator.SetColor(Color.Lerp(_tintStartColor, _style.Color, Mathf.Clamp01(fill)));
+            return _indicator;
         }
 
         // 전체 범위와 차오른 부분의 투명도. 고정 순간 가장 진하게 시작해서 깜빡인다

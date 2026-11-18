@@ -55,6 +55,10 @@ namespace BoneBreaker
         [SerializeField, Min(0f)] private float _chargeKnockbackDistance;
         [Tooltip("Brute 돌진 밀어내기에 걸리는 시간(초). 가안 0.3")]
         [SerializeField, Min(0f)] private float _chargeKnockbackSeconds;
+        [Tooltip("Brute 돌진이 넘어뜨릴 수 없는 대상(상태 이상 면역, 예: 광폭화)에 막혔을 때 뒤로 튕겨 나는 거리(m). 그 뒤 WallStunSeconds만큼 기절. 0이면 제자리 기절. 가안 1.2 (11/18)")]
+        [SerializeField, Min(0f)] private float _chargeBounceDistance;
+        [Tooltip("Brute 돌진 튕겨 나기에 걸리는 시간(초). 가안 0.25 (11/18)")]
+        [SerializeField, Min(0f)] private float _chargeBounceSeconds;
         [Tooltip("Rogue 측면 접근 각도(도). 대상이 바라보는 방향 기준")]
         [SerializeField] private Vector2 _flankAngleRange = new Vector2(100f, 140f);
         [SerializeField] private Vector2 _flankDistanceRange = new Vector2(5f, 7f);
@@ -148,6 +152,8 @@ namespace BoneBreaker
         public float ChargeEaseOut => _chargeEaseOut;
         public float ChargeKnockbackDistance => _chargeKnockbackDistance;
         public float ChargeKnockbackSeconds => _chargeKnockbackSeconds;
+        public float ChargeBounceDistance => _chargeBounceDistance;
+        public float ChargeBounceSeconds => _chargeBounceSeconds;
         public Vector2 FlankAngleRange => _flankAngleRange;
         public Vector2 FlankDistanceRange => _flankDistanceRange;
         public float PounceMinRange => _pounceMinRange;
