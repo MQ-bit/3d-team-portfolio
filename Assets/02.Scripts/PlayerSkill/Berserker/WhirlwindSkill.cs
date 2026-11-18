@@ -30,6 +30,8 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     [SerializeField] private int _bloodPerHit = 6;
     [Tooltip("돌릴 모델 (비우면 Animator가 붙은 자식)")]
     [SerializeField] private Transform _model;
+    [Tooltip("동료가 쓸 때 회오리 진하기 배율 (0~1). 플레이어 회오리를 가리지 않게 옅게 한다")]
+    [SerializeField, Range(0f, 1f)] private float _companionTornadoOpacity = 0.35f;
 
     private readonly List<IDamageable> _targets = new();
     private readonly List<Renderer> _bodyRenderers = new();
@@ -135,6 +137,68 @@ public class WhirlwindSkill : ChannelSkillBehaviour
                 _bloodSwirl = system;
             }
         }
+
+        // 동료가 쓴 회오리는 반투명하게 (시전 순간에 정하고, 도중에 조작을 바꿔도 그대로 둔다)
+        bool isCompanion = TryGetComponent(out PlayerSkill caster) && !caster.IsControlled;
+        if (isCompanion && _companionTornadoOpacity < 1f)
+        {
+            SetTornadoOpacity(_tornado, _companionTornadoOpacity);
+        }
+    }
+
+    // 메시 층은 _Fade에 배율을 곱하고, 입자는 시작 색의 알파에 곱한다 (생성한 복제본만 바꾼다)
+    private static void SetTornadoOpacity(GameObject tornado, float opacity)
+    {
+        foreach (TornadoMeshVfx layer in tornado.GetComponentsInChildren<TornadoMeshVfx>())
+        {
+            layer.SetOpacity(opacity);
+        }
+
+        foreach (ParticleSystem system in tornado.GetComponentsInChildren<ParticleSystem>())
+        {
+            ParticleSystem.MainModule main = system.main;
+            main.startColor = ScaleAlpha(main.startColor, opacity);
+        }
+    }
+
+    private static ParticleSystem.MinMaxGradient ScaleAlpha(ParticleSystem.MinMaxGradient color, float opacity)
+    {
+        switch (color.mode)
+        {
+            case ParticleSystemGradientMode.Color:
+                return new ParticleSystem.MinMaxGradient(ScaleAlpha(color.color, opacity));
+            case ParticleSystemGradientMode.TwoColors:
+                return new ParticleSystem.MinMaxGradient(ScaleAlpha(color.colorMin, opacity), ScaleAlpha(color.colorMax, opacity));
+            case ParticleSystemGradientMode.Gradient:
+                return new ParticleSystem.MinMaxGradient(ScaleAlpha(color.gradient, opacity));
+            case ParticleSystemGradientMode.TwoGradients:
+                return new ParticleSystem.MinMaxGradient(ScaleAlpha(color.gradientMin, opacity), ScaleAlpha(color.gradientMax, opacity));
+            case ParticleSystemGradientMode.RandomColor:
+                var random = new ParticleSystem.MinMaxGradient(ScaleAlpha(color.gradient, opacity));
+                random.mode = ParticleSystemGradientMode.RandomColor;
+                return random;
+            default:
+                return color;
+        }
+    }
+
+    private static Color ScaleAlpha(Color color, float opacity)
+    {
+        color.a *= opacity;
+        return color;
+    }
+
+    private static Gradient ScaleAlpha(Gradient gradient, float opacity)
+    {
+        GradientAlphaKey[] alphas = gradient.alphaKeys;
+        for (int i = 0; i < alphas.Length; i++)
+        {
+            alphas[i].alpha *= opacity;
+        }
+
+        var scaled = new Gradient { mode = gradient.mode };
+        scaled.SetKeys(gradient.colorKeys, alphas);
+        return scaled;
     }
 
     // 바로 지우지 않고 방출만 멈춰, 남은 입자가 흩어지며 사라지게 한다
