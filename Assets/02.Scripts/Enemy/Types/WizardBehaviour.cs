@@ -188,7 +188,7 @@ namespace BoneBreaker.Enemy
                         data.AttackDamage, _boltTargetMask);
         }
 
-        /// <summary>버프를 받을 수 있는 다른 적: 살아 있고, 마법사가 아니고, 반경 안.</summary>
+        /// <summary>버프를 받을 수 있는 다른 적: 살아 있고, 등장 연출이 끝났고, 마법사가 아니고, 반경 안.</summary>
         public int CountBuffTargets()
         {
             int count = 0;
@@ -264,8 +264,12 @@ namespace BoneBreaker.Enemy
 
         private bool IsBuffTarget(EnemyController ally)
         {
-            if (ally == _controller || ally.Type == EnemyType.Wizard || !ally.Health.IsAlive)
+            // 등장 연출 중인 적은 아직 싸우지 않으니 버프가 낭비된다
+            if (ally == _controller || ally.Type == EnemyType.Wizard || !ally.Health.IsAlive
+                || ally.CurrentState == ally.SpawnState)
+            {
                 return false;
+            }
 
             float radius = _controller.Data.SpecialRange;
             return HorizontalSqrDistance(ally.transform.position, transform.position) <= radius * radius;
