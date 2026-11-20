@@ -134,6 +134,7 @@ namespace BoneBreaker.Enemy
         private float _nextFlipTime;
         private float _clock;
         private bool _built;
+        private bool _hiddenApplied;
 
         public bool IsShowing => _target > 0f;
 
@@ -248,7 +249,15 @@ namespace BoneBreaker.Enemy
             if (!_built)
                 return;
 
+            // 시계는 숨겨져 있어도 흐른다 (넘어가던 책장이 다음에 펼칠 때 중간부터 이어지지 않게)
             _clock += deltaTime;
+
+            // 완전히 숨겨진 뒤에는 책장 메시를 매 프레임 다시 올리지 않는다 (렌더러가 꺼져 있어 숨겨진 모습은 한 번만 반영)
+            bool hidden = _target <= 0f && _alpha <= 0f && _flash <= 0f;
+            if (hidden && _hiddenApplied)
+                return;
+            _hiddenApplied = hidden;
+
             float seconds = _target > _alpha ? _appearSeconds : (_flash > 0f ? _releaseSeconds : _abortSeconds);
             _alpha = Mathf.MoveTowards(_alpha, _target, deltaTime / seconds);
             _flash = Mathf.MoveTowards(_flash, 0f, deltaTime / _releaseSeconds);

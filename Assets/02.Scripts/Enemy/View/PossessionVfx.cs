@@ -80,6 +80,9 @@ namespace BoneBreaker.Enemy
         private float _heightScale = 1f;
         private float _eyeBaseScale = 1f;
         private float _eyeHalfWorld;
+        // 눈 불의 Left·Right 자식. Bind에서 한 번 찾아 둔다 (매 프레임 자식 순회·이름 비교는 할당이 생긴다)
+        private Transform _eyeLeft;
+        private Transform _eyeRight;
         private GhostPhase _phase;
         private float _elapsed;
         private float _fadeElapsed;
@@ -103,6 +106,11 @@ namespace BoneBreaker.Enemy
                 _ghostFog.transform.SetParent(_ghostRoot, false);
             if (_disperse != null)
                 _disperse.transform.SetParent(_ghostRoot, false);
+            if (_eyeFire != null)
+            {
+                _eyeLeft = _eyeFire.transform.Find("Left");
+                _eyeRight = _eyeFire.transform.Find("Right");
+            }
 
             Transform head = null;
             foreach (Transform bone in modelRoot.GetComponentsInChildren<Transform>(true))
@@ -315,12 +323,10 @@ namespace BoneBreaker.Enemy
             float halfWorld = _eyeHalfWorld > 0f ? _eyeHalfWorld : DefaultEyeHalfSpacing * _heightScale;
 
             float halfLocal = halfWorld / Mathf.Max(0.01f, _heightScale);
-            Transform left = _eyeFire.transform.Find("Left");
-            Transform right = _eyeFire.transform.Find("Right");
-            if (left != null)
-                left.localPosition = new Vector3(-halfLocal, 0f, 0f);
-            if (right != null)
-                right.localPosition = new Vector3(halfLocal, 0f, 0f);
+            if (_eyeLeft != null)
+                _eyeLeft.localPosition = new Vector3(-halfLocal, 0f, 0f);
+            if (_eyeRight != null)
+                _eyeRight.localPosition = new Vector3(halfLocal, 0f, 0f);
         }
 
         // 눈 불: 붙는 순간 0.3초 동안 크게 피었다가 원래 크기로
@@ -346,11 +352,11 @@ namespace BoneBreaker.Enemy
 
         private void SetEyePop(float pop)
         {
-            foreach (Transform eye in _eyeFire.transform)
-            {
-                if (eye.name == "Left" || eye.name == "Right")
-                    eye.localScale = Vector3.one * pop;
-            }
+            Vector3 scale = Vector3.one * pop;
+            if (_eyeLeft != null)
+                _eyeLeft.localScale = scale;
+            if (_eyeRight != null)
+                _eyeRight.localScale = scale;
         }
 
         // 적의 지금 자세를 유령 메시에 본뜬다. 조각은 적 루트 기준 상대 위치에 둔다

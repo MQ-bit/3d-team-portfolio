@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.AI;
 
 namespace BoneBreaker.Enemy
 {
@@ -50,9 +49,6 @@ namespace BoneBreaker.Enemy
 
         [Tooltip("시전하는 동안 곁에 떠서 책장이 넘어가는 빛나는 책 (VFX_Enemy_Spellbook, 마법사 자식). 비우면 없음")]
         [SerializeField] private SpellbookVfx _castBook;
-
-        // 시야 검사에서 직선이 대상 바로 앞에서 걸린 것은 벽으로 치지 않는 거리(m): NavMesh 에이전트 반지름 0.5 + 몸 반지름 여유 (물리 판정 여유값)
-        private const float LosEndMargin = 1f;
 
         private readonly List<WizardBolt> _bolts = new List<WizardBolt>();
         private readonly List<PossessionSpirit> _spirits = new List<PossessionSpirit>();
@@ -118,23 +114,20 @@ namespace BoneBreaker.Enemy
             return HasLineOfSight(_controller.Target.Object.transform.position) ? BoltState : null;
         }
 
-        /// <summary>대상까지 NavMesh 직선이 벽에 막히지 않았는지 (기둥 뒤로는 쏘지 않는다).</summary>
+        /// <summary>지금 자리에서 대상에게 마법탄이 닿는지 (기둥 뒤로는 쏘지 않는다).</summary>
         public bool HasLineOfSight(Vector3 targetPosition)
         {
             return HasLineOfSight(transform.position, targetPosition);
         }
 
         /// <summary>
-        /// from에서 to까지 NavMesh 직선이 벽에 막히지 않았는지.
-        /// 벽·기둥에 붙어 선 대상은 발밑이 NavMesh 밖(벽에서 에이전트 반지름만큼 비어 있음)이라 직선이 늘 가장자리에 걸린다.
-        /// 걸린 곳이 대상 바로 앞(LosEndMargin 안)이면 사이에 벽이 없는 것으로 본다 (11/18 발견: 기둥에 붙은 플레이어를 끝까지 못 쏨).
+        /// from(발)에서 to(발)까지 마법탄이 날아갈 선(둘 다 발 + _boltHeight)이 벽·바닥(Ground·Environment)에 막히지 않았는지.
+        /// 마법탄과 같은 선을 검사하므로 경사로·단상 위아래도 맞으면 쏘고, 언덕 너머처럼 막히면 쏘지 않는다.
         /// </summary>
         public bool HasLineOfSight(Vector3 from, Vector3 to)
         {
-            if (!EnemyMotor.RaycastWall(from, to, NavMesh.AllAreas, out NavMeshHit hit))
-                return true;
-
-            return HorizontalSqrDistance(hit.position, to) <= LosEndMargin * LosEndMargin;
+            Vector3 height = Vector3.up * _boltHeight;
+            return !Physics.Linecast(from + height, to + height, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
         }
 
         /// <summary>마법탄 상태가 시작될 때 다음 마법탄 시각을 정한다 (예비 동작부터 AttackInterval).</summary>
@@ -173,19 +166,21 @@ namespace BoneBreaker.Enemy
             direction.Normalize();
             Vector3 muzzle = GetMuzzlePosition(direction);
             Vector3 shot = direction;
+            float rise = 0f;
             if (_controller.HasTarget)
             {
                 Vector3 aim = _controller.Target.Object.transform.position + Vector3.up * _boltHeight;
                 Vector3 toAim = aim - muzzle;
-                float rise = toAim.y;
+                rise = toAim.y;
                 toAim.y = 0f;
                 shot = direction * toAim.magnitude + Vector3.up * rise;
             }
 
+            // 사거리는 수평 거리로 잰다(쏠지 정할 때와 같게). 높이 차가 있으면 사거리 끝 대상까지 닿도록 비행 거리를 늘린다
             EnemyData data = _controller.Data;
+            float range = Mathf.Sqrt(data.AttackRange * data.AttackRange + rise * rise);
             WizardBolt bolt = GetIdleBolt();
-            bolt.Launch(gameObject, muzzle, shot, data.ProjectileSpeed, data.AttackRange,
-                        data.AttackDamage, _boltTargetMask);
+            bolt.Launch(gameObject, muzzle, shot, data.ProjectileSpeed, range, data.AttackDamage, _boltTargetMask);
         }
 
         /// <summary>버프를 받을 수 있는 다른 적: 살아 있고, 등장 연출이 끝났고, 마법사가 아니고, 반경 안.</summary>

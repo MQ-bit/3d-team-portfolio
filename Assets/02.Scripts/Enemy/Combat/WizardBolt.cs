@@ -62,12 +62,10 @@ namespace BoneBreaker.Enemy
 
         private void Update()
         {
+            // 일시정지(timeScale 0)면 deltaTime이 0이다. 사라지지 않고 그 자리에 멈춰 있는다
             float step = Mathf.Min(_speed * Time.deltaTime, _remaining);
             if (step <= 0f)
-            {
-                Finish(false);
                 return;
-            }
 
             Vector3 from = transform.position;
             if (TryHit(from, step, out Vector3 stopPoint))
