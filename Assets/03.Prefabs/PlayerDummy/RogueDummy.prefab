@@ -37,6 +37,8 @@ GameObject:
   - component: {fileID: 9028365271501223331}
   - component: {fileID: 4510741771205058043}
   - component: {fileID: 5616156261566695307}
+  - component: {fileID: 3378292941601792166}
+  - component: {fileID: 4786436439119937398}
   m_Layer: 0
   m_Name: RogueDummy
   m_TagString: Untagged
@@ -73,7 +75,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerMotor
   _classStats: {fileID: 11400000, guid: cc02fd8007cac1e4cb612cd534fd1d1f, type: 2}
-  _displaceRules: {fileID: 0}
+  _displaceRules: {fileID: 11400000, guid: 41c53a21bd598a2419b45edc634ee1fe, type: 2}
 --- !u!114 &7151008000598986199
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -101,6 +103,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerDodge
   _dodge: {fileID: 11400000, guid: 2a78be33faf1d9645a894623f5454029, type: 2}
+  _teleport: 0
 --- !u!54 &4274550123822423715
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -517,6 +520,32 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1c4b33f3320216346900f334bf032c20, type: 2}
   - {fileID: 11400000, guid: 6994a5b10c4eb054b9596475bc22c7f3, type: 2}
   - {fileID: 11400000, guid: fbff660d983cd9043b2a31f0d9673ba2, type: 2}
+--- !u!114 &3378292941601792166
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8757aeb144170b14299eb98278be93aa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerGrabEscape
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+--- !u!114 &4786436439119937398
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5997de88964e935499e063357468519f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _passive: {fileID: 11400000, guid: 362225f67d0dbb24b80405e3ac2fb4e4, type: 2}
 --- !u!1001 &2695626603271574092
 PrefabInstance:
   m_ObjectHideFlags: 0

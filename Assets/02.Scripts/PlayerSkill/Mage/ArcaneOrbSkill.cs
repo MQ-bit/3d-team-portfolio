@@ -6,7 +6,8 @@ using UnityEngine;
 /// <summary>
 /// 메이지 R 마력 구체(궁극기, 마법 구슬 3개): Windup 뒤 마법사 둘레의 구슬 3개가 모두 손앞으로 날아와 하나로 모이고,
 /// 그 자리에서 블랙홀 같은 구체가 조준 방향으로 날아간다. 조준은 방향만 정한다: ProjectileSpeed로 느리게 Range까지 직선으로 날아가며(늘 같은 시간)
-/// 적은 관통하고, 벽에 막혀 더 못 갈 때만 일찍 멈춰 그 자리에서 폭발한다. 날아가는 동안 PullRadius 안의 적을 최대 PullSpeed로 구체 쪽으로 끌어당긴다(GravityPull),
+/// 적은 관통하고, 벽에 막혀 더 못 갈 때만 일찍 멈춰 그 자리에서 폭발한다. 경사로에서는 지면에서 같은 높이를 지키며 경사를 타고 오르내리고,
+/// 원반·렌즈와 폭발도 그 경사면과 나란히 눕는다 (SkillProjectile.FollowGround, BlackHoleVfx.GroundNormal). 날아가는 동안 PullRadius 안의 적을 최대 PullSpeed로 구체 쪽으로 끌어당긴다(GravityPull),
 /// 그동안 TickInterval마다 TickDamage의 약한 지속 피해를 준다. 마무리 피해는 폭발 한 번이다.
 /// 조작 중인 캐릭터가 쏘면 카메라가 구체를 따라가다가, 폭발을 잠깐 보여 준 뒤 캐릭터에게 돌아온다(CameraFocus).
 /// 궁극기라서 시전(캐스팅)이 준비 → 구체 비행 → 폭발 뒤 잠깐까지 이어진다: 그동안 마법사는 움직이지 못하고 회피·다른 마법도 쓸 수 없다.
@@ -89,7 +90,6 @@ public class ArcaneOrbSkill : SkillBehaviour
         }
 
         direction.Normalize();
-        float groundY = transform.position.y;
         SkillCastContext cast = context;
         Vector3 muzzle = transform.position + Vector3.up * MuzzleHeight + direction * MuzzleForward;
 
@@ -99,7 +99,16 @@ public class ArcaneOrbSkill : SkillBehaviour
         var orb = SkillProjectile.Spawn(_orbPrefab, muzzle);
         orb.PierceEnemies = true;
         orb.transform.localScale = Vector3.one * StartOrbScale;
-        orb.Moved += projectile => projectile.transform.localScale = Vector3.one * OrbScale(projectile.Traveled);
+        // 경사면을 따라 날 때 원반·렌즈도 그 면과 나란히 눕힌다
+        BlackHoleVfx blackHole = orb.GetComponent<BlackHoleVfx>();
+        orb.Moved += projectile =>
+        {
+            projectile.transform.localScale = Vector3.one * OrbScale(projectile.Traveled);
+            if (blackHole != null)
+            {
+                blackHole.GroundNormal = projectile.GroundNormal;
+            }
+        };
 
         GravityPull pull = orb.gameObject.AddComponent<GravityPull>();
         pull.Begin(gameObject, cast.Value(SkillKeys.PullRadius), cast.Value(SkillKeys.PullSpeed));
@@ -121,12 +130,15 @@ public class ArcaneOrbSkill : SkillBehaviour
                            {
                                arrived = true;
                                pull.enabled = false;
-                               Explode(cast, new Vector3(point.x, groundY, point.z), orb.Traveled);
+                               // 구체는 발밑 지면에서 MuzzleHeight 높이를 지키며 날았으므로 그 아래가 폭발 지점의 지면이다
+                               Explode(cast, point - Vector3.up * MuzzleHeight, orb.GroundNormal, orb.Traveled);
                                if (focusCamera)
                                {
                                    StartCoroutine(ReleaseCamera(orbTransform));
                                }
                            });
+        // 경사로에서도 지면과 나란히, 경사를 타고 오르내리며 난다
+        orb.FollowGround(MuzzleHeight);
 
         // 시전은 구체가 터지고 폭발을 보여 준 뒤에 끝난다 (그동안 이동·다른 스킬 불가)
         while (!arrived)
@@ -186,7 +198,7 @@ public class ArcaneOrbSkill : SkillBehaviour
         CameraFocus.Release(orb);
     }
 
-    private void Explode(in SkillCastContext context, Vector3 center, float traveled)
+    private void Explode(in SkillCastContext context, Vector3 center, Vector3 groundNormal, float traveled)
     {
         float power = Power(context, traveled);
         float damage = Mathf.Lerp(context.Value(SkillKeys.MinDamage), context.Value(SkillKeys.MaxDamage), power);
@@ -194,7 +206,9 @@ public class ArcaneOrbSkill : SkillBehaviour
 
         if (_explosionPrefab != null)
         {
-            GameObject explosion = Instantiate(_explosionPrefab, center + Vector3.up * ExplosionHeight, Quaternion.identity);
+            // 경사면에서 터지면 폭발도 그 면과 나란히 눕힌다
+            var ground = Quaternion.FromToRotation(Vector3.up, groundNormal);
+            GameObject explosion = Instantiate(_explosionPrefab, center + groundNormal * ExplosionHeight, ground);
             explosion.transform.localScale = Vector3.one * (radius / context.Value(SkillKeys.MaxRadius, radius));
         }
 
