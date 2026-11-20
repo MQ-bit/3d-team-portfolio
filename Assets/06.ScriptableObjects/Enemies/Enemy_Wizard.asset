@@ -24,7 +24,7 @@ MonoBehaviour:
   _attackRecovery: 0.5
   _attackAngle: 90
   _specialWarning: 1.2
-  _specialRange: 6
+  _specialRange: 8
   _specialDamage: 0
   _specialDamagePerSecond: 0
   _specialCooldown: 10
