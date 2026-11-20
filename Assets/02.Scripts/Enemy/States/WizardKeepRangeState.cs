@@ -13,17 +13,10 @@ namespace BoneBreaker.Enemy
     /// </summary>
     public sealed class WizardKeepRangeState : IEnemyState
     {
-        // 설 자리를 다시 정하는 간격(초). 매 프레임 바꾸면 무리가 움직일 때마다 떨린다. 값은 EnemyData(대상 다시 고르기 간격과 같게)
-        private float RepositionInterval => _controller.Data.RetargetInterval;
-        // 설 자리에서 이 거리 안이면 도착으로 보고 멈춰 대상을 바라본다 (AI 튜닝 여유값)
-        private const float ArriveDistance = 0.75f;
         // 무리 가운데가 대상에서 이보다 가까우면(대상을 둘러쌈) 방향으로 쓰지 않는다
         private const float MinAllyOffset = 1f;
         // 설 자리가 NavMesh 밖이면 이 반경 안에서 가장 가까운 NavMesh 점을 쓴다
         private const float NavMeshSnapRadius = 2f;
-        // 물러나야 하는데 이 시간(초) 동안 거의 못 움직이면 막힌 것으로 보고 그 자리에서 쏜다
-        private float StuckSeconds => _controller.Data.SlotBlockedSeconds;
-        private const float StuckSpeed = 0.3f;
         // 설 자리 방향이 막혔을 때 돌려 볼 각도(도). 원래 방향에 가까운 것부터 (AI 튜닝 값)
         private static readonly float[] SpotSearchAngles = { 0f, 30f, -30f, 60f, -60f, 90f, -90f, 135f, -135f, 180f };
 
@@ -97,12 +90,12 @@ namespace BoneBreaker.Enemy
             {
                 _spot = PickSpot(self, target);
                 _hasSpot = true;
-                _nextReposition = Time.time + RepositionInterval;
+                _nextReposition = Time.time + data.RangedRepositionInterval;
             }
 
             bool tooClose = distance < data.RangedKeepDistance.x;
-            _stuckTime = tooClose && motor.CurrentSpeed < StuckSpeed ? _stuckTime + deltaTime : 0f;
-            bool canShoot = distance <= data.AttackRange && (!tooClose || _stuckTime >= StuckSeconds);
+            _stuckTime = tooClose && motor.CurrentSpeed < data.RangedStuckSpeed ? _stuckTime + deltaTime : 0f;
+            bool canShoot = distance <= data.AttackRange && (!tooClose || _stuckTime >= data.RangedStuckSeconds);
             if (canShoot)
             {
                 IEnemyState attack = _controller.Behaviour.PickAttackState();
@@ -113,10 +106,11 @@ namespace BoneBreaker.Enemy
                 }
             }
 
-            if (HorizontalDistance(self, _spot) > ArriveDistance)
+            float arrive = data.RangedArriveDistance;
+            if (HorizontalDistance(self, _spot) > arrive)
             {
                 _isHolding = false;
-                motor.MoveTo(_spot, ArriveDistance * 0.5f);
+                motor.MoveTo(_spot, arrive * 0.5f);
             }
             else
             {

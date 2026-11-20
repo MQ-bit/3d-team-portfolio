@@ -100,6 +100,14 @@ namespace BoneBreaker
         [SerializeField, Min(1)] private int _buffMinAllies = 1;
         [Tooltip("한 번에 버프를 거는 최대 수. 반경 안에서 가까운 적부터. 가안 5 (11/18)")]
         [SerializeField, Min(1)] private int _buffMaxTargets = 5;
+        [Tooltip("원거리 적이 설 자리를 다시 정하는 간격(초). 짧으면 무리가 움직일 때마다 자리가 떨린다. 가안 0.5 (11/20)")]
+        [SerializeField, Min(0f)] private float _rangedRepositionInterval = 0.5f;
+        [Tooltip("설 자리에서 이 거리(m) 안이면 도착으로 보고 멈춰 대상을 바라본다. 가안 0.75 (11/20)")]
+        [SerializeField, Min(0f)] private float _rangedArriveDistance = 0.75f;
+        [Tooltip("물러나야 하는데 이 시간(초) 동안 RangedStuckSpeed보다 느리면 막힌 것으로 보고 그 자리에서 쏜다. 가안 0.5 (11/20)")]
+        [SerializeField, Min(0f)] private float _rangedStuckSeconds = 0.5f;
+        [Tooltip("막힘 판정 속도(m/s). 물러나는 중 이보다 느리면 막힌 것으로 센다. 가안 0.3 (11/20)")]
+        [SerializeField, Min(0f)] private float _rangedStuckSpeed = 0.3f;
 
         [Header("상태 이상 내성")]
         [Tooltip("기본 공격·강공격 경직 내성. 1 = 경직 무시")]
@@ -190,6 +198,10 @@ namespace BoneBreaker
         public float BuffSeconds => _buffSeconds;
         public int BuffMinAllies => _buffMinAllies;
         public int BuffMaxTargets => _buffMaxTargets;
+        public float RangedRepositionInterval => _rangedRepositionInterval;
+        public float RangedArriveDistance => _rangedArriveDistance;
+        public float RangedStuckSeconds => _rangedStuckSeconds;
+        public float RangedStuckSpeed => _rangedStuckSpeed;
         public float StaggerResistanceBasic => _staggerResistanceBasic;
         public float StaggerResistanceSkill => _staggerResistanceSkill;
         public bool PullImmune => _pullImmune;

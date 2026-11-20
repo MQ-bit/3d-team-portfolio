@@ -61,6 +61,11 @@ MonoBehaviour:
   _buffMoveSpeedBonus: 0.3
   _buffSeconds: 6
   _buffMinAllies: 2
+  _buffMaxTargets: 5
+  _rangedRepositionInterval: 0.5
+  _rangedArriveDistance: 0.75
+  _rangedStuckSeconds: 0.5
+  _rangedStuckSpeed: 0.3
   _staggerResistanceBasic: 0
   _staggerResistanceSkill: 0
   _pullImmune: 0
