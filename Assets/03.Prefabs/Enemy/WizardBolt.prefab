@@ -49,7 +49,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.WizardBolt
   _radius: 0.25
-  _impactVfx: {fileID: 746227591334261963, guid: a537858963d0d934995ef4e5bcd9f036, type: 3}
+  _impactVfx: {fileID: 7079617256148946498, guid: a537858963d0d934995ef4e5bcd9f036, type: 3}
   _trail: {fileID: 3731076835026791700}
 --- !u!96 &3731076835026791700
 TrailRenderer:

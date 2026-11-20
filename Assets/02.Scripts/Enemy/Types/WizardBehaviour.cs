@@ -57,6 +57,8 @@ namespace BoneBreaker.Enemy
         private readonly List<WizardBolt> _bolts = new List<WizardBolt>();
         private readonly List<PossessionSpirit> _spirits = new List<PossessionSpirit>();
         private readonly List<EnemyController> _buffTargets = new List<EnemyController>();
+        // 버프 대상을 가까운 순으로 정렬한다. 람다를 매번 만들면 할당이 생기므로 한 번 만들어 둔다
+        private System.Comparison<EnemyController> _byDistance;
         private EnemyController _controller;
         private float _nextBoltTime;
         private float _nextBuffTime;
@@ -82,6 +84,7 @@ namespace BoneBreaker.Enemy
         protected override void BuildSpecialStates(EnemyController controller)
         {
             _controller = controller;
+            _byDistance = CompareDistance;
             BoltState = new WizardBoltState(controller, this);
             BuffState = new WizardBuffState(controller, this);
         }
@@ -157,14 +160,31 @@ namespace BoneBreaker.Enemy
             return position;
         }
 
+        /// <summary>
+        /// 바라보는 방향(direction, 수평)으로 쏜다. 높낮이는 대상 몸통 높이(발 + _boltHeight)에 맞춰 기울인다.
+        /// 수평으로만 쏘면 오르막 위 대상은 바닥에 막히고 내리막 아래 대상은 머리 위로 지나간다. 좌우는 조준대로 두어 옆으로 피할 수 있다.
+        /// </summary>
         public void FireBolt(Vector3 direction)
         {
             if (_boltPrefab == null)
                 return;
 
+            direction.y = 0f;
+            direction.Normalize();
+            Vector3 muzzle = GetMuzzlePosition(direction);
+            Vector3 shot = direction;
+            if (_controller.HasTarget)
+            {
+                Vector3 aim = _controller.Target.Object.transform.position + Vector3.up * _boltHeight;
+                Vector3 toAim = aim - muzzle;
+                float rise = toAim.y;
+                toAim.y = 0f;
+                shot = direction * toAim.magnitude + Vector3.up * rise;
+            }
+
             EnemyData data = _controller.Data;
             WizardBolt bolt = GetIdleBolt();
-            bolt.Launch(gameObject, GetMuzzlePosition(direction), direction, data.ProjectileSpeed, data.AttackRange,
+            bolt.Launch(gameObject, muzzle, shot, data.ProjectileSpeed, data.AttackRange,
                         data.AttackDamage, _boltTargetMask);
         }
 
@@ -172,7 +192,7 @@ namespace BoneBreaker.Enemy
         public int CountBuffTargets()
         {
             int count = 0;
-            IReadOnlyList<EnemyController> enemies = EnemyRegistry.Active;
+            IReadOnlyList<EnemyController> enemies = ActiveEnemies;
             for (int i = 0; i < enemies.Count; i++)
             {
                 if (IsBuffTarget(enemies[i]))
@@ -188,16 +208,14 @@ namespace BoneBreaker.Enemy
             EnemyData data = _controller.Data;
             // 반경 안의 받을 적을 가까운 순으로 골라 최대 BuffMaxTargets까지만 건다
             _buffTargets.Clear();
-            IReadOnlyList<EnemyController> enemies = EnemyRegistry.Active;
+            IReadOnlyList<EnemyController> enemies = ActiveEnemies;
             for (int i = 0; i < enemies.Count; i++)
             {
                 if (IsBuffTarget(enemies[i]))
                     _buffTargets.Add(enemies[i]);
             }
 
-            Vector3 self = transform.position;
-            _buffTargets.Sort((a, b) => HorizontalSqrDistance(a.transform.position, self)
-                                        .CompareTo(HorizontalSqrDistance(b.transform.position, self)));
+            _buffTargets.Sort(_byDistance);
             int count = Mathf.Min(_buffTargets.Count, Mathf.Max(1, data.BuffMaxTargets));
             for (int i = 0; i < count; i++)
             {
@@ -220,7 +238,7 @@ namespace BoneBreaker.Enemy
             center = Vector3.zero;
             int count = 0;
             float range = _controller.Data.DetectRange;
-            IReadOnlyList<EnemyController> enemies = EnemyRegistry.Active;
+            IReadOnlyList<EnemyController> enemies = ActiveEnemies;
             for (int i = 0; i < enemies.Count; i++)
             {
                 EnemyController ally = enemies[i];
@@ -239,6 +257,10 @@ namespace BoneBreaker.Enemy
             center /= count;
             return true;
         }
+
+        // 지금 나와 있는 적 목록 (EnemyPool.Active, 사망 연출 중 포함 → Health.IsAlive로 거른다). 풀 없이 만든 마법사는 빈 목록
+        private IReadOnlyList<EnemyController> ActiveEnemies =>
+            _controller.Pool != null ? _controller.Pool.Active : System.Array.Empty<EnemyController>();
 
         private bool IsBuffTarget(EnemyController ally)
         {
@@ -333,6 +355,12 @@ namespace BoneBreaker.Enemy
                 if (spirit != null)
                     Destroy(spirit.gameObject);
             }
+        }
+
+        private int CompareDistance(EnemyController a, EnemyController b)
+        {
+            Vector3 self = transform.position;
+            return HorizontalSqrDistance(a.transform.position, self).CompareTo(HorizontalSqrDistance(b.transform.position, self));
         }
 
         private static float HorizontalSqrDistance(Vector3 a, Vector3 b)

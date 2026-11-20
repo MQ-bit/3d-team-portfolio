@@ -70,6 +70,8 @@ namespace BoneBreaker.Enemy
         public Vector3 SlotPosition => AttackSlotManager.GetSlotPosition(_slotTarget, _slotIndex);
         /// <summary>가속 버프(마법사). 걸려 있지 않으면 배율 1.</summary>
         public EnemyHaste Haste => _haste;
+        /// <summary>이 적을 만든 풀. 주변 아군은 Pool.Active를 돈다(마법사 버프). 풀 없이 만든 적(테스트 소환)은 null.</summary>
+        public EnemyPool Pool { get; internal set; }
 
         private void Awake()
         {
@@ -119,7 +121,6 @@ namespace BoneBreaker.Enemy
             _health.Died -= OnDied;
             _health.Damaged -= OnDamaged;
             ReleaseSlot();
-            EnemyRegistry.Remove(this);
         }
 
         private void Update()
@@ -162,7 +163,6 @@ namespace BoneBreaker.Enemy
             _haste.Clear();
             _targets.Clear();
             OffscreenSeconds = 0f;
-            EnemyRegistry.Add(this);
             _fsm.Change(SpawnState);
         }
 
@@ -181,7 +181,6 @@ namespace BoneBreaker.Enemy
                 _scatter.ResetForReuse();
             ClearAllStatus();
             _haste.Clear();
-            EnemyRegistry.Remove(this);
         }
 
         /// <summary>

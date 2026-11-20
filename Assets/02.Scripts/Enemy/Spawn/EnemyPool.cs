@@ -178,6 +178,7 @@ namespace BoneBreaker.Enemy
         private EnemyController Create(EnemyController prefab, EnemyType type)
         {
             EnemyController enemy = Instantiate(prefab, _inactiveRoot);
+            enemy.Pool = this;
             enemy.ReturnRequested += Despawn;
             _origin.Add(enemy, type);
             return enemy;
