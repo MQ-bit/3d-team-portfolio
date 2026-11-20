@@ -51,6 +51,12 @@ namespace BoneBreaker.Generation
         [Tooltip("세우는 화로 (불빛 포함). 횃불이 닿지 않는 어두운 곳의 벽가에 MapRules.LightSpacing 간격으로 채운다. 비우면 놓지 않는다")]
         public GameObject Brazier;
 
+        [Header("부서지는 소품 (HJ22)")]
+        [Tooltip("작은 통·상자 (BreakableProp, 바닥 한 변 1m 안팎). 벽가 어디에나 놓는다. 비우면 통·상자를 놓지 않는다")]
+        public GameObject[] SmallBreakables;
+        [Tooltip("큰 통·상자 (바닥 한 변 2m 이하). 앞이 트인 넓은 칸의 벽가에만 놓는다")]
+        public GameObject[] LargeBreakables;
+
         [Header("기믹")]
         [Tooltip("가시 함정 (PeriodicTrap). 빈 바닥 칸 가운데에 MapRules.SpikeTrapSpacing 간격으로 놓는다. 비우면 놓지 않는다")]
         public GameObject SpikeTrap;
