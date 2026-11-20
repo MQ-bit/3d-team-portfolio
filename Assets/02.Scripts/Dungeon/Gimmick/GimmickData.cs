@@ -3,7 +3,7 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 지형 기믹 수치 (탈출구 문, 막힌 벽, 가시 함정). 벽 열기 홀드 시간은 CombatRulesData.WallHoldSeconds를 쓴다.
+    /// 지형 기믹 수치 (탈출구 문, 막힌 벽, 가시 함정, 통·상자). 벽 열기 홀드 시간은 CombatRulesData.WallHoldSeconds를 쓴다.
     /// 기획서에 없는 값은 가안이다.
     /// </summary>
     [CreateAssetMenu(menuName = "BoneBreaker/Gimmick Data", fileName = "GimmickData")]
@@ -22,10 +22,18 @@ namespace BoneBreaker
         [Header("가시 함정 (가안)")]
         [SerializeField] private TrapTiming _spike = new TrapTiming(0.8f, 0.5f, 2.5f, 25f);
 
+        [Header("통·상자 (가안)")]
+        [Tooltip("가안. 작은 통·상자 체력. 1이면 어떤 공격이든 한 대에 부서진다")]
+        [SerializeField, Min(1f)] private float _smallPropHp = 1f;
+        [Tooltip("가안. 큰 통·상자 체력. 광전사·석궁 평타(12·10) 두 대, 메이지 평타(5) 네 대에 부서진다")]
+        [SerializeField, Min(1f)] private float _largePropHp = 20f;
+
         public float EscapeDoorOpenSeconds => _escapeDoorOpenSeconds;
         public float EscapeLeverHoldSeconds => _escapeLeverHoldSeconds;
         public float WallOpenSeconds => _wallOpenSeconds;
         public TrapTiming Spike => _spike;
+
+        public float GetPropHp(PropSize size) => size == PropSize.Large ? _largePropHp : _smallPropHp;
     }
 
     /// <summary>주기 함정의 수치. 경고 → 작동(피해) → 쉬기를 반복한다.</summary>

@@ -15,6 +15,14 @@ namespace BoneBreaker.Generation
         private const float BrazierWallGap = 0.5f;
         // 탈출문 자리를 고를 때 북쪽 벽(카메라를 마주 봄)에 더하고 남쪽 벽에서 빼는 점수 (m 단위)
         private const float EscapeNorthBonus = 8f;
+        // 통·상자 배치 여유값 (m): 벽·모서리 기둥과의 틈, 무더기 안 소품 사이 틈
+        private const float PropWallGap = 0.08f;
+        private const float PropGap = 0.08f;
+        // 통·상자 바닥 한 변의 반 (m): 작은 것 1m, 큰 것 1.8m에 살짝 돌린 여유를 더한 값
+        private const float SmallPropHalf = 0.55f;
+        private const float LargePropHalf = 0.95f;
+        // 벽에 맞춘 방향에서 무작위로 돌리는 폭 (도)
+        private const float PropYawJitter = 12f;
 
         private readonly MapPlan _plan;
         private readonly MapRules _rules;
@@ -30,6 +38,8 @@ namespace BoneBreaker.Generation
         private readonly List<Vector3> _lights = new List<Vector3>();
         // 바닥에 세운 화로 위치. 함정은 화로가 있는 칸을 피한다
         private readonly List<Vector3> _braziers = new List<Vector3>();
+        // 통·상자 무더기를 놓은 칸. 함정은 이 칸을 피한다
+        private readonly HashSet<Vector2Int> _propTiles = new HashSet<Vector2Int>();
         // 탈출문을 낼 바깥벽 (탈출 구역 칸, 바깥 방향). 못 찾으면 탈출구를 구역 가운데에 둔다
         private bool _hasEscapeWall;
         private Vector2Int _escapeTile;
@@ -79,7 +89,9 @@ namespace BoneBreaker.Generation
             BuildCornerPillars();
             PlaceGimmicks();
             PlaceBraziers();
-            // 화로 다음에 놓는다: 화로가 놓인 칸은 피하고, 기존 시드의 화로 배치도 그대로 둔다
+            // 화로 다음에 놓는다: 화로가 놓인 칸은 피한다. 난수를 따로 써서 기존 시드의 함정 배치는 바꾸지 않는다
+            PlaceBreakables();
+            // 화로·통·상자 다음에 놓는다: 그 칸은 피하고, 기존 시드의 화로 배치도 그대로 둔다
             PlaceTraps();
             AssignLayers();
         }
@@ -528,7 +540,7 @@ namespace BoneBreaker.Generation
                     var tile = new Vector2Int(x, y);
                     Tile t = _plan.Tiles[x, y];
                     ZoneRole role = _plan.ZoneOfTile(tile).Role;
-                    if (t.Kind != TileKind.Floor || t.Prop != Prop.None ||
+                    if (t.Kind != TileKind.Floor || t.Prop != Prop.None || _propTiles.Contains(tile) ||
                         role == ZoneRole.Start || role == ZoneRole.Jail || role == ZoneRole.Escape)
                     {
                         continue;
@@ -556,13 +568,202 @@ namespace BoneBreaker.Generation
         }
 
         // 시드 기반으로 섞어서 같은 시드면 같은 자리에 놓인다
-        private void Shuffle<TItem>(List<TItem> items)
+        private void Shuffle<TItem>(List<TItem> items) => Shuffle(items, _rng);
+
+        private static void Shuffle<TItem>(List<TItem> items, System.Random rng)
         {
             for (int i = items.Count - 1; i > 0; i--)
             {
-                int j = _rng.Next(i + 1);
+                int j = rng.Next(i + 1);
                 (items[i], items[j]) = (items[j], items[i]);
             }
+        }
+
+        /// <summary>
+        /// 부서지는 통·상자 무더기를 구역마다 MapRules.PropClustersPerZone개씩 벽가에 놓는다 (HJ22).
+        /// 길을 막지 않게 한다: 벽에 붙이고, 한 칸에 한 무더기만 놓고, 맞은편도 벽인 좁은 칸에는 작은 것만 벽을 따라 한 줄로 놓는다.
+        /// 구역 사이 입구 칸, 계단·감옥·시작 지점 옆 칸, 탈출문 앞, 화로가 선 칸은 비운다. 함정은 무더기를 놓은 칸을 피한다.
+        /// 다른 배치와 따로 만든 난수를 써서 같은 시드의 화로·함정 자리를 바꾸지 않는다.
+        /// 길찾기: 통·상자는 NavMesh 굽기에서 빠지고 NavMeshObstacle로 서 있는 동안만 길을 막는다 (BreakableProp).
+        /// </summary>
+        private void PlaceBreakables()
+        {
+            if (_kit.SmallBreakables == null || _kit.SmallBreakables.Length == 0)
+            {
+                return;
+            }
+
+            var rng = new System.Random(unchecked(_plan.Seed * 31 + 7));
+            var clusters = new List<Vector3>();
+            var candidates = new List<(Vector2Int tile, Dir wall)>();
+            float spacingSqr = _rules.PropClusterSpacing * _rules.PropClusterSpacing;
+            Vector2Int range = _rules.PropClustersPerZone;
+
+            foreach (Zone zone in _plan.Zones)
+            {
+                if (!zone.Used)
+                {
+                    continue;
+                }
+
+                candidates.Clear();
+                int startX = zone.Cell.x * _plan.ZoneTiles;
+                int startY = zone.Cell.y * _plan.ZoneTiles;
+                for (int x = startX; x < startX + _plan.ZoneTiles; x++)
+                {
+                    for (int y = startY; y < startY + _plan.ZoneTiles; y++)
+                    {
+                        var tile = new Vector2Int(x, y);
+                        if (!CanHoldProps(tile))
+                        {
+                            continue;
+                        }
+
+                        foreach (Dir dir in Dirs.All)
+                        {
+                            if (IsWall(tile, dir))
+                            {
+                                candidates.Add((tile, dir));
+                            }
+                        }
+                    }
+                }
+
+                Shuffle(candidates, rng);
+                int target = rng.Next(Mathf.Min(range.x, range.y), Mathf.Max(range.x, range.y) + 1);
+                int placed = 0;
+                foreach ((Vector2Int tile, Dir wall) in candidates)
+                {
+                    if (placed >= target)
+                    {
+                        break;
+                    }
+
+                    Vector3 face = TileCenter(tile, _plan.Tiles[tile.x, tile.y].Level) + wall.World() * (T * 0.5f - WallHalfThickness);
+                    if (_propTiles.Contains(tile) || IsNear(clusters, face, spacingSqr))
+                    {
+                        continue;
+                    }
+
+                    PlaceCluster(tile, wall, rng);
+                    clusters.Add(face);
+                    _propTiles.Add(tile);
+                    placed++;
+                }
+            }
+        }
+
+        // 통·상자를 놓아도 길목을 좁히지 않는 빈 바닥 칸인지
+        private bool CanHoldProps(Vector2Int tile)
+        {
+            Tile t = _plan.Tiles[tile.x, tile.y];
+            // 화로와 같은 칸(칸 가운데에서 3m 안)은 피한다: (0.75T)² = T² × 0.5625
+            if (t.Kind != TileKind.Floor || t.Prop != Prop.None || NearEscapeDoor(tile)
+                || IsNear(_braziers, TileCenter(tile, t.Level), T * T * 0.5625f))
+            {
+                return false;
+            }
+
+            Zone zone = _plan.ZoneOfTile(tile);
+            foreach (Dir dir in Dirs.All)
+            {
+                Vector2Int next = tile + dir.Offset();
+                if (!_plan.InTiles(next))
+                {
+                    continue;
+                }
+
+                Tile n = _plan.Tiles[next.x, next.y];
+                // 계단을 오르내리는 길목, 감옥 문 앞, 시작 지점 옆은 비운다
+                if (n.Kind == TileKind.Stairs || n.Prop == Prop.Jail || n.Prop == Prop.Start)
+                {
+                    return false;
+                }
+
+                // 구역 사이 입구 칸은 비운다 (입구 폭이 좁아지지 않게, 막힌 벽 기믹 앞 포함)
+                if (n.Walkable && _plan.ZoneOfTile(next) != zone && _plan.IsOpenEdge(tile, dir))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        // 이 칸의 dir 쪽 경계에 벽이 서는지 (맵 밖, 막힌 칸, 구역 경계의 닫힌 면)
+        private bool IsWall(Vector2Int tile, Dir dir)
+        {
+            Vector2Int next = tile + dir.Offset();
+            bool neighborWalkable = _plan.InTiles(next) && _plan.Tiles[next.x, next.y].Walkable;
+            return !neighborWalkable || !_plan.IsOpenEdge(tile, dir);
+        }
+
+        /// <summary>
+        /// 통·상자 무더기 하나. wall 쪽 벽 안쪽 면에 붙여, 벽을 따라 한쪽 끝(옆도 벽이면 그 구석)부터 채운다.
+        /// 좁은 칸: 작은 것 1~2개를 벽 따라 한 줄. 넓은 칸: 거기에 앞줄 하나를 더하거나, 구석에 큰 것과 작은 것 하나.
+        /// 무더기 깊이는 벽에서 최대 2m라 칸(벽 안쪽 3.5m)에 지나갈 폭이 남는다.
+        /// </summary>
+        private void PlaceCluster(Vector2Int tile, Dir wall, System.Random rng)
+        {
+            Tile t = _plan.Tiles[tile.x, tile.y];
+            Vector3 center = TileCenter(tile, t.Level);
+            float faceDistance = T * 0.5f - WallHalfThickness;
+
+            // 벽을 따라 채워 나갈 끝: 옆이 벽인 쪽(구석)을 먼저 고른다
+            var side = (Dir)(((int)wall + (rng.Next(2) == 0 ? 1 : 3)) % 4);
+            if (!IsWall(tile, side) && IsWall(tile, side.Opposite()))
+            {
+                side = side.Opposite();
+            }
+
+            bool roomy = !IsWall(tile, wall.Opposite());
+            bool hasLarge = roomy && _kit.LargeBreakables != null && _kit.LargeBreakables.Length > 0;
+            int pattern = rng.Next(roomy ? (hasLarge ? 4 : 3) : 2);
+
+            // 벽 따라 한 줄 (구석부터). 크기는 반 변 길이
+            float[] wallRow;
+            bool front;
+            switch (pattern)
+            {
+                case 0: wallRow = new[] { SmallPropHalf }; front = false; break;
+                case 1: wallRow = new[] { SmallPropHalf, SmallPropHalf }; front = false; break;
+                case 2: wallRow = new[] { SmallPropHalf, SmallPropHalf }; front = true; break;
+                default: wallRow = new[] { LargePropHalf, SmallPropHalf }; front = false; break;
+            }
+
+            float cursor = faceDistance - PropWallGap;
+            float firstAlong = 0f;
+            for (int i = 0; i < wallRow.Length; i++)
+            {
+                float half = wallRow[i];
+                float along = cursor - half;
+                cursor = along - half - PropGap;
+                if (i == 0)
+                {
+                    firstAlong = along;
+                }
+
+                PlaceProp(center, wall, side, along, PropWallGap + half, half, rng);
+            }
+
+            if (front)
+            {
+                // 첫 번째(구석) 소품 바로 앞에 하나 더
+                float depth = PropWallGap + wallRow[0] * 2f + PropGap + SmallPropHalf;
+                PlaceProp(center, wall, side, firstAlong, depth, SmallPropHalf, rng);
+            }
+        }
+
+        // 칸 가운데 기준: 벽을 따라 along(side 쪽 +), 벽 안쪽 면에서 fromWall만큼 떨어진 자리에 half 크기의 통·상자 하나
+        private void PlaceProp(Vector3 center, Dir wall, Dir side, float along, float fromWall, float half, System.Random rng)
+        {
+            GameObject[] pool = half > SmallPropHalf ? _kit.LargeBreakables : _kit.SmallBreakables;
+            GameObject prefab = pool[rng.Next(pool.Length)];
+            float faceDistance = T * 0.5f - WallHalfThickness;
+            Vector3 position = center + wall.World() * (faceDistance - fromWall) + side.World() * along;
+            float yaw = wall.Opposite().Yaw() + (float)(rng.NextDouble() * 2.0 - 1.0) * PropYawJitter;
+            // 통·상자 프리팹은 충돌체·레이어·NavMesh 처리를 스스로 갖고 있다
+            Place(prefab, "Breakables", position, yaw, collider: false);
         }
 
         private static bool IsNear(List<Vector3> points, Vector3 position, float distanceSqr)

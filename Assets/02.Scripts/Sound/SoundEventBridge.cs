@@ -281,16 +281,12 @@ namespace BoneBreaker
             return entry != null ? entry.Hit : SoundId.None;
         }
 
-        // 맞은 쪽 소리: 적 피격·사망, 통·상자 부서짐. 파티원 피격은 Health.Damaged에서 낸다 (적의 공격은 이 이벤트를 거치지 않는다)
+        // 맞은 쪽 소리: 적 피격·사망. 파티원 피격은 Health.Damaged에서 낸다 (적의 공격은 이 이벤트를 거치지 않는다)
+        // 통·상자 부서짐은 BreakableProp이 직접 낸다 (적·폭발에 부서질 때도 나야 해서)
         private static void PlayTargetReaction(HitReport report, Component targetComponent, Vector3 position)
         {
             if (report.Target.Kind == TargetKind.Prop)
             {
-                if (report.Result.IsKilled)
-                {
-                    SoundManager.Play(SoundId.World_Break, position);
-                }
-
                 return;
             }
 
