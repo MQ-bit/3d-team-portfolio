@@ -19,7 +19,16 @@ namespace BoneBreaker
 
         private ICombatEvents _combat;
         private ISkillCooldowns _cooldowns;
-        private MageAttack _attack;
+        private ITraitRunner _traits;
+        public event System.Action<float> Triggered;
+        public float MaxReduction
+        {
+            get
+            {
+                float value = _passive != null ? _passive.Get(MaxReductionKey) : 0f;
+                return _traits?.Stats.Resolve(SkillSlot.Passive, MaxReductionKey, value) ?? value;
+            }
+        }
         private float _nextProc;
         private int _lastAttackId;
         private int _lastCastId;
@@ -28,7 +37,7 @@ namespace BoneBreaker
         {
             _combat = GetComponent<ICombatEvents>();
             _cooldowns = GetComponent<ISkillCooldowns>();
-            _attack = GetComponent<MageAttack>();
+            _traits = GetComponent<ITraitRunner>();
             if (_passive == null)
                 Debug.LogWarning("MageMomentum: Passive_Momentum이 연결되지 않았다.", this);
         }
@@ -47,21 +56,21 @@ namespace BoneBreaker
 
         private void OnHitLanded(HitReport report)
         {
-            if (_passive == null || !report.Result.IsKilled || report.Info.Attacker != gameObject)
+            if (_passive == null || _cooldowns == null || !report.Result.IsKilled || report.Info.Attacker != gameObject)
                 return;
             if (Time.time < _nextProc || report.Info.AttackId == _lastAttackId || report.Info.CastId == _lastCastId)
                 return;
 
-            float heavy = _attack.HeavyCooldownRemaining;
-            float orb = _cooldowns != null ? _cooldowns.GetRemaining(SkillSlot.R) : 0f;
+            float heavy = _cooldowns.GetRemaining(SkillSlot.Heavy);
+            float orb = _cooldowns.GetRemaining(SkillSlot.R);
             // 줄일 쿨이 없으면 발동 간격도 시작하지 않는다.
             if (heavy <= 0f && orb <= 0f)
                 return;
 
-            float max = _passive.Get(MaxReductionKey);
+            float max = MaxReduction;
             SkillSlot slot = heavy > orb ? SkillSlot.Heavy : SkillSlot.R;
             float reduced = slot == SkillSlot.Heavy
-                ? _attack.ReduceHeavyCooldown(max)
+                ? _cooldowns.Reduce(SkillSlot.Heavy, max)
                 : _cooldowns.Reduce(SkillSlot.R, max, CapKey, _passive.Get(OrbCapKey));
             if (reduced <= 0f)
                 return;
@@ -69,6 +78,7 @@ namespace BoneBreaker
             _nextProc = Time.time + _passive.Get(ProcIntervalKey);
             _lastAttackId = report.Info.AttackId;
             _lastCastId = report.Info.CastId;
+            Triggered?.Invoke(reduced);
         }
     }
 }

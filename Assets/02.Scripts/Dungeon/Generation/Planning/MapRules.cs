@@ -64,6 +64,12 @@ namespace BoneBreaker.Generation
         [Tooltip("가안. 화로를 놓을 때 다른 불빛(횃불·화로)과 떨어져야 하는 최소 거리(m). 작을수록 밝고 불빛이 많아진다")]
         [Min(2f)] public float LightSpacing = 9f;
 
+        [Header("부서지는 소품 (가안)")]
+        [Tooltip("가안. 구역마다 벽가에 놓는 통·상자 무더기 수 (최소, 최대). 무더기 하나는 1~3개")]
+        public Vector2Int PropClustersPerZone = new Vector2Int(2, 3);
+        [Tooltip("가안. 통·상자 무더기끼리 떨어져야 하는 최소 거리(m)")]
+        [Min(0f)] public float PropClusterSpacing = 6f;
+
         [Header("함정 (가안)")]
         [Tooltip("가안. 가시 함정끼리 떨어져야 하는 최소 거리(m). 0이면 놓지 않는다")]
         [Min(0f)] public float SpikeTrapSpacing = 24f;

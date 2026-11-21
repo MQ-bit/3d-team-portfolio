@@ -93,6 +93,7 @@ namespace BoneBreaker
                 _wheelShown = true;
                 _shownAt = Time.unscaledTime;
                 SetSlow(true);
+                SoundManager.Play(SoundId.UI_PingWheel);
             }
 
             // 계속 누르고 있어 시간을 멈추는 남용 방지: 2초(실제 시간)가 지나면 속도만 원래대로

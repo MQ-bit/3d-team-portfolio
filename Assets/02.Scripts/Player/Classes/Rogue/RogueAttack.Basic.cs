@@ -22,7 +22,6 @@ public partial class RogueAttack
     private const int Right = 0;
     private const int Left = 1;
 
-    private float _interval;
     private float _moveScale;
     private float _damage;
     private float _range;
@@ -36,17 +35,31 @@ public partial class RogueAttack
     private Vector3 _shotAimPoint;
     private bool _hasShotAimPoint;
     private float _shotPitch;   // 입력 순간의 경사 각도 (오르막이면 +). 볼트가 지형을 따라 날아가게 한다
+    private float _shotRange;
+    internal LongRangeVolleyTrait LongRangeVolley { get; set; }
+
+    public float BasicRange => _range * (LongRangeVolley != null ? LongRangeVolley.RangeMultiplier(_hatred) : 1f);
+
+    public float BasicInterval
+    {
+        get
+        {
+            float interval = _basic.Get(IntervalKey, 1);
+            interval = _traits?.Stats.Resolve(SkillSlot.Basic, IntervalKey, interval) ?? interval;
+            return interval / Mathf.Max(_basic.Get(AttackSpeedMulKey, 1, 1f), 0.01f);
+        }
+    }
 
     private void StartBasic()
     {
         if (_animator.IsCastingSkill)   // 방향을 도는 사이에 스킬이 시작됐으면 버린다
             return;
 
-        // 간격은 쏠 때마다 읽는다: 에디터에서 에셋의 AttackSpeedMul을 바꾸면 바로 반영된다
-        _interval = _basic.Get(IntervalKey, 1) / Mathf.Max(_basic.Get(AttackSpeedMulKey, 1, 1f), 0.01f);
+        float interval = BasicInterval;
+        _shotRange = BasicRange;
 
         // 공속이 빨라 간격이 모션 한 주기보다 짧아지면 그만큼 빠르게 재생한다 (모션을 새로 굽지 않는다)
-        float speed = ClipCycleSeconds / _interval;
+        float speed = ClipCycleSeconds / interval;
         if (_hasAttackSpeed)
             _model.SetFloat(AttackSpeedHash, speed);
 
@@ -61,8 +74,8 @@ public partial class RogueAttack
         _boltTime = Time.time + _boltSpawnDelay / speed;
 
         _shotIndex = 1 - _shotIndex;
-        _actionEndTime = Time.time + _interval;
-        _aim.Hold(_interval);
+        _actionEndTime = Time.time + interval;
+        _aim.Hold(interval);
         SetSlowed(true, _moveScale);
     }
 
@@ -91,6 +104,6 @@ public partial class RogueAttack
         int castId = AttackIds.Next();
         int attackId = AttackIds.Next();
         // 경사에서는 볼트가 경사 방향으로 날아가므로, 수평으로 사거리만큼 가도록 경사면 길이로 늘린다
-        bolt.Launch(_combatEvents, gameObject, direction, _boltSpeed, _range / Mathf.Cos(_shotPitch * Mathf.Deg2Rad), _damage, attackId, castId);
+        bolt.Launch(_combatEvents, gameObject, direction, _boltSpeed, _shotRange / Mathf.Cos(_shotPitch * Mathf.Deg2Rad), _damage, attackId, castId);
     }
 }

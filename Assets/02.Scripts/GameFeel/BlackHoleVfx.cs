@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// 블랙홀 구체 연출. 검은 코어·렌즈 구체의 크기를 겹마다 다른 박자로 불규칙하게 출렁이고,
-/// 강착 원반과 렌즈 소용돌이를 바닥과 나란히 눕혀 둔다. 끌려가는 대상에게서 빨려 드는 돌조각도 띄운다.
+/// 강착 원반과 렌즈 소용돌이를 바닥과 나란히 눕혀 둔다 (경사면 위면 GroundNormal로 그 면과 나란히). 끌려가는 대상에게서 빨려 드는 돌조각도 띄운다.
 /// 소용돌이·굴절·원반 무늬는 셰이더(BlackHoleLens, BlackHoleDisk)가 맡는다.
 /// 루트 크기는 건드리지 않는다 (마력 구체는 날아가며 루트를 키운다).
 /// </summary>
@@ -69,8 +69,15 @@ public class BlackHoleVfx : MonoBehaviour
         }
     }
 
+    // 바닥 법선이 갑자기 바뀌어도(경사로 시작·끝) 원반이 튀지 않고 따라가는 빠르기 (연출)
+    private const float NormalFollowSpeed = 8f;
+
+    /// <summary>원반과 렌즈를 나란히 눕힐 바닥의 법선. 경사면을 따라 나는 마력 구체가 매 프레임 넘겨준다 (기본은 위쪽).</summary>
+    public Vector3 GroundNormal { get; set; } = Vector3.up;
+
     private Vector3[] _baseScales;
     private float _seed;
+    private Vector3 _normal = Vector3.up;
 
     private void Awake()
     {
@@ -105,12 +112,16 @@ public class BlackHoleVfx : MonoBehaviour
         }
     }
 
-    // 구체 루트는 날아가는 방향을 보므로, 원반과 렌즈는 매 프레임 월드 기준으로 바닥과 나란히 다시 눕힌다
+    // 구체 루트는 날아가는 방향을 보므로, 원반과 렌즈는 매 프레임 바닥(경사면이면 그 면)과 나란히 다시 눕힌다
     private void LateUpdate()
     {
+        Vector3 target = GroundNormal.sqrMagnitude > 0.0001f ? GroundNormal.normalized : Vector3.up;
+        _normal = Vector3.Slerp(_normal, target, 1f - Mathf.Exp(-NormalFollowSpeed * Time.deltaTime));
+        var ground = Quaternion.FromToRotation(Vector3.up, _normal);
+
         if (_disk != null)
         {
-            _disk.rotation = FlatRotation(_diskViewTilt, 0f);
+            _disk.rotation = ground * FlatRotation(_diskViewTilt, 0f);
         }
 
         if (_extraDisks != null)
@@ -120,7 +131,7 @@ public class BlackHoleVfx : MonoBehaviour
                 if (_extraDisks[i] != null)
                 {
                     // 겹마다 기울기 방향을 조금씩 틀어 겹이 갈라져 보이게 한다
-                    _extraDisks[i].rotation = FlatRotation(_diskViewTilt + _extraTiltOffset * (i + 1), _extraRoll * (i + 1));
+                    _extraDisks[i].rotation = ground * FlatRotation(_diskViewTilt + _extraTiltOffset * (i + 1), _extraRoll * (i + 1));
                 }
             }
         }
@@ -128,7 +139,7 @@ public class BlackHoleVfx : MonoBehaviour
         if (_lens != null)
         {
             // 소용돌이 축(+Z)을 위로 세운다: 위에서 내려다보면 바닥과 나란한 소용돌이가 구멍으로 감겨 든다
-            _lens.rotation = Quaternion.LookRotation(Vector3.up, Vector3.forward);
+            _lens.rotation = ground * Quaternion.LookRotation(Vector3.up, Vector3.forward);
         }
     }
 

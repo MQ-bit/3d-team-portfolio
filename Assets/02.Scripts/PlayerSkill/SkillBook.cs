@@ -21,6 +21,12 @@ public class SkillBook : MonoBehaviour, ISkillBook
     {
         get
         {
+            // PlayerSpawner가 Instantiate 이후에 PlayerLeveling을 붙이므로 나중에 다시 찾는다.
+            if (_leveling == null)
+            {
+                _leveling = GetComponent<ILeveling>();
+            }
+
             if (_leveling != null)
             {
                 return _leveling.Level;
@@ -34,6 +40,9 @@ public class SkillBook : MonoBehaviour, ISkillBook
 
     /// <summary>Q·E·R 피해에 곱하는 레벨 배율.</summary>
     public float DamageMultiplier => _rules != null ? _rules.GetDamageMultiplier(Level) : 1f;
+
+    /// <summary>슬롯이 해금되는 레벨 (UI 표시용). 규칙이 없으면 1.</summary>
+    public int GetUnlockLevel(SkillSlot slot) => _rules != null ? _rules.GetUnlockLevel(slot) : 1;
 
     private void Awake()
     {

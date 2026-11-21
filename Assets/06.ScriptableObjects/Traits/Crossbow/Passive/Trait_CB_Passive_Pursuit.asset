@@ -21,9 +21,5 @@ MonoBehaviour:
   _description: "\uC99D\uC624 \uC911\uCCA9\uB2F9 \uC774\uB3D9 \uC18D\uB3C4 \uC99D\uAC00\uAC00
     +0.5%\uC5D0\uC11C +0.8%\uB85C \uB298\uC5B4\uB09C\uB2E4 (\uCD5C\uB300 \uC911\uCCA9\uC5D0\uC11C
     +8%)."
-  _modifiers:
-  - Slot: 6
-    Key: MoveBonusPerStack
-    Op: 2
-    Value: 0.008
-  _behaviour: {fileID: 0}
+  _modifiers: []
+  _behaviour: {fileID: 11400000, guid: e342587cf6794d2ba1b706a501bc5a38, type: 2}

@@ -35,7 +35,20 @@ public class TraitBook : MonoBehaviour, ITraitBook
     {
         _runner = GetComponent<ITraitRunner>();
         _skillBook = GetComponent<ISkillBook>();
-        _leveling = GetComponent<ILeveling>();
+    }
+
+    // PlayerSpawner가 만든 뒤에 PlayerLeveling을 붙이므로 Awake에서 찾으면 놓친다. 처음 쓸 때 찾는다
+    private ILeveling Leveling
+    {
+        get
+        {
+            if (_leveling == null)
+            {
+                _leveling = GetComponent<ILeveling>();
+            }
+
+            return _leveling;
+        }
     }
 
     public bool CanLearn(TraitData trait)
@@ -55,12 +68,12 @@ public class TraitBook : MonoBehaviour, ITraitBook
             return false;
         }
 
-        return _leveling != null && _leveling.TraitPoints >= trait.Cost;
+        return Leveling != null && Leveling.TraitPoints >= trait.Cost;
     }
 
     public bool TryLearn(TraitData trait)
     {
-        if (!CanLearn(trait) || !_leveling.TrySpendTraitPoints(trait.Cost))
+        if (!CanLearn(trait) || !Leveling.TrySpendTraitPoints(trait.Cost))
         {
             return false;
         }

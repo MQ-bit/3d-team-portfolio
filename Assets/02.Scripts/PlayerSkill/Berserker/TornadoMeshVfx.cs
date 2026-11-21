@@ -18,6 +18,7 @@ public class TornadoMeshVfx : MonoBehaviour
     private MaterialPropertyBlock _block;
     private float _fade;
     private float _fadeSpeed;
+    private float _opacity = 1f;
 
     private void Awake()
     {
@@ -45,10 +46,17 @@ public class TornadoMeshVfx : MonoBehaviour
         _fadeSpeed = -1f / Mathf.Max(0.01f, seconds);
     }
 
+    /// <summary>전체 진하기 배율 (0~1). 나타나고 사라지는 _Fade에 곱한다 (예: 동료가 쓴 회오리는 옅게).</summary>
+    public void SetOpacity(float opacity)
+    {
+        _opacity = Mathf.Clamp01(opacity);
+        Apply();
+    }
+
     private void Apply()
     {
         _renderer.GetPropertyBlock(_block);
-        _block.SetFloat(FadeId, _fade);
+        _block.SetFloat(FadeId, _fade * _opacity);
         _renderer.SetPropertyBlock(_block);
     }
 }

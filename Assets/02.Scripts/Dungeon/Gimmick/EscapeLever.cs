@@ -60,6 +60,7 @@ namespace BoneBreaker
             }
 
             _pulledAt = Time.time;
+            SoundManager.Play(SoundId.Gimmick_Lever, transform.position);
             _holdout.Begin();
         }
 

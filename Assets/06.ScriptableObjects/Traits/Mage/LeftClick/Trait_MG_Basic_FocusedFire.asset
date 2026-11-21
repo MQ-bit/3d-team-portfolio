@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_MG_Basic_FocusedFire
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 2
+  _slot: 0
+  _tier: 1
+  _cost: 2
+  _choiceIndex: -1
+  _displayName: "\uC9D1\uC911 \uC0AC\uACA9"
+  _description: "\uC138 \uBC1C\uC774 \uBAA8\uB450 \uAC19\uC740 \uC801\uC5D0\uAC8C \uB9DE\uC73C\uBA74 \uB9C8\uC9C0\uB9C9 \uD0C4\uC5D0 \uCD94\uAC00 \uD53C\uD574 3\uC744 \uC900\uB2E4."
+  _modifiers: []
+  _behaviour: {fileID: 11400000, guid: 0cde7a31114a42a884ada6f933f06689, type: 2}

@@ -152,8 +152,10 @@ public sealed class PlayerReaction
     {
         foreach (IInterruptible interruptible in _owner.GetComponents<IInterruptible>())
             interruptible.CancelActions();
-        if (_owner.TryGetComponent(out PlayerSkill skill))
-            skill.CancelChannel();   // 지속 시전 중인 스킬을 끊는다 (스킬 코드는 IInterruptible이 아니다)
+        // 일반 시전도 끊어야 도약·마법 준비가 사망이나 붙잡힘 뒤에 이어지지 않는다.
+        // PlayerSkill이 꺼진 동료도 있으므로 실제 스킬 컴포넌트에 직접 전달한다.
+        foreach (SkillBehaviour skill in _owner.GetComponents<SkillBehaviour>())
+            skill.Cancel();
     }
 
     // 넘어짐·붙잡힘이 걸리면 쓰러지고, 둘 다 풀리면 일어난다. 죽음이 우선이다

@@ -93,6 +93,13 @@ namespace BoneBreaker
             return true;
         }
 
+#if UNITY_EDITOR
+        public bool TryGetLastProcTime(TraitData trait, out float time)
+        {
+            return _lastProc.TryGetValue(trait, out time);
+        }
+#endif
+
         private void Bind(TraitData trait)
         {
             if (trait.Behaviour == null)

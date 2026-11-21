@@ -93,6 +93,7 @@ namespace BoneBreaker
             }
 
             ShowProgress(0f);
+            SoundManager.Play(SoundId.Gimmick_WallActivate, transform.position);
             StartCoroutine(Lift());
         }
 
@@ -160,6 +161,7 @@ namespace BoneBreaker
                 }
 
                 elapsed = 0f;
+                SoundManager.Play(SoundId.Gimmick_WallOpen, transform.position);
                 while (elapsed < OpenSeconds)
                 {
                     elapsed += Time.deltaTime;

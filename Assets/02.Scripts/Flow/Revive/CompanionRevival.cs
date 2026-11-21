@@ -127,6 +127,7 @@ namespace BoneBreaker
 
             MoveTo(_revivePoint);
             SetCorpse(false);
+            SoundManager.Play(SoundId.Companion_Revive, _revivePoint);
             _hideBodyAt = -1f;
             SetBodyVisible(true);
             if (Party.HasPlayer && Party.Player.Object != null)
