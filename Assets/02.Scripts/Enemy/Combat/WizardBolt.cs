@@ -1,10 +1,11 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BoneBreaker.Enemy
 {
     /// <summary>
     /// 마법사 마법탄. 마법사가 정한 방향(대상 높이에 맞춰 기울어짐)으로 직선으로 날아가며 매 프레임 지나간 구간을 SphereCast로 검사한다.
-    /// 파티원(Team.Player)에게 맞으면 피해를 주고 사라진다. 회피(무적)로 피해가 0이면 통과한다. 다른 적은 통과한다.
+    /// 파티원(Team.Player)에게 맞으면 피해를 주고 사라진다. 회피(무적)로 피해가 0이면 통과하고, 그 탄에는 다시 맞지 않는다. 다른 적은 통과한다.
     /// 벽·바닥(Ground·Environment 레이어)에 닿거나 사거리를 다 가면 사라진다.
     /// 통·상자(IDamageable.Kind == Prop)가 앞을 막으면 거기 맞고 사라진다: 맞을 수 있으면 피해도 준다
     /// (BomberBlast처럼 편을 가리지 않는 Neutral·공격자 없음으로 보내 같은 편 거부·가짜 연계를 피한다).
@@ -34,6 +35,8 @@ namespace BoneBreaker.Enemy
         private int _terrainMask;
         private int _attackId;
         private ParticleSystem _impact;
+        // 이 탄을 회피(무적)로 흘려보낸 대상. 탄이 몸을 다 빠져나가기 전에 무적이 끝나도 다시 맞지 않는다
+        private readonly HashSet<IDamageable> _dodged = new HashSet<IDamageable>();
 
         public bool IsFlying => gameObject.activeSelf;
 
@@ -53,6 +56,7 @@ namespace BoneBreaker.Enemy
             // 통·상자도 앞을 막으므로 Breakable을 후보에 넣는다. 통·상자인지는 레이어가 아니라 IDamageable.Kind로 가린다
             _hitMask = targetMask | _terrainMask | (1 << GameLayers.Breakable);
             _attackId = AttackIds.Next();
+            _dodged.Clear();
 
             transform.SetPositionAndRotation(origin, Quaternion.LookRotation(_direction));
             gameObject.SetActive(true);
@@ -119,14 +123,17 @@ namespace BoneBreaker.Enemy
                     return true;
                 }
 
-                if (target == null || !target.IsAlive || target.Team == Team.Enemy)
+                if (target == null || !target.IsAlive || target.Team == Team.Enemy || _dodged.Contains(target))
                     continue;
 
                 var info = new DamageInfo(_damage, _attacker, Team.Enemy, point, DamageKind.Basic, SkillSlot.None, _attackId, _attackId);
                 DamageResult result = target.TakeDamage(in info);
-                // 회피(무적)·거부면 맞지 않은 것으로 보고 지나간다
+                // 회피(무적)·거부면 맞지 않은 것으로 보고 지나간다. 몸을 빠져나가는 동안 무적이 끝나도 다시 맞지 않게 기억해 둔다
                 if (!result.Accepted || result.FinalAmount <= 0f)
+                {
+                    _dodged.Add(target);
                     continue;
+                }
 
                 stopPoint = center;
                 return true;
@@ -140,6 +147,8 @@ namespace BoneBreaker.Enemy
             if (hit && _impactVfx != null)
                 PlayImpact();
             _attacker = null;
+            // 다음 발사까지 대상 참조를 붙잡아 두지 않는다
+            _dodged.Clear();
             gameObject.SetActive(false);
         }
 
@@ -160,7 +169,7 @@ namespace BoneBreaker.Enemy
                 Destroy(_impact.gameObject);
         }
 
-        private sealed class HitDistanceComparer : System.Collections.Generic.IComparer<RaycastHit>
+        private sealed class HitDistanceComparer : IComparer<RaycastHit>
         {
             public static readonly HitDistanceComparer Instance = new HitDistanceComparer();
 
