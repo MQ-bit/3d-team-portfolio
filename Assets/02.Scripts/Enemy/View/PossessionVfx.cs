@@ -173,8 +173,10 @@ namespace BoneBreaker.Enemy
             {
                 _phase = GhostPhase.Showing;
                 _elapsed = 0f;
-                _nextBake = 0f;
                 BakeGhost();
+                // 혼령이 0.1초 간격으로 도착해 다시 본뜨는 프레임이 겹친다 (간격 0.05초의 배수).
+                // 유령마다 시작을 간격 안에서 흩어 한 프레임에 몰리지 않게 한다
+                _nextBake = Time.time + Random.Range(0f, _rebakeInterval);
                 ApplyFade(0f, 0f);
                 SetPiecesEnabled(true);
                 if (_disperse != null)
@@ -245,11 +247,15 @@ namespace BoneBreaker.Enemy
             _elapsed += deltaTime;
             FollowOwner();
 
-            // 적의 동작을 따라 하도록 짧은 간격으로 지금 자세를 다시 본뜬다
+            // 적의 동작을 따라 하도록 짧은 간격으로 지금 자세를 다시 본뜬다 (한 번에 약 0.7ms, 11/21 에디터 측정).
+            // 화면에 안 보이면 건너뛴다. 다시 보이면 다음 간격 안에 따라잡는다
             if (Time.time >= _nextBake)
             {
-                _nextBake = Time.time + _rebakeInterval;
-                BakeGhost();
+                // 지금 시각 + 간격으로 다시 잡으면 프레임이 한 번 끊길 때 유령들이 같은 프레임으로 다시 모인다.
+                // 밀린 만큼 간격 단위로 건너뛰어 유령마다 처음 흩어 둔 시점을 유지한다
+                _nextBake += _rebakeInterval * (Mathf.Floor((Time.time - _nextBake) / _rebakeInterval) + 1f);
+                if (IsAnyPieceVisible())
+                    BakeGhost();
             }
 
             float alpha = _ghostAlpha * Mathf.Clamp01(_elapsed / _appearSeconds);
@@ -397,6 +403,18 @@ namespace BoneBreaker.Enemy
             if (on)
                 _eyeBlock.SetColor(BaseColorId, _eyeTint);
             _eyes.SetPropertyBlock(_eyeBlock);
+        }
+
+        // 유령 조각이 어느 카메라에든 보이는지 (에디터에서는 씬 뷰도 포함)
+        private bool IsAnyPieceVisible()
+        {
+            foreach (MeshRenderer piece in _pieces)
+            {
+                if (piece != null && piece.isVisible)
+                    return true;
+            }
+
+            return false;
         }
 
         private void SetPiecesEnabled(bool enabled)
