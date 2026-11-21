@@ -52,7 +52,11 @@ namespace BoneBreaker.Enemy
             forward.Normalize();
             float halfAngle = angle * 0.5f;
 
-            int count = Physics.OverlapSphereNonAlloc(origin, range, Overlaps, targetMask, QueryTriggerInteraction.Ignore);
+            // 공격할지는 수평 거리로 정하므로(ChaseState) 판정도 수평 거리로 본다. 발 기준 구는 오르막 대상까지의 거리가 높이만큼 늘어
+            // 사거리 끝에서 빗나간다 (30도 경사에서 미니언 1.5m가 안 닿음). 플레이어 근접 판정(MeleeFanQuery)처럼
+            // 후보만 경사 여유만큼 넓게 모으고 거리·각도는 수평으로 다시 검사한다
+            int count = Physics.OverlapSphereNonAlloc(origin, range * PlayerAim.SlopeReachScale, Overlaps, targetMask,
+                                                      QueryTriggerInteraction.Ignore);
             // shortcut: 버퍼 32칸 상한. 대상(플레이어·동료)은 최대 3명이지만 마스크가 Everything인 동안은 바닥·소품·다른 적도 걸린다.
             // 가득 차면 재조회하지 않고 경고만 한다(누락 가능). 레이어 배정 후 마스크를 Player·Companion으로 좁히면 넘칠 일이 없다
             if (count >= Overlaps.Length && !_warnedBufferFull)
@@ -71,6 +75,9 @@ namespace BoneBreaker.Enemy
                 Vector3 hitPoint = overlap.ClosestPoint(origin);
                 Vector3 toTarget = hitPoint - origin;
                 toTarget.y = 0f;
+                if (toTarget.sqrMagnitude > range * range)
+                    continue;
+
                 // 몸이 겹칠 만큼 붙어 있으면 방향을 따지지 않는다
                 if (toTarget.sqrMagnitude > 0.0001f && Vector3.Angle(forward, toTarget) > halfAngle)
                     continue;
