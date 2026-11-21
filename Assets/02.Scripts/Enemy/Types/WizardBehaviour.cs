@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -8,8 +9,8 @@ namespace BoneBreaker.Enemy
     /// 평타 = 마법탄: AttackWindup 동안 지팡이를 내민 뒤(바닥 경고 없음) ProjectileSpeed로 AttackRange까지 날아간다(WizardBoltState). 간격 AttackInterval.
     /// 특수 = 가속 버프: 싸우는 중(대상이 사거리 AttackRange 안이고 벽에 가리지 않음)이고 반경 SpecialRange 안에 받을 적이 BuffMinAllies 이상이면
     /// SpecialWarning 동안 시전하고(맞으면 끊김) 끝나면 반경 안의 다른 적(마법사 제외) 중 가까운 BuffMaxTargets마리에게 공속·이속 버프를 BuffSeconds 동안 건다(WizardBuffState).
-    /// 대기시간 SpecialCooldown. 보이는 것은 빙의 연출(Docs/PossessionVFX.md): 시전 중 지팡이 끝 빛·검은 연기 → 받는 적마다 해골 혼령이 날아가
-    /// 유령이 내려앉고 눈에 불이 붙는다(PossessionSpirit·PossessionVfx). 화면 밖에서 스폰되자마자 거는 일이 없도록 사거리 조건을 둔다. 바닥 범위 원은 없다(11/18 사용자 결정, 위험 지역으로 오해).
+    /// 대기시간 SpecialCooldown. 화면 밖에서 스폰되자마자 거는 일이 없도록 사거리 조건을 둔다. 바닥 범위 원은 없다(11/18 사용자 결정, 위험 지역으로 오해).
+    /// 시전·빙의 연출은 WizardCastView가 맡는다 (없어도 버프는 동작).
     /// </summary>
     public sealed class WizardBehaviour : EnemyBehaviour
     {
@@ -25,46 +26,18 @@ namespace BoneBreaker.Enemy
         [Tooltip("마법탄이 맞힐 대상 레이어 (Player·Companion). 벽(Ground·Environment)은 따로 더한다")]
         [SerializeField] private LayerMask _boltTargetMask;
 
-        [Header("버프 (빙의 연출, Docs/PossessionVFX.md)")]
-        [Tooltip("버프 받은 적에게 붙는 유령·눈 불 (VFX_Enemy_Possession). 비우면 연출 없이 버프만")]
-        [SerializeField] private PossessionVfx _possessionVfx;
-
-        [Tooltip("지팡이 끝에서 버프 받는 적에게 날아가는 해골 혼령 (VFX_Enemy_PossessionSpirit). 비우면 혼령 없이 바로 빙의 연출")]
-        [SerializeField] private PossessionSpirit _spiritPrefab;
-
-        [Tooltip("혼령을 하나씩 내보내는 간격(초). 연출 값 (데모 0.1)")]
-        [SerializeField, Min(0f)] private float _spiritInterval = 0.1f;
-
-        [Tooltip("지팡이 끝 (혼령이 나가고 시전 빛이 모이는 곳)")]
-        [SerializeField] private Transform _staffTip;
-
-        [Tooltip("시전 중 지팡이 끝에 모이는 빛 (EyeFire 재질, 반복). 시전이 진행될수록 커진다")]
-        [SerializeField] private ParticleSystem _castGlow;
-
-        [Tooltip("시전 중 마법사 둘레에 감기는 검은 연기 (DarkSmoke 재질, 반복)")]
-        [SerializeField] private ParticleSystem _castSmoke;
-
-        [Tooltip("시전하는 동안 마법사 몸에 일렁이는 오라 (재욱님 MageAuraVfx 재사용, 모델에 붙임). 비우면 없음")]
-        [SerializeField] private MageAuraVfx _castAura;
-
-        [Tooltip("시전하는 동안 곁에 떠서 책장이 넘어가는 빛나는 책 (VFX_Enemy_Spellbook, 마법사 자식). 비우면 없음")]
-        [SerializeField] private SpellbookVfx _castBook;
-
         private readonly List<WizardBolt> _bolts = new List<WizardBolt>();
-        private readonly List<PossessionSpirit> _spirits = new List<PossessionSpirit>();
         private readonly List<EnemyController> _buffTargets = new List<EnemyController>();
         // 버프 대상을 가까운 순으로 정렬한다. 람다를 매번 만들면 할당이 생기므로 한 번 만들어 둔다
-        private System.Comparison<EnemyController> _byDistance;
+        private Comparison<EnemyController> _byDistance;
         private EnemyController _controller;
+        private WizardKeepRangeState _keepRangeState;
+        private WizardCastView _castView;
         private float _nextBoltTime;
         private float _nextBuffTime;
 
         public WizardBoltState BoltState { get; private set; }
         public WizardBuffState BuffState { get; private set; }
-        /// <summary>시전 오라. 없으면 null.</summary>
-        public MageAuraVfx CastAura => _castAura;
-        /// <summary>시전 책. 없으면 null.</summary>
-        public SpellbookVfx CastBook => _castBook;
 
         protected override void Reset()
         {
@@ -74,15 +47,18 @@ namespace BoneBreaker.Enemy
 
         protected override IEnemyState CreateChaseState(EnemyController controller)
         {
-            return new WizardKeepRangeState(controller, this);
+            _keepRangeState = new WizardKeepRangeState(controller, this);
+            return _keepRangeState;
         }
 
         protected override void BuildSpecialStates(EnemyController controller)
         {
             _controller = controller;
             _byDistance = CompareDistance;
+            // 시전 연출은 없어도 버프는 동작한다 (프리팹에 WizardCastView가 빠진 경우)
+            _castView = GetComponent<WizardCastView>();
             BoltState = new WizardBoltState(controller, this);
-            BuffState = new WizardBuffState(controller, this);
+            BuffState = new WizardBuffState(controller, this, _castView);
         }
 
         public override void ResetForReuse()
@@ -140,7 +116,7 @@ namespace BoneBreaker.Enemy
         /// <summary>버프 시전이 끝나거나 끊기면 대기시간을 시작한다.</summary>
         public void StartBuffCooldown()
         {
-            _nextBuffTime = Time.time + _controller.Data.SpecialCooldown;
+            _nextBuffTime = Time.time + Mathf.Max(0f, _controller.Data.SpecialCooldown);
         }
 
         /// <summary>마법탄이 나가는 위치. 지팡이 끝이 있으면 그 높이, 없으면 몸 앞.</summary>
@@ -217,7 +193,8 @@ namespace BoneBreaker.Enemy
                 EnemyController ally = _buffTargets[i];
                 // 버프 수치는 지금 바로 걸고, 보이는 연출은 혼령이 도착할 때 켠다 (게임플레이 타이밍은 시전 끝 그대로)
                 ally.ApplyHaste(data.BuffAttackSpeedBonus, data.BuffMoveSpeedBonus, data.BuffSeconds);
-                SendSpirit(ally, i * _spiritInterval);
+                if (_castView != null)
+                    _castView.SendSpirit(ally, i);
             }
 
             _buffTargets.Clear();
@@ -255,7 +232,7 @@ namespace BoneBreaker.Enemy
 
         // 지금 나와 있는 적 목록 (EnemyPool.Active, 사망 연출 중 포함 → Health.IsAlive로 거른다). 풀 없이 만든 마법사는 빈 목록
         private IReadOnlyList<EnemyController> ActiveEnemies =>
-            _controller.Pool != null ? _controller.Pool.Active : System.Array.Empty<EnemyController>();
+            _controller.Pool != null ? _controller.Pool.Active : Array.Empty<EnemyController>();
 
         private bool IsBuffTarget(EnemyController ally)
         {
@@ -268,61 +245,6 @@ namespace BoneBreaker.Enemy
 
             float radius = _controller.Data.SpecialRange;
             return HorizontalSqrDistance(ally.transform.position, transform.position) <= radius * radius;
-        }
-
-        /// <summary>시전 연출을 켜고 끈다. progress(0~1)만큼 지팡이 끝 빛이 커진다.</summary>
-        public void SetCastVfx(bool visible, float progress)
-        {
-            if (_castGlow != null)
-            {
-                if (visible && !_castGlow.isPlaying)
-                    _castGlow.Play(true);
-                else if (!visible && _castGlow.isPlaying)
-                    _castGlow.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-                _castGlow.transform.localScale = Vector3.one * Mathf.Lerp(0.2f, 1f, Mathf.Clamp01(progress));
-            }
-
-            if (_castSmoke != null)
-            {
-                if (visible && !_castSmoke.isPlaying)
-                    _castSmoke.Play(true);
-                else if (!visible && _castSmoke.isPlaying)
-                    _castSmoke.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-            }
-        }
-
-        // 지팡이 끝에서 ally에게 혼령을 보낸다. 도착하면 빙의 연출. 혼령이 없으면 바로 연출
-        private void SendSpirit(EnemyController ally, float delay)
-        {
-            if (_possessionVfx == null)
-                return;
-
-            if (_spiritPrefab == null)
-            {
-                ally.Haste.ShowPossession(_possessionVfx);
-                return;
-            }
-
-            Vector3 from = _staffTip != null ? _staffTip.position : transform.position + Vector3.up * 2f;
-            PossessionVfx vfx = _possessionVfx;
-            GetIdleSpirit().Launch(from, ally.transform, delay, () => ally.Health.IsAlive,
-                                   () => ally.Haste.ShowPossession(vfx));
-        }
-
-        private PossessionSpirit GetIdleSpirit()
-        {
-            foreach (PossessionSpirit spirit in _spirits)
-            {
-                if (spirit != null && !spirit.IsBusy)
-                    return spirit;
-            }
-
-            // 마법탄처럼 부모 없이 만들어 다시 쓴다 (마법사가 죽어도 날아가던 혼령은 도착한다)
-            PossessionSpirit created = Instantiate(_spiritPrefab);
-            created.name = $"{_spiritPrefab.name} ({name})";
-            created.gameObject.SetActive(false);
-            _spirits.Add(created);
-            return created;
         }
 
         private WizardBolt GetIdleBolt()
@@ -348,12 +270,28 @@ namespace BoneBreaker.Enemy
                 if (bolt != null)
                     Destroy(bolt.gameObject);
             }
+        }
 
-            foreach (PossessionSpirit spirit in _spirits)
+        private void OnDrawGizmosSelected()
+        {
+            if (_controller == null)
+                return;
+
+            if (_controller.CurrentState == BuffState)
             {
-                if (spirit != null)
-                    Destroy(spirit.gameObject);
+                // 버프 반경
+                Gizmos.color = Color.yellow;
+                Gizmos.DrawWireSphere(transform.position, _controller.Data.SpecialRange);
+                return;
             }
+
+            if (_controller.CurrentState != _keepRangeState || !_keepRangeState.HasSpot)
+                return;
+
+            // 거리를 두고 설 자리
+            Gizmos.color = Color.cyan;
+            Gizmos.DrawLine(transform.position + Vector3.up * 0.1f, _keepRangeState.Spot + Vector3.up * 0.1f);
+            Gizmos.DrawWireSphere(_keepRangeState.Spot, 0.3f);
         }
 
         private int CompareDistance(EnemyController a, EnemyController b)

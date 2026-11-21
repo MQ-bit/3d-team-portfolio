@@ -37,6 +37,11 @@ namespace BoneBreaker.Enemy
         public bool CanStagger => true;
         public bool CanDisplace => true;
 
+        /// <summary>설 자리를 정했는지. 디버그 표시용.</summary>
+        public bool HasSpot => _hasSpot;
+        /// <summary>거리를 두고 설 자리. HasSpot일 때만 쓴다.</summary>
+        public Vector3 Spot => _spot;
+
         public void Enter()
         {
             _hasSpot = false;

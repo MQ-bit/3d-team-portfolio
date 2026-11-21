@@ -14664,6 +14664,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5737067674865004008, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3390270037599009156}
+    - targetCorrespondingSourceObject: {fileID: 5737067674865004008, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5683448315433922345}
   m_SourcePrefab: {fileID: 100100000, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
 --- !u!4 &2670817972376295167 stripped
 Transform:
@@ -14699,14 +14702,26 @@ MonoBehaviour:
   _boltTargetMask:
     serializedVersion: 2
     m_Bits: 768
-  _possessionVfx: {fileID: 8448224148305054795, guid: ed0de2c691516084a8d4608e90eece3d, type: 3}
-  _spiritPrefab: {fileID: 5782687095022790975, guid: 89cb2026f25548a479f76f7dcab3c5f2, type: 3}
-  _spiritInterval: 0.1
+--- !u!114 &5683448315433922345
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5208026802528500307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7aec04b0d24a46f4480ff21161bb6844, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.WizardCastView
   _staffTip: {fileID: 7986933070471303131}
   _castGlow: {fileID: 7073225100329320352}
   _castSmoke: {fileID: 8959480831801595452}
   _castAura: {fileID: 1190703848488660389}
   _castBook: {fileID: 147998980516993778}
+  _possessionVfx: {fileID: 8448224148305054795, guid: ed0de2c691516084a8d4608e90eece3d, type: 3}
+  _spiritPrefab: {fileID: 5782687095022790975, guid: 89cb2026f25548a479f76f7dcab3c5f2, type: 3}
+  _spiritInterval: 0.1
 --- !u!1001 &2053553730025859180
 PrefabInstance:
   m_ObjectHideFlags: 0
