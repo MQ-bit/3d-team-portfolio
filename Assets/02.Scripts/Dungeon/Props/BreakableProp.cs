@@ -21,7 +21,9 @@ namespace BoneBreaker
     /// <summary>
     /// 공격하면 부서지는 통·상자 (HJ20).
     /// 편이 없는 소품이라 Team.Neutral이고 어느 편 공격이든 받는다 (플레이어·동료 공격, 폭탄병 폭발, 함정 등).
-    /// 보상 코드(투지·증오·여세·처치 이벤트)는 Kind(Prop)로 걸러지므로 소품을 때려도 보상이 오르지 않는다.
+    /// 소품을 때려도 전투 보상(투지·증오·여세·흡혈·쿨 감소 등)이 오르지 않는다:
+    /// CombatEvents.Deal은 Kind가 Prop이면 HitLanded를 올리지 않고(AnyHitLanded만 올려 소리는 난다),
+    /// Deal 결과를 바로 쓰는 흡혈(소용돌이 등)을 막으려고 AppliedAmount는 0으로 돌려준다.
     /// 체력은 GimmickData(크기별 가안). 맞으면 맞은 반대쪽으로 흔들리며 나뭇조각이 튀고, 체력이 다 하면 PropDebris로 흩어진다.
     /// 부서지면 충돌체와 NavMeshObstacle을 바로 끄고 오브젝트를 지운다: 이동과 길찾기를 막지 않는다.
     /// NavMesh 굽기에서는 빠지고(NavMeshModifier) NavMeshObstacle(carve)로 길을 막는다. 구운 NavMesh에 구멍이 남지 않게 하려는 것이다.
@@ -108,14 +110,14 @@ namespace BoneBreaker
 
             // 음수가 회복이 되거나 NaN이 체력을 망가뜨리지 않게 한다
             float amount = info.Amount > 0f ? info.Amount : 0f;
-            float applied = Mathf.Min(amount, _hp);
             _hp -= amount;
             Vector3 direction = HitDirection(in info);
 
+            // AppliedAmount는 흡혈·회복 계산에 쓰인다. 소품은 회복 대상이 아니라서 항상 0으로 돌려준다
             if (_hp <= 0f)
             {
                 Break(direction);
-                return new DamageResult(amount, applied, 1, true);
+                return new DamageResult(amount, 0f, 1, true);
             }
 
             StartWobble(direction);
@@ -126,7 +128,7 @@ namespace BoneBreaker
                 PropDebris.SpawnChips(material, chipFrom, transform.position.y, direction, HitChipCount, Bounds.size.y);
             }
 
-            return new DamageResult(amount, applied, 1, false);
+            return new DamageResult(amount, 0f, 1, false);
         }
 
         private void Update()
