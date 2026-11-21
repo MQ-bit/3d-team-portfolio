@@ -12,7 +12,7 @@ using UnityEngine;
 [RequireComponent(typeof(SkillCooldowns), typeof(PlayerAim))]
 public class PlayerSkill : MonoBehaviour, ISkillCaster
 {
-    // 동료는 0.8, 플레이어는 1 (SkillCastContext.DamageScale)
+    // 시전 시에는 레벨 성장을 적용하고, 동료 피해 배율은 CombatEvents에서 한 번만 적용한다.
     private const float PlayerDamageScale = 1f;
 
     private static readonly List<PlayerSkill> Enabled = new();
@@ -146,6 +146,13 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
 
     public bool CanCast(SkillSlot slot)
     {
+        // 감옥 대기·판 종료는 CharacterInput이 이동을 꺼서 행동을 잠근다.
+        // PlayerSkill 자체는 동료 AI가 꺼 둔 상태에서도 직접 호출하므로 enabled로 막지 않는다.
+        if (_movement != null && !_movement.isActiveAndEnabled)
+        {
+            return false;
+        }
+
         SkillBehaviour skill = GetSkill(slot);
         if (skill == null || skill.Data == null)
         {
@@ -168,6 +175,12 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
 
     public bool TryCast(SkillSlot slot, Vector3 aimPoint)
     {
+        // 유지 스킬의 재입력도 CanCast를 건너뛰기 전에 같은 행동 잠금을 확인한다.
+        if (_movement != null && !_movement.isActiveAndEnabled)
+        {
+            return false;
+        }
+
         SkillBehaviour skill = GetSkill(slot);
         if (skill != null && skill.IsChanneling)
         {

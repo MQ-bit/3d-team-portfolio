@@ -10688,6 +10688,9 @@ GameObject:
   - component: {fileID: 920060000000000103}
   - component: {fileID: 5231051049916396189}
   - component: {fileID: 3190482746051928374}
+  - component: {fileID: 7953277309970034486}
+  - component: {fileID: 7357550633933201779}
+  - component: {fileID: 930000000000000002}
   m_Layer: 0
   m_Name: Mage
   m_TagString: Untagged
@@ -16382,6 +16385,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 8052791189861519797, guid: 42a8ff4bf1923854aab953c3c193ad72, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2052302066716722491}
+    - targetCorrespondingSourceObject: {fileID: 7214371169738337839, guid: 42a8ff4bf1923854aab953c3c193ad72, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7294937254565645786}
     - targetCorrespondingSourceObject: {fileID: 7397162098512366591, guid: 42a8ff4bf1923854aab953c3c193ad72, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3873197501433194569}
@@ -16610,6 +16616,7 @@ MonoBehaviour:
   _class: 1
   _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
   _paintBody: 0
+  _lateReaction: {x: -0.15, y: 0.2}
 --- !u!114 &7100243990465861578
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16726,6 +16733,7 @@ MonoBehaviour:
   _circlePrefab: {fileID: 6099069390697173239, guid: 02fa8b53de5c5e24a825b9e0d6d82ca9, type: 3}
   _aura: {fileID: 4260039195748249707}
   _prepareState: Prepare
+  _book: {fileID: 6325132169803747642}
 --- !u!114 &3967038008698199408
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -21620,3 +21628,125 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerGrabEscape
   _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+--- !u!114 &7953277309970034486
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 583d5ed383767ba408c722850e2c06b2, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::TraitBook
+  _traits:
+  - {fileID: 11400000, guid: 5c62641a17824c84d8e3ddfd67604ddf, type: 2}
+  - {fileID: 11400000, guid: 1411cfb929a192a4fb7849508a6ccf3b, type: 2}
+  - {fileID: 11400000, guid: 83c3d82f51220eb4c82107d754375b0f, type: 2}
+  - {fileID: 11400000, guid: 006f6842298139d42a18b5435fd3c787, type: 2}
+  - {fileID: 11400000, guid: 6e6a709ce3843e54f8c3b5d89e193786, type: 2}
+  - {fileID: 11400000, guid: d80d73e7377e01d4a83f479fe708e6c6, type: 2}
+  - {fileID: 11400000, guid: ca3018626e2838a45be4f6492083e3e4, type: 2}
+  - {fileID: 11400000, guid: cd7737a284252c74ea832f03682a4969, type: 2}
+--- !u!114 &7357550633933201779
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d8b14babe8ab7ca43b074e359bd5320d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::MageOrbMana
+  _data: {fileID: 11400000, guid: 525bd214ec2607242956e050fa1df70b, type: 2}
+  _orbs:
+  - {fileID: 3604553507711704201}
+  - {fileID: 6437215203270838443}
+  - {fileID: 3344236142116824201}
+--- !u!1001 &9022393211147020721
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2571893208596257971}
+    m_Modifications:
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4704615927906679855, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_Name
+      value: MagicBook_Blue
+      objectReference: {fileID: 0}
+    - target: {fileID: 4704615927906679855, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+--- !u!95 &6325132169803747642 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 3094703985770903691, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+  m_PrefabInstance: {fileID: 9022393211147020721}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &7294937254565645786 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1731959627114243179, guid: 7fc3f57ed4ab1f74b9c72164afe6e23e, type: 3}
+  m_PrefabInstance: {fileID: 9022393211147020721}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &930000000000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31e253feddbd28f4295dc82bf45c120d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SkillBook
+  _rules: {fileID: 11400000, guid: 9c6fc2ca5447f5549bc7701ff82c9025, type: 2}
