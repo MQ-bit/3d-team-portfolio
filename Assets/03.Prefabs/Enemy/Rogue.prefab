@@ -207,6 +207,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5737067674865004008, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8719334572889174297}
+    - targetCorrespondingSourceObject: {fileID: 5737067674865004008, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6438243106188969206}
   m_SourcePrefab: {fileID: 100100000, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
 --- !u!1 &1176137449848607740 stripped
 GameObject:
@@ -262,6 +265,21 @@ MonoBehaviour:
   _lockedAlphaMin: 0.6
   _lockedAlphaMax: 0.9
   _blinkPerSecond: 6
+--- !u!114 &6438243106188969206
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1176137449848607740}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75d114c79365f494cb58baef3dcfecba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.RogueStealthView
+  _cloakMaterial: {fileID: 2100000, guid: c155aae957d7e2d41a8294d245a378b4, type: 2}
+  _cloakSeconds: 0.35
+  _revealSeconds: 0.2
 --- !u!4 &9008462337901461328 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2506304476201025860, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
@@ -383,6 +401,7 @@ MonoBehaviour:
   _chargeStateName: Charge
   _chargeRoarStateName: ChargeRoar
   _fuseStateName: Fuse
+  _castStateName: Cast
   _chargeWindupStateName: ChargeWindup
   _chargeRecoverStateName: ChargeRecover
   _pulledStateName: Pulled
@@ -438,6 +457,9 @@ MonoBehaviour:
   _fallbackChargeWindupClipLength: 1.07
   _chargeRecoverClipName: Enemy_Headbutt_Hit
   _fallbackChargeRecoverClipLength: 0.6
+  _castClipName: Ranged_Magic_Raise
+  _fallbackCastClipLength: 2.1
+  _castReleaseNormalized: 0.67
   _grabStabClipName: Melee_Dualwield_Attack_Stab
   _fallbackGrabStabClipLength: 1.6
   _grabStabImpactNormalized: 0.3
