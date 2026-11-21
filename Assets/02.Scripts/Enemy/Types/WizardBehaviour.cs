@@ -8,7 +8,8 @@ namespace BoneBreaker.Enemy
     /// 마법사(버퍼): 공격 슬롯 없이 대상과 RangedKeepDistance(최소~최대) 거리를 두고, 아군 무리 뒤쪽에 선다(WizardKeepRangeState).
     /// 평타 = 마법탄: AttackWindup 동안 지팡이를 내민 뒤(바닥 경고 없음) ProjectileSpeed로 AttackRange까지 날아간다(WizardBoltState). 간격 AttackInterval.
     /// 특수 = 가속 버프: 싸우는 중(대상이 사거리 AttackRange 안이고 벽에 가리지 않음)이고 반경 SpecialRange 안에 받을 적이 BuffMinAllies 이상이면
-    /// SpecialWarning 동안 시전하고(맞으면 끊김) 끝나면 반경 안의 다른 적(마법사 제외) 중 가까운 BuffMaxTargets마리에게 공속·이속 버프를 BuffSeconds 동안 건다(WizardBuffState).
+    /// SpecialWarning 동안 시전하고(맞으면 끊김) 끝나면 반경 안의 미니언·폭탄병 중 가까운 BuffMaxTargets마리에게 공속·이속 버프를 BuffSeconds 동안 건다(WizardBuffState).
+    /// 버프는 잡몹(미니언·폭탄병)만 받는다. 특수 몬스터(브루트·로그)와 마법사는 받지 않는다 (11/21 사용자 결정).
     /// 대기시간 SpecialCooldown. 화면 밖에서 스폰되자마자 거는 일이 없도록 사거리 조건을 둔다. 바닥 범위 원은 없다(11/18 사용자 결정, 위험 지역으로 오해).
     /// 시전·빙의 연출은 WizardCastView가 맡는다 (없어도 버프는 동작).
     /// </summary>
@@ -159,7 +160,7 @@ namespace BoneBreaker.Enemy
             bolt.Launch(gameObject, muzzle, shot, data.ProjectileSpeed, range, data.AttackDamage, _boltTargetMask);
         }
 
-        /// <summary>버프를 받을 수 있는 다른 적: 살아 있고, 등장 연출이 끝났고, 마법사가 아니고, 반경 안.</summary>
+        /// <summary>버프를 받을 수 있는 적: 미니언·폭탄병이고, 살아 있고, 등장 연출이 끝났고, 반경 안.</summary>
         public int CountBuffTargets()
         {
             int count = 0;
@@ -236,9 +237,9 @@ namespace BoneBreaker.Enemy
 
         private bool IsBuffTarget(EnemyController ally)
         {
-            // 등장 연출 중인 적은 아직 싸우지 않으니 버프가 낭비된다
-            if (ally == _controller || ally.Type == EnemyType.Wizard || !ally.Health.IsAlive
-                || ally.CurrentState == ally.SpawnState)
+            // 잡몹(미니언·폭탄병)만 받는다. 등장 연출 중인 적은 아직 싸우지 않으니 버프가 낭비된다
+            bool isFodder = ally.Type == EnemyType.Minion || ally.Type == EnemyType.Bomber;
+            if (!isFodder || !ally.Health.IsAlive || ally.CurrentState == ally.SpawnState)
             {
                 return false;
             }
