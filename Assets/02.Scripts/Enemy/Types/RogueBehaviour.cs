@@ -14,8 +14,9 @@ namespace BoneBreaker.Enemy
     /// 덮치기 경고가 시작되면 드러난다. 붙잡는 동안과 기본 공격 중에도 드러나 있다.
     /// 덮치기가 끝나면(빗나감·붙잡기 풀림) 대기시간 동안 드러난 채로 기본 공격을 하다가 다시 숨는다.
     /// 숨은 채로 맞으면 드러나고 대기시간을 처음부터 다시 센다 (들킨 덮치기는 취소). 은신 해제까지 따로 수치를 두지 않고 SpecialCooldown을 쓴다.
+    /// 숨어 있는 동안 IConcealable.IsConcealed가 true라 대상을 골라 노리는 쪽(동료 AI, 유도 투사체)이 건너뛴다. 범위 공격에는 맞는다.
     /// </summary>
-    public sealed class RogueBehaviour : EnemyBehaviour
+    public sealed class RogueBehaviour : EnemyBehaviour, IConcealable
     {
         [Header("구출 (동료가 잡혔을 때 플레이어 F)")]
         [Tooltip("플레이어가 F로 동료를 구출할 때 트는 발차기 클립 (Melee_Unarmed_Attack_Kick). 비우면 누르는 즉시 풀린다")]
@@ -171,6 +172,12 @@ namespace BoneBreaker.Enemy
                 return state != PounceState && state != GrabState && state != AttackState;
             }
         }
+
+        /// <summary>
+        /// 동료 AI·유도 투사체가 노리지 못하는 상태인지 (IConcealable). 숨기 시작한 순간부터 드러나기 시작할 때까지 true.
+        /// 은신 연출(RogueStealthView)이 없는 프리팹은 보이므로 숨지 않은 것으로 본다.
+        /// </summary>
+        public bool IsConcealed => _stealth != null && WantsStealth;
 
         private void Update()
         {
