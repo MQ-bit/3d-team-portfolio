@@ -37,6 +37,8 @@ GameObject:
   - component: {fileID: 5231051049916396189}
   - component: {fileID: 7410259836170492841}
   - component: {fileID: 3190482746051928374}
+  - component: {fileID: 5232624718152130023}
+  - component: {fileID: 5960859526063926697}
   m_Layer: 0
   m_Name: Berserker
   m_TagString: Untagged
@@ -106,6 +108,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerDodge
   _dodge: {fileID: 11400000, guid: 2fae680410aa2104d97754c09b17c15d, type: 2}
+  _teleport: 0
 --- !u!54 &4274550123822423715
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -1192,9 +1195,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 2731619382034262831}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 07bcdd29d4a741299e3e216fe65e240e, type: 3}
+  m_Script: {fileID: 11500000, guid: 31e253feddbd28f4295dc82bf45c120d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.DefaultSkillBook
+  m_EditorClassIdentifier: Assembly-CSharp::SkillBook
+  _rules: {fileID: 11400000, guid: 9c6fc2ca5447f5549bc7701ff82c9025, type: 2}
 --- !u!114 &174922364762357691
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1226,6 +1230,7 @@ MonoBehaviour:
   _landingAnticipation: {fileID: 7310891071656319581, guid: d5b9ab4de840cd74c8eb6ceff16a2b0e, type: 3}
   _landingShockwave: {fileID: 5351077697360272060, guid: 110a425eca026424382786e43fec83b2, type: 3}
   _landingRocks: {fileID: 853955894185240966, guid: 10eba7320a5d35a42853dc4e79d506b3, type: 3}
+  _craterZone: {fileID: 575842470937628742, guid: 710c0e6c0ef98824fa2bc74cc2391679, type: 3}
 --- !u!114 &7447046665315378499
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1268,6 +1273,9 @@ MonoBehaviour:
   _burstPrefab: {fileID: 5351077697360272060, guid: 110a425eca026424382786e43fec83b2, type: 3}
   _stunPrefab: {fileID: 8143958474764236380, guid: 9235f20befe44164bbd99d55f174ff56, type: 3}
   _stunEffectHeight: 2.6
+  _auraPrefab: {fileID: 5663629625860394762, guid: 83c94088a26d366458edf5c0ea96180c, type: 3}
+  _auraFadeSeconds: 0.8
+  _bodyAura: {fileID: 5960859526063926697}
 --- !u!114 &6244503256819322138
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7214,3 +7222,49 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerGrabEscape
   _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+--- !u!114 &5232624718152130023
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 583d5ed383767ba408c722850e2c06b2, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::TraitBook
+  _traits:
+  - {fileID: 11400000, guid: 853d9ddc3a10d5f4aa74ea46ec9cc922, type: 2}
+  - {fileID: 11400000, guid: 86e95be12f0d2834a8f8aa7f7638184d, type: 2}
+  - {fileID: 11400000, guid: b0ba046934d03cd4f9482e3a573f036f, type: 2}
+  - {fileID: 11400000, guid: c187fcdbbb84923419d012bcf77dc8da, type: 2}
+  - {fileID: 11400000, guid: 5d956740f09322443ad36dbc292f8e51, type: 2}
+  - {fileID: 11400000, guid: 2737a01de52442948850f0f25ce02ce1, type: 2}
+  - {fileID: 11400000, guid: 3744363bd3344f245930e5bc5399d0d6, type: 2}
+  - {fileID: 11400000, guid: 4110d6f861a90f7418ed030f0d2cbf2a, type: 2}
+  - {fileID: 11400000, guid: a22ab9d9ede45d3419f45e2461f78683, type: 2}
+  - {fileID: 11400000, guid: 2f55fdc28b035cf428bf180999fc7da5, type: 2}
+  - {fileID: 11400000, guid: 419313e1bba312d4eab18befd01d2a36, type: 2}
+  - {fileID: 11400000, guid: 3841d614c87af6b4481dfb824fb0078e, type: 2}
+  - {fileID: 11400000, guid: 93f59ab2e37c1444a9821c24431eddf7, type: 2}
+  - {fileID: 11400000, guid: 0917d99bd99df254482c64333bd4fd6d, type: 2}
+  - {fileID: 11400000, guid: 350203b98c614894ba82519586bc114a, type: 2}
+  - {fileID: 11400000, guid: 9ee36918af2b8dd4db250d9a0f4e61e4, type: 2}
+--- !u!114 &5960859526063926697
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d8e0c80c5f6659b489a7d35e740a0955, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::MageAuraVfx
+  _auraMaterial: {fileID: 2100000, guid: b5606004714bc0548b0a1d4eef6f7751, type: 2}
+  _embers: {fileID: 0}
+  _fadeInSeconds: 0.25
+  _fadeOutSeconds: 0.5
+  _scatterCount: 24

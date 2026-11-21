@@ -21,6 +21,12 @@ public class SkillBook : MonoBehaviour, ISkillBook
     {
         get
         {
+            // PlayerSpawner가 Instantiate 이후에 PlayerLeveling을 붙이므로 나중에 다시 찾는다.
+            if (_leveling == null)
+            {
+                _leveling = GetComponent<ILeveling>();
+            }
+
             if (_leveling != null)
             {
                 return _leveling.Level;
