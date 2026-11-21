@@ -48,8 +48,11 @@ namespace BoneBreaker.Enemy
             Vector3 center = groundPoint + Vector3.up * BlastHeight;
             bool canCheckWalls = NavMesh.SamplePosition(groundPoint, out NavMeshHit snapped, NavMeshSnapDistance, NavMesh.AllAreas);
 
+            // 경사에서는 오르막·내리막 대상까지의 거리가 높이만큼 늘어 반경 끝에서 빠진다. 후보만 경사 여유만큼 넓게 모으고
+            // 반경은 수평 거리로 다시 검사한다 (플레이어 근접 판정 MeleeFanQuery와 같은 방식)
             // shortcut: 버퍼 64칸 상한. 가득 차면 재조회하지 않고 경고만 한다(누락 가능). 레이어 배정 후 마스크를 좁히면 넘칠 일이 없다
-            int count = Physics.OverlapSphereNonAlloc(center, radius, Overlaps, targetMask, QueryTriggerInteraction.Ignore);
+            int count = Physics.OverlapSphereNonAlloc(center, radius * PlayerAim.SlopeReachScale, Overlaps, targetMask,
+                                                      QueryTriggerInteraction.Ignore);
             if (count >= Overlaps.Length && !_warnedBufferFull)
             {
                 _warnedBufferFull = true;
@@ -61,6 +64,11 @@ namespace BoneBreaker.Enemy
             {
                 Collider overlap = Overlaps[i];
                 if (!TryResolveTarget(attacker, overlap, out IDamageable target))
+                    continue;
+
+                Vector3 offset = overlap.ClosestPoint(center) - groundPoint;
+                offset.y = 0f;
+                if (offset.sqrMagnitude > radius * radius)
                     continue;
 
                 // 벽 너머 대상은 맞지 않는다. 폭발 지점이 NavMesh 밖이면(드문 경우) 확인하지 않는다

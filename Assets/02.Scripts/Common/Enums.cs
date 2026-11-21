@@ -29,7 +29,8 @@ namespace BoneBreaker
         Minion = 0,
         Brute = 1,
         Rogue = 2,
-        Bomber = 3
+        Bomber = 3,
+        Wizard = 4
     }
 
     /// <summary>좌클릭, 우클릭, Space, Q, E, R, 패시브. None = 적 공격이나 직업 공통 수치처럼 슬롯이 없는 경우.</summary>

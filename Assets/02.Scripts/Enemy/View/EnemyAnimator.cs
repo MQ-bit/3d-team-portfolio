@@ -25,6 +25,7 @@ namespace BoneBreaker.Enemy
         [Tooltip("돌진 경고 앞부분(조준) 포효 상태 (Brute). 컨트롤러에 없으면 웅크림으로 대신한다")]
         [SerializeField] private string _chargeRoarStateName = "ChargeRoar";
         [SerializeField] private string _fuseStateName = "Fuse";
+        [SerializeField] private string _castStateName = "Cast";
         [Tooltip("돌진 경고 뒷부분(방향 고정) 웅크림 상태 (Brute). 컨트롤러에 없으면 서 있는다")]
         [SerializeField] private string _chargeWindupStateName = "ChargeWindup";
         [Tooltip("돌진 뒤 숨 고르기 상태 (Brute, 몸을 일으키며 복귀). 컨트롤러에 없으면 서 있는다")]
@@ -127,6 +128,13 @@ namespace BoneBreaker.Enemy
         [SerializeField] private string _chargeRecoverClipName = "Enemy_Headbutt_Hit";
         [SerializeField] private float _fallbackChargeRecoverClipLength = 0.6f;
 
+        [Header("Cast (마법사 버프 시전)")]
+        [Tooltip("버프 시전 클립 이름 (지팡이를 머리 위로 들었다 내림)")]
+        [SerializeField] private string _castClipName = "Ranged_Magic_Raise";
+        [SerializeField] private float _fallbackCastClipLength = 2.1f;
+        [Tooltip("시전 클립에서 마법이 나가는 지점(0~1). 지팡이를 내리기 시작하는 곳. 시전 시간이 여기에 닿도록 재생 속도를 맞춘다")]
+        [SerializeField, Range(0.05f, 0.95f)] private float _castReleaseNormalized = 0.67f;
+
         [Header("Pounce / Grab (Rogue 덮치기·붙잡기)")]
         [Tooltip("붙잡고 찌르는 클립 이름. 피해 간격에 맞춰 한 번씩 재생한다")]
         [SerializeField] private string _grabStabClipName = "Melee_Dualwield_Attack_Stab";
@@ -152,6 +160,9 @@ namespace BoneBreaker.Enemy
         private int _stateFuse;
         private bool _hasFuseState;
         private float _fuseClipLength;
+        private int _stateCast;
+        private bool _hasCastState;
+        private float _castClipLength;
         private bool _hasChargeRoarState;
         private float _chargeRoarClipLength;
         private int _stateChargeRecover;
@@ -234,6 +245,8 @@ namespace BoneBreaker.Enemy
             _hasChargeRoarState = _animator != null && _animator.HasState(0, _stateChargeRoar);
             _stateFuse = Animator.StringToHash(_fuseStateName);
             _hasFuseState = _animator != null && _animator.HasState(0, _stateFuse);
+            _stateCast = Animator.StringToHash(_castStateName);
+            _hasCastState = _animator != null && _animator.HasState(0, _stateCast);
             _stateChargeRecover = Animator.StringToHash(_chargeRecoverStateName);
             _hasChargeRecoverState = _animator != null && _animator.HasState(0, _stateChargeRecover);
             _statePulled = Animator.StringToHash(_pulledStateName);
@@ -277,6 +290,9 @@ namespace BoneBreaker.Enemy
                 : 0f;
             _fuseClipLength = _hasFuseState
                 ? FindClipLength(clips, _fuseClipName, _fallbackFuseClipLength)
+                : 0f;
+            _castClipLength = _hasCastState
+                ? FindClipLength(clips, _castClipName, _fallbackCastClipLength)
                 : 0f;
             _chargeRecoverClipLength = _hasChargeRecoverState
                 ? FindClipLength(clips, _chargeRecoverClipName, _fallbackChargeRecoverClipLength)
@@ -361,6 +377,22 @@ namespace BoneBreaker.Enemy
         {
             if (!PlayTimed(_hasFuseState, _stateFuse, _fuseClipLength, seconds))
                 SetMoveSpeed(0f);
+        }
+
+        /// <summary>
+        /// 마법사 버프 시전: 마법이 나가는 지점(_castReleaseNormalized)이 releaseSeconds에 오도록 재생한다.
+        /// 돌려주는 값 = 클립이 끝나기까지 걸리는 전체 시간(시전 + 내리기). 상태가 없으면 서 있고 releaseSeconds를 돌려준다.
+        /// </summary>
+        public float PlayCast(float releaseSeconds)
+        {
+            float total = releaseSeconds / _castReleaseNormalized;
+            if (!PlayTimed(_hasCastState, _stateCast, _castClipLength, total))
+            {
+                SetMoveSpeed(0f);
+                return releaseSeconds;
+            }
+
+            return total;
         }
 
         public void PlayChargeRoar(float seconds)

@@ -10,8 +10,13 @@ namespace BoneBreaker.Enemy
     /// 덮치기(HJ15): 대상이 PounceMinRange~SpecialRange 사이이고, 옆·뒤로 돌아가는 중이 아니고, 대기시간이 끝났고, 대상이 무력화(넘어짐·붙잡힘) 상태가 아니고,
     /// 대상까지 NavMesh 직선이 열려 있으면 PounceState → 붙잡으면 GrabState, 빗나가거나 풀리면 RogueRecoverState.
     /// 대기시간이 끝났는데 최소 거리보다 가까우면 PounceBackoffDistance까지 물러난 뒤 바로 덮친다 (11/16, 멀리서 덮치게).
+    /// 은신(11/21): 덮치기 대기시간이 끝나 있는 동안 숨는다(RogueStealthView). 그래서 숨은 채로 나타나 덮칠 거리까지 다가가고,
+    /// 덮치기 경고가 시작되면 드러난다. 붙잡는 동안과 기본 공격 중에도 드러나 있다.
+    /// 덮치기가 끝나면(빗나감·붙잡기 풀림) 대기시간 동안 드러난 채로 기본 공격을 하다가 다시 숨는다.
+    /// 숨은 채로 맞으면 드러나고 대기시간을 처음부터 다시 센다 (들킨 덮치기는 취소). 은신 해제까지 따로 수치를 두지 않고 SpecialCooldown을 쓴다.
+    /// 숨어 있는 동안 IConcealable.IsConcealed가 true라 대상을 골라 노리는 쪽(동료 AI, 유도 투사체)이 건너뛴다. 범위 공격에는 맞는다.
     /// </summary>
-    public sealed class RogueBehaviour : EnemyBehaviour
+    public sealed class RogueBehaviour : EnemyBehaviour, IConcealable
     {
         [Header("구출 (동료가 잡혔을 때 플레이어 F)")]
         [Tooltip("플레이어가 F로 동료를 구출할 때 트는 발차기 클립 (Melee_Unarmed_Attack_Kick). 비우면 누르는 즉시 풀린다")]
@@ -21,6 +26,8 @@ namespace BoneBreaker.Enemy
 
         private EnemyController _controller;
         private FlankState _flankState;
+        private RogueStealthView _stealth;
+        private Health _health;
         private float _nextPounceTime;
 
         public AnimationClip RescueKickClip => _rescueKickClip;
@@ -46,6 +53,13 @@ namespace BoneBreaker.Enemy
             PounceState = new PounceState(controller, this, GetComponent<TelegraphView>());
             GrabState = new GrabState(controller, this);
             RecoverState = new RogueRecoverState(controller);
+
+            // 은신 연출이 없어도 동작은 같다 (프리팹에 RogueStealthView가 빠진 경우)
+            _stealth = GetComponent<RogueStealthView>();
+            if (_stealth != null)
+                _stealth.Bind(controller.Anim.transform);
+            _health = controller.Health;
+            Subscribe();
         }
 
         public override void ResetForReuse()
@@ -144,10 +158,74 @@ namespace BoneBreaker.Enemy
             _nextPounceTime = Time.time + Mathf.Max(0f, _controller.Data.SpecialCooldown);
         }
 
+        // 지금 숨어 있어야 하는지: 살아 있고, 덮치기 대기시간이 끝났고, 덮치는 중(경고·도약)·붙잡는 중·기본 공격 중이 아님.
+        // 붙잡기는 시간 제한이 없어(구출·연타로만 풀림) 붙잡는 동안 대기시간이 끝날 수 있으므로 따로 막는다.
+        // 기본 공격 도중에 대기시간이 끝나면 휘두르는 도중에 사라지지 않게 공격이 끝난 뒤 숨는다
+        private bool WantsStealth
+        {
+            get
+            {
+                if (_controller == null || (_health != null && !_health.IsAlive) || Time.time < _nextPounceTime)
+                    return false;
+
+                IEnemyState state = _controller.CurrentState;
+                return state != PounceState && state != GrabState && state != AttackState;
+            }
+        }
+
+        /// <summary>
+        /// 동료 AI·유도 투사체가 노리지 못하는 상태인지 (IConcealable). 숨기 시작한 순간부터 드러나기 시작할 때까지 true.
+        /// 은신 연출(RogueStealthView)이 없는 프리팹은 보이므로 숨지 않은 것으로 본다.
+        /// </summary>
+        public bool IsConcealed => _stealth != null && WantsStealth;
+
+        private void Update()
+        {
+            if (_stealth != null)
+                _stealth.SetCloaked(WantsStealth);
+        }
+
+        private void OnEnable()
+        {
+            Subscribe();
+        }
+
         // 상태 전환 없이 꺼질 때(씬 정리 등)도 붙잡은 대상을 놓고 구독을 푼다. 풀 반환은 상태의 Exit가 먼저 처리한다
         private void OnDisable()
         {
             GrabState?.Abort();
+            if (_health != null)
+            {
+                _health.Damaged -= OnDamaged;
+                _health.Died -= OnDied;
+            }
+        }
+
+        // 컴포넌트 순서에 따라 OnEnable이 Build(EnemyController.Awake)보다 먼저 올 수 있다(그때는 _health가 없다).
+        // 그래서 둘 다에서 부르고, 두 번 붙지 않게 먼저 뗀다
+        private void Subscribe()
+        {
+            if (_health == null)
+                return;
+
+            _health.Damaged -= OnDamaged;
+            _health.Died -= OnDied;
+            _health.Damaged += OnDamaged;
+            _health.Died += OnDied;
+        }
+
+        // 숨은 채로 맞으면 드러난다: 대기시간을 다시 세면 WantsStealth가 false가 된다. 드러난 뒤에 맞는 것은 대기시간에 영향이 없다
+        private void OnDamaged(DamageInfo info, DamageResult result)
+        {
+            if (result.Accepted && result.FinalAmount > 0f && WantsStealth)
+                StartPounceCooldown();
+        }
+
+        // 사망 디졸브가 원래 재질을 읽어 태우므로 페이드 없이 바로 되돌린다
+        private void OnDied()
+        {
+            if (_stealth != null)
+                _stealth.RevealInstantly();
         }
 
         private void OnDrawGizmosSelected()

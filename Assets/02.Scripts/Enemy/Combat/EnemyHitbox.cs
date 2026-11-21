@@ -5,12 +5,15 @@ namespace BoneBreaker.Enemy
 {
     /// <summary>
     /// 적이 피해를 주는 유일한 창구. 한 번의 공격 = AttackId 하나이고, 한 대상은 한 공격에 한 번만 맞는다.
+    /// 부채꼴 판정은 벽·기둥 너머 대상을 거른다.
     /// 모양 검사(부채꼴, 나중에 돌진 SphereCast)만 다르고, 대상 검증·중복 제거·피해 전달은 TryResolveTarget / TryHitOnce를 공유한다.
     /// 판정 버퍼는 모든 적이 공유한다 (메인 스레드에서만 부르므로 안전하다. TakeDamage 이벤트 안에서 다시 HitCone을 부르지 않는다).
     /// </summary>
     public static class EnemyHitbox
     {
         private const int MaxOverlapCount = 32;
+        // 벽 가림 검사 높이(m). 발에서 이만큼 올려 대상까지 선을 긋는다. 물리 판정 여유값 (MeleeFanQuery와 같음)
+        private const float SightHeight = 1f;
 
         private static readonly Collider[] Overlaps = new Collider[MaxOverlapCount];
         private static readonly HashSet<IDamageable> HitThisAttack = new HashSet<IDamageable>();
@@ -52,7 +55,11 @@ namespace BoneBreaker.Enemy
             forward.Normalize();
             float halfAngle = angle * 0.5f;
 
-            int count = Physics.OverlapSphereNonAlloc(origin, range, Overlaps, targetMask, QueryTriggerInteraction.Ignore);
+            // 공격할지는 수평 거리로 정하므로(ChaseState) 판정도 수평 거리로 본다. 발 기준 구는 오르막 대상까지의 거리가 높이만큼 늘어
+            // 사거리 끝에서 빗나간다 (30도 경사에서 미니언 1.5m가 안 닿음). 플레이어 근접 판정(MeleeFanQuery)처럼
+            // 후보만 경사 여유만큼 넓게 모으고 거리·각도는 수평으로 다시 검사한다
+            int count = Physics.OverlapSphereNonAlloc(origin, range * PlayerAim.SlopeReachScale, Overlaps, targetMask,
+                                                      QueryTriggerInteraction.Ignore);
             // shortcut: 버퍼 32칸 상한. 대상(플레이어·동료)은 최대 3명이지만 마스크가 Everything인 동안은 바닥·소품·다른 적도 걸린다.
             // 가득 차면 재조회하지 않고 경고만 한다(누락 가능). 레이어 배정 후 마스크를 Player·Companion으로 좁히면 넘칠 일이 없다
             if (count >= Overlaps.Length && !_warnedBufferFull)
@@ -71,8 +78,15 @@ namespace BoneBreaker.Enemy
                 Vector3 hitPoint = overlap.ClosestPoint(origin);
                 Vector3 toTarget = hitPoint - origin;
                 toTarget.y = 0f;
+                if (toTarget.sqrMagnitude > range * range)
+                    continue;
+
                 // 몸이 겹칠 만큼 붙어 있으면 방향을 따지지 않는다
                 if (toTarget.sqrMagnitude > 0.0001f && Vector3.Angle(forward, toTarget) > halfAngle)
+                    continue;
+
+                // 얇은 벽·기둥 너머 대상은 맞지 않는다 (플레이어 MeleeFanQuery.IsBehindWall과 같은 방식)
+                if (IsBehindWall(origin, hitPoint))
                     continue;
 
                 // 모양 검사를 통과한 뒤에 중복 제거한다 (한 대상의 다른 콜라이더가 기회를 잃지 않게)
@@ -81,6 +95,16 @@ namespace BoneBreaker.Enemy
             }
 
             return hits;
+        }
+
+        /// <summary>
+        /// 공격자 발(origin)에서 대상 위 점까지 가슴 높이로 선을 그어 벽·바닥(Ground·Environment)에 막히면 가려진 것으로 본다.
+        /// 두 끝을 같은 높이만큼 올리므로 경사로 위아래 대상은 가려지지 않는다.
+        /// </summary>
+        private static bool IsBehindWall(Vector3 origin, Vector3 targetPoint)
+        {
+            Vector3 height = Vector3.up * SightHeight;
+            return Physics.Linecast(origin + height, targetPoint + height, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
         }
 
         /// <summary>
