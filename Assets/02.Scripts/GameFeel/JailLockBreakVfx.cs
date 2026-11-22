@@ -359,7 +359,7 @@ public sealed class JailLockBreakVfx : MonoBehaviour
     {
         var root = new GameObject("JailLockBreak");
         root.transform.position = anchor;
-        var group = new GameObject("Group").transform;
+        Transform group = new GameObject("Group").transform;
         group.SetParent(root.transform, false);
         if (_camera == null)
         {
@@ -385,7 +385,7 @@ public sealed class JailLockBreakVfx : MonoBehaviour
             }
         }
 
-        var lockGroup = new GameObject("Lock").transform;
+        Transform lockGroup = new GameObject("Lock").transform;
         lockGroup.SetParent(group, false);
         effect.Halves = new[]
         {
@@ -458,7 +458,7 @@ public sealed class JailLockBreakVfx : MonoBehaviour
         shape.shapeType = ParticleSystemShapeType.Sphere;
         shape.radius = 0.08f;
 
-        var renderer = go.GetComponent<ParticleSystemRenderer>();
+        ParticleSystemRenderer renderer = go.GetComponent<ParticleSystemRenderer>();
         renderer.sharedMaterial = material;
         renderer.sortingOrder = order;
         renderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -485,7 +485,7 @@ public sealed class JailLockBreakVfx : MonoBehaviour
         color.enabled = true;
         color.color = Fade(HotCore, Ember, 0.6f);
 
-        var renderer = system.GetComponent<ParticleSystemRenderer>();
+        ParticleSystemRenderer renderer = system.GetComponent<ParticleSystemRenderer>();
         renderer.renderMode = ParticleSystemRenderMode.Stretch;
         renderer.velocityScale = 0.035f;
         renderer.lengthScale = 1.5f;
@@ -646,7 +646,7 @@ public sealed class JailLockBreakVfx : MonoBehaviour
             }
         }
 
-        var mesh = Own(new Mesh { name = meshName, hideFlags = HideFlags.HideAndDontSave });
+        Mesh mesh = Own(new Mesh { name = meshName, hideFlags = HideFlags.HideAndDontSave });
         mesh.SetVertices(vertices);
         mesh.SetUVs(0, uvs);
         mesh.SetTriangles(triangles, 0);
@@ -658,13 +658,13 @@ public sealed class JailLockBreakVfx : MonoBehaviour
 
     private Material NewParticleMaterial(string materialName, Texture texture, bool additive)
     {
-        Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
         if (shader == null)
         {
             shader = Shader.Find("Sprites/Default");
         }
 
-        var material = Own(new Material(shader) { name = materialName, hideFlags = HideFlags.HideAndDontSave });
+        Material material = Own(new Material(shader) { name = materialName, hideFlags = HideFlags.HideAndDontSave });
         material.mainTexture = texture;
         if (material.HasProperty("_BaseMap"))
         {
@@ -799,7 +799,7 @@ public sealed class JailLockBreakVfx : MonoBehaviour
     {
         float depth = -distance;
         float height = Mathf.InverseLerp(14f, 126f, p.y);
-        Color iron = Color.Lerp(new Color(0.13f, 0.12f, 0.13f), new Color(0.31f, 0.3f, 0.31f), height);
+        var iron = Color.Lerp(new Color(0.13f, 0.12f, 0.13f), new Color(0.31f, 0.3f, 0.31f), height);
 
         // 테두리: 바깥 윤곽선 → 밝은 모서리 → 어두운 홈
         if (depth < 2f)
@@ -908,7 +908,7 @@ public sealed class JailLockBreakVfx : MonoBehaviour
 
                 if (distance < 1.2f)
                 {
-                    Color hot = Color.Lerp(HotCore, Ember, distance / 1.2f);
+                    var hot = Color.Lerp(HotCore, Ember, distance / 1.2f);
                     color = new Color(hot.r, hot.g, hot.b, color.a);
                 }
                 else if (distance < 2.6f)
@@ -931,7 +931,7 @@ public sealed class JailLockBreakVfx : MonoBehaviour
     private static List<(Vector2, Vector2)> RevealedSegments(float reach)
     {
         var segments = new List<(Vector2, Vector2)>();
-        var arc = new float[CrackLine.Length];
+        float[] arc = new float[CrackLine.Length];
         for (int i = ImpactIndex - 1; i >= 0; i--)
         {
             arc[i] = arc[i + 1] + (CrackLine[i] - CrackLine[i + 1]).magnitude;
@@ -991,7 +991,7 @@ public sealed class JailLockBreakVfx : MonoBehaviour
         {
             for (int x = 0; x < width; x++)
             {
-                var color = Color.clear;
+                Color color = Color.clear;
                 float local = x % ChainTileW + 0.5f;
                 for (int wrap = -1; wrap <= 1; wrap++)
                 {
