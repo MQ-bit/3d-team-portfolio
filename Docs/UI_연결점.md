@@ -40,7 +40,8 @@ if (show)
 ```
 
 - 죽음·넘어짐·붙잡힘·AI 조종 중에는 `CurrentTarget`이 null이다.
-- 한계: 길게 누르는 대상은 아직 없다(전부 `HoldSeconds` 0). 게이지는 테스트 대상(`InteractionTestTarget`의 `_holdSeconds`)으로만 볼 수 있다.
+- 길게 누르는 대상: 막힌 벽(`GimmickWall`, `CombatRules`의 `_wallHoldSeconds` 3초). 탈출구 레버는 `GimmickData`의 `_escapeLeverHoldSeconds`가 0이라 지금은 한 번 누르기다.
+- 구현: `UI/UI_InteractionPrompt` (스스로 생기는 화면 덮개 캔버스. 대상의 Interactable 트리거 위에 [F] 키·문구·링 게이지를 띄운다).
 
 ## 2. 구출 아이콘과 화면 밖 방향
 
@@ -108,5 +109,5 @@ escape.Changed += (count, required) => gauge.fillAmount = (float)count / require
 
 ## 아직 없는 것
 
-- 카메라 연출(연타·구출 시), 구출 아이콘의 그래픽, 길게 누르는 상호작용 대상(막힌 벽 등).
+- 카메라 연출(연타·구출 시), 구출 아이콘의 그래픽.
 - 이 값들은 UI가 읽는 용도로만 공개한다. 값을 바꾸거나 입력을 대신 넣는 API는 없다.
