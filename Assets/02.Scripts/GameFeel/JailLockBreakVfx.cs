@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// 감옥 구출 연출. F로 감옥을 열면(GameEvents.CompanionJoined) 그 감옥 위 공중에 사슬로 X자로 묶인 자물쇠가 잠깐 나타나
+/// 감옥 구출 연출. F로 감옥을 열면(Jail.Unlocking) 그 감옥 위 공중에 사슬로 X자로 묶인 자물쇠가 잠깐 나타나
 /// 열쇠 구멍에서부터 금이 세 번 번지고, 두 쪽으로 쪼개지며 쇳조각·불티·먼지 파티클이 터지고 사슬이 끊어져 떨어진다. 1.6초 뒤 사라진다.
 /// 자물쇠·사슬·파편·불빛 그림과 파티클은 코드로 만든다 (에셋 없음). 자물쇠는 카메라를 향한다.
 /// Jail·감옥 프리팹·Run 프리팹을 고치지 않도록 GameCursor처럼 첫 씬을 불러올 때 스스로 생기고 씬이 바뀌어도 남는다.
@@ -16,7 +16,7 @@ public sealed class JailLockBreakVfx : MonoBehaviour
     private const float HeightAboveArea = 3.6f;       // 창살 앞 상호작용 영역 중심에서 자물쇠까지 높이
     private const float AppearSeconds = 0.16f;
     private static readonly float[] CrackTimes = { 0.2f, 0.32f, 0.44f };
-    private const float ShatterTime = 0.58f;
+    private const float ShatterTime = Jail.UnlockSeconds;     // 이때 창살이 열리고 동료가 합류한다
     private const float EndTime = ShatterTime + 1.1f;
     private const float PieceGravity = 7f;
     private const float PieceFadeDelay = 0.2f;
@@ -134,12 +134,12 @@ public sealed class JailLockBreakVfx : MonoBehaviour
 
     private void OnEnable()
     {
-        GameEvents.CompanionJoined += OnCompanionJoined;
+        Jail.Unlocking += OnJailUnlocking;
     }
 
     private void OnDisable()
     {
-        GameEvents.CompanionJoined -= OnCompanionJoined;
+        Jail.Unlocking -= OnJailUnlocking;
         foreach (Effect effect in _effects)
         {
             if (effect.Root != null)
@@ -159,24 +159,12 @@ public sealed class JailLockBreakVfx : MonoBehaviour
         }
     }
 
-    // 구출은 PlayerInteraction이 대상 감옥에 Interact를 부르는 중에 일어나므로, 이때의 대상이 방금 열린 감옥이다
-    private void OnCompanionJoined(ClassType classType)
+    private void OnJailUnlocking(Jail jail)
     {
-        if (!Party.HasPlayer)
+        if (jail != null)
         {
-            return;
+            _effects.Add(Spawn(GetAnchor(jail)));
         }
-
-        GameObject player = Party.Player.Object;
-        PlayerInteraction interaction = player != null ? player.GetComponent<PlayerInteraction>() : null;
-        Transform target = interaction != null ? interaction.TargetTransform : null;
-        // 디버그 등으로 다른 곳에서 합류했으면 눈앞의 감옥은 아직 잠겨 있다
-        if (target == null || !target.TryGetComponent(out Jail jail) || jail.CanInteract(player))
-        {
-            return;
-        }
-
-        _effects.Add(Spawn(GetAnchor(jail)));
     }
 
     // 창살 앞 상호작용 영역(Interactable 레이어 트리거) 위 공중. 구출하면 영역이 꺼지므로 위치는 Transform으로 잡는다
