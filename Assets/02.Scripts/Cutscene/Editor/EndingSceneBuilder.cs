@@ -54,7 +54,7 @@ public static class EndingSceneBuilder
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
         SetupLighting();
-        var kit = AssetDatabase.LoadAssetAtPath<DungeonKit>(KitPath);
+        DungeonKit kit = AssetDatabase.LoadAssetAtPath<DungeonKit>(KitPath);
         Transform set = BuildRoom(kit);
         Transform doorway = set.Find("EscapeDoorway");
         GameObject door = doorway.Find(DoorChild).gameObject;
@@ -137,7 +137,7 @@ public static class EndingSceneBuilder
 
         if (AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfilePath) is VolumeProfile profile)
         {
-            var volume = new GameObject("PostProcess").AddComponent<Volume>();
+            Volume volume = new GameObject("PostProcess").AddComponent<Volume>();
             volume.isGlobal = true;
             volume.sharedProfile = profile;
         }
@@ -146,7 +146,7 @@ public static class EndingSceneBuilder
     // 바깥 햇빛(그림자를 드리워 문이 막고 있을 때는 들어오지 않는다) + 문이 부서지는 순간 번쩍이는 빛
     private static Light BuildLights()
     {
-        var sun = new GameObject("OutsideSun").AddComponent<Light>();
+        Light sun = new GameObject("OutsideSun").AddComponent<Light>();
         sun.type = LightType.Spot;
         sun.color = new Color(1f, 0.9f, 0.72f);
         sun.intensity = 90f;
@@ -157,7 +157,7 @@ public static class EndingSceneBuilder
         sun.transform.position = new Vector3(0.4f, 4.5f, 15f);
         sun.transform.rotation = Look(sun.transform.position, new Vector3(0f, 0f, 3.5f));
 
-        var burst = new GameObject("SmashBurst").AddComponent<Light>();
+        Light burst = new GameObject("SmashBurst").AddComponent<Light>();
         burst.type = LightType.Point;
         burst.color = new Color(1f, 0.85f, 0.6f);
         burst.intensity = 0f;
@@ -204,7 +204,7 @@ public static class EndingSceneBuilder
         Place(torch, set, new Vector3(-5.5f, 2.6f, 4f), 90f);
 
         // 나무 조각이 떨어질 바닥
-        var ground = new GameObject("CutsceneGround").AddComponent<BoxCollider>();
+        BoxCollider ground = new GameObject("CutsceneGround").AddComponent<BoxCollider>();
         ground.center = new Vector3(0f, -0.25f, 10f);
         ground.size = new Vector3(40f, 0.5f, 40f);
         return set;
@@ -226,7 +226,7 @@ public static class EndingSceneBuilder
         Spawn(PiecePath + "rubble_half.fbx", outside, new Vector3(5.8f, 0f, 15f), 200f);
 
         Material sky = SaveUnlit("M_Ending_Sky", new Color(3.2f, 2.9f, 2.4f), false, null);
-        GameObject backdrop = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        var backdrop = GameObject.CreatePrimitive(PrimitiveType.Quad);
         Object.DestroyImmediate(backdrop.GetComponent<Collider>());
         backdrop.name = "SkyGlow";
         backdrop.transform.SetParent(outside, false);
@@ -240,7 +240,7 @@ public static class EndingSceneBuilder
     {
         Texture2D gradient = SaveGradient("T_Ending_LightFade");
         Material glow = SaveUnlit("M_Ending_DoorGlow", new Color(1.6f, 1.3f, 0.9f, 0.8f), true, gradient);
-        GameObject strip = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        var strip = GameObject.CreatePrimitive(PrimitiveType.Quad);
         Object.DestroyImmediate(strip.GetComponent<Collider>());
         strip.name = "DoorGlow";
         strip.transform.position = new Vector3(0f, 0.02f, DoorZ - 0.95f);
@@ -264,7 +264,7 @@ public static class EndingSceneBuilder
                      (new Vector3(0f, 0.03f, DoorZ - 2.6f), new Vector3(90f, 0f, 0f), new Vector3(2.2f, 5.2f, 1f)),
                  })
         {
-            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.DestroyImmediate(quad.GetComponent<Collider>());
             quad.name = "Shaft";
             quad.transform.SetParent(root.transform, false);
@@ -281,7 +281,7 @@ public static class EndingSceneBuilder
     // 문짝 자리를 채우는 나무 조각들 (처음엔 꺼져 있다가 부서질 때 튕겨 나간다)
     private static Rigidbody[] BuildPlanks(Material wood)
     {
-        var root = new GameObject("DoorPlanks").transform;
+        Transform root = new GameObject("DoorPlanks").transform;
         var random = new System.Random(5);
         var planks = new List<Rigidbody>();
         const int columns = 5;
@@ -294,7 +294,7 @@ public static class EndingSceneBuilder
             {
                 float bottom = rows[r] + (r > 0 ? (float)(random.NextDouble() * 0.2 - 0.1) : 0f);
                 float top = rows[r + 1] + (r < rows.Length - 2 ? (float)(random.NextDouble() * 0.2 - 0.1) : 0f);
-                GameObject plank = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                var plank = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 plank.name = "Plank";
                 plank.transform.SetParent(root, false);
                 plank.transform.position = new Vector3(x, (bottom + top) * 0.5f, DoorZ);
@@ -319,7 +319,7 @@ public static class EndingSceneBuilder
     {
         string path = Folder + "/Ending.playable";
         AssetDatabase.DeleteAsset(path);
-        var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+        TimelineAsset timeline = ScriptableObject.CreateInstance<TimelineAsset>();
         AssetDatabase.CreateAsset(timeline, path);
         timeline.durationMode = TimelineAsset.DurationMode.FixedLength;
         timeline.fixedDuration = Duration;
@@ -441,7 +441,7 @@ public static class EndingSceneBuilder
     // 점들을 지나는 동선. 걸어가는 방향을 바라보고, 멈추거나 반 발짝 물러설 때는 보던 방향을 그대로 본다
     private static (float, Vector3, Quaternion)[] Walk(params (float time, Vector3 position)[] points)
     {
-        const float MinTurnDistance = 0.6f;
+        const float minTurnDistance = 0.6f;
         var keys = new List<(float, Vector3, Quaternion)>();
         Quaternion facing = Quaternion.identity;
         for (int i = 0; i < points.Length; i++)
@@ -449,7 +449,7 @@ public static class EndingSceneBuilder
             Vector3 next = i + 1 < points.Length ? points[i + 1].position : points[i].position;
             Vector3 direction = next - points[i].position;
             direction.y = 0f;
-            if (direction.magnitude >= MinTurnDistance)
+            if (direction.magnitude >= minTurnDistance)
             {
                 facing = Quaternion.LookRotation(direction);
             }
@@ -493,7 +493,7 @@ public static class EndingSceneBuilder
     private static Texture2D SaveGradient(string textureName)
     {
         string path = $"{Folder}/{textureName}.asset";
-        var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        Texture2D existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         if (existing != null)
         {
             return existing;
@@ -523,7 +523,7 @@ public static class EndingSceneBuilder
     private static Material SaveUnlit(string materialName, Color color, bool additive, Texture texture)
     {
         string path = $"{Folder}/{materialName}.mat";
-        var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (material == null)
         {
             material = new Material(Shader.Find(additive ? "Universal Render Pipeline/Particles/Unlit" : "Universal Render Pipeline/Unlit")) { name = materialName };

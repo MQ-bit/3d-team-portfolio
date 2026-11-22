@@ -102,7 +102,7 @@ public static class CutsceneUtility
     /// <summary>프로젝트 파티클 머티리얼(Berserker_Ember 등)과 같은 투명 설정의 URP 파티클 머티리얼.</summary>
     public static Material ParticleMaterial(Texture texture, bool additive, List<Object> owned)
     {
-        Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
         if (shader == null)
         {
             shader = Shader.Find("Sprites/Default");
@@ -163,7 +163,7 @@ public static class CutsceneUtility
             new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.1f), new GradientAlphaKey(1f, 0.7f), new GradientAlphaKey(0f, 1f) });
         color.color = gradient;
 
-        var renderer = go.GetComponent<ParticleSystemRenderer>();
+        ParticleSystemRenderer renderer = go.GetComponent<ParticleSystemRenderer>();
         renderer.sharedMaterial = material;
         renderer.shadowCastingMode = ShadowCastingMode.Off;
         system.Play();
