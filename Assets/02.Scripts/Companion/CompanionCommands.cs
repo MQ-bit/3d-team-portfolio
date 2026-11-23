@@ -45,6 +45,23 @@ namespace BoneBreaker
             SpeechBubbles.Say(Party.Player.Object.transform, line, SpeechKind.Player);
         }
 
+        /// <summary>이 동료를 지시하는 숫자 키 (1, 2 …). 파티에 없으면 0. 궁극기 요청 안내가 키를 보여 줄 때 쓴다.</summary>
+        public static int KeyOf(GameObject companion)
+        {
+            int index = 0;
+            foreach (PartyMember member in Party.Members)
+            {
+                if (member.IsPlayer || member.Object == null || !member.Object.TryGetComponent(out ICommandable _))
+                    continue;
+
+                index++;
+                if (member.Object == companion)
+                    return index;
+            }
+
+            return 0;
+        }
+
         private static ICommandable Find(int slot, out ClassType classType)
         {
             classType = default;

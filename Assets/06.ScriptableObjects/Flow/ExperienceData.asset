@@ -20,11 +20,15 @@ MonoBehaviour:
     _exp: 25
   - _type: 1
     _exp: 40
+  - _type: 3
+    _exp: 15
+  - _type: 4
+    _exp: 20
   _maxShardsPerDrop: 3
   _minExpPerShard: 2
   _scatterRadius: 1.4
   _scatterSeconds: 0.35
-  _restSeconds: 1.2
+  _restSeconds: 0.3
   _magnetRadius: 5
   _pickupRadius: 0.7
   _magnetAcceleration: 40

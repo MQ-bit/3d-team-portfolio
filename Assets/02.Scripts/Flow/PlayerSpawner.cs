@@ -11,10 +11,14 @@ namespace BoneBreaker
     /// </summary>
     public class PlayerSpawner : MonoBehaviour
     {
-        [Header("레벨 (JH23)")]
-        [Tooltip("레벨별 필요 경험치 (06.ScriptableObjects/Flow/ExperienceData). 플레이어에 PlayerLeveling을 붙여 넘긴다")]
+        [Header("뼈 재화 (11/23 성장 개편)")]
+        [Tooltip("스킬 해금·특성·구출 가격과 난이도 (06.ScriptableObjects/Flow/BoneEconomy). 플레이어에 BoneWallet을 붙여 넘긴다")]
+        [SerializeField] private BoneEconomyData _economy;
+
+        [Header("예전 레벨 (11/23 성장 개편으로 쓰지 않음)")]
+        [Tooltip("예전 레벨별 필요 경험치. 뼈 재화로 바뀌어 쓰지 않는다")]
         [SerializeField] private ExperienceData _experience;
-        [Tooltip("레벨업 이펙트 (VFX_Game_LevelUp)")]
+        [Tooltip("예전 레벨업 이펙트. 쓰지 않는다")]
         [SerializeField] private GameObject _levelUpVfx;
 
         private Health _playerHealth;
@@ -28,13 +32,13 @@ namespace BoneBreaker
             Player = factory.Create(classType, point.position, point.rotation, classType.ToString());
 
             CenterMainCamera(Player.transform.position);
-            // 플레이어 프리팹을 고치지 않고 레벨을 붙인다. Join이 ILeveling을 찾아 파티에 넣는다
-            if (!Player.TryGetComponent(out PlayerLeveling leveling))
+            // 플레이어 프리팹을 고치지 않고 뼈 지갑을 붙인다. 지갑은 ILeveling이라 Join이 파티에 넣는다
+            if (!Player.TryGetComponent(out BoneWallet wallet))
             {
-                leveling = Player.AddComponent<PlayerLeveling>();
+                wallet = Player.AddComponent<BoneWallet>();
             }
 
-            leveling.Init(_experience, factory.LevelTable, _levelUpVfx);
+            wallet.Init(_economy);
             PartyFactory.Join(Player, classType, true);
 
             _playerHealth = Player.GetComponent<Health>();

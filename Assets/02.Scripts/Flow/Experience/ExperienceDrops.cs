@@ -13,7 +13,7 @@ namespace BoneBreaker
     ///    줍기는 물리 쿼리 없이 파티 목록(Party)과의 거리로 판정한다.
     ///  - 적 하나당 조각 수를 제한하고(경험치를 나눠 담음), 동시에 나와 있는 수가 상한을 넘으면 가까운 조각에 경험치를 더한다.
     ///  - 아무도 줍지 않은 조각은 일정 시간 뒤 플레이어에게 날아가서 쌓이지 않는다.
-    /// 주운 경험치는 파티 공용이라 동료가 주워도 플레이어(PlayerLeveling)에게 들어간다.
+    /// 주운 뼈는 파티 공용이라 동료가 주워도 플레이어의 뼈 지갑(BoneWallet)에 들어간다 (11/23 경험치 → 뼈 재화).
     /// </summary>
     public sealed class ExperienceDrops : MonoBehaviour
     {
@@ -209,10 +209,11 @@ namespace BoneBreaker
                 return false;
             }
 
-            // 떨어진 직후에는 바닥에 가만히 머물러 무엇이 떨어졌는지 보이게 한다
+            // 떨어진 직후에는 끌려가지 않고 그 자리에 떠서 둥실거린다 (무엇이 떨어졌는지 보이게)
             if (shard.Age < _data.ScatterSeconds + _data.RestSeconds)
             {
-                shard.transform.position = shard.To;
+                shard.Visual.Rotate(0f, _spinSpeed * deltaTime, 0f, Space.World);
+                shard.transform.position = shard.To + Vector3.up * Bob(shard);
                 return false;
             }
 
@@ -221,8 +222,7 @@ namespace BoneBreaker
             Transform target = FindTarget(shard);
             if (target == null && shard.Speed <= 0f)
             {
-                float bob = Mathf.Sin((shard.Age + shard.GetInstanceID() * 0.37f) * _bobSpeed) * _bobAmplitude;
-                shard.transform.position = shard.To + Vector3.up * bob;
+                shard.transform.position = shard.To + Vector3.up * Bob(shard);
                 return false;
             }
 
@@ -246,6 +246,13 @@ namespace BoneBreaker
             float step = Mathf.Min(shard.Speed * deltaTime, distance);
             shard.transform.position += toGoal / distance * step;
             return false;
+        }
+
+        // 조각마다 빠르기를 조금씩 달리해 둥실거린다 (흩어짐이 끝난 순간 0에서 시작해 튀지 않는다)
+        private float Bob(ExpShard shard)
+        {
+            float time = shard.Age - _data.ScatterSeconds;
+            return Mathf.Sin(time * _bobSpeed * (1f + (shard.GetInstanceID() & 7) * 0.05f)) * _bobAmplitude;
         }
 
         // 가까운 살아 있는 파티원. 오래 남은 조각은 거리와 상관없이 플레이어에게 간다
@@ -278,15 +285,15 @@ namespace BoneBreaker
             return target;
         }
 
-        // 파티 공용 경험치: 누가 주워도 플레이어의 PlayerLeveling에 넣는다. 받을 곳이 없으면 줍지 않는다
+        // 파티 공용 뼈: 누가 주워도 플레이어의 뼈 지갑(BoneWallet)에 넣는다 (11/23 성장 개편 전에는 경험치). 받을 곳이 없으면 줍지 않는다
         private static bool Collect(ExpShard shard)
         {
-            if (!Party.HasPlayer || !(Party.Player.Leveling is PlayerLeveling leveling))
+            if (!Party.HasPlayer || !(Party.Player.Leveling is BoneWallet wallet))
             {
                 return false;
             }
 
-            leveling.AddExp(shard.Value);
+            wallet.Add(shard.Value);
             SoundManager.Play(SoundId.UI_ExpPickup);
             return true;
         }

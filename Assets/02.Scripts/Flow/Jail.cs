@@ -39,7 +39,36 @@ namespace BoneBreaker
         private bool _isOpened;
 
         public Transform CellPoint => _cellPoint != null ? _cellPoint : transform;
-        public string Prompt => RescuePrompt;
+        /// <summary>F 안내 글자. 뼈 지갑이 있으면 가격을 붙이고, 모자라면 얼마나 모자란지 보여 준다 (11/23 성장 개편).</summary>
+        public string Prompt
+        {
+            get
+            {
+                BoneWallet wallet = BoneWallet.Current;
+                int cost = RescueCost;
+                if (wallet == null || cost <= 0)
+                {
+                    return RescuePrompt;
+                }
+
+                return wallet.CanAfford(cost) ? $"{RescuePrompt} · 뼈 {cost}" : $"뼈가 모자라다 ({wallet.Bones} / {cost})";
+            }
+        }
+
+        // 이번 구출 가격: 이미 구한 동료 수(파티 인원 - 플레이어)에 따라 BoneEconomyData에서 읽는다
+        private static int RescueCost
+        {
+            get
+            {
+                BoneWallet wallet = BoneWallet.Current;
+                if (wallet == null || wallet.Economy == null)
+                {
+                    return 0;
+                }
+
+                return wallet.Economy.GetRescueCost(Mathf.Max(0, Party.Members.Count - 1));
+            }
+        }
         public float HoldSeconds => 0f;
 
         private void Awake()
@@ -62,6 +91,14 @@ namespace BoneBreaker
         {
             if (!CanInteract(user))
             {
+                return;
+            }
+
+            // 뼈가 모자라면 열리지 않는다 (안내 글자가 모자란 양을 보여 준다)
+            BoneWallet wallet = BoneWallet.Current;
+            if (wallet != null && !wallet.TrySpend(RescueCost))
+            {
+                SoundManager.Play(SoundId.UI_Denied, transform.position);
                 return;
             }
 

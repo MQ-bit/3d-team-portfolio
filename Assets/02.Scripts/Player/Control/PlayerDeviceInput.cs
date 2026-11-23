@@ -39,11 +39,13 @@ namespace BoneBreaker
             {
                 intent.Move = ReadMove(keyboard, camera);
                 intent.DodgePressed = keyboard.spaceKey.wasPressedThisFrame;
-                intent.SkillQPressed = keyboard.qKey.wasPressedThisFrame;
-                intent.SkillEPressed = keyboard.eKey.wasPressedThisFrame;
-                intent.SkillRPressed = keyboard.rKey.wasPressedThisFrame;
-                intent.InteractPressed = keyboard.fKey.wasPressedThisFrame;
-                intent.InteractHeld = keyboard.fKey.isPressed;
+                // Ctrl을 누르고 있으면 Q·E·R·F는 스킬·특성 바로 구매 단축키다 (UI_TraitBar). 스킬·상호작용은 나가지 않는다
+                bool shop = UI_TraitBar.IsShopHeld(keyboard);
+                intent.SkillQPressed = !shop && keyboard.qKey.wasPressedThisFrame;
+                intent.SkillEPressed = !shop && keyboard.eKey.wasPressedThisFrame;
+                intent.SkillRPressed = !shop && keyboard.rKey.wasPressedThisFrame;
+                intent.InteractPressed = !shop && keyboard.fKey.wasPressedThisFrame;
+                intent.InteractHeld = !shop && keyboard.fKey.isPressed;
                 intent.Command1Pressed = keyboard.digit1Key.wasPressedThisFrame;
                 intent.Command2Pressed = keyboard.digit2Key.wasPressedThisFrame;
             }

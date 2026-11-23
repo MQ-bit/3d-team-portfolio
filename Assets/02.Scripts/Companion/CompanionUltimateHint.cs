@@ -68,7 +68,13 @@ namespace BoneBreaker
                 return;
             }
 
-            SpeechBubbles.Say(transform, line, SpeechKind.Alert);
+            // 말풍선만으로는 어떤 키를 눌러야 하는지 몰라서, 머리 위에 숫자 키와 "궁극기"를 함께 띄운다 (11/23)
+            int key = CompanionCommands.KeyOf(gameObject);
+            SpeechBubbles.Say(transform, key > 0 ? $"{line} [{key}]" : line, SpeechKind.Alert);
+            if (key > 0)
+            {
+                UltimateRequestPrompt.Show(transform, _companion.Class, key, _data.CooldownSeconds);
+            }
             _nextHint = now + _data.CooldownSeconds;
             _partyNextHint = now + _data.PartyGapSeconds;
             _goodSince = -1f;

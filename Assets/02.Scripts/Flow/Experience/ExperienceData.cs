@@ -32,7 +32,7 @@ namespace BoneBreaker
         [SerializeField] private float _scatterRadius = 1.4f;
         [Tooltip("흩어지는 데 걸리는 시간 (초). 이 동안은 줍지 않는다")]
         [SerializeField] private float _scatterSeconds = 0.35f;
-        [Tooltip("가안. 흩어진 뒤 이 시간(초) 동안 바닥에 머문다. 가까이 있어도 빨려 가지 않는다")]
+        [Tooltip("가안. 흩어진 뒤 이 시간(초) 동안 그 자리에 떠 있고, 가까이 있어도 빨려 가지 않는다. 0이면 흩어지자마자 끌려간다 (11/23: 0.3, 떨어진 뼈 모양이 보이게)")]
         [SerializeField, Min(0f)] private float _restSeconds = 1.2f;
         [Tooltip("이 거리(m) 안에 파티원이 오면 빨려 간다")]
         [SerializeField] private float _magnetRadius = 5f;
