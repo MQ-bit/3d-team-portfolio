@@ -118,6 +118,17 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
         return UsesResource(slot, state, out int cost) ? _resource.GetRemaining(cost) : Mathf.Max(0f, state.Remaining);
     }
 
+    /// <summary>최대 충전 수 (특성 반영). 자원을 쓰는 칸·등록 안 된 칸은 1. HUD가 충전 수를 보여 줄지 정한다.</summary>
+    public int GetMaxCharges(SkillSlot slot)
+    {
+        if (!_slots.TryGetValue(slot, out SlotState state) || UsesResource(slot, state, out _))
+        {
+            return 1;
+        }
+
+        return GetMaxCharges(slot, state);
+    }
+
     public int GetCharges(SkillSlot slot)
     {
         if (!_slots.TryGetValue(slot, out SlotState state))

@@ -74,6 +74,7 @@ public class UI_SkillBar : MonoBehaviour
         foreach (UI_SkillSlot slot in _slots)
         {
             slot.SetIcon(GetIcon(classStats, slot.Slot));
+            slot.SetSkillName(GetName(classStats, slot.Slot));
             slot.Bind(cooldowns);
         }
     }
@@ -92,6 +93,22 @@ public class UI_SkillBar : MonoBehaviour
         }
 
         return _classStats;
+    }
+
+    private static string GetName(ClassStatsData classStats, SkillSlot slot)
+    {
+        if (classStats == null)
+        {
+            return null;
+        }
+
+        if (slot == SkillSlot.Passive)
+        {
+            return classStats.Passive != null ? classStats.Passive.DisplayName : null;
+        }
+
+        SkillData skill = classStats.GetSkill(slot);
+        return skill != null ? skill.DisplayName : null;
     }
 
     private static Sprite GetIcon(ClassStatsData classStats, SkillSlot slot)
