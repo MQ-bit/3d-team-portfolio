@@ -46,7 +46,7 @@ namespace BoneBreaker
 
         private void Show()
         {
-            _panel.Show(ClearedTitle, RunResult.StatsLine, true);
+            _panel.Show(ClearedTitle, RunResult.Summary, true);
         }
 
         private void Restart()

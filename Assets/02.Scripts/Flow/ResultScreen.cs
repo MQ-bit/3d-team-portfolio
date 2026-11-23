@@ -71,7 +71,7 @@ namespace BoneBreaker
             }
 
             bool cleared = result == RunState.Cleared;
-            _panel.Show(cleared ? ClearedTitle : GameOverTitle, BuildStatsLine(result), cleared);
+            _panel.Show(cleared ? ClearedTitle : GameOverTitle, BuildSummary(result), cleared);
         }
 
         private void GoToClassSelect()
@@ -91,37 +91,32 @@ namespace BoneBreaker
                 return false;
             }
 
-            RunResult.SetCleared(BuildStatsLine(RunState.Cleared));
+            RunResult.SetCleared(BuildSummary(RunState.Cleared));
             TimeControl.Clear();
             SceneFader.Load(_endingSceneName);
             return true;
         }
 
-        // 기록 줄: "부순 뼈 23    연계 5회    4:07". 연결된 기록만 넣고, 디버그 로그에도 같은 값을 남긴다 (JH40 완료 기준)
-        private string BuildStatsLine(RunState result)
+        // 결과 기록: 처치 · 모은 뼈 · 플레이 시간 · 구출한 동료. 연결된 기록만 채우고, 디버그 로그에도 같은 값을 남긴다 (JH40 완료 기준)
+        private RunSummary BuildSummary(RunState result)
         {
-            var parts = new System.Collections.Generic.List<string>(3);
+            RunSummary summary = RunSummary.Empty;
             if (_boneCounter != null)
             {
-                parts.Add($"부순 뼈 {_boneCounter.Count}");
+                summary.Kills = _boneCounter.Count;
             }
 
             if (_runStats != null)
             {
-                parts.Add($"연계 {_runStats.ComboHits}회");
-                parts.Add(_runStats.PlayTimeText);
+                summary.PlayTime = _runStats.PlayTimeText;
             }
 
-            if (parts.Count == 0)
-            {
-                return string.Empty;
-            }
+            DungeonLayout layout = FindFirstObjectByType<DungeonLayout>();   // 판이 끝날 때 한 번
+            summary.RescueTotal = layout != null ? layout.JailPoints.Count : 0;
+            summary.Rescued = Mathf.Clamp(Party.Members.Count - 1, 0, summary.RescueTotal);
 
-            Debug.Log($"[ResultScreen] {result}: 처치 {(_boneCounter != null ? _boneCounter.Count.ToString() : "-")}, " +
-                      $"연계 {(_runStats != null ? _runStats.ComboHits.ToString() : "-")}, " +
-                      $"시간 {(_runStats != null ? $"{_runStats.PlayTimeText} ({_runStats.PlaySeconds:F1}초)" : "-")}", this);
-
-            return string.Join("    ", parts);
+            Debug.Log($"[ResultScreen] {result}: 처치 {summary.Kills}, 시간 {summary.PlayTime}, 모은 뼈 {summary.Bones}, 구출 {summary.Rescued}/{summary.RescueTotal}", this);
+            return summary;
         }
     }
 }

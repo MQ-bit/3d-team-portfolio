@@ -6,18 +6,27 @@ namespace BoneBreaker
 {
     /// <summary>
     /// 결과 화면 공통 모양 (11/23). 게임 오버(던전 씬, ResultScreen)와 탈출 성공(엔딩 씬, EndingResultScreen)이 같은 판을 쓴다.
-    /// 어두운 막 위에 돌 테두리 판: 제목 · 기록 한 줄 · [다시 하기] [직업 선택].
-    /// 모양은 UIKit 테마를 따르고, 나타날 때 PanelFadeSeconds 동안 실제 시간으로 밝아진다 (시간이 멈춰 있어도 돈다).
+    /// 어두운 막 위에 돌 테두리 판: 제목 · 한 줄 평 · 기록 네 칸(처치, 모은 뼈, 플레이 시간, 구출한 동료) · [다시 하기] [직업 선택].
+    /// 기록 칸은 차례로 떠오르며 숫자가 0부터 올라간다. 기록이 없는 칸은 "-"로 둔다.
+    /// 모양은 UIKit 테마를 따르고, 실제 시간으로 움직인다 (시간이 멈춰 있어도 돈다). 값은 모두 연출 값이다.
     /// </summary>
     public class ResultPanel : MonoBehaviour
     {
         private const int SortingOrder = 100;   // HUD·컷신 위, 씬 전환 페이드 아래
-        private static readonly Vector2 PanelSize = new Vector2(900f, 520f);
+        private const int TileCount = 4;
+        private const float TileStagger = 0.12f;
+        private const float CountUpSeconds = 0.8f;
+        private static readonly Vector2 PanelSize = new Vector2(1060f, 620f);
+        private static readonly Vector2 TileSize = new Vector2(210f, 150f);
+        private static readonly string[] TileLabels = { "처치", "모은 뼈", "플레이 시간", "구출한 동료" };
 
         private CanvasGroup _group;
         private Text _title;
-        private Text _stats;
-        private float _alpha = -1f;
+        private Text _subtitle;
+        private readonly CanvasGroup[] _tiles = new CanvasGroup[TileCount];
+        private readonly Text[] _values = new Text[TileCount];
+        private RunSummary _summary;
+        private float _shownAt = -1f;
 
         /// <summary>parent 아래에 결과 판을 만든다 (처음엔 숨김). 버튼 동작은 부르는 쪽이 정한다.</summary>
         public static ResultPanel Create(Transform parent, UnityAction onRestart, UnityAction onClassSelect)
@@ -29,29 +38,74 @@ namespace BoneBreaker
             return panel;
         }
 
-        public void Show(string title, string stats, bool cleared)
+        public void Show(string title, RunSummary summary, bool cleared)
         {
             UIThemeData theme = UIKit.Theme;
+            _summary = summary;
             _title.text = title;
             _title.color = cleared ? theme.Accent : theme.Text;
-            _stats.text = stats;
-            _stats.gameObject.SetActive(!string.IsNullOrEmpty(stats));
+            _subtitle.text = Comment(summary, cleared);
             UIKit.EnsureEventSystem();
             _group.gameObject.SetActive(true);
-            _alpha = 0f;
             _group.alpha = 0f;
+            _shownAt = Time.unscaledTime;
+            Refresh(0f);
         }
 
         private void Update()
         {
-            if (_alpha < 0f || _alpha >= 1f)
+            if (_shownAt < 0f)
             {
                 return;
             }
 
-            float seconds = Mathf.Max(0.01f, UIKit.Theme.PanelFadeSeconds);
-            _alpha = Mathf.Min(1f, _alpha + Time.unscaledDeltaTime / seconds);
-            _group.alpha = _alpha;
+            float elapsed = Time.unscaledTime - _shownAt;
+            _group.alpha = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, UIKit.Theme.PanelFadeSeconds));
+            Refresh(elapsed);
+        }
+
+        // 칸이 차례로 떠오르고, 숫자는 0부터 올라간다
+        private void Refresh(float elapsed)
+        {
+            for (int i = 0; i < TileCount; i++)
+            {
+                float start = UIKit.Theme.PanelFadeSeconds * 0.5f + i * TileStagger;
+                float appear = Mathf.Clamp01((elapsed - start) / 0.25f);
+                _tiles[i].alpha = appear;
+                ((RectTransform)_tiles[i].transform).localScale = Vector3.one * Mathf.Lerp(0.85f, 1f, appear);
+
+                float count = Mathf.Clamp01((elapsed - start) / CountUpSeconds);
+                count = 1f - (1f - count) * (1f - count);
+                _values[i].text = ValueText(i, count);
+            }
+        }
+
+        private string ValueText(int index, float t)
+        {
+            switch (index)
+            {
+                case 0:
+                    return _summary.Kills >= 0 ? Mathf.RoundToInt(_summary.Kills * t).ToString() : "-";
+                case 1:
+                    return _summary.Bones >= 0 ? Mathf.RoundToInt(_summary.Bones * t).ToString() : "-";
+                case 2:
+                    return string.IsNullOrEmpty(_summary.PlayTime) ? "-" : _summary.PlayTime;
+                default:
+                    return _summary.RescueTotal > 0 ? $"{Mathf.RoundToInt(_summary.Rescued * t)} / {_summary.RescueTotal}" : "-";
+            }
+        }
+
+        // 한 줄 평: 결과와 기록에 따라 고른다
+        private static string Comment(RunSummary summary, bool cleared)
+        {
+            if (cleared)
+            {
+                return summary.RescueTotal > 0 && summary.Rescued >= summary.RescueTotal
+                    ? "모두 함께 던전을 빠져나왔다."
+                    : "살아서 던전을 빠져나왔다.";
+            }
+
+            return summary.Rescued > 0 ? "동료를 남겨 둔 채 쓰러졌다…" : "홀로 던전의 어둠에 쓰러졌다…";
         }
 
         private void Build(UnityAction onRestart, UnityAction onClassSelect)
@@ -67,17 +121,43 @@ namespace BoneBreaker
             Image frame = UIKit.CreateFramedPanel("Frame", root, Vector2.zero, PanelSize);
             RectTransform box = frame.rectTransform;
 
-            _title = UIKit.CreateText("Title", box, string.Empty, theme.TitleSize + 24, theme.Text, FontStyle.Bold);
-            UIKit.Place(_title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 140f), new Vector2(PanelSize.x - 60f, 120f));
+            _title = UIKit.CreateText("Title", box, string.Empty, theme.TitleSize + 20, theme.Text, FontStyle.Bold);
+            _title.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.7f);
+            UIKit.Place(_title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 205f), new Vector2(PanelSize.x - 60f, 110f));
 
-            _stats = UIKit.CreateText("Stats", box, string.Empty, theme.BodySize + 6, theme.SubText);
-            UIKit.Place(_stats.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(PanelSize.x - 60f, 60f));
+            _subtitle = UIKit.CreateText("Comment", box, string.Empty, theme.BodySize - 2, theme.SubText);
+            UIKit.Place(_subtitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 135f), new Vector2(PanelSize.x - 60f, 44f));
 
-            float gap = theme.ButtonSize2.x * 0.5f + 24f;
-            UIKit.CreateButton("다시 하기", box, new Vector2(-gap, -140f), onRestart);
-            UIKit.CreateButton("직업 선택", box, new Vector2(gap, -140f), onClassSelect);
+            Image divider = UIKit.CreateImage("Divider", box, null, new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.4f));
+            UIKit.Place(divider.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 105f), new Vector2(PanelSize.x * 0.6f, 2f));
+
+            float gap = 22f;
+            float total = TileCount * TileSize.x + (TileCount - 1) * gap;
+            for (int i = 0; i < TileCount; i++)
+            {
+                float x = -total * 0.5f + TileSize.x * 0.5f + i * (TileSize.x + gap);
+                BuildTile(box, i, new Vector2(x, -5f));
+            }
+
+            float buttonGap = theme.ButtonSize2.x * 0.5f + 24f;
+            UIKit.CreateButton("다시 하기", box, new Vector2(-buttonGap, -205f), onRestart);
+            UIKit.CreateButton("직업 선택", box, new Vector2(buttonGap, -205f), onClassSelect);
 
             _group.gameObject.SetActive(false);
+        }
+
+        private void BuildTile(RectTransform box, int index, Vector2 position)
+        {
+            UIThemeData theme = UIKit.Theme;
+            Image tile = UIKit.CreateFramedPanel("Stat_" + TileLabels[index], box, position, TileSize);
+            _tiles[index] = tile.gameObject.AddComponent<CanvasGroup>();
+
+            Text value = UIKit.CreateText("Value", tile.rectTransform, "-", theme.HeadingSize, theme.Accent, FontStyle.Bold);
+            UIKit.Place(value.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 16f), new Vector2(TileSize.x - 16f, 64f));
+            _values[index] = value;
+
+            Text label = UIKit.CreateText("Label", tile.rectTransform, TileLabels[index], theme.BodySize - 6, theme.SubText);
+            UIKit.Place(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -40f), new Vector2(TileSize.x - 16f, 34f));
         }
     }
 }
