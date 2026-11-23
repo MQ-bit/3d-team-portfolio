@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 091d94f9fbe7c714c96db0df792ff4c3, type: 3}
+  m_Name: SFX_Player_Hurt_Berserker
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
+  _clips:
+  - {fileID: 8300000, guid: d4d5b6daeedc47046be690065509814a, type: 3}
+  - {fileID: 8300000, guid: 322a3646eb7707e4db5ba522629df07d, type: 3}
+  - {fileID: 8300000, guid: decddd8e0927df84cbe194002ef4c0ca, type: 3}
+  - {fileID: 8300000, guid: 090fcc4f5264e174b8d6d6fa0a440b68, type: 3}
+  _category: 1
+  _priority: 2
+  _volume: 0.9
+  _pitchVariation: 0.05
+  _minInterval: 0.8
+  _maxConcurrent: 1
+  _is2D: 0
+  _maxDistance: 25
+  _loop: 0
+  _duck: 3
+  _playerOnly: 0
+  _rampStep: 0
+  _rampMax: 0
+  _rampResetSeconds: 1
