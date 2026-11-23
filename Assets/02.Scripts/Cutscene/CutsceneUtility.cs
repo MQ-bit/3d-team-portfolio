@@ -31,14 +31,14 @@ public static class CutsceneUtility
     // 필요로 하는 쪽부터 지워지도록 여러 번 돈다
     private static void StripToVisual(GameObject root, bool clearController)
     {
-        for (int pass = 0; pass < 6; pass++)
+        for (int pass = 0; pass < 12; pass++)
         {
             bool removedAny = false;
             Component[] components = root.GetComponentsInChildren<Component>(true);
             for (int i = components.Length - 1; i >= 0; i--)
             {
                 Component component = components[i];
-                if (component == null || IsVisual(component))
+                if (component == null || IsVisual(component) || IsRequiredByOther(component))
                 {
                     continue;
                 }
@@ -71,6 +71,36 @@ public static class CutsceneUtility
                 animator.runtimeAnimatorController = null;
             }
         }
+    }
+
+    // 같은 오브젝트의 다른 컴포넌트가 [RequireComponent]로 필요로 하면 이번에는 남긴다 (그쪽이 먼저 지워진 뒤 다음 바퀴에 지운다).
+    // 미리 거르지 않으면 DestroyImmediate가 실패하며 콘솔에 오류를 남긴다
+    private static bool IsRequiredByOther(Component component)
+    {
+        System.Type type = component.GetType();
+        foreach (Component other in component.GetComponents<Component>())
+        {
+            if (other == null || other == component || IsVisual(other))
+            {
+                continue;
+            }
+
+            foreach (object attribute in other.GetType().GetCustomAttributes(typeof(RequireComponent), true))
+            {
+                var require = (RequireComponent)attribute;
+                if (Requires(require.m_Type0, type) || Requires(require.m_Type1, type) || Requires(require.m_Type2, type))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Requires(System.Type required, System.Type type)
+    {
+        return required != null && required.IsAssignableFrom(type);
     }
 
     private static bool IsVisual(Component component)

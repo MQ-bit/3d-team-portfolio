@@ -37,6 +37,8 @@ namespace BoneBreaker
 
         [Tooltip("선택 후 불러올 던전 씬 이름 (Build Settings에 들어 있어야 한다)")]
         [SerializeField] private string _dungeonSceneName = "Dungeon";
+        [Tooltip("던전 전에 보여 줄 오프닝 컷신 씬 (JU36). 오프닝이 끝나면 던전으로 간다. 비우거나 Build Settings에 없으면 바로 던전으로 간다")]
+        [SerializeField] private string _openingSceneName = "Opening";
         [Tooltip("직업 표시 이름을 읽는다")]
         [SerializeField] private GameConfig _config;
         [SerializeField] private ClassCardInfo[] _cards = System.Array.Empty<ClassCardInfo>();
@@ -78,7 +80,9 @@ namespace BoneBreaker
             _selected = true;
             ClassSelection.Select(classType);
             GameSession.Reset();
-            SceneManager.LoadScene(_dungeonSceneName);
+            RunResult.Clear();
+            bool hasOpening = !string.IsNullOrEmpty(_openingSceneName) && Application.CanStreamedLevelBeLoaded(_openingSceneName);
+            SceneManager.LoadScene(hasOpening ? _openingSceneName : _dungeonSceneName);
         }
 
         // ---------------------------------------------------------------- 화면 만들기
