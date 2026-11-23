@@ -19,6 +19,9 @@ public class PlayerBodySweep
 
     // 순간이동 도착 지점의 땅 높이를 찾을 때 위·아래로 보는 거리(m). 위는 오르막 45도로 가장 멀리 갔을 때 오르는 높이 정도까지 본다
     private const float TeleportProbeUp = 4f;
+
+    // 묻힘 판정에 쓰는 몸 반지름 배율(발이 면에 정상으로 닿아 있는 것은 묻힘으로 보지 않는다)
+    private const float BuriedRadiusScale = 0.8f;
     private const float TeleportProbeDown = 2f;
     // shortcut: 아래 버퍼들은 짧은 레이·캡슐 쓸기라 넘칠 일이 없다고 본다. 넘치면 가장 가까운 면이 빠질 수 있다(NonAlloc은 가까운 순을 보장하지 않는다).
     private static readonly RaycastHit[] GroundHits = new RaycastHit[16];
@@ -83,6 +86,16 @@ public class PlayerBodySweep
 
         normal = hit.normal;
         return true;
+    }
+
+    /// <summary>몸이 지면 콜라이더 속에 들어가 있는가(경사 위에 도약해 내린 경우 등). 정상으로 서 있을 때의 접촉은 반지름을 줄여서 제외한다.</summary>
+    public bool IsBuried()
+    {
+        // 구의 중심은 실제 몸과 같게 두고 반지름만 줄인다(아래 끝을 발에 맞추면 경사면에 정상으로 서도 면에 파고든 것으로 잰다)
+        float radius = _capsule.radius * BuriedRadiusScale;
+        Vector3 center = _transform.TransformPoint(_capsule.center);
+        float half = Mathf.Max(_capsule.height * 0.5f - _capsule.radius, 0f);
+        return Physics.OverlapCapsuleNonAlloc(center + Vector3.up * half, center - Vector3.up * half, radius, Overlaps, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore) > 0;
     }
 
     /// <summary>position 근처의 땅 높이. refY 위쪽 probeUp에서 아래로 쏘아 걸을 수 있는 면 중 가장 높은 곳을 쓴다. 없으면 false이고 y는 refY.</summary>
@@ -240,12 +253,12 @@ public class PlayerBodySweep
     /// position 근처에 서도 되는 땅 높이. 충분히 높은 곳에서 아래로 쏘아 나온 걷는 면들 중, 몸이 들어가고(경사 속이나 지붕 위가 아님)
     /// 지금 서 있는 높이와 가장 가까운 면을 고른다. 자기 몸과 움직이는 물체(적), 걸을 수 없는 급경사 면은 건너뛴다.
     /// </summary>
-    public bool TryFindGroundHeight(Vector3 position, out float y)
+    public bool TryFindGroundHeight(Vector3 position, out float y, float probeUp = TeleportProbeUp)
     {
         y = position.y;
         float startY = _body.position.y;
-        var origin = new Vector3(position.x, startY + TeleportProbeUp, position.z);
-        int count = Physics.RaycastNonAlloc(origin, Vector3.down, GroundHits, TeleportProbeUp + TeleportProbeDown, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
+        var origin = new Vector3(position.x, startY + probeUp, position.z);
+        int count = Physics.RaycastNonAlloc(origin, Vector3.down, GroundHits, probeUp + TeleportProbeDown, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
         float bestGap = float.MaxValue;
         bool found = false;
         for (int i = 0; i < count; i++)

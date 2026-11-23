@@ -22,6 +22,7 @@ namespace BoneBreaker
         private IHealth _health;
         private IStatusReceiver _status;
         private Enemy.RescueKickPose _kick;
+        private PlayerAnimator _animator;   // 없으면(테스트 더미 등) 일어나는 모션 검사를 건너뛴다
 
         /// <summary>켜져 있는 모든 조종 대상. 조종 전환이 씬을 뒤지지 않고 나머지를 AI로 돌릴 때 쓴다.</summary>
         public static IReadOnlyList<CharacterControl> All => Registered;
@@ -35,6 +36,7 @@ namespace BoneBreaker
             _ai = GetComponent<AIControl>();
             _health = GetComponent<IHealth>();
             _status = GetComponent<IStatusReceiver>();
+            TryGetComponent(out _animator);
             ApplyLayer();
             ActiveSource?.Begin();
         }
@@ -72,6 +74,7 @@ namespace BoneBreaker
         }
 
         // 넘어짐·붙잡힘·구출 발차기 중에는 행동 입력을 비운다. 조준(AimPoint·AimRay)은 그대로 둔다.
+        // 넘어짐 상태가 풀린 뒤에도 일어나는 모션이 끝날 때까지는 비운다(모션 중에 움직이거나 공격이 나가지 않게).
         // 붙잡힘일 때만 DodgePressed(Space)를 남긴다: PlayerGrabEscape가 연타 횟수를 센다. 회피 코드는 붙잡힘을 스스로 막는다.
         private void Restrain(ref ControlIntent intent)
         {
@@ -80,7 +83,8 @@ namespace BoneBreaker
             if (_kick == null)
                 TryGetComponent(out _kick);
             bool kicking = _kick != null && _kick.IsPlaying;
-            if (!grabbed && !kicking && !(_status != null && _status.Has(StatusType.Knockdown)))
+            bool gettingUp = _animator != null && _animator.IsGettingUp;
+            if (!grabbed && !kicking && !gettingUp && !(_status != null && _status.Has(StatusType.Knockdown)))
                 return;
 
             bool keepDodge = grabbed && intent.DodgePressed;

@@ -12,7 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 091d94f9fbe7c714c96db0df792ff4c3, type: 3}
   m_Name: SFX_Player_BasicHit_Crossbow
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
-  _clips: []
+  _clips:
+  - {fileID: 8300000, guid: d5ae87a73e906bc46956575ceaa9b40c, type: 3}
+  - {fileID: 8300000, guid: 86f0e13edb65cd44c87ad85900a15238, type: 3}
+  - {fileID: 8300000, guid: 6ca120458ba6d15459b45b8b1478fc2e, type: 3}
   _category: 1
   _priority: 2
   _volume: 0.8

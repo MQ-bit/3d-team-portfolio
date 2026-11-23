@@ -62,6 +62,9 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     /// <summary>넘어짐·붙잡힘이 걸려 있는 동안 true. 일어나는 모션이 끝나기 전에도 false가 된다.</summary>
     public bool IsDown => _reaction.IsDown;
 
+    /// <summary>일어나는 모션이 재생 중인가. 넘어짐 상태가 풀린 뒤에도 true일 수 있다(CharacterControl이 이 동안 행동 입력을 막는다).</summary>
+    public bool IsGettingUp => _reaction.IsGettingUp;
+
     public bool IsDodging => (_dodgeRule != null && _dodgeRule.TeleportedThisFrame) || _fullBodyLayer >= 0 &&
         (_animator.GetCurrentAnimatorStateInfo(_fullBodyLayer).tagHash == DodgeTagHash ||
          (_animator.IsInTransition(_fullBodyLayer) &&

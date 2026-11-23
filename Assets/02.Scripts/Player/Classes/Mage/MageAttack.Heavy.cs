@@ -62,6 +62,7 @@ namespace BoneBreaker
 
         private void StrikeShockwave()
         {
+            SoundManager.Play(SoundId.Player_HeavySwing, _heavyTarget, gameObject);
             int castId = AttackIds.Next();
             int attackId = AttackIds.Next();
             _heavyHits.Clear();

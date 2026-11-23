@@ -93,6 +93,7 @@ public partial class BerserkerAttack
 
     private void StrikeHeavy()
     {
+        SoundManager.Play(SoundId.Player_HeavySwing, transform.position, gameObject);
         float damage = HeavyStat(Stat.Damage);
         float shockDamage = HeavyStat("ShockDamage");
         float range = HeavyRange();

@@ -177,6 +177,7 @@ public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
         else
         {
             _animator.PlayDodge(direction);
+            SoundManager.Play(SoundId.Player_Dodge, transform.position, gameObject);   // 메이지 순간이동은 SoundEventBridge가 Teleported로 낸다
             if (_combat != null)
             {
                 _leapCast = new SkillCastContext(gameObject, SkillSlot.Dodge, _dodge, _aim.AimPoint, 1,

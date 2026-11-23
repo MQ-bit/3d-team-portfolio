@@ -12,7 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 091d94f9fbe7c714c96db0df792ff4c3, type: 3}
   m_Name: SFX_Player_BasicHit_Berserker
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
-  _clips: []
+  _clips:
+  - {fileID: 8300000, guid: b38077f187cdaf141a05022e7c167604, type: 3}
+  - {fileID: 8300000, guid: 5c810827fe62bd24b97336028b68b227, type: 3}
+  - {fileID: 8300000, guid: ac96d7b7caca14e47a9ece823047a23b, type: 3}
   _category: 1
   _priority: 2
   _volume: 0.8

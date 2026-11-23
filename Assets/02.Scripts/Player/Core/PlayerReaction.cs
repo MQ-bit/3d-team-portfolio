@@ -56,6 +56,11 @@ public sealed class PlayerReaction
     public bool IsReacting => IsDead || (_fullBodyLayer >= 0 &&
         (FullBodyTagIs(HitTagHash) || FullBodyTagIs(DeathTagHash) || FullBodyTagIs(ReviveTagHash) || FullBodyTagIs(DownTagHash)));
 
+    /// <summary>일어나는 모션(KnockdownGetUp)이 재생 중인가. 넘어짐 상태가 풀린 뒤에도 이 모션이 끝날 때까지 행동 입력을 막는 데 쓴다. 피격 모션은 포함하지 않는다.</summary>
+    public bool IsGettingUp => _fullBodyLayer >= 0 &&
+        (_animator.GetCurrentAnimatorStateInfo(_fullBodyLayer).fullPathHash == KnockdownGetUpState ||
+         (_animator.IsInTransition(_fullBodyLayer) && _animator.GetNextAnimatorStateInfo(_fullBodyLayer).fullPathHash == KnockdownGetUpState));
+
     /// <summary>탈진·조종 전환으로 컴포넌트가 꺼져 있는 동안에도 사망·피격을 놓치지 않도록 Awake~OnDestroy 동안 구독한다.</summary>
     public void Subscribe()
     {

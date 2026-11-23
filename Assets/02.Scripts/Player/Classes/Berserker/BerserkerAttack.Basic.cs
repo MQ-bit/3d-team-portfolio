@@ -19,6 +19,9 @@ public partial class BerserkerAttack
     // 각 타 모션 클립의 원래 길이(초, 배속 1). 평타 간격(Interval)에 맞춰 모션을 줄이는 배속 = 클립 길이 / 간격 (애니메이션 클립 길이라 코드에 둔다)
     private static readonly float[] BasicClipSeconds = { 1.00f, 1.63f, 2.40f };
 
+    // 타마다 다른 휘두름 소리(1·2타 베기, 3타 회전 베기)
+    private static readonly string[] BasicSwingSounds = { SoundId.Player_BasicSwing, SoundId.Player_BasicSwing2, SoundId.Player_BasicSwing3 };
+
     private float _basicMoveScale;
     private float _comboResetSeconds;
     private int _comboIndex;
@@ -49,6 +52,9 @@ public partial class BerserkerAttack
             _swingTrail.Begin(_hitTime - interval * 0.16f, _hitTime, _hitTime + interval * 0.14f, heavy: false, _swingIndex);
         else
             _swingTrail.Begin(_hitTime - interval * 0.22f, _hitTime, _hitTime + interval * 0.22f, heavy: false, _swingIndex);
+        // 휘두름 소리는 잔상이 시작하는 시점에 내서 타격(적중음)보다 앞서 들리게 한다. 같은 순간에 내면 두 소리가 겹쳐 뭉개진다
+        float swingAt = _hitTime - interval * (_swingIndex < 2 ? 0.16f : 0.22f);
+        SoundManager.PlayTuned(BasicSwingSounds[_swingIndex], transform.position, gameObject, 1f, 1f, Mathf.Max(0f, swingAt - Time.time));
         _comboIndex = (_comboIndex + 1) % ComboCount;
         SetSlowed(true, _basicMoveScale);
         _aim.Hold(interval);   // 베는 동안 그 방향을 유지하고, 끝나면 이동 방향으로 돌아간다
