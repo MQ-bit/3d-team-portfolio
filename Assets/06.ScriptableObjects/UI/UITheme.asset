@@ -14,12 +14,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.UIThemeData
   Frame: {fileID: 21300000, guid: 4a025bc0fbcee7d4083d5fdf0ec7fb1a, type: 3}
   Panel: {fileID: 21300000, guid: 940e7ce9da13a08459832f67eabb81de, type: 3}
+  Ring: {fileID: 21300000, guid: 457764742beb7a344a0a0578ff9aa5ed, type: 3}
+  Circle: {fileID: 21300000, guid: d34bfb8deadc08c478aa8d8e2b417bf0, type: 3}
   Text: {r: 0.93, g: 0.9, b: 0.82, a: 1}
   SubText: {r: 0.68, g: 0.65, b: 0.6, a: 1}
   Accent: {r: 1, g: 0.82, b: 0.45, a: 1}
   FrameNormal: {r: 0.62, g: 0.6, b: 0.58, a: 1}
   Dim: {r: 0.03, g: 0.03, b: 0.05, a: 0.8}
   Background: {r: 0.08, g: 0.07, b: 0.1, a: 1}
+  Combo2: {r: 1, g: 0.82, b: 0.35, a: 1}
+  Combo3: {r: 1, g: 0.45, b: 0.2, a: 1}
+  Exp: {r: 0.95, g: 0.9, b: 0.78, a: 1}
   TitleSize: 64
   HeadingSize: 46
   BodySize: 30

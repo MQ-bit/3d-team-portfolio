@@ -15,6 +15,10 @@ namespace BoneBreaker
         public Sprite Frame;
         [Tooltip("테두리 안 어두운 판 (HUD_Panel_Dark)")]
         public Sprite Panel;
+        [Tooltip("가는 고리 (HUD_RingThin). 연계 표시의 남은 시간 고리")]
+        public Sprite Ring;
+        [Tooltip("둥근 판 (HUD_Circle). 연계 표시 배경")]
+        public Sprite Circle;
 
         [Header("색")]
         public Color Text = new Color(0.93f, 0.9f, 0.82f);
@@ -26,6 +30,12 @@ namespace BoneBreaker
         public Color Dim = new Color(0.03f, 0.03f, 0.05f, 0.8f);
         [Tooltip("배경 그림이 없을 때 화면 바탕")]
         public Color Background = new Color(0.08f, 0.07f, 0.1f, 1f);
+        [Tooltip("연계 표시: 지금 때리면 2명 연계")]
+        public Color Combo2 = new Color(1f, 0.82f, 0.35f);
+        [Tooltip("연계 표시: 지금 때리면 3명 연계")]
+        public Color Combo3 = new Color(1f, 0.45f, 0.2f);
+        [Tooltip("경험치 구슬 색")]
+        public Color Exp = new Color(0.45f, 0.95f, 1f);
 
         [Header("글자 크기 (기준 해상도 1920×1080)")]
         public int TitleSize = 64;

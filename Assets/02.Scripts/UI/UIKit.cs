@@ -40,6 +40,167 @@ namespace BoneBreaker
 
         public static Font Font => _font != null ? _font : _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
+        private const int BoneIconSize = 128;
+        private static Sprite _boneIcon;
+
+        /// <summary>
+        /// 뼈 재화 아이콘 (11/23): 어두운 둥근 바탕(가는 청동 테두리) 위에 크게 놓인 상아색 뼈 하나.
+        /// 바닥에 떨어지는 뼈와 같은 색감으로 맞췄다. 처음 쓸 때 한 번 그린다. 글자 "뼈" 대신 숫자 옆에 붙인다. 정사각형.
+        /// </summary>
+        public static Sprite BoneIcon
+        {
+            get
+            {
+                if (_boneIcon != null)
+                {
+                    return _boneIcon;
+                }
+
+                const int n = BoneIconSize;
+                var texture = new Texture2D(n, n, TextureFormat.RGBA32, false)
+                {
+                    wrapMode = TextureWrapMode.Clamp,
+                    hideFlags = HideFlags.HideAndDontSave,
+                };
+                var pixels = new Color32[n * n];
+                var ink = new Color(0.07f, 0.05f, 0.05f);
+                var rimLight = new Color(0.78f, 0.62f, 0.36f);
+                var rimDark = new Color(0.42f, 0.3f, 0.16f);
+                var baseLight = new Color(0.24f, 0.2f, 0.22f);
+                var baseDark = new Color(0.1f, 0.08f, 0.09f);
+                var ivory = new Color(1f, 0.96f, 0.86f);
+                var ivoryShade = new Color(0.78f, 0.68f, 0.5f);
+                var light = new Vector2(-0.6f, 0.8f);   // 빛이 오는 쪽 (왼쪽 위)
+                const float radius = 0.45f;
+                const float rimWidth = 0.035f;
+                float outline = 0.03f;
+                float aa = 1.5f / n;
+                float cos = Mathf.Cos(35f * Mathf.Deg2Rad);
+                float sin = Mathf.Sin(35f * Mathf.Deg2Rad);
+                var shadowOffset = new Vector2(0.02f, -0.03f);
+                for (int y = 0; y < n; y++)
+                {
+                    for (int x = 0; x < n; x++)
+                    {
+                        // 가운데가 0인 좌표
+                        var p = new Vector2((x + 0.5f) / n - 0.5f, (y + 0.5f) / n - 0.5f);
+                        float badge = p.magnitude - radius;
+                        if (badge > outline + aa)
+                        {
+                            pixels[y * n + x] = Color.clear;
+                            continue;
+                        }
+
+                        float lit = Vector2.Dot(p.normalized, light) * 0.5f + 0.5f;   // 0~1, 빛 쪽이 1
+                        Color color;
+                        if (badge > 0f)
+                        {
+                            color = ink;
+                        }
+                        else if (badge > -rimWidth)
+                        {
+                            color = Color.Lerp(rimDark, rimLight, lit);
+                        }
+                        else
+                        {
+                            float t = Vector2.Dot(p / radius, light) * 0.5f + 0.5f;
+                            color = Color.Lerp(baseDark, baseLight, t);
+
+                            // 뼈 그림자 → 뼈 (35도 기울임)
+                            if (BoneShape(p - shadowOffset, cos, sin, out _) < outline)
+                            {
+                                color = Color.Lerp(color, ink, 0.6f);
+                            }
+
+                            float bone = BoneShape(p, cos, sin, out Vector2 q);
+                            if (bone < 0f)
+                            {
+                                // 위쪽이 밝고, 몸통 위에 가는 하이라이트
+                                color = Color.Lerp(ivoryShade, ivory, Mathf.Clamp01(0.45f + q.y * 7f));
+                                if (Mathf.Abs(q.y - 0.025f) < 0.012f && Mathf.Abs(q.x) < 0.15f)
+                                {
+                                    color = Color.Lerp(color, Color.white, 0.6f);
+                                }
+                            }
+                            else if (bone < outline)
+                            {
+                                color = ink;
+                            }
+                        }
+
+                        color.a = Mathf.Clamp01((outline + aa - badge) / aa);
+                        pixels[y * n + x] = color;
+                    }
+                }
+
+                texture.SetPixels32(pixels);
+                texture.Apply();
+                _boneIcon = Sprite.Create(texture, new Rect(0f, 0f, n, n), new Vector2(0.5f, 0.5f));
+                _boneIcon.hideFlags = HideFlags.HideAndDontSave;
+                return _boneIcon;
+            }
+        }
+
+        // 뼈 모양까지의 거리: 몸통 캡슐 + 양 끝 혹 2개씩. q는 뼈 방향으로 돌린 좌표
+        private static float BoneShape(Vector2 p, float cos, float sin, out Vector2 q)
+        {
+            q = new Vector2(p.x * cos + p.y * sin, -p.x * sin + p.y * cos);
+            float shaft = Capsule(q, 0.19f, 0.058f);
+            var end = new Vector2(Mathf.Abs(q.x), Mathf.Abs(q.y));
+            float knob = new Vector2(end.x - 0.2f, end.y - 0.064f).magnitude - 0.078f;
+            return Mathf.Min(shaft, knob);
+        }
+
+        // 가로 캡슐까지의 거리 (반길이 half, 굵기 반지름 r)
+        private static float Capsule(Vector2 p, float half, float r) => new Vector2(Mathf.Max(Mathf.Abs(p.x) - half, 0f), p.y).magnitude - r;
+
+        /// <summary>뼈 재화 아이콘 이미지 (정사각형 size).</summary>
+        public static Image CreateBoneIcon(Transform parent, float size)
+        {
+            Image icon = CreateImage("BoneIcon", parent, BoneIcon, Color.white);
+            icon.preserveAspect = true;
+            icon.rectTransform.sizeDelta = new Vector2(size, size);
+            return icon;
+        }
+
+        private const int SoftGlowSize = 128;
+        private static Sprite _softGlow;
+
+        /// <summary>가운데가 밝고 가장자리로 부드럽게 사라지는 둥근 빛 (뒤 빛·불티용). 처음 쓸 때 한 번 만든다.</summary>
+        public static Sprite SoftGlow
+        {
+            get
+            {
+                if (_softGlow != null)
+                {
+                    return _softGlow;
+                }
+
+                var texture = new Texture2D(SoftGlowSize, SoftGlowSize, TextureFormat.RGBA32, false)
+                {
+                    wrapMode = TextureWrapMode.Clamp,
+                    hideFlags = HideFlags.HideAndDontSave,
+                };
+                var pixels = new Color32[SoftGlowSize * SoftGlowSize];
+                float half = (SoftGlowSize - 1) * 0.5f;
+                for (int y = 0; y < SoftGlowSize; y++)
+                {
+                    for (int x = 0; x < SoftGlowSize; x++)
+                    {
+                        float d = Mathf.Clamp01(new Vector2(x - half, y - half).magnitude / half);
+                        float a = (1f - d) * (1f - d);   // 가장자리로 갈수록 빠르게 옅어진다
+                        pixels[y * SoftGlowSize + x] = new Color(1f, 1f, 1f, a);
+                    }
+                }
+
+                texture.SetPixels32(pixels);
+                texture.Apply();
+                _softGlow = Sprite.Create(texture, new Rect(0f, 0f, SoftGlowSize, SoftGlowSize), new Vector2(0.5f, 0.5f));
+                _softGlow.hideFlags = HideFlags.HideAndDontSave;
+                return _softGlow;
+            }
+        }
+
         /// <summary>화면이 인스펙터로 받은 테마를 공통 테마로 쓴다 (비어 있으면 무시).</summary>
         public static void Use(UIThemeData theme)
         {
