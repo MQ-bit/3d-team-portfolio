@@ -14,7 +14,7 @@ namespace BoneBreaker
     {
         private const string RescuePrompt = "구출";
 
-        /// <summary>F를 누른 뒤 자물쇠가 부서지고 창살이 열리기까지 (연출 간격). 자물쇠 연출(JailLockBreakVfx)이 이 시점에 쪼개진다.</summary>
+        /// <summary>F를 누른 뒤 자물쇠가 부서지고 창살이 열리기까지 (연출 간격). 창살에 걸린 자물쇠(JailPadlock)가 이 시점에 터진다.</summary>
         public const float UnlockSeconds = 0.58f;
 
         /// <summary>F를 눌러 구출을 시작한 감옥. 창살은 UnlockSeconds 뒤에 열린다 → 자물쇠 파괴 연출.</summary>
@@ -45,6 +45,7 @@ namespace BoneBreaker
         private void Awake()
         {
             SetOpenVisual(false);
+            JailPadlock.Attach(this);
         }
 
         public void Hold(Companion companion)
@@ -75,13 +76,37 @@ namespace BoneBreaker
             StartCoroutine(OpenAfterUnlock());
         }
 
+        /// <summary>
+        /// 동료 없이 자물쇠 파괴 → 창살 열림 연출만 한다 (직업 선택 화면에서 고른 감옥을 열 때).
+        /// </summary>
+        public void OpenForCutscene()
+        {
+            if (_isOpened)
+            {
+                return;
+            }
+
+            _isOpened = true;
+            SoundManager.Play(SoundId.Gimmick_JailChain, transform.position);
+            if (_interactArea != null)
+            {
+                _interactArea.enabled = false;
+            }
+
+            Unlocking?.Invoke(this);
+            StartCoroutine(OpenAfterUnlock());
+        }
+
         // 자물쇠가 부서지는 순간 창살이 열리고 동료가 합류한다. 자물쇠 연출과 맞추려고 실제 시간으로 기다린다
         private IEnumerator OpenAfterUnlock()
         {
             yield return new WaitForSecondsRealtime(UnlockSeconds);
             SetOpenVisual(true);
             SoundManager.Play(SoundId.Gimmick_JailBars, transform.position);
-            _prisoner.Rescue(_joinVfx);
+            if (_prisoner != null)
+            {
+                _prisoner.Rescue(_joinVfx);
+            }
         }
 
         private void SetOpenVisual(bool isOpen)
