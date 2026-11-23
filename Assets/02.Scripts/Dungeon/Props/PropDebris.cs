@@ -372,7 +372,7 @@ namespace BoneBreaker
             {
                 // 면의 두 축: 나뭇결(uv 가로)이 조각의 긴 축(y)을 따르도록 위아래 면이 아니면 v = y
                 Vector3 tangent = Mathf.Abs(normal.y) > 0.5f ? Vector3.right : Vector3.Cross(Vector3.up, normal);
-                Vector3 bitangent = Vector3.Cross(normal, tangent);
+                var bitangent = Vector3.Cross(normal, tangent);
                 int start = vertices.Count;
                 for (int i = 0; i < 4; i++)
                 {

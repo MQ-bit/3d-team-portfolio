@@ -215,7 +215,7 @@ namespace BoneBreaker
             }
 
             // 윗부분이 direction 쪽으로 기울도록 도는 축 (모델 부모 기준)
-            Vector3 worldAxis = Vector3.Cross(Vector3.up, direction);
+            var worldAxis = Vector3.Cross(Vector3.up, direction);
             Transform parent = _model.parent != null ? _model.parent : transform;
             _wobbleAxis = parent.InverseTransformDirection(worldAxis).normalized;
             _wobbleElapsed = 0f;
@@ -266,7 +266,7 @@ namespace BoneBreaker
 
             if (_breakVfx != null)
             {
-                Vector3 dustAt = new Vector3(bounds.center.x, transform.position.y, bounds.center.z);
+                var dustAt = new Vector3(bounds.center.x, transform.position.y, bounds.center.z);
                 GameObject dust = Instantiate(_breakVfx, dustAt, Quaternion.identity);
                 dust.transform.localScale *= _breakVfxScale * Mathf.Max(0.5f, bounds.size.y);
             }

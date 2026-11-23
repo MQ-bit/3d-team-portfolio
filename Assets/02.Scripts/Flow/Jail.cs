@@ -1,3 +1,5 @@
+using System;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -12,8 +14,11 @@ namespace BoneBreaker
     {
         private const string RescuePrompt = "구출";
 
-        // 사슬이 풀린 뒤 창살이 열리는 소리까지 (연출 간격, 「사운드 큐 설계표」)
-        private const float JailBarsDelay = 0.3f;
+        /// <summary>F를 누른 뒤 자물쇠가 부서지고 창살이 열리기까지 (연출 간격). 자물쇠 연출(JailLockBreakVfx)이 이 시점에 쪼개진다.</summary>
+        public const float UnlockSeconds = 0.58f;
+
+        /// <summary>F를 눌러 구출을 시작한 감옥. 창살은 UnlockSeconds 뒤에 열린다 → 자물쇠 파괴 연출.</summary>
+        public static event Action<Jail> Unlocking;
 
         [Tooltip("동료가 서는 자리 (감옥 안쪽). 앞쪽(파란 축)이 창살을 본다")]
         [SerializeField] private Transform _cellPoint;
@@ -60,14 +65,22 @@ namespace BoneBreaker
             }
 
             _isOpened = true;
-            SetOpenVisual(true);
             SoundManager.Play(SoundId.Gimmick_JailChain, transform.position);
-            SoundManager.PlayTuned(SoundId.Gimmick_JailBars, transform.position, null, 1f, 1f, JailBarsDelay);
             if (_interactArea != null)
             {
                 _interactArea.enabled = false;
             }
 
+            Unlocking?.Invoke(this);
+            StartCoroutine(OpenAfterUnlock());
+        }
+
+        // 자물쇠가 부서지는 순간 창살이 열리고 동료가 합류한다. 자물쇠 연출과 맞추려고 실제 시간으로 기다린다
+        private IEnumerator OpenAfterUnlock()
+        {
+            yield return new WaitForSecondsRealtime(UnlockSeconds);
+            SetOpenVisual(true);
+            SoundManager.Play(SoundId.Gimmick_JailBars, transform.position);
             _prisoner.Rescue(_joinVfx);
         }
 
