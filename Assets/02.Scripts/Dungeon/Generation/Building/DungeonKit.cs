@@ -43,6 +43,9 @@ namespace BoneBreaker.Generation
 
         [Header("소품")]
         public GameObject Pillar;
+        [Tooltip("기둥 충돌 상자 크기 (m, 바닥 기준). 메시 경계 상자는 위쪽 장식까지 감싸 실제 기둥보다 넓어 NavMesh가 크게 파인다. " +
+                 "그래서 바닥 받침 크기에 맞춘 상자를 따로 쓴다 (pillar_decorated 받침 1.5m)")]
+        public Vector3 PillarCollider = new Vector3(1.5f, 4f, 1.5f);
         public GameObject Barrier;
         [Tooltip("기준점이 +X 끝에 있고 -X로 4m 뻗는 잔해")]
         public GameObject Rubble;
