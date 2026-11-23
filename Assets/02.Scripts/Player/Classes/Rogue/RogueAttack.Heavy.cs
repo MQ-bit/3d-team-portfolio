@@ -53,6 +53,7 @@ public partial class RogueAttack
     // 부채꼴 판정은 한 번이고, 볼트 여러 발은 연출이다
     private void StrikeHeavy()
     {
+        SoundManager.Play(SoundId.Player_HeavySwing, transform.position, gameObject);
         float damage = _heavy.Get(Stat.Damage, 1);
         float range = _heavy.Get(Stat.Range, 1);
         float angle = _heavy.Get(Stat.Angle, 1);

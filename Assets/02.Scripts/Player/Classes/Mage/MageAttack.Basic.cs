@@ -59,6 +59,7 @@ namespace BoneBreaker
 
         private void Fire()
         {
+            SoundManager.Play(SoundId.Player_BasicSwing, transform.position, gameObject);
             int castId = AttackIds.Next();
             int count = Mathf.RoundToInt(_basic.Get("Projectiles", 1));
             IBoltHitModifier modifier = count == 3 && FocusedFire != null ? FocusedFire.CreateVolley() : null;

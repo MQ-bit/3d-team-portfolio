@@ -82,6 +82,7 @@ public partial class RogueAttack
     private void FireBolt(int side)
     {
         Vector3 origin = MuzzlePosition(side == Right ? _rightMuzzle : _leftMuzzle);
+        SoundManager.Play(SoundId.Player_BasicSwing, origin, gameObject);
 
         // 좌우 발사 위치에서 평행하게 쏘면 정면 적을 놓치므로, 입력 순간에 고정한 조준점 쪽으로 수평 방향을 모은다.
         Vector3 direction = _shotDirection;

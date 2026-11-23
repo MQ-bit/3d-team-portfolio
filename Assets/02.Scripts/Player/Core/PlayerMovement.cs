@@ -39,6 +39,10 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
     // 묻혔을 때 올라갈 지면을 찾는 위쪽 탐색 거리(m)
     private const float BuriedRecoverProbeUp = 7f;
 
+    // 발소리 한 번이 나는 이동 거리(m). 연출 파라미터라 코드에 둔다
+    private const float FootstepStride = 1.4f;
+    private float _strideTravelled;
+
     // 이 값 미만이면 평지가 아니라 경사로 본다 (이음새 같은 평지 법선 오차에는 경사 처리를 하지 않는다)
     private const float FlatGroundNormalY = 0.999f;
 
@@ -141,6 +145,7 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
         }
 
         _body.linearVelocity = velocity;
+        UpdateFootsteps(grounded, velocity);
     }
 
     // 지면 속에 묻힌 몸을 올린다. 묻힌 깊이는 사거리 안에서 오를 수 있는 경사 높이(약 45도, 몇 m)까지 본다. 서 있을 면이 없으면 물리에 맡긴다
@@ -162,6 +167,23 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
 
         _body.linearVelocity = Vector3.zero;   // 묻힌 몸을 물리가 밀어낸 속도가 남아 경사를 미끄러지지 않게 전부 지운다. 이동 입력이 있으면 다음 프레임에 다시 붙는다
         return true;
+    }
+
+    // shortcut: 걷기 클립의 발 닿는 프레임 대신 이동 거리로 걸음을 센다(클립에 이벤트를 넣지 않아도 된다). 발 닿는 순간에 정확히 맞추려면 클립에 애니메이션 이벤트를 넣는다.
+    private void UpdateFootsteps(bool grounded, Vector3 velocity)
+    {
+        if (!grounded || !HasMoveInput)
+        {
+            _strideTravelled = 0f;
+            return;
+        }
+
+        _strideTravelled += new Vector2(velocity.x, velocity.z).magnitude * Time.fixedDeltaTime;
+        if (_strideTravelled < FootstepStride)
+            return;
+
+        _strideTravelled -= FootstepStride;
+        SoundManager.Play(SoundId.Player_Footstep, transform.position, gameObject);   // 동료가 조종 중이 아니면 큐의 PlayerOnly로 매니저가 거른다
     }
 
     private void OnEnable()
