@@ -57,6 +57,14 @@ namespace BoneBreaker.Enemy
         }
 
         /// <summary>
+        /// 죽는 순간, 사망 상태(뼈 흩어짐·디졸브)로 바뀌기 바로 전에 EnemyController가 부른다.
+        /// 뼈 조각은 이때 몸 재질을 복사하므로, 재질을 잠시 바꿔 두는 연출(Rogue 은신 등)은 여기서 원래대로 돌린다.
+        /// </summary>
+        public virtual void OnDying()
+        {
+        }
+
+        /// <summary>
         /// 넘어짐·붙잡힘 상태인 대상을 피해서 다른 대상을 고르는지 (기획 7.4 Brute). 기본은 false:
         /// Minion은 무력화된 대상도 계속 때린다(기획 5.2, 빨리 구하러 가야 하는 압박).
         /// </summary>

@@ -197,7 +197,6 @@ namespace BoneBreaker.Enemy
             if (_health != null)
             {
                 _health.Damaged -= OnDamaged;
-                _health.Died -= OnDied;
             }
         }
 
@@ -209,9 +208,7 @@ namespace BoneBreaker.Enemy
                 return;
 
             _health.Damaged -= OnDamaged;
-            _health.Died -= OnDied;
             _health.Damaged += OnDamaged;
-            _health.Died += OnDied;
         }
 
         // 숨은 채로 맞으면 드러난다: 대기시간을 다시 세면 WantsStealth가 false가 된다. 드러난 뒤에 맞는 것은 대기시간에 영향이 없다
@@ -221,8 +218,9 @@ namespace BoneBreaker.Enemy
                 StartPounceCooldown();
         }
 
-        // 사망 디졸브가 원래 재질을 읽어 태우므로 페이드 없이 바로 되돌린다
-        private void OnDied()
+        // 뼈 조각(BoneScatter)과 사망 디졸브가 원래 재질을 복사·태우므로 페이드 없이 바로 되돌린다.
+        // Health.Died 구독으로 하면 EnemyController가 먼저 사망 상태로 바꿔 뼈 조각이 은신 재질을 복사해 간다 (11/23 확인)
+        public override void OnDying()
         {
             if (_stealth != null)
                 _stealth.RevealInstantly();
