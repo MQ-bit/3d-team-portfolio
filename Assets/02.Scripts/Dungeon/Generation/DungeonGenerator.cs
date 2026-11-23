@@ -22,6 +22,8 @@ namespace BoneBreaker.Generation
     public class DungeonGenerator : MonoBehaviour
     {
         private const string GeneratedName = "Generated";
+        // 표시 위치에서 NavMesh를 찾는 반경 (판정 여유값)
+        private const float NavSampleRadius = 2f;
 
         [Header("규칙과 재료")]
         [SerializeField] private MapRules _rules;
@@ -61,34 +63,55 @@ namespace BoneBreaker.Generation
             }
         }
 
-        /// <summary>시드로 맵을 만든다. 규칙에 맞는 맵을 못 만들면 false (이전 맵은 그대로).</summary>
+        /// <summary>
+        /// 시드로 맵을 만든다. 규칙에 맞는 맵을 못 만들면 false (이전 맵은 그대로).
+        /// 데이터 검사(MapValidator)는 소품의 실제 크기·충돌체를 모르므로, 지은 뒤 NavMesh로 시작 → 감옥 → 탈출 길을 한 번 더 본다.
+        /// 끊겼으면 다음 시드로 다시 만든다 (데이터 시도와 합쳐 MapRules.MaxAttempts번까지).
+        /// </summary>
         public bool Generate(int seed)
         {
-            MapPlan plan = CreatePlan(seed, out int usedSeed, out MapValidator.Report report);
-            LastReport = report;
-            if (plan == null)
+            int nextSeed = seed;
+            for (int build = 0; build < _rules.MaxAttempts; build++)
             {
-                Debug.LogError($"[DungeonGenerator] 시드 {seed}: {report.Reason}", this);
-                return false;
+                MapPlan plan = CreatePlan(nextSeed, out int usedSeed, out MapValidator.Report report);
+                LastReport = report;
+                if (plan == null)
+                {
+                    Debug.LogError($"[DungeonGenerator] 시드 {nextSeed}: {report.Reason}", this);
+                    return false;
+                }
+
+                Plan = plan;
+                UsedSeed = usedSeed;
+
+                var builder = new DungeonBuilder(plan, _rules, _kit, ResetRoot());
+                builder.Build();
+                BakeNavMesh();
+
+                Layout.Set(builder.StartPoint, builder.Jails, builder.Escape, builder.BlockedWalls.ConvertAll(slot => slot.transform));
+                string navMesh = CheckNavMesh(out bool navMeshOk);
+                string summary = $"[DungeonGenerator] 시드 {usedSeed} (요청 {seed}): 메인 길 {plan.MainPath.Count}구역, 잔가지 {plan.Branches.Count}개, " +
+                                 $"높이 변화 {report.LevelChanges}번, 걸을 수 있는 칸 {report.Walkable}, NavMesh {navMesh}";
+                if (!navMeshOk)
+                {
+                    // 지은 맵에서 길이 끊겼다. 시드를 남기고 다음 시드로 다시 짓는다
+                    Debug.LogWarning($"{summary} → 다시 생성", this);
+                    nextSeed = usedSeed + 1;
+                    continue;
+                }
+
+                if (_playerStart != null && Layout.StartPoint != null)
+                {
+                    _playerStart.SetPositionAndRotation(Layout.StartPoint.position, Layout.StartPoint.rotation);
+                }
+
+                Debug.Log(summary, this);
+                Generated?.Invoke(this);
+                return true;
             }
 
-            Plan = plan;
-            UsedSeed = usedSeed;
-
-            var builder = new DungeonBuilder(plan, _rules, _kit, ResetRoot());
-            builder.Build();
-            BakeNavMesh();
-
-            Layout.Set(builder.StartPoint, builder.Jails, builder.Escape, builder.BlockedWalls.ConvertAll(slot => slot.transform));
-            if (_playerStart != null && Layout.StartPoint != null)
-            {
-                _playerStart.SetPositionAndRotation(Layout.StartPoint.position, Layout.StartPoint.rotation);
-            }
-
-            Debug.Log($"[DungeonGenerator] 시드 {usedSeed} (요청 {seed}): 메인 길 {plan.MainPath.Count}구역, 잔가지 {plan.Branches.Count}개, " +
-                      $"높이 변화 {report.LevelChanges}번, 걸을 수 있는 칸 {report.Walkable}, NavMesh {CheckNavMesh()}", this);
-            Generated?.Invoke(this);
-            return true;
+            Debug.LogError($"[DungeonGenerator] 시드 {seed}: {_rules.MaxAttempts}번 지어도 NavMesh 길이 이어진 맵을 못 만듦", this);
+            return false;
         }
 
         /// <summary>
@@ -141,9 +164,13 @@ namespace BoneBreaker.Generation
             surface.BuildNavMesh();
         }
 
-        // NavMesh 위에서 시작 → 감옥 → 탈출까지 실제 경로가 이어지는지
-        private string CheckNavMesh()
+        // NavMesh 위에서 시작 → 감옥 → 탈출까지 실제 경로가 이어지는지.
+        // 막힌 벽 기믹(JH27)은 메인 길을 일부러 막는다 (NavMeshObstacle carve, 열면 끈다). 그래서 시작에서 바로 가는 길만 보면
+        // 벽 너머 감옥·탈출이 늘 "경로 없음"으로 나온다. 벽을 열었다고 보고 검사한다:
+        // 출발점에서 벽 앞(slot -forward 한 칸)에 닿으면 벽 너머(+forward 한 칸)도 출발점으로 더한다.
+        private string CheckNavMesh(out bool ok)
         {
+            ok = false;
             DungeonLayout layout = Layout;
             if (layout.StartPoint == null || layout.EscapePoint == null)
             {
@@ -151,6 +178,15 @@ namespace BoneBreaker.Generation
             }
 
             var path = new NavMeshPath();
+            var origins = new System.Collections.Generic.List<Vector3>();
+            if (!NavMesh.SamplePosition(layout.StartPoint.position, out NavMeshHit start, NavSampleRadius, NavMesh.AllAreas))
+            {
+                return "시작 위치가 NavMesh 밖";
+            }
+
+            origins.Add(start.position);
+            AddOpenedWallSides(layout, origins, path);
+
             // 감옥은 닫힌 칸이라 문 앞 한 칸(감옥 표시의 +X, 문 방향)까지 갈 수 있는지 본다
             var targets = new System.Collections.Generic.List<(string name, Vector3 position)>();
             foreach (Transform jail in layout.JailPoints)
@@ -161,16 +197,61 @@ namespace BoneBreaker.Generation
             targets.Add((layout.EscapePoint.name, layout.EscapePoint.position));
             foreach ((string name, Vector3 position) in targets)
             {
-                if (!NavMesh.SamplePosition(layout.StartPoint.position, out NavMeshHit from, 2f, NavMesh.AllAreas)
-                    || !NavMesh.SamplePosition(position, out NavMeshHit to, 2f, NavMesh.AllAreas)
-                    || !NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, path)
-                    || path.status != NavMeshPathStatus.PathComplete)
+                if (!ReachableFromAny(origins, position, path))
                 {
                     return $"{name}까지 경로 없음";
                 }
             }
 
-            return "시작→감옥·탈출 경로 확인";
+            ok = true;
+            return layout.BlockedWallPoints.Count > 0
+                ? $"시작→감옥·탈출 경로 확인 (막힌 벽 {layout.BlockedWallPoints.Count}개를 연 것으로 보고)"
+                : "시작→감옥·탈출 경로 확인";
+        }
+
+        // 벽 앞에 닿는 벽부터 하나씩 연다. 벽 너머에서 다음 벽 앞에 닿을 수 있으므로 더 열 벽이 없을 때까지 돈다
+        private void AddOpenedWallSides(DungeonLayout layout, System.Collections.Generic.List<Vector3> origins, NavMeshPath path)
+        {
+            bool[] opened = new bool[layout.BlockedWallPoints.Count];
+            bool openedAny = true;
+            while (openedAny)
+            {
+                openedAny = false;
+                for (int i = 0; i < opened.Length; i++)
+                {
+                    Transform wall = layout.BlockedWallPoints[i];
+                    if (opened[i] || wall == null || !ReachableFromAny(origins, wall.position - wall.forward * _rules.TileSize, path))
+                    {
+                        continue;
+                    }
+
+                    if (NavMesh.SamplePosition(wall.position + wall.forward * _rules.TileSize, out NavMeshHit beyond, NavSampleRadius, NavMesh.AllAreas))
+                    {
+                        origins.Add(beyond.position);
+                    }
+
+                    opened[i] = true;
+                    openedAny = true;
+                }
+            }
+        }
+
+        private static bool ReachableFromAny(System.Collections.Generic.List<Vector3> origins, Vector3 target, NavMeshPath path)
+        {
+            if (!NavMesh.SamplePosition(target, out NavMeshHit to, NavSampleRadius, NavMesh.AllAreas))
+            {
+                return false;
+            }
+
+            foreach (Vector3 origin in origins)
+            {
+                if (NavMesh.CalculatePath(origin, to.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private Transform ResetRoot()
@@ -197,6 +278,10 @@ namespace BoneBreaker.Generation
 
             if (Application.isPlaying)
             {
+                // Destroy는 프레임 끝에 지운다. 그 전에 새 맵을 굽거나 다시 찾지 않도록 먼저 끄고 떼어 낸다
+                // (꺼진 충돌체·NavMeshObstacle은 굽기·깎기에 들어가지 않는다)
+                old.gameObject.SetActive(false);
+                old.SetParent(null, false);
                 Destroy(old.gameObject);
             }
             else

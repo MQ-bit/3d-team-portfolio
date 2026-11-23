@@ -65,6 +65,7 @@ namespace BoneBreaker.Generation
         public void Build()
         {
             FindEscapeWall();
+            ClearPillarsAroundEscapeDoor();
             for (int x = 0; x < _plan.TilesX; x++)
             {
                 for (int y = 0; y < _plan.TilesY; y++)
@@ -481,6 +482,38 @@ namespace BoneBreaker.Generation
                         }
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// 탈출문 칸·레버 칸과 맞닿은 칸(대각선 포함)의 기둥 소품을 뺀다.
+        /// 데이터에서 기둥은 칸 가운데만 막아 돌아갈 수 있다고 보지만, 문틀·레버·벽 모서리 기둥과 붙으면 실제로는 틈이 막혀
+        /// 탈출문까지 NavMesh 길이 끊긴다. 문을 고른 뒤 데이터에서도 지워 검사·배치가 같은 상태를 본다.
+        /// </summary>
+        private void ClearPillarsAroundEscapeDoor()
+        {
+            if (!_hasEscapeWall)
+            {
+                return;
+            }
+
+            Vector2Int lever = _escapeTile + ((Dir)(((int)_escapeDir + 1) % 4)).Offset();
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    var offset = new Vector2Int(dx, dy);
+                    ClearPillar(_escapeTile + offset);
+                    ClearPillar(lever + offset);
+                }
+            }
+        }
+
+        private void ClearPillar(Vector2Int tile)
+        {
+            if (_plan.InTiles(tile) && _plan.Tiles[tile.x, tile.y].Prop == Prop.Pillar)
+            {
+                _plan.Tiles[tile.x, tile.y].Prop = Prop.None;
             }
         }
 
