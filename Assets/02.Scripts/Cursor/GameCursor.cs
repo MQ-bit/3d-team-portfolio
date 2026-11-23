@@ -15,6 +15,20 @@ namespace BoneBreaker
     /// </summary>
     public class GameCursor : MonoBehaviour
     {
+        // 지금 커서가 가리키는 적 (공격 커서·발밑 고리를 띄운 그 적). PlayerAim이 이 적을 조준한다
+        private static Transform _hoveredEnemy;
+
+        /// <summary>
+        /// 커서가 적을 가리키고 있으면 그 적의 발 위치. 커서 표시와 실제 조준이 같은 대상을 보게 PlayerAim이 읽는다 (11/23).
+        /// 게임 커서가 꺼져 있거나 적이 없으면 false.
+        /// </summary>
+        public static bool TryGetHoveredEnemy(out Vector3 feet)
+        {
+            bool valid = _hoveredEnemy != null && _hoveredEnemy.gameObject.activeInHierarchy;
+            feet = valid ? _hoveredEnemy.position : default;
+            return valid;
+        }
+
         // 연출 값
         private const int TextureSize = 64;
         private const float CursorSize = 40f;
@@ -155,6 +169,8 @@ namespace BoneBreaker
                 _cursor.gameObject.SetActive(active);
             if (_highlight != null && !active)
                 _highlight.gameObject.SetActive(false);
+            if (!active)
+                _hoveredEnemy = null;
 
             Cursor.visible = !active;
             Cursor.lockState = active ? CursorLockMode.Confined : CursorLockMode.None;
@@ -190,6 +206,7 @@ namespace BoneBreaker
                     break;
             }
 
+            _hoveredEnemy = enemy;
             bool highlight = enemy != null;
             _highlight.gameObject.SetActive(highlight);
             if (highlight)
