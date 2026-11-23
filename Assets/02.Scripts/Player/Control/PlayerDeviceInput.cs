@@ -34,26 +34,27 @@ namespace BoneBreaker
             Keyboard keyboard = Keyboard.current;
             Mouse mouse = Mouse.current;
             Camera camera = Camera.main;
+            bool shop = false;
 
             if (keyboard != null)
             {
                 intent.Move = ReadMove(keyboard, camera);
-                intent.DodgePressed = keyboard.spaceKey.wasPressedThisFrame;
-                // Ctrl을 누르고 있으면 Q·E·R·F는 스킬·특성 바로 구매 단축키다 (UI_TraitBar). 스킬·상호작용은 나가지 않는다
-                bool shop = UI_TraitBar.IsShopHeld(keyboard);
+                // Ctrl을 누르고 있으면 Q·E·R·T·Space·좌클릭·우클릭은 스킬·특성 바로 구매 단축키다 (UI_TraitBar). 스킬·공격은 나가지 않는다
+                shop = UI_TraitBar.IsShopHeld(keyboard);
+                intent.DodgePressed = !shop && keyboard.spaceKey.wasPressedThisFrame;
                 intent.SkillQPressed = !shop && keyboard.qKey.wasPressedThisFrame;
                 intent.SkillEPressed = !shop && keyboard.eKey.wasPressedThisFrame;
                 intent.SkillRPressed = !shop && keyboard.rKey.wasPressedThisFrame;
-                intent.InteractPressed = !shop && keyboard.fKey.wasPressedThisFrame;
-                intent.InteractHeld = !shop && keyboard.fKey.isPressed;
+                intent.InteractPressed = keyboard.fKey.wasPressedThisFrame;
+                intent.InteractHeld = keyboard.fKey.isPressed;
                 intent.Command1Pressed = keyboard.digit1Key.wasPressedThisFrame;
                 intent.Command2Pressed = keyboard.digit2Key.wasPressedThisFrame;
             }
 
             if (mouse != null)
             {
-                intent.BasicHeld = mouse.leftButton.isPressed;
-                intent.HeavyPressed = mouse.rightButton.wasPressedThisFrame;
+                intent.BasicHeld = !shop && mouse.leftButton.isPressed;
+                intent.HeavyPressed = !shop && mouse.rightButton.wasPressedThisFrame;
                 if (camera != null)
                 {
                     intent.AimRay = camera.ScreenPointToRay(mouse.position.ReadValue());

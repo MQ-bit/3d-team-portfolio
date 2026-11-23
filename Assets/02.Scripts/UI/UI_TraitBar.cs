@@ -9,18 +9,16 @@ using UnityEngine.UI;
 /// <summary>
 /// 스킬 칸에서 바로 특성을 찍는 간이 특성 화면 (스킬 트리 대신).
 /// - 스킬 바 위에 남은 특성 포인트와 지금 레벨의 스킬 피해 배율을 보여 준다 (레벨 글자는 ExpBarOverlay).
-/// - Q·E·R(과 특성이 있으면 패시브) 칸이 버튼이 된다. 찍을 특성이 있고 포인트가 되면 노란 테두리·빛·별로 반짝이고 누를 수 있다.
+/// - 특성이 있는 칸(평타·우클릭·회피·Q·E·R·패시브)이 버튼이 된다. 찍을 특성이 있고 포인트가 되면 노란 테두리·빛·별로 반짝이고 누를 수 있다.
 ///   평소(포인트 부족, 다 찍음)에는 눌리지 않는다. 잠긴 스킬은 해금 레벨을 덮어 보여 준다.
-/// - 누르면 칸 위로 지금 찍을 수 있는 특성 아이콘이 둘로 갈라져 뜨고(기본 특성은 하나), 고르면 찍히고 닫힌다. 여는 동안 게임이 멈춘다.
-///   아이콘은 TraitIconSet에서 읽고, 없으면 스킬 아이콘에 단계 표시를 얹는다. 설명은 마우스를 올리면 뜬다.
-///   순서: 기본(1포인트) → 추가(2포인트, Q·E는 둘 중 하나 선택). R은 해금 뒤 궁극기 특성을 하나씩(1포인트) 산다.
-/// - 찍은 단계는 칸 위 점으로, 다 찍으면 "완료" 표시로 보여 준다.
-/// - Q·E 추가 특성을 산 뒤에는 칸을 눌러 무료로 다른 선택지로 바꿀 수 있다 (반짝임 없음). 남은 쿨타임은 그대로다.
+/// - 11/23 특성 개편: 칸마다 특성은 하나다. 누르면 칸 위로 그 칸의 특성(2~3개)이 모두 갈라져 뜨고, 하나를 고르면 사고 닫힌다.
+///   여는 동안 게임이 멈춘다. 아이콘은 TraitIconSet에서 읽고, 없으면 스킬 아이콘에 A·B·C 표시를 얹는다. 설명은 마우스를 올리면 뜬다.
+/// - 산 칸은 칸 위 점과 "완료" 표시로 보여 주고, 다시 누르면 그 칸의 다른 특성으로 무료로 바꾼다 (반짝임 없음). 남은 쿨타임은 그대로다.
 /// 11/23 성장 개편: 플레이어에 뼈 지갑(BoneWallet)이 있으면 포인트 대신 뼈로 산다. 잠긴 Q·E·R 칸은 "뼈 N 해금"을 덮어 보여 주고,
 /// 뼈가 되면 반짝이며 눌러서 바로 연다. 특성 가격도 뼈(BoneEconomyData)다.
-/// 바로 구매 (11/23): Ctrl을 누른 채 Q·E·R(패시브는 F)을 누르거나, 뼈가 될 때 빛나는 칸을 마우스로 누르면 그 칸의 다음 단계를 바로 산다.
-///   잠김 → 해금, 기본 특성 → 바로 배움. 고를 것이 둘 이상인 단계(Q·E 추가 특성, 궁극기 특성)와 교체만 선택 팝업이 뜬다.
-///   Ctrl을 누르고 있는 동안 칸마다 단축키가 뜨고, 그동안 스킬은 나가지 않는다 (PlayerDeviceInput).
+/// 바로 구매 (11/23): Ctrl을 누른 채 그 칸의 키(Q·E·R, 패시브 T, 회피 Space, 평타 좌클릭, 우클릭)를 누르거나, 뼈가 될 때 빛나는 칸을 마우스로 누르면 그 칸을 바로 처리한다.
+///   잠김 → 해금, 특성이 하나뿐인 칸 → 바로 배움. 고를 특성이 여럿이거나 교체면 선택 팝업이 뜬다.
+///   Ctrl을 누르고 있는 동안 뼈를 쓸 칸에만 단축키가 뜨고(살 수 있으면 금색, 모자라면 회색), 그동안 스킬·공격은 나가지 않는다 (PlayerDeviceInput).
 /// 특성은 플레이어 전용이다. 조작 중인 플레이어 몸의 TraitBook·SkillBook·ILeveling을 읽고, 없으면 아무것도 보이지 않는다.
 /// HUD_Canvas 바로 아래(화면 전체 크기)에 붙인다. 표시물은 코드로 만든다 (따로 넣을 에셋 없음). 수치는 TraitData·SkillRulesData에서 읽는다.
 /// </summary>
@@ -34,7 +32,6 @@ public class UI_TraitBar : MonoBehaviour
     private const float HoverScale = 1.07f;
     private const float CardHoverScale = 1.03f;
     private const float PipSize = 11f;
-    private const float PipGap = 5f;
     private const float PipOffsetY = 9f;
     private const float CardWidth = 180f;
     private const float CardHeight = 210f;
@@ -62,7 +59,6 @@ public class UI_TraitBar : MonoBehaviour
     private static readonly Color PanelHoverColor = new(0.2f, 0.16f, 0.1f, 0.98f);
     private static readonly Color DimColor = new(0.03f, 0.02f, 0.05f, 0.55f);
     private static readonly Color LockColor = new(0.02f, 0.02f, 0.03f, 0.82f);
-    private static readonly Color PipOffColor = new(0.2f, 0.18f, 0.16f, 0.9f);
     private static readonly Color IconBackColor = new(0.05f, 0.04f, 0.04f, 1f);
     private static readonly Color TooltipColor = new(0.07f, 0.06f, 0.08f, 0.97f);
     private static readonly Color BadgeColor = new(0.16f, 0.32f, 0.14f, 0.95f);
@@ -98,7 +94,6 @@ public class UI_TraitBar : MonoBehaviour
         public Image LockIcon;
         public Text KeyHint;
         public RectTransform PipRoot;
-        public readonly List<Image> Pips = new();
         public GameObject DoneBadge;
         public UI_ClickTarget Click;
         public Text Flash;
@@ -206,9 +201,23 @@ public class UI_TraitBar : MonoBehaviour
         bool held = keyboard != null && IsShopHeld(keyboard) && HasPlayer && !TimeControl.IsPaused;
         foreach (UI_SlotView view in _views)
         {
-            if (view.KeyHint != null && view.KeyHint.gameObject.activeSelf != (held && view.Mode != Mode.None))
+            // 뼈를 쓸 칸(잠김·안 산 특성)에만 단축키를 띄운다: 지금 살 수 있으면 금색, 뼈가 모자라면 회색.
+            // 이미 산 칸(무료 교체)·다 찬 칸은 띄우지 않는다
+            bool needsBones = view.Mode == Mode.Buy || view.Mode == Mode.Locked;
+            bool showHint = held && needsBones;
+            if (view.KeyHint == null)
             {
-                view.KeyHint.gameObject.SetActive(held && view.Mode != Mode.None);
+                continue;
+            }
+
+            if (view.KeyHint.gameObject.activeSelf != showHint)
+            {
+                view.KeyHint.gameObject.SetActive(showHint);
+            }
+
+            if (showHint)
+            {
+                view.KeyHint.color = view.CanBuy ? Accent : Muted;
             }
         }
 
@@ -217,10 +226,12 @@ public class UI_TraitBar : MonoBehaviour
             return;
         }
 
+        Mouse mouse = Mouse.current;
+        // 스킬 바 칸을 Ctrl+클릭한 것은 칸 클릭(OnSlotClicked)이 처리하므로 좌클릭 단축키로 또 사지 않는다
+        bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         foreach (UI_SlotView view in _views)
         {
-            Key key = ShortcutKey(view.Slot.Slot);
-            if (key != Key.None && keyboard[key].wasPressedThisFrame)
+            if (WasShortcutPressed(view.Slot.Slot, keyboard, mouse, overUi))
             {
                 BuyNext(view);
                 return;
@@ -228,22 +239,39 @@ public class UI_TraitBar : MonoBehaviour
         }
     }
 
-    /// <summary>Ctrl(좌·우)을 누르고 있는지. 이 동안 PlayerDeviceInput은 스킬·상호작용 키를 막는다 (핑은 G 하나라 겹치지 않는다).</summary>
-    public static bool IsShopHeld(Keyboard keyboard) => keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
-
-    private static Key ShortcutKey(SkillSlot slot)
+    // Ctrl과 함께 누르는 칸별 키: Q·E·R, 패시브 T, 회피 Space, 평타 좌클릭, 우클릭
+    private static bool WasShortcutPressed(SkillSlot slot, Keyboard keyboard, Mouse mouse, bool pointerOverUi)
     {
         return slot switch
         {
-            SkillSlot.Q => Key.Q,
-            SkillSlot.E => Key.E,
-            SkillSlot.R => Key.R,
-            SkillSlot.Passive => Key.F,
-            _ => Key.None,
+            SkillSlot.Q => keyboard.qKey.wasPressedThisFrame,
+            SkillSlot.E => keyboard.eKey.wasPressedThisFrame,
+            SkillSlot.R => keyboard.rKey.wasPressedThisFrame,
+            SkillSlot.Passive => keyboard.tKey.wasPressedThisFrame,
+            SkillSlot.Dodge => keyboard.spaceKey.wasPressedThisFrame,
+            SkillSlot.Basic => mouse != null && !pointerOverUi && mouse.leftButton.wasPressedThisFrame,
+            SkillSlot.Heavy => mouse != null && mouse.rightButton.wasPressedThisFrame,
+            _ => false,
         };
     }
 
-    // 그 칸의 다음 단계를 산다. 고를 것이 여럿이면 선택 팝업만 연다
+    private static string ShortcutLabel(SkillSlot slot)
+    {
+        return slot switch
+        {
+            SkillSlot.Passive => "Ctrl+T",
+            SkillSlot.Dodge => "Ctrl+Space",
+            SkillSlot.Basic => "Ctrl+좌클릭",
+            SkillSlot.Heavy => "Ctrl+우클릭",
+            _ => "Ctrl+" + slot,
+        };
+    }
+
+    /// <summary>Ctrl(좌·우)을 누르고 있는지. 이 동안 PlayerDeviceInput은 스킬·회피·평타·우클릭을 막는다 (핑은 G 하나라 겹치지 않는다).</summary>
+    public static bool IsShopHeld(Keyboard keyboard) => keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
+
+
+    // 그 칸을 처리한다: 잠김 → 해금, 안 산 칸 → 특성이 하나면 바로 사고 여럿이면 팝업, 산 칸 → 교체 팝업
     private void BuyNext(UI_SlotView view)
     {
         RefreshAll();
@@ -267,24 +295,18 @@ public class UI_TraitBar : MonoBehaviour
                     return;
                 }
 
-                TraitData only = null;
-                int learnable = 0;
-                foreach (TraitData trait in view.Options)
+                // 고를 특성이 하나뿐이면 팝업 없이 바로 산다
+                if (view.Options.Count == 1 && _book.TryLearn(view.Options[0]))
                 {
-                    if (_book.CanLearn(trait))
-                    {
-                        only = trait;
-                        learnable++;
-                    }
-                }
-
-                if (learnable == 1 && view.Options.Count == 1 && _book.TryLearn(only))
-                {
-                    PlayFlash(view, "업그레이드 완료!");
+                    PlayFlash(view, "특성 획득!");
                     RefreshAll();
                     return;
                 }
 
+                OpenPopup(view);
+                return;
+
+            case Mode.Swap:
                 OpenPopup(view);
                 return;
 
@@ -417,42 +439,30 @@ public class UI_TraitBar : MonoBehaviour
             return;
         }
 
-        // 아직 다 사지 않은 가장 앞 단계가 지금 살 차례다
+        // 11/23 특성 개편: 칸마다 특성 하나. 아직 안 샀으면 전부 중에서 하나를 사고, 샀으면 그 안에서 무료로 바꾼다
         foreach (TraitTier tier in TierOrder)
         {
             CollectTier(tier, view.Options);
-            bool hasUnlearned = false;
+        }
+
+        if (!_book.IsOwned(slot))
+        {
+            view.Mode = Mode.Buy;
             foreach (TraitData trait in view.Options)
             {
-                hasUnlearned |= !_book.IsLearned(trait);
                 view.CanBuy |= _book.CanLearn(trait);
             }
 
-            if (hasUnlearned)
-            {
-                view.Mode = Mode.Buy;
-                return;
-            }
-
-            view.Options.Clear();
-            view.CanBuy = false;
+            return;
         }
 
-        // 다 샀다. Q·E 선택지가 있으면 바꿀 수 있다
-        foreach (TraitData trait in _scratch)
-        {
-            if (IsChoice(trait))
-            {
-                view.Options.Add(trait);
-            }
-        }
-
-        view.Options.Sort((a, b) => a.ChoiceIndex.CompareTo(b.ChoiceIndex));
-        view.Mode = view.Options.Count > 0 && _book.CanChangeChoice(slot) ? Mode.Swap : Mode.Done;
+        view.Mode = view.Options.Count > 1 ? Mode.Swap : Mode.Done;
     }
 
+    // 한 단계(Tier)의 특성을 ChoiceIndex 순서로 덧붙인다. 카드 순서를 데이터 순서와 상관없이 일정하게 둔다
     private void CollectTier(TraitTier tier, List<TraitData> into)
     {
+        int start = into.Count;
         foreach (TraitData trait in _scratch)
         {
             if (trait.Tier == tier)
@@ -461,10 +471,8 @@ public class UI_TraitBar : MonoBehaviour
             }
         }
 
-        into.Sort((a, b) => a.ChoiceIndex.CompareTo(b.ChoiceIndex));
+        into.Sort(start, into.Count - start, Comparer<TraitData>.Create((a, b) => a.ChoiceIndex.CompareTo(b.ChoiceIndex)));
     }
-
-    private static bool IsChoice(TraitData trait) => trait.Tier == TraitTier.Extra && trait.ChoiceIndex >= 0;
 
     private static bool IsInteractable(UI_SlotView view) => ((view.Mode == Mode.Buy || view.Mode == Mode.Locked) && view.CanBuy) || view.Mode == Mode.Swap;
 
@@ -473,37 +481,6 @@ public class UI_TraitBar : MonoBehaviour
 
     // 가격 글자: 뼈면 "30 뼈", 예전 포인트면 "1P"
     private string PriceText(int price) => Wallet != null ? $"{price} 뼈" : $"{price}P";
-
-    // 칸 위 점 하나 = 사는 단계 하나 (선택지 묶음은 한 단계)
-    private void CountSteps(SkillSlot slot, out int steps, out int learned)
-    {
-        steps = 0;
-        learned = 0;
-        bool choiceCounted = false;
-        foreach (TraitData trait in _book.Traits)
-        {
-            if (trait == null || trait.Slot != slot)
-            {
-                continue;
-            }
-
-            if (IsChoice(trait))
-            {
-                if (choiceCounted)
-                {
-                    continue;
-                }
-
-                choiceCounted = true;
-            }
-
-            steps++;
-            if (_book.IsLearned(trait))
-            {
-                learned++;
-            }
-        }
-    }
 
     // ---------------------------------------------------------------- 칸 표시
 
@@ -523,42 +500,10 @@ public class UI_TraitBar : MonoBehaviour
                 : $"Lv. {_skillBook.GetUnlockLevel(view.Slot.Slot)}\n해금";
         }
 
-        bool showPips = visible && view.Mode != Mode.Locked;
-        view.PipRoot.gameObject.SetActive(showPips);
-        if (showPips)
-        {
-            CountSteps(view.Slot.Slot, out int steps, out int learned);
-            SetPips(view, steps, learned);
-        }
+        // 11/23: 칸마다 특성이 하나라 산 단계 점은 쓰지 않는다 (샀는지는 "완료" 표시로 보인다)
+        view.PipRoot.gameObject.SetActive(false);
 
         view.DoneBadge.SetActive(view.Mode == Mode.Done || view.Mode == Mode.Swap);
-    }
-
-    private void SetPips(UI_SlotView view, int steps, int learned)
-    {
-        while (view.Pips.Count < steps)
-        {
-            Image pip = UI_StarShine.CreateImage("Pip", view.PipRoot, _roundSprite);
-            pip.type = Image.Type.Sliced;
-            pip.rectTransform.sizeDelta = Vector2.one * PipSize;
-            pip.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-            view.Pips.Add(pip);
-        }
-
-        float total = steps * PipSize + (steps - 1) * PipGap;
-        for (int i = 0; i < view.Pips.Count; i++)
-        {
-            Image pip = view.Pips[i];
-            bool used = i < steps;
-            pip.gameObject.SetActive(used);
-            if (!used)
-            {
-                continue;
-            }
-
-            pip.rectTransform.anchoredPosition = new Vector2(-total * 0.5f + PipSize * 0.5f + i * (PipSize + PipGap), 0f);
-            pip.color = i < learned ? Accent : PipOffColor;
-        }
     }
 
     private void AnimateSlots(float now)
@@ -718,7 +663,7 @@ public class UI_TraitBar : MonoBehaviour
 
         if (view.Mode == Mode.Swap)
         {
-            if (_book.TrySelectChoice(trait.Slot, trait.ChoiceIndex))
+            if (_book.TrySelect(trait))
             {
                 ClosePopup();
                 RefreshAll();
@@ -732,7 +677,7 @@ public class UI_TraitBar : MonoBehaviour
         {
             ClosePopup();
             RefreshAll();
-            PlayFlash(view, "업그레이드 완료!");
+            PlayFlash(view, "특성 획득!");
         }
     }
 
@@ -776,12 +721,10 @@ public class UI_TraitBar : MonoBehaviour
         // 머리글: 어떤 칸인지, 남은 포인트, 선택 규칙
         string key = SlotKey(view.Slot.Slot);
         string rule = view.Mode == Mode.Swap
-            ? "다른 선택지로 무료 교체 (남은 쿨타임은 이어진다)"
-            : count > 1 && IsChoice(view.Options[0])
-                ? "둘 중 하나를 고른다 · 나중에 무료로 바꿀 수 있다"
-                : view.Options.Count > 0 && view.Options[0].Tier == TraitTier.Ultimate
-                    ? "궁극기 특성은 원하는 순서로 하나씩 산다"
-                    : "기본 특성을 배우면 추가 특성이 열린다";
+            ? "다른 특성으로 무료 교체 (남은 쿨타임은 이어진다)"
+            : count > 1
+                ? "하나를 고른다 · 산 뒤에는 이 칸 안에서 무료로 바꿀 수 있다"
+                : "이 칸의 특성";
         Text header = CreateText("Header", _popupContent, TitleSize, TextAnchor.LowerCenter, Cream);
         header.rectTransform.sizeDelta = new Vector2(Mathf.Max(totalWidth, 520f), 80f);
         header.rectTransform.anchoredPosition = new Vector2(centerX, cardBottom + CardHeight + 48f);
@@ -888,16 +831,9 @@ public class UI_TraitBar : MonoBehaviour
     // 스킬 아이콘을 대신 쓸 때 어떤 특성인지 구분하는 표시: 기본 / A·B(선택지 또는 궁극기 순서) / 궁극기 별
     private void AddTierBadge(RectTransform frame, UI_SlotView view, TraitData trait)
     {
-        string label;
-        if (trait.Tier == TraitTier.Basic)
-        {
-            label = "기본";
-        }
-        else
-        {
-            int index = trait.ChoiceIndex >= 0 ? trait.ChoiceIndex : view.Options.IndexOf(trait);
-            label = index == 1 ? "B" : "A";
-        }
+        // 칸마다 하나를 고르므로 단계 대신 카드 순서(A·B·C)로 구분한다
+        int index = Mathf.Max(0, view.Options.IndexOf(trait));
+        string label = ((char)('A' + index)).ToString();
 
         Image badge = UI_StarShine.CreateImage("TierBadge", frame, _roundSprite);
         badge.type = Image.Type.Sliced;
@@ -905,7 +841,7 @@ public class UI_TraitBar : MonoBehaviour
         badge.color = new Color(0.08f, 0.06f, 0.05f, 0.95f);
         RectTransform badgeRect = badge.rectTransform;
         badgeRect.anchorMin = badgeRect.anchorMax = new Vector2(1f, 0f);
-        badgeRect.sizeDelta = new Vector2(trait.Tier == TraitTier.Basic ? 48f : 34f, 30f);
+        badgeRect.sizeDelta = new Vector2(34f, 30f);
         badgeRect.anchoredPosition = new Vector2(-4f, 4f);
         Image badgeBorder = UI_StarShine.CreateImage("Border", badgeRect, _frameSprite);
         badgeBorder.type = Image.Type.Sliced;
@@ -923,6 +859,68 @@ public class UI_TraitBar : MonoBehaviour
             star.rectTransform.sizeDelta = Vector2.one * 30f;
             star.rectTransform.anchoredPosition = new Vector2(8f, -8f);
         }
+    }
+
+    /// <summary>
+    /// 특성 설명 속 스킬 이름 뒤에 그 스킬의 키를 붙이고 금색으로 강조한다 (예: "대지 베기" → "대지 베기(우클릭)").
+    /// 이름은 지금 캐릭터의 스킬 칸(UI_SkillSlot.SkillName)에서 읽으므로 특성 데이터를 고칠 필요가 없다.
+    /// 패시브 이름에 괄호 별칭이 있으면("전투 열기 (투지)") 별칭(투지)도 같이 찾고, 일반 이름 "평타"·"강공격"도 붙인다. 긴 이름부터 바꿔 겹침을 피한다.
+    /// </summary>
+    private string TagSkillNames(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return text;
+        }
+
+        var names = new List<(string Name, string Key)>();
+        foreach (UI_SlotView view in _views)
+        {
+            string skillName = view.Slot.SkillName;
+            string key = UI_SkillSlot.KeyName(view.Slot.Slot);
+            if (string.IsNullOrEmpty(skillName) || key == null)
+            {
+                continue;
+            }
+
+            int open = skillName.IndexOf('(');
+            if (open > 0 && skillName.EndsWith(")"))
+            {
+                names.Add((skillName.Substring(open + 1, skillName.Length - open - 2).Trim(), key));
+                skillName = skillName.Substring(0, open).Trim();
+            }
+
+            names.Add((skillName, key));
+        }
+
+        // 특성 설명에 흔히 쓰는 일반 이름도 같은 키로 (스킬 이름보다 짧아 뒤에서 걸린다)
+        names.Add(("평타", UI_SkillSlot.KeyName(SkillSlot.Basic)));
+        names.Add(("강공격", UI_SkillSlot.KeyName(SkillSlot.Heavy)));
+        names.Sort((a, b) => b.Name.Length.CompareTo(a.Name.Length));
+        var result = new System.Text.StringBuilder(text.Length + 32);
+        int i = 0;
+        while (i < text.Length)
+        {
+            bool matched = false;
+            foreach ((string name, string key) in names)
+            {
+                if (name.Length > 0 && string.CompareOrdinal(text, i, name, 0, name.Length) == 0)
+                {
+                    result.Append("<color=#F0C870><b>").Append(name).Append("</b>(").Append(key).Append(")</color>");
+                    i += name.Length;
+                    matched = true;
+                    break;
+                }
+            }
+
+            if (!matched)
+            {
+                result.Append(text[i]);
+                i++;
+            }
+        }
+
+        return result.ToString();
     }
 
     private void BuildTooltip()
@@ -973,7 +971,7 @@ public class UI_TraitBar : MonoBehaviour
         }
 
         _tooltip.SetAsLastSibling();
-        _tooltipText.text = $"<b>{hovered.Trait.DisplayName}</b>\n<color=#C9BFAE>{hovered.Trait.Description}</color>";
+        _tooltipText.text = $"<b>{hovered.Trait.DisplayName}</b>\n<color=#C9BFAE>{TagSkillNames(hovered.Trait.Description)}</color>";
         float height = _tooltipText.preferredHeight + 20f;
         _tooltip.sizeDelta = new Vector2(TooltipWidth, height);
         RectTransform cardRect = hovered.Image.rectTransform;
@@ -994,7 +992,7 @@ public class UI_TraitBar : MonoBehaviour
         if (learned)
         {
             color = DoneGreen;
-            return "업그레이드 완료";
+            return "배움";
         }
 
         if (canClick)
@@ -1027,6 +1025,9 @@ public class UI_TraitBar : MonoBehaviour
             SkillSlot.E => "E",
             SkillSlot.R => "R",
             SkillSlot.Passive => "패시브",
+            SkillSlot.Basic => "평타",
+            SkillSlot.Heavy => "우클릭",
+            SkillSlot.Dodge => "회피",
             _ => slot.ToString(),
         };
     }
@@ -1073,12 +1074,12 @@ public class UI_TraitBar : MonoBehaviour
         view.LockIcon.gameObject.SetActive(false);
         view.LockCover.SetActive(false);
 
-        // Ctrl을 누르고 있는 동안 칸 위에 뜨는 단축키 (Ctrl+Q). 특성 점(Pips) 위에 놓는다
+        // Ctrl을 누르고 있는 동안 칸 위에 뜨는 단축키 (Ctrl+Q). 칸 위에 놓는다
         view.KeyHint = CreateText("ShopKey", rect, SmallSize - 1, TextAnchor.MiddleCenter, Accent);
         view.KeyHint.fontStyle = FontStyle.Bold;
-        view.KeyHint.text = "Ctrl+" + SlotKey(slot.Slot).Replace("패시브", "F");
+        view.KeyHint.text = ShortcutLabel(slot.Slot);
         view.KeyHint.rectTransform.anchorMin = view.KeyHint.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-        view.KeyHint.rectTransform.sizeDelta = new Vector2(90f, 24f);
+        view.KeyHint.rectTransform.sizeDelta = new Vector2(120f, 24f);
         view.KeyHint.rectTransform.anchoredPosition = new Vector2(0f, PipOffsetY + PipSize + 14f);
         view.KeyHint.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.85f);
         view.KeyHint.gameObject.SetActive(false);
