@@ -16,6 +16,7 @@ namespace BoneBreaker
         private const int SortingOrder = 1000;   // 모든 화면 위
 
         private static SceneFader _instance;
+        private static bool _quitting;
 
         private CanvasGroup _group;
         private bool _loading;
@@ -23,14 +24,36 @@ namespace BoneBreaker
         /// <summary>검게 가린 뒤 씬을 불러온다. 이미 넘어가는 중이면 무시한다.</summary>
         public static void Load(string sceneName)
         {
+            if (_quitting)
+            {
+                return;
+            }
+
             Instance.StartLoad(() => SceneManager.LoadScene(sceneName));
         }
 
         /// <summary>빌드 번호로 불러온다 (같은 씬 다시 하기).</summary>
         public static void Load(int buildIndex)
         {
+            if (_quitting)
+            {
+                return;
+            }
+
             Instance.StartLoad(() => SceneManager.LoadScene(buildIndex));
         }
+
+        // 게임을 끄는 중(에디터 플레이 종료 포함)에는 새로 만들지 않는다. 플레이를 다시 시작하면 지운다
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _instance = null;
+            _quitting = false;
+            Application.quitting -= OnQuitting;
+            Application.quitting += OnQuitting;
+        }
+
+        private static void OnQuitting() => _quitting = true;
 
         private static SceneFader Instance
         {
