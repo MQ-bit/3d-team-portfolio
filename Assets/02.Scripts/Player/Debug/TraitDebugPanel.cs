@@ -91,8 +91,7 @@ public class TraitDebugPanel : MonoBehaviour
 
         if (!_open)
         {
-            // 접혀 있으면 화면 아래 구석에 한 줄만 (화면 전체 높이의 상자가 게임 화면을 가리지 않게)
-            GUI.Label(new Rect(10f, Screen.height - 30f, PanelWidth, 24f), "특성 확인 (F6로 펴기)", _label);
+            // 접혀 있으면 아무것도 그리지 않는다 (게임 화면에 디버그 글자가 남지 않게, 11/23). F6으로 편다
             return;
         }
 
