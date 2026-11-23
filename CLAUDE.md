@@ -49,8 +49,8 @@ Unity 3D 팀 프로젝트다. 이 파일은 **팀 공용 규칙 파일**이고, 
 
 ## Git
 
-- 브랜치: `features/<기능명>`에서 작업하고 `develop`으로 머지한다.
-- 커밋 접두어: `feat:`, `fix:`, `chore:`, `asset:`, `docs:` (기존 커밋 기준, 팀 확인 필요)
+- 브랜치: `develop`에서 `<종류>/<설명>` 브랜치를 만들어 작업하고 `develop`으로 머지한다. 종류는 작업 성격에 맞춰 고른다: 기능 `features/`, 버그 수정 `fix/`, 설정·잡무 `chore/`, 문서 `docs/`, 에셋 `asset/`, 구조 개선 `refactor/` 등 (아래 커밋 type과 같은 이름. 기능만 기존 브랜치에 맞춰 `features/`). 예: `features/SoundManager`, `fix/dungeon-nav-path`
+- 커밋 제목: `type: 한국어 설명 (작업ID)`, 마침표 없음, 본문 1줄 이상 (`.husky/commit-msg` 훅이 검사). type: `feat`, `fix`, `asset`, `refactor`, `style`, `perf`, `test`, `docs`, `chore`, `build`, `ci`, `design`, `revert`
 - 머지 충돌이 나면 임의로 해결하지 않는다. 충돌 파일과 원인을 사용자에게 알리고, 팀과 논의한 뒤 수정한다.
 - 요청 전에는 커밋·푸시하지 않는다.
 - 커밋 메시지에 `Co-Authored-By` 트레일러를 넣지 않는다.
