@@ -14,7 +14,7 @@ namespace BoneBreaker
     ///   F3 플레이어 무적 켜기·끄기
     ///   F4 살아 있는 적 전부 처치
     ///   F5 플레이어 주변 3~6m에 잡몹 5마리 몫의 경험치 뼛조각 (적 사망 연결 전 줍기 확인용)
-    ///   F7 다음 레벨까지 남은 경험치를 바로 준다
+    ///   F7 뼈 100개를 바로 준다 (11/23 성장 개편 전에는 다음 레벨까지 경험치)
     ///   F8 다음 목표 앞으로 파티 전원 순간이동 (갇힌 동료 → 닫힌 막힌 벽 → 탈출구 순서. 맵이 넓어 확인할 때 쓴다)
     /// 판 끝내기(탈출·사망)는 GameFlow 컴포넌트 우클릭 메뉴를 쓴다.
     /// </summary>
@@ -25,6 +25,7 @@ namespace BoneBreaker
         private const float MaxSpawnDistance = 13f;
         private const float DropMinDistance = 3f;
         private const float DropMaxDistance = 6f;
+        private const int DebugBones = 100;
 
         [Tooltip("비워 두면 씬에서 찾는다")]
         [SerializeField] private EnemyPool _pool;
@@ -81,9 +82,9 @@ namespace BoneBreaker
                 DropShards();
             }
 
-            if (keyboard.f7Key.wasPressedThisFrame && Party.HasPlayer && Party.Player.Leveling is PlayerLeveling leveling)
+            if (keyboard.f7Key.wasPressedThisFrame && BoneWallet.Current != null)
             {
-                leveling.AddExpToNextLevel();
+                BoneWallet.Current.Add(DebugBones);
             }
 
             if (keyboard.f8Key.wasPressedThisFrame)

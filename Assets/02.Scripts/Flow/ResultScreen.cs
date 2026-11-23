@@ -111,6 +111,11 @@ namespace BoneBreaker
                 summary.PlayTime = _runStats.PlayTimeText;
             }
 
+            if (BoneWallet.Current != null)
+            {
+                summary.Bones = BoneWallet.Current.TotalCollected;
+            }
+
             DungeonLayout layout = FindFirstObjectByType<DungeonLayout>();   // 판이 끝날 때 한 번
             summary.RescueTotal = layout != null ? layout.JailPoints.Count : 0;
             summary.Rescued = Mathf.Clamp(Party.Members.Count - 1, 0, summary.RescueTotal);

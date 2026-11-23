@@ -68,12 +68,23 @@ public class TraitBook : MonoBehaviour, ITraitBook
             return false;
         }
 
-        return Leveling != null && Leveling.TraitPoints >= trait.Cost;
+        return Leveling != null && Leveling.TraitPoints >= PriceOf(trait);
+    }
+
+    /// <summary>특성 가격. 뼈 지갑이면 뼈(BoneEconomyData, 11/23 성장 개편), 예전 레벨이면 포인트(TraitData.Cost).</summary>
+    public int PriceOf(TraitData trait)
+    {
+        if (trait == null)
+        {
+            return 0;
+        }
+
+        return Leveling is BoneWallet wallet ? wallet.GetTraitCost(trait.Tier) : trait.Cost;
     }
 
     public bool TryLearn(TraitData trait)
     {
-        if (!CanLearn(trait) || !Leveling.TrySpendTraitPoints(trait.Cost))
+        if (!CanLearn(trait) || !Leveling.TrySpendTraitPoints(PriceOf(trait)))
         {
             return false;
         }

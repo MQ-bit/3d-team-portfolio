@@ -123,6 +123,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aa505c433a5b4c8499f4b1f627a002e1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerSpawner
+  _economy: {fileID: 11400000, guid: 28c6a6e6fc4172544b66de58a30175ba, type: 2}
   _experience: {fileID: 11400000, guid: 44bc9d8acac9905499ca89f11d653680, type: 2}
   _levelUpVfx: {fileID: 7769015798347483282, guid: ce205a48160c550459661c115ebd80e7, type: 3}
 --- !u!1 &1491467474370696554
@@ -231,10 +232,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.BoneCounter
   _showHud: 1
-  _font: {fileID: 0}
+  _theme: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
   _fontSize: 34
   _offset: {x: 0, y: -76}
-  _color: {r: 0.93, g: 0.89, b: 0.8, a: 1}
   _sortingOrder: 20
   _punchScale: 1.25
   _punchSeconds: 0.15
