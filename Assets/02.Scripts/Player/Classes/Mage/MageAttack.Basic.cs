@@ -7,6 +7,8 @@ namespace BoneBreaker
     /// </summary>
     public partial class MageAttack
     {
+        private const float MinConvergeDistance = 1f;   // 조준점이 총구 앞 이 거리보다 가까우면 탄을 모으지 않는다(쌍석궁과 같은 값)
+
         private SkillData _basic;
         private Vector3 _target;
         private float _nextShot;
@@ -24,7 +26,7 @@ namespace BoneBreaker
 
         // 평타 입력 순간의 조준점(세 발이 모이는 곳): 커서 방향으로 사거리까지, 높이는 경사를 따른다.
         // 사거리 안이면 커서가 가리킨 실제 지면 높이를 쓴다. 사거리 끝에서 잘렸거나 커서가 없으면 입력 순간의 조준 각도(AimPitch)로 이어서 올린다.
-        // 지면을 다시 쏴서 찾으면 위 1.5m·아래 1m 밖의 경사에서 놓쳐 볼트가 수평으로 나간다(사거리 8m에서 오르막 약 12°, 내리막 약 8°부터).
+        // 지면을 다시 쏴서 찾으면 위 1.5m·아래 1m 밖의 경사에서 놓쳐 볼트가 수평으로 나간다(사거리 8m 기준 오르막 약 12°, 내리막 약 8°부터. 사거리가 길수록 더 완만한 경사에서 놓친다).
         private Vector3 AimTarget()
         {
             float range = _basic.Get(Stat.Range, 1);
@@ -66,6 +68,11 @@ namespace BoneBreaker
             float speed = BasicProjectileSpeed;
             float damage = _basic.Get(Stat.Damage, 1);
             bool fired = false;
+            float range = _basic.Get(Stat.Range, 1);
+            // 몸에서 조준점으로 가는 방향: 조준점이 총구 바로 앞이면 모으지 않고 이 방향으로 평행하게 쏜다
+            Vector3 forward = _target - (transform.position + Vector3.up * _basic.Get("MuzzleHeight", 1));
+            if (forward.sqrMagnitude <= Mathf.Epsilon)
+                forward = transform.forward;
             for (int i = 0; i < count; i++)
             {
                 float side = i - (count - 1) * 0.5f;
@@ -76,6 +83,8 @@ namespace BoneBreaker
                 if (_aim.TryGroundHeight(origin, out float ground))
                     origin.y = Mathf.Max(origin.y, ground + _basic.Get("GroundClearance", 1));
                 Vector3 delta = _target - origin;
+                if (Vector3.Dot(delta, forward.normalized) < MinConvergeDistance)
+                    delta = forward;
                 if (delta.sqrMagnitude <= Mathf.Epsilon)
                     continue;
                 if (!fired)
@@ -84,8 +93,12 @@ namespace BoneBreaker
                     damage += AmbushShot?.ConsumeBonus() ?? 0f;
                 }
                 CrossbowBolt projectile = Instantiate(_projectilePrefab, origin, Quaternion.LookRotation(delta));
-                projectile.Launch(_combat, gameObject, delta.normalized, speed,
-                    delta.magnitude + _basic.Get("DespawnAllowance", 1), damage, AttackIds.Next(), castId, hitModifier: modifier);
+                // 조준점에서 사라지지 않고 쌍석궁처럼 총구에서 수평으로 사거리만큼 날아간다(경사면 길이로 환산). 조준점까지는 최소한 간다
+                Vector3 direction = delta.normalized;
+                // shortcut: 가파른 방향(60° 이상)은 환산을 막아 비행 거리가 사거리의 2배를 넘지 않게 한다, 위·아래로 크게 쏘는 기능이 생기면 다시 본다
+                float horizontal = Mathf.Max(new Vector2(direction.x, direction.z).magnitude, 0.5f);
+                projectile.Launch(_combat, gameObject, direction, speed,
+                    Mathf.Max(delta.magnitude, range / horizontal) + _basic.Get("DespawnAllowance", 1), damage, AttackIds.Next(), castId, hitModifier: modifier);
             }
         }
     }

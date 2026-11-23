@@ -30,7 +30,7 @@ MonoBehaviour:
     - 3
   - Key: Range
     Values:
-    - 8
+    - 9
   - Key: MoveSpeedMul
     Values:
     - 0.85
