@@ -42,12 +42,13 @@ namespace BoneBreaker.Enemy
             DirectionWeights = new Vector3(0.5f, 0.35f, 0.15f),
             DirectionSpread = 30f,
             SampleRadius = 1.5f,
-            MaxAttempts = 10,
+            MaxAttempts = 16,
         };
     }
 
     /// <summary>
     /// 대상 주변에서 화면 밖이고, NavMesh 위이고, 대상까지 실제로 걸어갈 수 있는 스폰 지점을 찾는다.
+    /// 걸어가는 길이도 MaxDistance 안이어야 한다 (11/23). 직선으로는 가까워도 벽을 돌아 멀리 와야 하는 자리는 뺀다.
     /// MonoBehaviour가 아니라서 SpawnDirector가 하나 만들어 쓴다.
     /// </summary>
     public sealed class SpawnPointFinder
@@ -56,7 +57,10 @@ namespace BoneBreaker.Enemy
         private const float BackAngle = 180f;
         private const float CenterSampleRadius = 2f;
 
+        private const int CornerBufferSize = 32;
+
         private readonly NavMeshPath _path = new NavMeshPath();   // CalculatePath마다 새로 만들지 않는다
+        private readonly Vector3[] _corners = new Vector3[CornerBufferSize];
         private SpawnPointSettings _settings;
 
         public SpawnPointFinder(SpawnPointSettings settings)
@@ -101,12 +105,28 @@ namespace BoneBreaker.Enemy
                 {
                     continue;
                 }
+                // 바로 플레이어 쪽으로 올 수 있는 자리만: 걸어가는 길이가 최대 거리를 넘으면 뺀다
+                if (PathLength() > _settings.MaxDistance)
+                    continue;
 
                 point = hit.position;
                 return true;
             }
 
             return false;
+        }
+
+        // shortcut: 꺾이는 점이 버퍼(32개)를 다 채우면 길이 매우 구불구불하다는 뜻이라 너무 먼 것으로 친다
+        private float PathLength()
+        {
+            int count = _path.GetCornersNonAlloc(_corners);
+            if (count >= CornerBufferSize)
+                return float.MaxValue;
+
+            float length = 0f;
+            for (int i = 1; i < count; i++)
+                length += Vector3.Distance(_corners[i - 1], _corners[i]);
+            return length;
         }
 
         private float PickDirectionAngle()
