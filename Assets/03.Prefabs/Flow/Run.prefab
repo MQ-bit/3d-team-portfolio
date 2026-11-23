@@ -184,6 +184,7 @@ MonoBehaviour:
   _arrowSize: 30
   _headHeight: 2.4
   _edgePadding: 80
+  _mapRules: {fileID: 11400000, guid: b2819adb0170f9b4fae58fae47a00736, type: 2}
 --- !u!1 &1679997912260778611
 GameObject:
   m_ObjectHideFlags: 0
@@ -501,6 +502,7 @@ GameObject:
   - component: {fileID: 8824279886259199816}
   - component: {fileID: 512193717869464208}
   - component: {fileID: 5361791747375484917}
+  - component: {fileID: 9109347374248725069}
   m_Layer: 0
   m_Name: Enemies
   m_TagString: Untagged
@@ -540,11 +542,17 @@ MonoBehaviour:
     Prefab: {fileID: 3404034352019733323, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
     Size: 45
   - Type: 1
-    Prefab: {fileID: 0}
+    Prefab: {fileID: 3867124108064223431, guid: 873c56ff5012a6c4ca17400d42aa134e, type: 3}
     Size: 3
   - Type: 2
-    Prefab: {fileID: 0}
+    Prefab: {fileID: 8138529359425832287, guid: 684bd5575b674d04d8ec9eaf9ae207d1, type: 3}
     Size: 3
+  - Type: 3
+    Prefab: {fileID: 26337693439344428, guid: d9e914bf5dbfef34280c03e67d58cd6a, type: 3}
+    Size: 3
+  - Type: 4
+    Prefab: {fileID: 2946769617642859760, guid: 0066a5cba0085a249a82446fd6792b60, type: 3}
+    Size: 2
 --- !u!114 &5361791747375484917
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -561,6 +569,20 @@ MonoBehaviour:
   _pool: {fileID: 512193717869464208}
   _useDebugProgress: 0
   _debugProgress: 0
+--- !u!114 &9109347374248725069
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7564791473428457915}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ca153248a41ae44d877e96703314cd4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.TempSpecialSpawner
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+  _pool: {fileID: 512193717869464208}
 --- !u!1 &9165460297674383075
 GameObject:
   m_ObjectHideFlags: 0
@@ -789,6 +811,10 @@ PrefabInstance:
       propertyPath: _flow
       value: 
       objectReference: {fileID: 7135501121098598373}
+    - target: {fileID: 3027134895063479146, guid: 475376ef467d281478f135c564bd74ab, type: 3}
+      propertyPath: _theme
+      value: 
+      objectReference: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
     - target: {fileID: 3027134895063479146, guid: 475376ef467d281478f135c564bd74ab, type: 3}
       propertyPath: _runStats
       value: 

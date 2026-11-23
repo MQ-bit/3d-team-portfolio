@@ -150,7 +150,10 @@ namespace BoneBreaker
                 return DamageResult.Rejected;
 
             // TODO(HJ03): Register를 Health가 부르는 게 맞는지 송재현 확인. 다른 곳에서도 배율을 곱하면 두 번 적용된다
-            int comboCount = _comboTracker != null ? Mathf.Max(1, _comboTracker.Register(info.Attacker)) : 1;
+            // 연계는 파티원(플레이어·구출한 동료)이 때린 것만 센다. 가시 함정처럼 편만 플레이어로 넣는 피해는 연계 인원에 넣지 않는다
+            int comboCount = _comboTracker != null && IsPartyAttacker(info.Attacker)
+                ? Mathf.Max(1, _comboTracker.Register(info.Attacker))
+                : 1;
             float amount = info.Amount * GetComboMultiplier(comboCount);
             for (int i = 0; i < _modifiers.Count; i++)
             {
@@ -202,6 +205,27 @@ namespace BoneBreaker
             if (IsAlive)
                 _current = Mathf.Clamp(_maxHp * ratio, 1f, _maxHp);
             Changed?.Invoke(_current, _maxHp);
+        }
+
+        // 파티 목록(최대 3명)을 직접 돈다
+        private static bool IsPartyAttacker(GameObject attacker)
+        {
+            if (attacker == null)
+            {
+                return false;
+            }
+
+            IReadOnlyList<PartyMember> members = Party.Members;
+            for (int i = 0; i < members.Count; i++)
+            {
+                GameObject member = members[i].Object;
+                if (member != null && (member == attacker || attacker.transform.IsChildOf(member.transform)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private float GetComboMultiplier(int comboCount)

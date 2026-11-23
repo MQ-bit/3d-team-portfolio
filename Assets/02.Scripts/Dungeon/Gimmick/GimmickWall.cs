@@ -29,7 +29,7 @@ namespace BoneBreaker
         [SerializeField] private NavMeshObstacle _obstacle;
         [Tooltip("다 올라간 뒤 다시 켤 충돌체 (철창과 함께 머리 위로 올라간 것). 카메라가 가리는 철창을 반투명하게 할 때 쓴다")]
         [SerializeField] private Collider[] _overheadColliders = System.Array.Empty<Collider>();
-        [Tooltip("임시 홀드 진행 막대 (로컬 X로 늘린다). 공통 UI가 생기면 지운다")]
+        [Tooltip("임시 홀드 진행 막대 (로컬 X로 늘린다). 11/23: F 안내 링 게이지(UI_InteractionPrompt)가 대신해 프리팹에서 뺐다. 비워 두면 그리지 않는다")]
         [SerializeField] private Transform _progressFill;
 
         // 연출 값

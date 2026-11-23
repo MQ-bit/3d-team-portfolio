@@ -1,8 +1,27 @@
 namespace BoneBreaker
 {
+    /// <summary>결과 화면에 보여 줄 판 기록 (11/23). 기록이 없는 칸은 음수·빈 문자열로 둔다.</summary>
+    public struct RunSummary
+    {
+        /// <summary>처치 수. 없으면 -1.</summary>
+        public int Kills;
+
+        /// <summary>플레이 시간 ("4:07"). 없으면 빈 문자열.</summary>
+        public string PlayTime;
+
+        /// <summary>이번 판에 모은 뼈 (쓴 것 포함). 없으면 -1.</summary>
+        public int Bones;
+
+        /// <summary>구출한 동료 수와 전체 감옥 수. 감옥이 없으면 Total 0.</summary>
+        public int Rescued;
+        public int RescueTotal;
+
+        public static RunSummary Empty => new RunSummary { Kills = -1, PlayTime = string.Empty, Bones = -1 };
+    }
+
     /// <summary>
-    /// 씬을 넘어 전하는 판 결과 (탈출 → 엔딩 씬 → 결과 화면). 던전 씬의 기록(BoneCounter·RunStats)은 씬과 함께 사라지므로
-    /// 탈출할 때 ResultScreen이 기록 한 줄을 여기에 남기고, 엔딩 씬의 EndingResultScreen이 읽는다.
+    /// 씬을 넘어 전하는 판 결과 (탈출 → 엔딩 씬 → 결과 화면). 던전 씬의 기록(BoneCounter·RunStats·파티)은 씬과 함께 사라지므로
+    /// 탈출할 때 ResultScreen이 기록을 여기에 남기고, 엔딩 씬의 EndingResultScreen이 읽는다.
     /// 직업을 새로 고르거나 다시 시작할 때 지운다.
     /// </summary>
     public static class RunResult
@@ -10,19 +29,19 @@ namespace BoneBreaker
         /// <summary>이번 판을 탈출로 끝냈는지.</summary>
         public static bool HasCleared { get; private set; }
 
-        /// <summary>결과 화면 기록 줄 ("부순 뼈 23    연계 5회    4:07"). 기록이 없으면 빈 문자열.</summary>
-        public static string StatsLine { get; private set; } = string.Empty;
+        /// <summary>결과 화면 기록.</summary>
+        public static RunSummary Summary { get; private set; } = RunSummary.Empty;
 
-        public static void SetCleared(string statsLine)
+        public static void SetCleared(RunSummary summary)
         {
             HasCleared = true;
-            StatsLine = statsLine ?? string.Empty;
+            Summary = summary;
         }
 
         public static void Clear()
         {
             HasCleared = false;
-            StatsLine = string.Empty;
+            Summary = RunSummary.Empty;
         }
     }
 }

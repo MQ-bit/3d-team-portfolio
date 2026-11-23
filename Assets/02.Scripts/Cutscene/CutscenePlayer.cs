@@ -2,7 +2,6 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Playables;
-using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 컷신 씬(오프닝·엔딩) 공용 진행기. Timeline을 재생하고, 끝나면 다음 씬을 불러온다.
@@ -198,7 +197,7 @@ public sealed class CutscenePlayer : MonoBehaviour
         Finished?.Invoke();
         if (!string.IsNullOrEmpty(_nextScene))
         {
-            SceneManager.LoadScene(_nextScene);
+            BoneBreaker.SceneFader.Load(_nextScene);
         }
     }
 }

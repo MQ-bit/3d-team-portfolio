@@ -122,7 +122,7 @@ namespace BoneBreaker
             TimeControl.Clear();
             GameSession.Reset();
             CompanionSession.Reset();
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            SceneFader.Load(SceneManager.GetActiveScene().buildIndex);
         }
 
         // 결과 화면에서 Play를 멈추거나 다른 씬으로 가도 시간이 멈춘 채 남지 않게 한다

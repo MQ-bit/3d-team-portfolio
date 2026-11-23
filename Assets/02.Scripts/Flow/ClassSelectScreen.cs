@@ -1,6 +1,7 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.SceneManagement;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace BoneBreaker
@@ -20,6 +21,10 @@ namespace BoneBreaker
     /// <summary>
     /// 직업 선택 화면. 직업 카드 세 장(초상화·이름·포지션·특징)을 HUD 에셋으로 만들고, 카드를 누르면 선택을 저장하고 던전 씬을 불러온다.
     /// UI는 이 컴포넌트가 붙은 Canvas 아래에 실행할 때 만든다 (배치·크기는 연출 값).
+    /// 11/23 다듬음: 카드가 차례로 떠오르고, 마우스를 올리면 뜨며 뒤가 빛난다. 1·2·3 키로도 고른다.
+    /// 고르면 그 카드가 커지고 나머지는 어두워진 뒤 잠깐 있다가 넘어간다. 배경에는 불티가 천천히 올라간다.
+    /// 3D 무대(ClassSelectStage)를 연결하면 카드 대신 감옥 세 칸에서 고른다: 이 화면은 제목·안내와
+    /// 가리킨 직업의 설명 판(이름·포지션·특징)만 위에 그린다. 고르면 그 감옥이 열리는 것을 보여 준 뒤 넘어간다.
     /// </summary>
     public class ClassSelectScreen : MonoBehaviour
     {
@@ -29,6 +34,10 @@ namespace BoneBreaker
         private const float CardSpacing = 56f;
         private const float PortraitSize = 250f;
         private const float HoverScale = 1.05f;
+        private const float CardStagger = 0.12f;       // 카드가 하나씩 나타나는 간격
+        private const float SelectHoldSeconds = 0.45f; // 고른 카드를 보여 준 뒤 넘어가기까지
+        private const int EmberCount = 26;
+        private static readonly Vector2 EmberSpeed = new Vector2(18f, 46f);   // px/초 (최소, 최대)
 
         private static readonly Color TextColor = new Color(0.93f, 0.9f, 0.82f);
         private static readonly Color SubTextColor = new Color(0.68f, 0.65f, 0.6f);
@@ -41,7 +50,11 @@ namespace BoneBreaker
         [SerializeField] private string _openingSceneName = "Opening";
         [Tooltip("직업 표시 이름을 읽는다")]
         [SerializeField] private GameConfig _config;
+        [Tooltip("화면 공통 스타일 (06.ScriptableObjects/UI/UITheme). 결과·엔딩 화면이 같은 테두리·색을 쓴다")]
+        [SerializeField] private UIThemeData _theme;
         [SerializeField] private ClassCardInfo[] _cards = System.Array.Empty<ClassCardInfo>();
+        [Tooltip("3D 감옥 무대. 연결하면 카드 대신 감옥을 골라 시작한다")]
+        [SerializeField] private ClassSelectStage _stage;
 
         [Header("HUD 에셋")]
         [SerializeField] private Sprite _background;
@@ -50,11 +63,34 @@ namespace BoneBreaker
 
         private Font _font;
         private bool _selected;
+        private readonly List<(ClassType type, ClassCardHover view)> _views = new List<(ClassType, ClassCardHover)>();
+        private readonly List<(RectTransform rect, float speed, float sway)> _embers = new List<(RectTransform, float, float)>();
+        private RectTransform _root;
+        private CanvasGroup _info;
+        private Text _infoName;
+        private Text _infoPosition;
+        private Text _infoFeature;
+        private float _infoTarget;
 
         private void Awake()
         {
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            UIKit.Use(_theme);
+            _font = UIKit.Font;
             Build();
+            if (_stage != null)
+            {
+                _stage.Hovered += ShowInfo;
+                _stage.Clicked += Select;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_stage != null)
+            {
+                _stage.Hovered -= ShowInfo;
+                _stage.Clicked -= Select;
+            }
         }
 
         public void SelectBerserker()
@@ -81,8 +117,78 @@ namespace BoneBreaker
             ClassSelection.Select(classType);
             GameSession.Reset();
             RunResult.Clear();
+            foreach ((ClassType type, ClassCardHover view) in _views)
+            {
+                view.Choice = type == classType ? 1 : -1;
+            }
+
+            float hold = SelectHoldSeconds;
+            if (_stage != null)
+            {
+                ShowInfo(classType);
+                _stage.PlaySelect(classType);
+                hold = _stage.SelectHoldSeconds;
+            }
+
+            StartCoroutine(LoadAfterHold(hold));
+        }
+
+        private IEnumerator LoadAfterHold(float hold)
+        {
+            yield return new WaitForSecondsRealtime(hold);
             bool hasOpening = !string.IsNullOrEmpty(_openingSceneName) && Application.CanStreamedLevelBeLoaded(_openingSceneName);
-            SceneManager.LoadScene(hasOpening ? _openingSceneName : _dungeonSceneName);
+            SceneFader.Load(hasOpening ? _openingSceneName : _dungeonSceneName);
+        }
+
+        private void Update()
+        {
+            UpdateEmbers();
+            if (_info != null)
+            {
+                _info.alpha = Mathf.MoveTowards(_info.alpha, _infoTarget, Time.unscaledDeltaTime * 6f);
+            }
+
+            Keyboard keyboard = Keyboard.current;
+            if (_selected || keyboard == null)
+            {
+                return;
+            }
+
+            // 1·2·3 (숫자 줄·숫자 패드)으로 카드 순서대로 고른다
+            Key[] row = { Key.Digit1, Key.Digit2, Key.Digit3 };
+            Key[] pad = { Key.Numpad1, Key.Numpad2, Key.Numpad3 };
+            int count = _stage != null ? _stage.Count : _views.Count;
+            for (int i = 0; i < count && i < row.Length; i++)
+            {
+                if (keyboard[row[i]].wasPressedThisFrame || keyboard[pad[i]].wasPressedThisFrame)
+                {
+                    Select(_stage != null ? _stage.ClassAt(i) : _views[i].type);
+                    return;
+                }
+            }
+        }
+
+        private void UpdateEmbers()
+        {
+            if (_root == null)
+            {
+                return;
+            }
+
+            Rect area = _root.rect;
+            float dt = Time.unscaledDeltaTime;
+            foreach ((RectTransform rect, float speed, float sway) in _embers)
+            {
+                Vector2 p = rect.anchoredPosition;
+                p.y += speed * dt;
+                p.x += Mathf.Sin(Time.unscaledTime * 0.8f + sway) * 6f * dt;
+                if (p.y > area.height * 0.5f + 20f)
+                {
+                    p = new Vector2(Random.Range(-area.width * 0.5f, area.width * 0.5f), -area.height * 0.5f - 20f);
+                }
+
+                rect.anchoredPosition = p;
+            }
         }
 
         // ---------------------------------------------------------------- 화면 만들기
@@ -90,27 +196,147 @@ namespace BoneBreaker
         private void Build()
         {
             var root = (RectTransform)transform;
+            _root = root;
+            UIThemeData theme = UIKit.Theme;
+            if (_stage != null)
+            {
+                BuildStageOverlay(root, theme);
+                return;
+            }
 
-            Image background = CreateImage("Background", root, _background, new Color(0.08f, 0.07f, 0.1f, 1f));
+            Image background = CreateImage("Background", root, _background, theme.Background);
             Stretch(background.rectTransform);
 
-            Text title = CreateText("Title", root, "직업 선택", 64, TextColor, FontStyle.Bold);
-            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(1200f, 90f));
+            // 카드 뒤 은은한 횃불 빛 (가운데 둥근 빛)
+            Image warmth = CreateImage("Warmth", root, UIKit.SoftGlow, new Color(1f, 0.55f, 0.2f, 0.18f));
+            Place(warmth.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -60f), new Vector2(2000f, 1300f));
+
+            BuildEmbers(root);
+
+            Text title = CreateText("Title", root, "직업 선택", 68, theme.Accent, FontStyle.Bold);
+            title.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.7f);
+            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -105f), new Vector2(1200f, 90f));
+
+            Image divider = CreateImage("Divider", root, null, new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.45f));
+            Place(divider.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -152f), new Vector2(420f, 2f));
 
             Text notice = CreateText("Notice", root, "고른 직업으로 시작하고, 나머지 두 직업은 던전의 감옥에서 구출할 동료가 됩니다.", 26, SubTextColor, FontStyle.Normal);
-            Place(notice.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -180f), new Vector2(1400f, 40f));
+            Place(notice.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -185f), new Vector2(1400f, 40f));
 
             int count = _cards.Length;
             float total = count * CardWidth + Mathf.Max(0, count - 1) * CardSpacing;
             for (int i = 0; i < count; i++)
             {
                 float x = -total * 0.5f + CardWidth * 0.5f + i * (CardWidth + CardSpacing);
-                BuildCard(root, _cards[i], new Vector2(x, -60f));
+                BuildCard(root, _cards[i], new Vector2(x, -60f), i);
+            }
+
+            Text hint = CreateText("Hint", root, "카드를 누르거나 1 · 2 · 3 키로 고르세요", 24, SubTextColor, FontStyle.Normal);
+            Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(1200f, 40f));
+        }
+
+        // 3D 무대 위에 얹는 글자: 위아래 어두운 띠, 제목·안내, 가리킨 직업의 설명 판
+        private void BuildStageOverlay(RectTransform root, UIThemeData theme)
+        {
+            Image top = CreateImage("TopShade", root, null, new Color(0f, 0f, 0f, 0.55f));
+            top.rectTransform.anchorMin = new Vector2(0f, 1f);
+            top.rectTransform.anchorMax = new Vector2(1f, 1f);
+            top.rectTransform.pivot = new Vector2(0.5f, 1f);
+            top.rectTransform.sizeDelta = new Vector2(0f, 230f);
+            top.rectTransform.anchoredPosition = Vector2.zero;
+
+            Image bottom = CreateImage("BottomShade", root, null, new Color(0f, 0f, 0f, 0.55f));
+            bottom.rectTransform.anchorMin = new Vector2(0f, 0f);
+            bottom.rectTransform.anchorMax = new Vector2(1f, 0f);
+            bottom.rectTransform.pivot = new Vector2(0.5f, 0f);
+            bottom.rectTransform.sizeDelta = new Vector2(0f, 290f);
+            bottom.rectTransform.anchoredPosition = Vector2.zero;
+
+            Text title = CreateText("Title", root, "직업 선택", 68, theme.Accent, FontStyle.Bold);
+            title.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.7f);
+            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -80f), new Vector2(1200f, 90f));
+
+            Image divider = CreateImage("Divider", root, null, new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.45f));
+            Place(divider.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -127f), new Vector2(420f, 2f));
+
+            Text notice = CreateText("Notice", root, "갇힌 셋 중 하나를 풀어 주세요. 나머지 둘은 던전 깊은 곳 감옥으로 끌려가 동료로 구출하게 됩니다.", 26, SubTextColor, FontStyle.Normal);
+            Place(notice.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -162f), new Vector2(1600f, 40f));
+
+            Image frame = UIKit.CreateFramedPanel("Info", root, Vector2.zero, new Vector2(820f, 170f));
+            frame.rectTransform.anchorMin = new Vector2(0.5f, 0f);
+            frame.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            frame.rectTransform.anchoredPosition = new Vector2(0f, 175f);
+            _info = frame.gameObject.AddComponent<CanvasGroup>();
+            _info.alpha = 0f;
+            _info.blocksRaycasts = false;
+            RectTransform box = frame.rectTransform;
+
+            _infoName = CreateText("Name", box, string.Empty, 46, theme.Accent, FontStyle.Bold);
+            Place(_infoName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-210f, 22f), new Vector2(340f, 64f));
+            _infoPosition = CreateText("Position", box, string.Empty, 26, theme.Text, FontStyle.Normal);
+            Place(_infoPosition.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-210f, -32f), new Vector2(340f, 36f));
+            _infoFeature = CreateText("Feature", box, string.Empty, 24, SubTextColor, FontStyle.Normal);
+            _infoFeature.horizontalOverflow = HorizontalWrapMode.Wrap;
+            Place(_infoFeature.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(170f, 0f), new Vector2(420f, 120f));
+
+            Text hint = CreateText("Hint", root, "감옥을 클릭하거나 1 · 2 · 3 키로 고르세요", 24, SubTextColor, FontStyle.Normal);
+            Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 50f), new Vector2(1200f, 40f));
+        }
+
+        private void ShowInfo(ClassType? classType)
+        {
+            if (_info == null)
+            {
+                return;
+            }
+
+            _infoTarget = classType.HasValue ? 1f : 0f;
+            if (!classType.HasValue)
+            {
+                return;
+            }
+
+            foreach (ClassCardInfo info in _cards)
+            {
+                if (info.Class != classType.Value)
+                {
+                    continue;
+                }
+
+                _infoName.text = DisplayName(info.Class);
+                _infoPosition.text = info.Position;
+                _infoFeature.text = info.Feature;
+                return;
             }
         }
 
-        private void BuildCard(RectTransform root, ClassCardInfo info, Vector2 position)
+        private string DisplayName(ClassType classType)
         {
+            return _config != null && _config.Companion != null && _config.Companion.TryGetProfile(classType, out CompanionClassProfile profile)
+                ? profile.DisplayName
+                : classType.ToString();
+        }
+
+        // 바닥에서 천천히 올라가는 불티 (작은 둥근 빛)
+        private void BuildEmbers(RectTransform root)
+        {
+            UIThemeData theme = UIKit.Theme;
+            for (int i = 0; i < EmberCount; i++)
+            {
+                float size = Random.Range(8f, 18f);
+                Image ember = CreateImage("Ember", root, UIKit.SoftGlow, new Color(1f, Random.Range(0.45f, 0.7f), 0.2f, Random.Range(0.25f, 0.6f)));
+                Place(ember.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(Random.Range(-960f, 960f), Random.Range(-560f, 560f)), new Vector2(size, size));
+                _embers.Add((ember.rectTransform, Random.Range(EmberSpeed.x, EmberSpeed.y), Random.Range(0f, 10f)));
+            }
+        }
+
+        private void BuildCard(RectTransform root, ClassCardInfo info, Vector2 position, int index)
+        {
+            UIThemeData theme = UIKit.Theme;
+            // 마우스를 올리면 카드 뒤가 빛난다 (ClassCardHover가 투명도를 바꾼다)
+            Image glow = CreateImage("Glow_" + info.Class, root, UIKit.SoftGlow, new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0f));
+            Place(glow.rectTransform, new Vector2(0.5f, 0.5f), position, new Vector2(CardWidth * 1.5f, CardHeight * 1.3f));
+
             Image frame = CreateImage("Card_" + info.Class, root, _cardFrame, FrameColor);
             Place(frame.rectTransform, new Vector2(0.5f, 0.5f), position, new Vector2(CardWidth, CardHeight));
             frame.raycastTarget = true;   // 카드 전체가 버튼
@@ -122,9 +348,15 @@ namespace BoneBreaker
             button.transition = Selectable.Transition.None;
             ClassType classType = info.Class;
             button.onClick.AddListener(() => Select(classType));
-            frame.gameObject.AddComponent<ClassCardHover>().Setup(frame, FrameColor, FrameHoverColor, HoverScale);
+            ClassCardHover view = frame.gameObject.AddComponent<ClassCardHover>();
+            view.Setup(frame, glow, FrameColor, FrameHoverColor, HoverScale, 0.15f + index * CardStagger);
+            _views.Add((classType, view));
 
             RectTransform card = frame.rectTransform;
+
+            // 왼쪽 위 단축키 번호
+            Text key = CreateText("Key", card, (index + 1).ToString(), 26, SubTextColor, FontStyle.Bold);
+            Place(key.rectTransform, new Vector2(0f, 1f), new Vector2(34f, -32f), new Vector2(40f, 40f));
 
             Image portrait = CreateImage("Portrait", card, info.Portrait, Color.white);
             portrait.preserveAspect = true;

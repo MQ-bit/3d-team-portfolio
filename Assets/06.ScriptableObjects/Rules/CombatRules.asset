@@ -36,6 +36,6 @@ MonoBehaviour:
   _mashCount: 10
   _nonCombatRadius: 12
   _nonCombatSeconds: 4
-  _firstJailProgress: 0.125
+  _firstJailProgress: 0.225
   _blockedWallProgress: 0.35
-  _secondJailProgress: 0.5
+  _secondJailProgress: 0.6

@@ -5875,6 +5875,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.EndingResultScreen
   _player: {fileID: 2074814313}
+  _theme: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
   _dungeonSceneName: Dungeon
   _classSelectSceneName: ClassSelect
 --- !u!1 &2077426114

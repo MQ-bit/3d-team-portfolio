@@ -342,18 +342,7 @@ public static class EndingSceneBuilder
 
         // 세 사람의 동선 (한 클립에 슬롯 셋)
         var pathClip = new AnimationClip { name = "Ending_HeroPaths" };
-        SetTransformCurves(pathClip, "BerserkerSlot", Walk(
-            (0.4f, new Vector3(0.2f, 0f, 1.0f)), (3.0f, new Vector3(0f, 0f, 5.6f)), (AttackStart + 0.2f, new Vector3(0f, 0f, 5.6f)),
-            (AttackStart + 0.7f, new Vector3(0f, 0f, 5.95f)), (ExitStart, new Vector3(0f, 0f, 5.95f)),
-            (ExitStart + 2.0f, new Vector3(0f, 0f, 9.6f)), (Duration, new Vector3(0.3f, 0f, 15.5f))), linear: true);
-        SetTransformCurves(pathClip, "CrossbowSlot", Walk(
-            (0.6f, new Vector3(-1.6f, 0f, 0.4f)), (3.2f, new Vector3(-2.1f, 0f, 4.9f)), (SmashTime, new Vector3(-2.1f, 0f, 4.9f)),
-            (SmashTime + 0.25f, new Vector3(-2.2f, 0f, 4.65f)), (ExitStart + 0.4f, new Vector3(-2.2f, 0f, 4.65f)),
-            (ExitStart + 2.6f, new Vector3(-0.55f, 0f, 8.8f)), (Duration, new Vector3(-1.0f, 0f, 14.2f))), linear: true);
-        SetTransformCurves(pathClip, "MageSlot", Walk(
-            (0.8f, new Vector3(1.8f, 0f, 0.2f)), (3.4f, new Vector3(2.5f, 0f, 4.7f)), (SmashTime, new Vector3(2.5f, 0f, 4.7f)),
-            (SmashTime + 0.25f, new Vector3(2.6f, 0f, 4.45f)), (ExitStart + 0.8f, new Vector3(2.6f, 0f, 4.45f)),
-            (ExitStart + 3.0f, new Vector3(0.6f, 0f, 8.9f)), (Duration, new Vector3(1.2f, 0f, 13.8f))), linear: true);
+        SetHeroPaths(pathClip);
         AddAnimation(timeline, director, "Hero Paths", heroesRig.GetComponent<Animator>(), SaveClip(Folder, pathClip), 0f, Duration);
 
         // 몸 동작 (Animator는 재생 직전에 EndingCutscene이 연결한다)
@@ -436,6 +425,45 @@ public static class EndingSceneBuilder
         track.CreateDefaultClip();
         SetLastClip(track, start, duration);
         target.SetActive(start <= 0f);
+    }
+
+    // 세 사람의 동선. 양옆 동료는 문 앞(z 7.1)에서 문 폭 안쪽 줄(x ±0.4)로 모인 뒤 한 줄로 문을 지나 밖으로 나간다
+    // (예전에는 대각선으로 곧장 가서 문틀 옆 벽을 살짝 뚫고 지나갔다). 걷기 시작·끝 시각은 그대로라 몸 동작과 맞는다
+    private static void SetHeroPaths(AnimationClip pathClip)
+    {
+        SetTransformCurves(pathClip, "BerserkerSlot", Walk(
+            (0.4f, new Vector3(0.2f, 0f, 1.0f)), (3.0f, new Vector3(0f, 0f, 5.6f)), (AttackStart + 0.2f, new Vector3(0f, 0f, 5.6f)),
+            (AttackStart + 0.7f, new Vector3(0f, 0f, 5.95f)), (ExitStart, new Vector3(0f, 0f, 5.95f)),
+            (ExitStart + 2.0f, new Vector3(0f, 0f, 9.6f)), (Duration, new Vector3(0.3f, 0f, 15.5f))), linear: true);
+        SetTransformCurves(pathClip, "CrossbowSlot", Walk(
+            (0.6f, new Vector3(-1.6f, 0f, 0.4f)), (3.2f, new Vector3(-2.1f, 0f, 4.9f)), (SmashTime, new Vector3(-2.1f, 0f, 4.9f)),
+            (SmashTime + 0.25f, new Vector3(-2.2f, 0f, 4.65f)), (ExitStart + 0.4f, new Vector3(-2.2f, 0f, 4.65f)),
+            (ExitStart + 1.7f, new Vector3(-0.4f, 0f, DoorZ - 0.9f)), (ExitStart + 2.6f, new Vector3(-0.4f, 0f, DoorZ + 1.0f)),
+            (Duration, new Vector3(-1.0f, 0f, 14.2f))), linear: true);
+        SetTransformCurves(pathClip, "MageSlot", Walk(
+            (0.8f, new Vector3(1.8f, 0f, 0.2f)), (3.4f, new Vector3(2.5f, 0f, 4.7f)), (SmashTime, new Vector3(2.5f, 0f, 4.7f)),
+            (SmashTime + 0.25f, new Vector3(2.6f, 0f, 4.45f)), (ExitStart + 0.8f, new Vector3(2.6f, 0f, 4.45f)),
+            (ExitStart + 2.2f, new Vector3(0.4f, 0f, DoorZ - 0.9f)), (ExitStart + 3.0f, new Vector3(0.4f, 0f, DoorZ + 1.0f)),
+            (Duration, new Vector3(1.2f, 0f, 13.8f))), linear: true);
+    }
+
+    /// <summary>엔딩 씬을 다시 만들지 않고 동선 클립(Ending_HeroPaths)만 고쳐 쓴다 (씬에 붙인 결과 화면 설정을 지키려고).</summary>
+    [MenuItem("BoneBreaker/Cutscene/Rebuild Ending Hero Paths")]
+    public static void RebuildHeroPaths()
+    {
+        string path = Folder + "/Ending_HeroPaths.anim";
+        AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+        if (clip == null)
+        {
+            Debug.LogError("[EndingSceneBuilder] 동선 클립이 없습니다: " + path);
+            return;
+        }
+
+        clip.ClearCurves();
+        SetHeroPaths(clip);
+        EditorUtility.SetDirty(clip);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[EndingSceneBuilder] 엔딩 동선을 고쳤습니다: " + path);
     }
 
     // 점들을 지나는 동선. 걸어가는 방향을 바라보고, 멈추거나 반 발짝 물러설 때는 보던 방향을 그대로 본다

@@ -1,0 +1,57 @@
+using UnityEngine;
+
+namespace BoneBreaker
+{
+    /// <summary>
+    /// 화면 공통 스타일 (11/23). 직업 선택·결과·엔딩처럼 코드로 만드는 화면이 같은 테두리·패널·글자색·전환 시간을 쓰게 한다.
+    /// 기준은 직업 선택 화면의 돌 테두리 카드다. 값은 모두 연출 값이다.
+    /// 에셋: 06.ScriptableObjects/UI/UITheme. 코드에서는 UITheme.Current로 읽는다 (없으면 같은 기본값).
+    /// </summary>
+    [CreateAssetMenu(menuName = "BoneBreaker/UI Theme", fileName = "UITheme")]
+    public class UIThemeData : ScriptableObject
+    {
+        [Header("그림")]
+        [Tooltip("돌 테두리 (HUD_Frame_Box)")]
+        public Sprite Frame;
+        [Tooltip("테두리 안 어두운 판 (HUD_Panel_Dark)")]
+        public Sprite Panel;
+        [Tooltip("가는 고리 (HUD_RingThin). 연계 표시의 남은 시간 고리")]
+        public Sprite Ring;
+        [Tooltip("둥근 판 (HUD_Circle). 연계 표시 배경")]
+        public Sprite Circle;
+
+        [Header("색")]
+        public Color Text = new Color(0.93f, 0.9f, 0.82f);
+        public Color SubText = new Color(0.68f, 0.65f, 0.6f);
+        [Tooltip("강조 글자·마우스를 올린 테두리")]
+        public Color Accent = new Color(1f, 0.82f, 0.45f);
+        public Color FrameNormal = new Color(0.62f, 0.6f, 0.58f);
+        [Tooltip("결과 화면 등 뒤를 가리는 막")]
+        public Color Dim = new Color(0.03f, 0.03f, 0.05f, 0.8f);
+        [Tooltip("배경 그림이 없을 때 화면 바탕")]
+        public Color Background = new Color(0.08f, 0.07f, 0.1f, 1f);
+        [Tooltip("연계 표시: 지금 때리면 2명 연계")]
+        public Color Combo2 = new Color(1f, 0.82f, 0.35f);
+        [Tooltip("연계 표시: 지금 때리면 3명 연계")]
+        public Color Combo3 = new Color(1f, 0.45f, 0.2f);
+        [Tooltip("경험치 구슬 색")]
+        public Color Exp = new Color(0.45f, 0.95f, 1f);
+
+        [Header("글자 크기 (기준 해상도 1920×1080)")]
+        public int TitleSize = 64;
+        public int HeadingSize = 46;
+        public int BodySize = 30;
+        public int ButtonSize = 34;
+
+        [Header("버튼")]
+        public Vector2 ButtonSize2 = new Vector2(300f, 84f);
+        [Tooltip("마우스를 올리면 커지는 배율")]
+        public float HoverScale = 1.05f;
+
+        [Header("전환")]
+        [Tooltip("씬을 넘길 때 검게 가렸다가 걷히는 시간 (초, 실제 시간)")]
+        public float FadeSeconds = 0.35f;
+        [Tooltip("결과 화면이 나타나는 시간 (초, 실제 시간)")]
+        public float PanelFadeSeconds = 0.5f;
+    }
+}

@@ -19,6 +19,9 @@ namespace BoneBreaker
         [Tooltip("연계 인정 시간(CombatRulesData.ComboWindowSeconds)을 읽는다")]
         [SerializeField] private GameConfig _config;
 
+        /// <summary>연계 규칙 (표시가 배율을 읽는다). 연결이 비어 있으면 null.</summary>
+        public CombatRulesData Rules => _config != null ? _config.CombatRules : null;
+
         private readonly GameObject[] _attackers = new GameObject[MaxAttackers];
         private readonly float[] _lastHitTimes = new float[MaxAttackers];
 
@@ -83,6 +86,42 @@ namespace BoneBreaker
             if (count >= 2)
             {
                 GameEvents.RaiseComboHit(count);
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// 지금 attacker가 때리면 함께 세어질 다른 공격자 수 (연계 인정 시간 안). 기록은 바꾸지 않는다 (표시용 조회).
+        /// remaining01: 그중 가장 늦게 끝나는 기록의 남은 시간 비율 (1 = 방금 맞음, 0 = 곧 끝남).
+        /// </summary>
+        public int CountOthers(GameObject attacker, out float remaining01)
+        {
+            remaining01 = 0f;
+            CombatRulesData rules = _config != null ? _config.CombatRules : null;
+            if (rules == null || rules.ComboWindowSeconds <= 0f)
+            {
+                return 0;
+            }
+
+            float now = Time.time;
+            float window = rules.ComboWindowSeconds;
+            int count = 0;
+            for (int i = 0; i < MaxAttackers; i++)
+            {
+                if (_attackers[i] == null || _attackers[i] == attacker)
+                {
+                    continue;
+                }
+
+                float left = window - (now - _lastHitTimes[i]);
+                if (left <= 0f)
+                {
+                    continue;
+                }
+
+                count++;
+                remaining01 = Mathf.Max(remaining01, left / window);
             }
 
             return count;
