@@ -8,13 +8,14 @@ namespace BoneBreaker
 {
     /// <summary>
     /// 테스트용 단축키. 에디터와 개발 빌드에서만 동작하고 정식 빌드에서는 스스로 지운다.
-    /// 실제 조작 키와 겹치지 않게 F1~F5, F7만 쓴다 (F6은 특성 디버그 패널).
+    /// 실제 조작 키와 겹치지 않게 F1~F5, F7, F8만 쓴다 (F6은 특성 디버그 패널).
     ///   F1 플레이어 주변 9~13m에 잡몹 5마리 (적 풀)
     ///   F2 파티 전원 회복 (쓰러졌으면 되살림)
     ///   F3 플레이어 무적 켜기·끄기
     ///   F4 살아 있는 적 전부 처치
     ///   F5 플레이어 주변 3~6m에 잡몹 5마리 몫의 경험치 뼛조각 (적 사망 연결 전 줍기 확인용)
     ///   F7 다음 레벨까지 남은 경험치를 바로 준다
+    ///   F8 다음 목표 앞으로 파티 전원 순간이동 (갇힌 동료 → 닫힌 막힌 벽 → 탈출구 순서. 맵이 넓어 확인할 때 쓴다)
     /// 판 끝내기(탈출·사망)는 GameFlow 컴포넌트 우클릭 메뉴를 쓴다.
     /// </summary>
     public class DebugCheats : MonoBehaviour
@@ -85,11 +86,141 @@ namespace BoneBreaker
                 leveling.AddExpToNextLevel();
             }
 
+            if (keyboard.f8Key.wasPressedThisFrame)
+            {
+                WarpToNextObjective();
+            }
+
             // 무적은 매 프레임 짧게 다시 건다 (끄면 바로 풀린다)
             if (_playerInvulnerable && Party.HasPlayer && Party.Player.Object.TryGetComponent(out Health health))
             {
                 health.SetInvulnerable(1f);
             }
+        }
+
+        // ── F8 순간이동 ──
+
+        private const float ObjectiveStandOff = 4f;   // 목표에서 이만큼 앞에 선다 (m, 타일 한 칸)
+        private const float WarpSampleRadius = 3f;
+        private const float CompanionSpread = 1.5f;
+
+        // 다음 목표: 시작에서 가까운 갇힌 동료의 감옥 앞 → 아직 안 열린 막힌 벽 앞 → 탈출구 앞
+        private static void WarpToNextObjective()
+        {
+            if (!Party.HasPlayer)
+            {
+                return;
+            }
+
+            DungeonLayout layout = FindFirstObjectByType<DungeonLayout>();   // 키를 누를 때만
+            if (layout == null || !layout.IsReady)
+            {
+                Debug.LogWarning("[DebugCheats] 맵(DungeonLayout)이 없어 순간이동하지 않습니다.");
+                return;
+            }
+
+            if (!TryFindObjective(layout, out Vector3 target, out string label))
+            {
+                return;
+            }
+
+            if (!NavMesh.SamplePosition(target, out NavMeshHit hit, WarpSampleRadius, NavMesh.AllAreas))
+            {
+                Debug.LogWarning($"[DebugCheats] {label} 앞에 설 자리를 찾지 못했습니다.");
+                return;
+            }
+
+            IReadOnlyList<PartyMember> members = Party.Members;
+            for (int i = 0; i < members.Count; i++)
+            {
+                Vector3 offset = i == 0 ? Vector3.zero : Quaternion.Euler(0f, i * 120f, 0f) * Vector3.forward * CompanionSpread;
+                Warp(members[i].Object, hit.position + offset);
+            }
+
+            Debug.Log($"[DebugCheats] {label} 앞으로 순간이동");
+        }
+
+        private static bool TryFindObjective(DungeonLayout layout, out Vector3 target, out string label)
+        {
+            Vector3 start = layout.StartPoint.position;
+            CompanionSpawner spawner = FindFirstObjectByType<CompanionSpawner>();
+            Companion next = null;
+            float best = float.MaxValue;
+            if (spawner != null)
+            {
+                foreach (Companion companion in spawner.Spawned)
+                {
+                    if (companion == null || companion.State != RescueState.Jailed)
+                    {
+                        continue;
+                    }
+
+                    float sqr = (companion.transform.position - start).sqrMagnitude;
+                    if (sqr < best)
+                    {
+                        best = sqr;
+                        next = companion;
+                    }
+                }
+            }
+
+            if (next != null)
+            {
+                // 동료가 서 있는 감옥 = 동료와 가장 가까운 감옥
+                Transform cell = next.transform;
+                float nearest = float.MaxValue;
+                foreach (Jail jail in layout.Jails)
+                {
+                    float sqr = jail != null ? (jail.CellPoint.position - next.transform.position).sqrMagnitude : float.MaxValue;
+                    if (sqr < nearest)
+                    {
+                        nearest = sqr;
+                        cell = jail.transform;
+                    }
+                }
+
+                // 감옥 앞(+X)이 창살 쪽이다
+                target = cell.position + cell.right * ObjectiveStandOff;
+                label = $"갇힌 동료({next.Class})";
+                return true;
+            }
+
+            foreach (Transform wall in layout.BlockedWallPoints)
+            {
+                GimmickWall gimmick = wall != null ? wall.GetComponentInChildren<GimmickWall>() : null;
+                if (gimmick != null && !gimmick.IsOpened)
+                {
+                    target = wall.position - wall.forward * ObjectiveStandOff;   // +Z가 벽 너머이므로 앞쪽은 -Z
+                    label = "막힌 벽";
+                    return true;
+                }
+            }
+
+            Transform escape = layout.EscapePoint;
+            target = escape != null ? escape.position - escape.forward * ObjectiveStandOff : start;
+            label = "탈출구";
+            return escape != null;
+        }
+
+        private static void Warp(GameObject member, Vector3 position)
+        {
+            if (member == null)
+            {
+                return;
+            }
+
+            if (member.TryGetComponent(out NavMeshAgent agent) && agent.enabled && agent.isOnNavMesh)
+            {
+                agent.Warp(position);
+            }
+
+            if (member.TryGetComponent(out Rigidbody body))
+            {
+                body.position = position;
+                body.linearVelocity = Vector3.zero;
+            }
+
+            member.transform.position = position;
         }
 
         private void SpawnMinions()
