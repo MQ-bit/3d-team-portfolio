@@ -7,7 +7,7 @@ namespace BoneBreaker.Enemy
     /// Rogue 덮치기 (HJ15, 설계서 5-6): 조준(착지 지점이 대상 발밑을 따라감) → 고정(피할 수 있는 시간) → 포물선 도약 → 착지 판정.
     /// 착지 원(중심 = 고정한 대상 발밑, 반경 EnemyData.PounceCatchRadius) 안에 파티원이 있으면 붙잡힘(EnemyData.SpecialStatus)을 걸고
     /// 걸렸으면 GrabState, 아니면 빗나감(RogueRecoverState 비틀거림)으로 간다. 덮치기 자체는 피해가 없다.
-    /// 경고 중에만 경직·밀림으로 끊긴다. 도약 중에는 NavMeshAgent를 끄고 위치를 직접 옮긴다.
+    /// 경직·넘어짐·밀림으로 끊기지 않는다(피해는 받음). 도약 중에는 NavMeshAgent를 끄고 위치를 직접 옮긴다.
     /// </summary>
     public sealed class PounceState : IEnemyState
     {
@@ -63,9 +63,10 @@ namespace BoneBreaker.Enemy
             _grabStatus = data.SpecialStatus;
         }
 
-        // 경고 중에만 끊긴다 (설계서 4장 상태 표)
-        public bool CanStagger => _phase != Phase.Leap;
-        public bool CanDisplace => _phase != Phase.Leap;
+        // 덮치기를 시작하면 경고(웅크림)부터 착지까지 경직·넘어짐·끌림·밀림으로 끊기지 않는다 (11/23 기획 변경, 원래는 경고 중에만 끊김).
+        // 피해는 그대로 받고, 죽으면 끊긴다
+        public bool CanStagger => false;
+        public bool CanDisplace => false;
 
         /// <summary>착지 지점이 고정됐는지 (경고 표시 HJ16이 색을 바꾸는 시점).</summary>
         public bool IsLocked => _phase != Phase.Aim;
