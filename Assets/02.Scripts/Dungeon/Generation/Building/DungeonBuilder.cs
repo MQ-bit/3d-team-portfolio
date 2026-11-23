@@ -256,7 +256,7 @@ namespace BoneBreaker.Generation
             switch (t.Prop)
             {
                 case Prop.Pillar:
-                    Fadeable(Place(_kit.Pillar, "Props", center, 0f));
+                    Fadeable(PlacePillar(center));
                     break;
                 case Prop.Barrier:
                     Place(_kit.Barrier, "Props", center, t.PropDir.Yaw());
@@ -952,6 +952,20 @@ namespace BoneBreaker.Generation
             }
 
             return false;
+        }
+
+        // 기둥은 메시 경계 대신 받침 크기(DungeonKit.PillarCollider)의 상자 하나로 막는다. 위쪽 장식이 NavMesh를 넓게 파지 않게 한다
+        private GameObject PlacePillar(Vector3 center)
+        {
+            GameObject pillar = Place(_kit.Pillar, "Props", center, 0f, collider: false);
+            if (pillar != null)
+            {
+                BoxCollider box = pillar.AddComponent<BoxCollider>();
+                box.size = _kit.PillarCollider;
+                box.center = new Vector3(0f, _kit.PillarCollider.y * 0.5f, 0f);
+            }
+
+            return pillar;
         }
 
         private GameObject Place(GameObject prefab, string group, Vector3 localPosition, float yaw, bool collider = true)
