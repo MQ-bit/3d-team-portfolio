@@ -811,6 +811,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 7135501121098598373}
     - target: {fileID: 3027134895063479146, guid: 475376ef467d281478f135c564bd74ab, type: 3}
+      propertyPath: _theme
+      value: 
+      objectReference: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
+    - target: {fileID: 3027134895063479146, guid: 475376ef467d281478f135c564bd74ab, type: 3}
       propertyPath: _runStats
       value: 
       objectReference: {fileID: 5913566017675900166}

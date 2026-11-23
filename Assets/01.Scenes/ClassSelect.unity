@@ -152,7 +152,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ClassSelectScreen
   _dungeonSceneName: Dungeon
+  _openingSceneName: Opening
   _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+  _theme: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
   _cards:
   - Class: 0
     Portrait: {fileID: 21300000, guid: 227e88d15e1ce664482207b2090427ea, type: 3}

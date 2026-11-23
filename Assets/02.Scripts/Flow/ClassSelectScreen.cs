@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace BoneBreaker
@@ -41,6 +40,8 @@ namespace BoneBreaker
         [SerializeField] private string _openingSceneName = "Opening";
         [Tooltip("직업 표시 이름을 읽는다")]
         [SerializeField] private GameConfig _config;
+        [Tooltip("화면 공통 스타일 (06.ScriptableObjects/UI/UITheme). 결과·엔딩 화면이 같은 테두리·색을 쓴다")]
+        [SerializeField] private UIThemeData _theme;
         [SerializeField] private ClassCardInfo[] _cards = System.Array.Empty<ClassCardInfo>();
 
         [Header("HUD 에셋")]
@@ -53,7 +54,8 @@ namespace BoneBreaker
 
         private void Awake()
         {
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            UIKit.Use(_theme);
+            _font = UIKit.Font;
             Build();
         }
 
@@ -82,7 +84,7 @@ namespace BoneBreaker
             GameSession.Reset();
             RunResult.Clear();
             bool hasOpening = !string.IsNullOrEmpty(_openingSceneName) && Application.CanStreamedLevelBeLoaded(_openingSceneName);
-            SceneManager.LoadScene(hasOpening ? _openingSceneName : _dungeonSceneName);
+            SceneFader.Load(hasOpening ? _openingSceneName : _dungeonSceneName);
         }
 
         // ---------------------------------------------------------------- 화면 만들기

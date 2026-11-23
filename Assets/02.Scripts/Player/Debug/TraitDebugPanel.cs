@@ -16,7 +16,7 @@ public class TraitDebugPanel : MonoBehaviour
     private const float PanelWidth = 340f;
 
     private readonly List<TraitData> _traits = new List<TraitData>();
-    private bool _open = true;
+    private bool _open = false;   // 정식 특성 UI(UI_TraitBar)가 생겨 기본은 접어 둔다 (F6으로 편다)
     private Vector2 _scroll;
     private GUIStyle _label;
     private GUIStyle _toggle;
@@ -89,13 +89,14 @@ public class TraitDebugPanel : MonoBehaviour
         _label ??= new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold };
         _toggle ??= new GUIStyle(GUI.skin.toggle) { fontSize = 15 };
 
-        GUILayout.BeginArea(new Rect(Screen.width - PanelWidth - 10f, 10f, PanelWidth, Screen.height - 20f), GUI.skin.box);
         if (!_open)
         {
-            GUILayout.Label("특성 확인 (F6로 펴기)", _label);
-            GUILayout.EndArea();
+            // 접혀 있으면 화면 아래 구석에 한 줄만 (화면 전체 높이의 상자가 게임 화면을 가리지 않게)
+            GUI.Label(new Rect(10f, Screen.height - 30f, PanelWidth, 24f), "특성 확인 (F6로 펴기)", _label);
             return;
         }
+
+        GUILayout.BeginArea(new Rect(Screen.width - PanelWidth - 10f, 10f, PanelWidth, Screen.height - 20f), GUI.skin.box);
 
         GameObject controlled = PartyControl.Controlled;
         PlayerMovement movement = controlled != null ? controlled.GetComponent<PlayerMovement>() : null;
