@@ -9,6 +9,7 @@ namespace BoneBreaker.Enemy
     /// 돌진은 매 프레임 지나간 구간을 SphereCast로 훑는다 (14m/s라 프레임 사이를 건너뛸 수 있어서).
     /// 맞은 대상에게 피해(Skill)를 주고 넘어뜨림(EnemyData.SpecialStatus)이 걸리면 그 자리에서 멈춘다.
     /// 거부·무적(회피)이거나 넘어뜨림이 안 걸리면 빗나간 것으로 보고 계속 달린다.
+    /// 경로의 통·상자(TargetKind.Prop, Breakable 레이어)는 부수고 그대로 통과한다.
     /// NavMesh 가장자리(벽)에 막히면 WallStunState로 간다. 숨 고르기 중에만 경직으로 끊긴다.
     /// 돌진부터 상태가 끝날 때까지 내 몸과 파티원 몸의 물리 충돌을 끈다. 돌진의 결과(적중·빗나감)는 판정만 정하고,
     /// 몸 콜라이더가 회피한 대상을 앞으로 밀어내지 않게 한다 (기획 7.3 ‘회피하면 빗나감으로 보고 계속 달린다’).
@@ -21,6 +22,17 @@ namespace BoneBreaker.Enemy
         // SphereCast를 쏘는 높이 (발밑 기준). 반지름 0.7 구가 0.3~1.7m를 덮어 사람 크기 대상의 몸통에 걸린다
         private const float CastHeight = 1f;
         private const int MaxCastHits = 16;
+        // 통·상자를 부순 뒤 NavMeshObstacle 구멍이 메워지기까지(다음 NavMesh 갱신) 막혀도 벽으로 보지 않는 시간(초). 기술 여유값
+        private const float PropCarveGraceSeconds = 0.1f;
+        // NavMesh 가장자리가 통·상자 구멍인지 볼 때: 가장자리에서 이 반경(m) 안, 이 높이에 통·상자 콜라이더가 있으면 구멍이다.
+        // 구멍 가장자리는 통 표면에서 에이전트 반지름(0.5)만큼 떨어져 있다. 물리 판정 여유값
+        private const float PropProbeRadius = 0.8f;
+        private const float PropProbeHeight = 0.5f;
+        // 구멍 건너편 NavMesh를 찾을 때 이만큼씩 앞으로 가 보고, 이보다 넓으면 구멍이 아닌 것으로 본다 (큰 통·상자 + 양쪽 여유). 기술 여유값
+        private const float HoleStep = 0.25f;
+        private const float MaxHoleWidth = 2.5f;
+        // 한 경로에서 건너뛸 수 있는 통·상자 수
+        private const int MaxPropSkips = 4;
 
         private enum Phase { Aim, Locked, Dash, Recover }
 
@@ -46,6 +58,8 @@ namespace BoneBreaker.Enemy
         private readonly float _bounceDistance;
         private readonly float _bounceSeconds;
         private readonly LayerMask _targetMask;
+        // _targetMask 중 통·상자(Breakable) 부분. 이 소품이 낸 NavMesh 구멍은 막힘으로 보지 않는다 (부수고 지나간다)
+        private readonly LayerMask _propMask;
         private readonly TelegraphView _telegraph;     // 없으면 표시 없이 돌진만 한다
         private readonly HashSet<IDamageable> _alreadyHit = new HashSet<IDamageable>();
         // 내 몸 콜라이더(트리거 제외)와, 돌진하는 동안 충돌을 끈 파티원 콜라이더
@@ -57,6 +71,7 @@ namespace BoneBreaker.Enemy
         private float _elapsed;
         private float _dashed;
         private float _dashTime;
+        private float _lastPropBreakTime;
         private int _attackId;
         private Vector3 _direction;
 
@@ -71,6 +86,7 @@ namespace BoneBreaker.Enemy
             _controller = controller;
             _behaviour = behaviour;
             _targetMask = targetMask;
+            _propMask = targetMask & (1 << GameLayers.Breakable);
             _telegraph = telegraph;
 
             EnemyData data = controller.Data;
@@ -128,6 +144,7 @@ namespace BoneBreaker.Enemy
             _elapsed = 0f;
             _dashed = 0f;
             _dashTime = 0f;
+            _lastPropBreakTime = float.NegativeInfinity;
             _direction = Flatten(_controller.transform.forward);
             // 돌진 한 번 = 공격 하나. 같은 대상은 이 돌진에서 한 번만 맞는다
             _attackId = AttackIds.Next();
@@ -258,6 +275,10 @@ namespace BoneBreaker.Enemy
 
             if (!clear)
             {
+                // 방금 부순 통·상자의 NavMesh 구멍에 막힌 것이면 벽이 아니다. 구멍이 메워지면 다음 프레임부터 계속 달린다
+                if (_dashTime - _lastPropBreakTime <= PropCarveGraceSeconds)
+                    return;
+
                 _controller.ChangeState(_behaviour.WallStunState);
                 return;
             }
@@ -308,9 +329,24 @@ namespace BoneBreaker.Enemy
 
                 EnemyHitbox.TryHitOnce(self, target, hitPoint, _damage, DamageKind.Skill, _attackId, _alreadyHit,
                                        out DamageResult result);
+                // 통·상자는 부수고 멈추지 않는다 (돌진 피해가 큰 통 체력보다 커서 한 번에 부서진다)
+                if (target.Kind == TargetKind.Prop)
+                {
+                    if (result.Accepted)
+                        _lastPropBreakTime = _dashTime;
+                    continue;
+                }
+
                 // 거부·무적(회피 중)이면 빗나간 것. 이 돌진에서는 다시 검사하지 않고 계속 달린다
                 if (!result.Accepted || result.FinalAmount <= 0f)
                     continue;
+
+                // 돌진 피해로 쓰러졌으면 넘어짐이 걸리지 않는다(수신기가 죽은 대상은 받지 않음). 면역으로 보지 않고 맞힌 것으로 멈춘다
+                if (!target.IsAlive)
+                {
+                    hitDistance = hit.distance;
+                    return SweepResult.KnockedDown;
+                }
 
                 StatusOutcome outcome = ApplyHitStatus(hit.collider);
                 if (outcome == StatusOutcome.Applied)
@@ -371,7 +407,7 @@ namespace BoneBreaker.Enemy
             Vector3 direction = Direction;
             // 실제로 달릴 수 있는 거리만큼만 그린다. 벽이 있으면 벽 기절 지점이 보인다
             float length = _dashDistance;
-            if (EnemyMotor.RaycastWall(origin, origin + direction * _dashDistance, NavMesh.AllAreas, out NavMeshHit hit))
+            if (RaycastWall(origin, origin + direction * _dashDistance, out NavMeshHit hit))
             {
                 Vector3 toWall = hit.position - origin;
                 toWall.y = 0f;
@@ -381,6 +417,55 @@ namespace BoneBreaker.Enemy
             // 판정은 반지름 _radius 구를 몸 중심이 간 거리만큼 훑으므로, 끝에서 _radius만큼 더 닿는다 (멈춘 몸의 앞면).
             // 폭(_radius × 2)과 함께 '몸이 이 안에 걸치면 맞는다' 범위가 된다. 끝의 둥근 부분은 사각형으로 조금 넉넉하게 그린다
             _telegraph.ShowRect(origin, direction, _radius * 2f, length + _radius, WarningProgress, IsDirectionLocked);
+        }
+
+        /// <summary>
+        /// 돌진 경로가 벽에 막히는지 (EnemyMotor.RaycastWall과 같되 통·상자는 막힘으로 보지 않는다: 돌진이 부수고 지나간다).
+        /// 통·상자는 NavMeshObstacle로 NavMesh에 구멍을 내므로, 가장자리 곁에 통·상자가 있으면 구멍 건너편부터 다시 검사한다.
+        /// 막히면 wall에 실제 벽 지점을 넣고 true. 돌진 시작 조건(BruteBehaviour)과 경고 표시 길이가 같이 쓴다.
+        /// </summary>
+        public bool RaycastWall(Vector3 from, Vector3 to, out NavMeshHit wall)
+        {
+            Vector3 start = from;
+            for (int i = 0; i <= MaxPropSkips; i++)
+            {
+                if (!EnemyMotor.RaycastWall(start, to, NavMesh.AllAreas, out wall))
+                    return false;
+
+                bool isPropHole = _propMask != 0
+                    && Physics.CheckSphere(wall.position + Vector3.up * PropProbeHeight, PropProbeRadius, _propMask,
+                                           QueryTriggerInteraction.Ignore);
+                if (!isPropHole || !TryStepPastHole(wall.position, to, out start))
+                    return true;
+            }
+
+            // 통·상자가 너무 많이 늘어서 있으면 마지막 구멍에서 막힌 것으로 본다
+            EnemyMotor.RaycastWall(from, to, NavMesh.AllAreas, out wall);
+            return true;
+        }
+
+        // 구멍 가장자리(edge)에서 to 쪽으로 조금씩 나가며 구멍 건너편의 NavMesh 점을 찾는다
+        private static bool TryStepPastHole(Vector3 edge, Vector3 to, out Vector3 past)
+        {
+            past = edge;
+            Vector3 direction = to - edge;
+            direction.y = 0f;
+            float length = direction.magnitude;
+            if (length < HoleStep)
+                return false;
+
+            direction /= length;
+            float limit = Mathf.Min(length, MaxHoleWidth);
+            for (float distance = HoleStep; distance <= limit; distance += HoleStep)
+            {
+                if (NavMesh.SamplePosition(edge + direction * distance, out NavMeshHit hit, HoleStep * 0.5f, NavMesh.AllAreas))
+                {
+                    past = hit.position;
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void HideTelegraph()

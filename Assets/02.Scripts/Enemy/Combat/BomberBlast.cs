@@ -7,7 +7,7 @@ namespace BoneBreaker.Enemy
     /// <summary>
     /// 폭탄병 폭발 판정. 자폭(FuseState)과 죽은 뒤 떨어진 폭탄(DroppedBomb)이 같이 쓴다.
     /// 반경 안 대상 중 폭발 지점에서 벽(NavMesh 가장자리)에 막히지 않은 대상만 맞는다. 한 폭발 = AttackId 하나.
-    /// 편을 가리지 않는다(Team.Neutral 공격): 파티원과 다른 적·통·상자(Team.Enemy)가 모두 맞는다.
+    /// 편을 가리지 않는다: 파티원(Team.Enemy 공격으로 보냄)과 다른 적·통·상자(Team.Neutral 공격으로 보냄)가 모두 맞는다.
     /// </summary>
     public static class BomberBlast
     {
@@ -82,9 +82,11 @@ namespace BoneBreaker.Enemy
                 // 편을 가리지 않는 폭발이라 Neutral로 보낸다 (Health는 같은 편 공격만 거부한다).
                 // 적·통·상자에게는 공격자를 넘기지 않는다: 넘기면 ComboTracker가 폭탄병을 다른 공격자로 세어 가짜 연계(1.5배·연계 경직·ComboHit)가 된다.
                 // 공격자가 없으면 EnemyController가 HitPoint 기준으로 사망 흩어짐 방향을 잡으므로 폭발 지점을 넘긴다(폭발 바깥쪽으로 밀림).
-                // 파티원에게는 폭탄병을 그대로 넘긴다 (피격 흔들림·밀림 방향이 공격자를 쓴다)
+                // 파티원에게는 폭탄병을 그대로 넘긴다 (피격 흔들림·밀림 방향이 공격자를 쓴다).
+                // 파티원에게는 평소 적 공격처럼 Team.Enemy로 보낸다: 적에게 맞았는지를 AttackerTeam으로 보는 쪽(메이지 긴급 탈출 특성 등)이 반응하게
                 bool isEnemySide = target.Team == Team.Enemy;
-                var info = new DamageInfo(damage, isEnemySide ? null : attacker, Team.Neutral,
+                Team attackerTeam = target.Team == Team.Player ? Team.Enemy : Team.Neutral;
+                var info = new DamageInfo(damage, isEnemySide ? null : attacker, attackerTeam,
                                           isEnemySide ? groundPoint : overlap.ClosestPoint(center), DamageKind.Skill,
                                           SkillSlot.None, attackId, attackId);
                 if (target.TakeDamage(in info).Accepted)

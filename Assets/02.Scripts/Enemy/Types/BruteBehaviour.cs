@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.AI;
 
 namespace BoneBreaker.Enemy
 {
@@ -13,7 +12,7 @@ namespace BoneBreaker.Enemy
     public sealed class BruteBehaviour : EnemyBehaviour
     {
         [Header("돌진 (HJ13)")]
-        [Tooltip("돌진이 찾는 레이어 (Player·Companion). 레이어로 후보를 줄이고 팀으로 한 번 더 거른다")]
+        [Tooltip("돌진이 찾는 레이어 (Player·Companion + 부수고 지나갈 통·상자 Breakable). 레이어로 후보를 줄이고 팀으로 한 번 더 거른다")]
         [SerializeField] private LayerMask _chargeTargetMask;
 
         private EnemyController _controller;
@@ -34,7 +33,7 @@ namespace BoneBreaker.Enemy
         protected override void Reset()
         {
             base.Reset();
-            _chargeTargetMask = GameLayers.PartyMask;
+            _chargeTargetMask = GameLayers.PartyMask | (1 << GameLayers.Breakable);
         }
 
         public override void ResetForReuse()
@@ -61,8 +60,9 @@ namespace BoneBreaker.Enemy
             if (sqrDistance < minRange * minRange || sqrDistance > maxRange * maxRange)
                 return null;
 
-            // 대상까지 벽·장애물 없이 곧게 갈 수 있을 때만 (벽 너머 대상에게 돌진해 바로 기절하지 않게)
-            if (EnemyMotor.RaycastWall(from, to, NavMesh.AllAreas, out _))
+            // 대상까지 벽 없이 곧게 갈 수 있을 때만 (벽 너머 대상에게 돌진해 바로 기절하지 않게).
+            // 사이의 통·상자는 부수고 지나가므로 막힘으로 보지 않는다
+            if (ChargeState.RaycastWall(from, to, out _))
                 return null;
 
             return ChargeState;

@@ -437,6 +437,8 @@ namespace BoneBreaker.Enemy
             // 죽으면 버프와 빙의 연출을 바로 거둔다
             _haste.Clear();
             _motor.HasteMultiplier = 1f;
+            // 뼈 흩어짐이 몸 재질을 복사하기 전에 종류별 연출을 원래대로 돌린다 (Rogue 은신)
+            _behaviour.OnDying();
             // 상태를 먼저 바꾼다. 처치 이벤트 구독자(다른 팀원 코드)가 예외를 던져도 이 적의 사망 처리는 끝난다
             _fsm.Change(DeadState);
             // 쓰러져 있는 1초 동안 자리를 막지 않게 바로 돌려준다

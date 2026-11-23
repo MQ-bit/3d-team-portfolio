@@ -134,7 +134,7 @@ MonoBehaviour:
     m_Bits: 768
   _chargeTargetMask:
     serializedVersion: 2
-    m_Bits: 768
+    m_Bits: 2816
 --- !u!114 &7700086249391335775
 MonoBehaviour:
   m_ObjectHideFlags: 0
