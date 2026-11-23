@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Playables;
@@ -8,6 +9,7 @@ using UnityEngine.SceneManagement;
 /// - 아무 키나 누르면 건너뛰기 안내를 띄우고, 안내가 떠 있는 동안 한 번 더 누르면 검게 가린 뒤 건너뛴다.
 /// - 카메라 진동: 연출 코드가 Shake를 부르면 Timeline이 움직이는 카메라 리그의 자식(카메라)만 흔든다.
 /// 연출 코드(OpeningCutscene 등)가 재생 전에 할 일(캐릭터 배치·바인딩)이 있으면 autoPlay를 끄고 Play를 직접 부른다.
+/// 끝나거나 건너뛰면 Finished를 한 번 올린다 (엔딩 뒤 결과 화면 등). 다음 씬을 비워 두면 Finished만 올린다.
 /// 수치는 모두 연출 값이다.
 /// </summary>
 public sealed class CutscenePlayer : MonoBehaviour
@@ -39,6 +41,9 @@ public sealed class CutscenePlayer : MonoBehaviour
 
     /// <summary>지금 흔들림 세기 (횃불 흔들림 등 다른 연출이 따라 쓴다).</summary>
     public float ShakeAmount => _shake;
+
+    /// <summary>재생이 끝나거나 건너뛰었을 때 한 번 (다음 씬을 불러오기 직전).</summary>
+    public event Action Finished;
 
     private void Awake()
     {
@@ -190,6 +195,7 @@ public sealed class CutscenePlayer : MonoBehaviour
         }
 
         _finished = true;
+        Finished?.Invoke();
         if (!string.IsNullOrEmpty(_nextScene))
         {
             SceneManager.LoadScene(_nextScene);
