@@ -8,6 +8,9 @@ namespace BoneBreaker
     /// <summary>
     /// 감옥에 붙잡힌 동료 표시 (JU19). 갇힌 동료 머리 위에 직업 초상화 아이콘을 띄우고,
     /// 화면 밖(뒤쪽 포함)이면 아이콘을 화면 가장자리에 붙이고 동료 쪽을 가리키는 화살표를 함께 띄운다. 구출(합류)되면 숨긴다.
+    /// 11/23: 한 번에 모든 감옥을 알려 주지 않는다. 다음 구출 대상(갇힌 동료 중 시작 지점에서 가장 가까운 감옥)만 늘 보이고,
+    /// 나머지는 플레이어가 MapRules.MarkerRevealDistance 안으로 다가가야 보인다. 첫 동료를 구하면 다음 동료가 다음 대상이 된다.
+    /// 탈출구도 같은 방식으로, 플레이어가 그 거리 안으로 다가가면 금색 "출구" 표시가 뜬다 (화면 밖이면 가장자리 + 화살표).
     /// 테두리·화살표는 그 동료의 직업색(CompanionData 직업 성격의 Tint)으로 칠한다.
     /// 동료 목록은 CompanionSpawner가 만든 것을 직접 돈다. HUD 프리팹을 고치지 않도록 화면 덮개 캔버스를 스스로 만든다
     /// (HUD보다 아래에 그린다).
@@ -45,9 +48,15 @@ namespace BoneBreaker
         [Tooltip("화면 가장자리에서 이만큼 안쪽에 붙인다")]
         [SerializeField] private float _edgePadding = 80f;
 
+        [Header("표시 조건")]
+        [Tooltip("표시 거리(MarkerRevealDistance)를 읽는 맵 규칙. 비우면 거리와 상관없이 모두 표시한다")]
+        [SerializeField] private Generation.MapRules _mapRules;
+
         private readonly Dictionary<Companion, Marker> _markers = new Dictionary<Companion, Marker>();
         private Canvas _canvas;
         private Camera _camera;
+        private DungeonLayout _layout;
+        private Marker _escapeMarker;
 
         private sealed class Marker
         {
@@ -83,6 +92,10 @@ namespace BoneBreaker
                 }
             }
 
+            Companion next = FindNextTarget();
+            Vector3 player = Party.HasPlayer ? Party.Player.Object.transform.position : Vector3.zero;
+            float revealSqr = _mapRules != null ? _mapRules.MarkerRevealDistance * _mapRules.MarkerRevealDistance : float.MaxValue;
+
             foreach (Companion companion in _spawner.Spawned)
             {
                 if (companion == null)
@@ -90,7 +103,8 @@ namespace BoneBreaker
                     continue;
                 }
 
-                bool jailed = companion.State == RescueState.Jailed && companion.gameObject.activeInHierarchy;
+                bool jailed = IsJailed(companion)
+                    && (companion == next || (Party.HasPlayer && (companion.transform.position - player).sqrMagnitude <= revealSqr));
                 if (!_markers.TryGetValue(companion, out Marker marker))
                 {
                     if (!jailed)
@@ -112,6 +126,80 @@ namespace BoneBreaker
                     Place(marker, companion.transform.position + Vector3.up * _headHeight);
                 }
             }
+
+            UpdateEscapeMarker(player, revealSqr);
+        }
+
+        // 탈출구: 가까이 오면 문 위에 "출구" 표시
+        private void UpdateEscapeMarker(Vector3 player, float revealSqr)
+        {
+            Transform escape = _layout != null ? _layout.EscapePoint : null;
+            bool show = escape != null && Party.HasPlayer && (escape.position - player).sqrMagnitude <= revealSqr;
+            if (_escapeMarker == null)
+            {
+                if (!show)
+                {
+                    return;
+                }
+
+                _escapeMarker = CreateEscapeMarker();
+            }
+
+            if (_escapeMarker.Root.gameObject.activeSelf != show)
+            {
+                _escapeMarker.Root.gameObject.SetActive(show);
+            }
+
+            if (show)
+            {
+                Place(_escapeMarker, escape.position + Vector3.up * _headHeight);
+            }
+        }
+
+        private Marker CreateEscapeMarker()
+        {
+            Color color = UIKit.Theme.Accent;
+            RectTransform root = CreateImage("EscapeMarker", _canvas.transform, _frame, color, _iconSize);
+            RectTransform back = CreateImage("Back", root, UIKit.Theme.Circle, new Color(0f, 0f, 0f, 0.75f), _iconSize * PortraitInset);
+            back.SetAsFirstSibling();
+            Text label = UIKit.CreateText("Label", root, "출구", Mathf.RoundToInt(_iconSize * 0.3f), color, FontStyle.Bold);
+            label.rectTransform.sizeDelta = new Vector2(_iconSize, _iconSize);
+            RectTransform arrow = CreateImage("Arrow", root, _arrow, color, _arrowSize);
+            arrow.gameObject.SetActive(false);
+            return new Marker { Root = root, Arrow = arrow };
+        }
+
+        private static bool IsJailed(Companion companion) =>
+            companion.State == RescueState.Jailed && companion.gameObject.activeInHierarchy;
+
+        // 갇힌 동료 중 시작 지점에 가장 가까운 동료 = 메인 길에서 먼저 나오는 감옥 (메인 길은 시작에서 한 방향으로 나아간다)
+        private Companion FindNextTarget()
+        {
+            if (_layout == null)
+            {
+                _layout = FindFirstObjectByType<DungeonLayout>();   // 없을 때만 찾는다 (판마다 한 번)
+            }
+
+            Vector3 origin = _layout != null && _layout.IsReady ? _layout.StartPoint.position
+                : Party.HasPlayer ? Party.Player.Object.transform.position : Vector3.zero;
+            Companion best = null;
+            float bestSqr = float.MaxValue;
+            foreach (Companion companion in _spawner.Spawned)
+            {
+                if (companion == null || !IsJailed(companion))
+                {
+                    continue;
+                }
+
+                float sqr = (companion.transform.position - origin).sqrMagnitude;
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = companion;
+                }
+            }
+
+            return best;
         }
 
         // 화면 안이면 머리 위에, 밖이면 화면 가장자리(안쪽 여백)에 붙이고 화살표로 방향을 가리킨다

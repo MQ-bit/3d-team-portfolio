@@ -74,6 +74,10 @@ namespace BoneBreaker.Generation
         [Tooltip("가안. 가시 함정끼리 떨어져야 하는 최소 거리(m). 0이면 놓지 않는다")]
         [Min(0f)] public float SpikeTrapSpacing = 24f;
 
+        [Header("표시 (가안)")]
+        [Tooltip("가안. 다음 구출 대상이 아닌 갇힌 동료와 탈출구는 플레이어가 이 거리(m) 안에 들어와야 화면에 표시한다 (RescueMarkers)")]
+        [Min(0f)] public float MarkerRevealDistance = 28f;
+
         [Header("재시도 (3.10)")]
         [Min(1)] public int MaxAttempts = 30;
         [Tooltip("가안. 구역 하나에 템플릿을 다시 뽑는 최대 횟수")]

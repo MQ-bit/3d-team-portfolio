@@ -184,6 +184,7 @@ MonoBehaviour:
   _arrowSize: 30
   _headHeight: 2.4
   _edgePadding: 80
+  _mapRules: {fileID: 11400000, guid: b2819adb0170f9b4fae58fae47a00736, type: 2}
 --- !u!1 &1679997912260778611
 GameObject:
   m_ObjectHideFlags: 0
