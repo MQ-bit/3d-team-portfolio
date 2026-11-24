@@ -174,27 +174,35 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WhirlwindAxeTrail
   _lines:
   - Point: {fileID: 8354407285925380593}
-    Width: 0.45
-    CoreWidth: 0.08
-    Head: {r: 2, g: 0.35, b: 0.6, a: 1}
-    Tail: {r: 0.6, g: 0.06, b: 0.18, a: 1}
+    Width: 1.35
+    CoreWidth: 0.24
+    RadiusOffset: 0.6
+    Head: {r: 2.4, g: 0.32, b: 0.08, a: 1}
+    Tail: {r: 0.75, g: 0.03, b: 0.02, a: 1}
   - Point: {fileID: 5006185977348886984}
-    Width: 0.32
-    CoreWidth: 0.06
-    Head: {r: 1.6, g: 0.2, b: 0.45, a: 1}
-    Tail: {r: 0.45, g: 0.04, b: 0.14, a: 1}
+    Width: 0.96
+    CoreWidth: 0.18
+    RadiusOffset: 0.3
+    Head: {r: 2, g: 0.22, b: 0.06, a: 1}
+    Tail: {r: 0.6, g: 0.02, b: 0.02, a: 1}
   - Point: {fileID: 82720769755961336}
-    Width: 0.22
-    CoreWidth: 0.04
-    Head: {r: 1.1, g: 0.1, b: 0.3, a: 1}
-    Tail: {r: 0.3, g: 0.02, b: 0.1, a: 1}
+    Width: 0.66
+    CoreWidth: 0.12
+    RadiusOffset: 0.4
+    Head: {r: 1.6, g: 0.14, b: 0.05, a: 1}
+    Tail: {r: 0.45, g: 0.02, b: 0.03, a: 1}
   _material: {fileID: 2100000, guid: ac22af28a7b9bdb4e9da6f7b8d66c0ac, type: 2}
-  _lifetime: 0.28
-  _haloAlpha: 0.65
-  _coreWhiten: 0.45
+  _lifetime: 0.35
+  _haloAlpha: 0.75
+  _coreWhiten: 0.25
   _flashPerHit: 0.25
   _flashDecay: 1.5
   _maxFlash: 0.6
+  _turbulence: 0.6
+  _turbulenceFrequency: 9
+  _turbulenceEvolve: 2.5
+  _haloSpread: 1.6
+  _textureRepeat: 4
 --- !u!4 &8115628578314104492 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 9055344895446068908, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
