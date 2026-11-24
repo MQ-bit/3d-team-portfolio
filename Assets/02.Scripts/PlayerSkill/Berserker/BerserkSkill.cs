@@ -8,7 +8,8 @@ using UnityEngine;
 /// 강화: 준 피해의 DamageBonus만큼 추가 피해, 최대 체력 × MaxHpMul, 이동 속도 × MoveSpeedMul. 대신 피격 몸체도 × HitboxMul.
 /// 변신 중에는 Q·E·R을 잠그고 평타 콤보와 우클릭 강공격만 쓴다.
 /// 광폭화 중에는 모든 상태 이상(Brute 돌진 넘어짐, Rogue 붙잡힘, 둔화, 경직, 표식)을 받지 않는다 (IStatusFilter). 변신하는 순간 걸려 있던 상태 이상도 푼다.
-/// 돌진은 넘어짐이 걸려야 밀어내므로 밀려나지도 않는다. 변신을 마치면 몸 둘레로 붉은 불꽃이 솟는 오라(_auraPrefab)와 몸 윤곽이 붉게 일렁이는 껍질(_bodyAura)을 두르고, 광폭화가 끝나면 사그라든다.
+/// 돌진은 넘어짐이 걸려야 밀어내므로 밀려나지도 않는다. 변신을 마치면 오라(_auraPrefab: BerserkMeshAura면 몸 표면에서 붉은 기운을 뿜는다)와
+/// 몸 윤곽 껍질(_bodyAura)을 두르고, 발밑에 피의 문양(_sigilPrefab)이 디졸브로 나타나 빛이 일렁인다. 광폭화가 끝나면 사그라든다.
 /// 끝나면 단계적으로 줄어 원래 모델로 돌아오고 StunTime 동안 탈진(이동·공격·스킬·회피 불가)한다. 사망하면 탈진 없이 바로 풀린다.
 /// 시전(IsCasting)은 커지는 동안만이다: 시전 중에는 평타가 막히므로 지속·축소·탈진은 별도 코루틴으로 돈다.
 /// 큰 모델은 같은 Animator 아래에 붙여 두고 컨트롤러만 바꿔 끼운다 (PlayerAnimator가 Animator 하나만 알기 때문).
@@ -47,6 +48,8 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
     [SerializeField] private float _auraFadeSeconds = 0.8f;
     [Tooltip("광폭화 동안 몸 윤곽이 붉게 일렁이는 껍질 (붉은 오라 머티리얼을 쓴 MageAuraVfx, 비우면 쓰지 않는다)")]
     [SerializeField] private MageAuraVfx _bodyAura;
+    [Tooltip("광폭화 동안 발밑에 디졸브로 나타나 빛이 일렁이는 피의 문양 (끝나면 디졸브로 사라진다. 비우면 쓰지 않는다)")]
+    [SerializeField] private BloodSigilVfx _sigilPrefab;
 
     private readonly List<GameObject> _normalParts = new();
     private readonly List<GameObject> _largeParts = new();
@@ -58,6 +61,7 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
     private Coroutine _state;
     private GameObject _stunEffect;
     private ParticleSystem _aura;
+    private BloodSigilVfx _sigil;
     private IStatusReceiver _status;
 
     private bool _isLarge;
@@ -395,12 +399,48 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
             return;
         }
 
+        if (_sigilPrefab != null)
+        {
+            _sigil = Instantiate(_sigilPrefab, transform);
+            _sigil.transform.localPosition = Vector3.zero;
+            _sigil.Play();
+        }
+
+        if (_auraPrefab == null)
+        {
+            return;
+        }
+
         _aura = Instantiate(_auraPrefab, transform);
         _aura.transform.localPosition = Vector3.zero;
         _aura.transform.localRotation = Quaternion.identity;
+        // 몸 윤곽 오라는 지금 보이는(큰) 몸 메시 표면에서 입자를 뿜는다
+        if (_aura.TryGetComponent(out BerserkMeshAura meshAura))
+        {
+            SkinnedMeshRenderer body = FindVisibleBody();
+            if (body != null)
+            {
+                meshAura.Bind(body);
+            }
+        }
     }
 
-    // 방출을 멈추고, 남은 불꽃이 사그라든 뒤 지운다
+    // 모델 아래에서 지금 켜져 있는 가장 큰(정점이 많은) 몸 메시
+    private SkinnedMeshRenderer FindVisibleBody()
+    {
+        SkinnedMeshRenderer best = null;
+        foreach (SkinnedMeshRenderer renderer in _model.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+        {
+            if (renderer.sharedMesh != null && (best == null || renderer.sharedMesh.vertexCount > best.sharedMesh.vertexCount))
+            {
+                best = renderer;
+            }
+        }
+
+        return best;
+    }
+
+    // 방출을 멈추고, 남은 불꽃이 사그라든 뒤 지운다. 피의 문양은 디졸브되며 사라진다
     private void StopAura()
     {
         if (_bodyAura != null)
@@ -408,13 +448,27 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
             _bodyAura.Hide(false);
         }
 
+        if (_sigil != null)
+        {
+            _sigil.Hide();
+            _sigil = null;
+        }
+
         if (_aura == null)
         {
             return;
         }
 
-        _aura.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-        Destroy(_aura.gameObject, _auraFadeSeconds);
+        if (_aura.TryGetComponent(out BerserkMeshAura meshAura))
+        {
+            meshAura.Stop();
+        }
+        else
+        {
+            _aura.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            Destroy(_aura.gameObject, _auraFadeSeconds);
+        }
+
         _aura = null;
     }
 
