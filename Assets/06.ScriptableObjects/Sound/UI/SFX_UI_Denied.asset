@@ -16,7 +16,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: fbd3b3b8729d4da397876d3be053d80f, type: 3}
   _category: 5
   _priority: 0
-  _volume: 0.4
+  _volume: 0.2
   _pitchVariation: 0
   _minInterval: 0.3
   _maxConcurrent: 1
