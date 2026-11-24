@@ -17,7 +17,7 @@ MonoBehaviour:
   _priority: 2
   _volume: 0.9
   _pitchVariation: 0.05
-  _minInterval: 0.15
+  _minInterval: 0.8
   _maxConcurrent: 1
   _is2D: 0
   _maxDistance: 25
