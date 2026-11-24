@@ -14,6 +14,8 @@ namespace BoneBreaker.Enemy
     /// 덮치기 경고가 시작되면 드러난다. 붙잡는 동안과 기본 공격 중에도 드러나 있다.
     /// 덮치기가 끝나면(빗나감·붙잡기 풀림) 대기시간 동안 드러난 채로 기본 공격을 하다가 다시 숨는다.
     /// 숨은 채로 맞으면 드러나고 대기시간을 처음부터 다시 센다 (들킨 덮치기는 취소). 은신 해제까지 따로 수치를 두지 않고 SpecialCooldown을 쓴다.
+    /// 치고 빠지기(11/24): 기본 공격을 1~2번 한 뒤 빠져서 대상 둘레를 돌아 등 쪽으로 다시 파고든다(RogueSkirmishState).
+    /// 등 뒤에서 때린 기본 공격은 피해 배율을 받는다(AttackDamageMultiplier). 구석이라 빠질 자리가 없으면 제자리에서 계속 때린다.
     /// 숨어 있는 동안 IConcealable.IsConcealed가 true라 대상을 골라 노리는 쪽(동료 AI, 유도 투사체)이 건너뛴다. 범위 공격에는 맞는다.
     /// </summary>
     public sealed class RogueBehaviour : EnemyBehaviour, IConcealable
@@ -24,9 +26,24 @@ namespace BoneBreaker.Enemy
         [Tooltip("발차기 클립에서 발이 가장 멀리 뻗는 지점(0~1). 이 순간 동료가 풀린다. Melee_Unarmed_Attack_Kick은 0.48")]
         [SerializeField, Range(0f, 1f)] private float _rescueKickImpact = 0.48f;
 
+        [Header("치고 빠지기·뒤 공격 (11/24, 가안)")]
+        [Tooltip("TODO(SO) 한 번 파고들어 기본 공격을 몇 번 한 뒤 빠지는지 (최소~최대, 무작위)")]
+        [SerializeField] private Vector2Int _strikesPerRun = new Vector2Int(1, 2);
+        [Tooltip("TODO(SO) 빠질 때 대상에게서 벗어나는 거리(m). 이 반지름으로 대상 둘레를 돈다")]
+        [SerializeField, Min(0.5f)] private float _skirmishRadius = 3.5f;
+        [Tooltip("TODO(SO) 둘레를 돌다가 등 쪽을 못 잡아도 파고드는 시간(초). 대상이 계속 돌아서는 경우")]
+        [SerializeField, Min(0f)] private float _skirmishTimeout = 3f;
+        [Tooltip("TODO(SO) 대상 정면 기준 이 각도(도) 밖이면 등 뒤로 본다. 둘레를 돌다 여기 들어서면 파고들고, 여기서 때리면 피해 배율")]
+        [SerializeField, Range(90f, 179f)] private float _backstabAngle = 110f;
+        [Tooltip("TODO(SO) 등 뒤에서 때린 기본 공격의 피해 배율")]
+        [SerializeField, Min(1f)] private float _backstabMultiplier = 1.5f;
+
         private EnemyController _controller;
         private FlankState _flankState;
+        // 이번에 파고들어 더 때릴 수 있는 횟수. 0이면 다음 공격 대신 빠진다
+        private int _strikesLeft;
         private RogueStealthView _stealth;
+        private RogueBackstabView _backstabView;
         private Health _health;
         private float _nextPounceTime;
 
@@ -35,6 +52,7 @@ namespace BoneBreaker.Enemy
         public PounceState PounceState { get; private set; }
         public GrabState GrabState { get; private set; }
         public RogueRecoverState RecoverState { get; private set; }
+        public RogueSkirmishState SkirmishState { get; private set; }
 
         /// <summary>붙잡고 있는 대상. 없으면 null. 동료 AI 쪽(ICompanionThreat.GrabbedTarget)이 읽을 자리.</summary>
         public GameObject GrabbedTarget => GrabState != null ? GrabState.Victim : null;
@@ -53,11 +71,18 @@ namespace BoneBreaker.Enemy
             PounceState = new PounceState(controller, this, GetComponent<TelegraphView>());
             GrabState = new GrabState(controller, this);
             RecoverState = new RogueRecoverState(controller);
+            SkirmishState = new RogueSkirmishState(controller, this);
+            _strikesLeft = RollStrikes();
 
             // 은신 연출이 없어도 동작은 같다 (프리팹에 RogueStealthView가 빠진 경우)
             _stealth = GetComponent<RogueStealthView>();
             if (_stealth != null)
                 _stealth.Bind(controller.Anim.transform);
+            // 등 뒤 공격 연출이 없어도 동작은 같다
+            _backstabView = GetComponent<RogueBackstabView>();
+            if (_backstabView != null)
+                _backstabView.Bind(controller.Anim.transform);
+
             _health = controller.Health;
             Subscribe();
         }
@@ -65,6 +90,93 @@ namespace BoneBreaker.Enemy
         public override void ResetForReuse()
         {
             _nextPounceTime = 0f;
+            _strikesLeft = RollStrikes();
+        }
+
+        /// <summary>
+        /// 치고 빠지기: 정한 횟수만큼 때린 뒤에는 공격 대신 빠져서 대상 둘레를 돌아 등 쪽으로 다시 들어온다 (RogueSkirmishState).
+        /// 물러날 자리가 없으면(구석) 제자리에서 계속 때린다.
+        /// </summary>
+        public override IEnemyState PickAttackState()
+        {
+            if (_strikesLeft > 0)
+            {
+                _strikesLeft--;
+                return AttackState;
+            }
+
+            if (SkirmishState != null && SkirmishState.Prepare(_skirmishRadius, _backstabAngle, _skirmishTimeout))
+            {
+                _strikesLeft = RollStrikes();
+                return SkirmishState;
+            }
+
+            return AttackState;
+        }
+
+        /// <summary>등 뒤 공격: 지금 대상 정면 기준 _backstabAngle 밖에서 때리면 피해 배율.</summary>
+        public override float AttackDamageMultiplier => IsBehindTarget() ? _backstabMultiplier : 1f;
+
+        // 등 뒤에서 예비 동작을 시작하면 칼이 반짝인다(파고들 때부터 빛나고 있었으면 이어 감).
+        // 대상이 돌아봐 등 뒤가 아니면 경고를 끈다 (돌아보면 배율이 빠진다는 걸 보여 준다)
+        public override void OnAttackWindup()
+        {
+            if (_backstabView == null)
+                return;
+
+            if (IsBehindTarget())
+                _backstabView.StartGlint();
+            else
+                _backstabView.CancelWarning();
+        }
+
+        /// <summary>
+        /// 치고 빠지기에서 등 쪽을 잡고 파고들기 시작할 때 RogueSkirmishState가 부른다.
+        /// 잔상을 남기고 칼 반짝임(경고)을 이때부터 켠다 → 적중까지 약 0.6초 (예비 동작 0.25초만으로는 돌아볼 틈이 없다).
+        /// </summary>
+        public void OnDashInFromBehind()
+        {
+            if (_backstabView == null)
+                return;
+
+            _backstabView.StartDashTrail();
+            _backstabView.StartGlint();
+        }
+
+        // 등 뒤 공격이 맞았으면 대상 등에 칼자국
+        public override void OnAttackStruck(int hitCount)
+        {
+            if (_backstabView == null)
+                return;
+
+            if (hitCount > 0 && IsBehindTarget())
+                _backstabView.PlaySlash(_controller.Target.Object.transform.position, transform.position);
+            else
+                _backstabView.CancelWarning();
+        }
+
+        // 지금 대상의 정면 기준 _backstabAngle 밖(등 쪽)에 있는지
+        private bool IsBehindTarget()
+        {
+            if (_controller == null || !_controller.HasTarget)
+                return false;
+
+            Transform target = _controller.Target.Object.transform;
+            Vector3 forward = target.forward;
+            forward.y = 0f;
+            Vector3 toSelf = _controller.transform.position - target.position;
+            toSelf.y = 0f;
+            if (forward.sqrMagnitude < 0.0001f || toSelf.sqrMagnitude < 0.0001f)
+                return false;
+
+            return Vector3.Angle(forward, toSelf) >= _backstabAngle;
+        }
+
+        private int RollStrikes()
+        {
+            int min = Mathf.Max(1, Mathf.Min(_strikesPerRun.x, _strikesPerRun.y));
+            int max = Mathf.Max(min, Mathf.Max(_strikesPerRun.x, _strikesPerRun.y));
+            return Random.Range(min, max + 1);
         }
 
         public override IEnemyState PickSpecialState()
@@ -224,6 +336,8 @@ namespace BoneBreaker.Enemy
         {
             if (_stealth != null)
                 _stealth.RevealInstantly();
+            if (_backstabView != null)
+                _backstabView.StopAll();
         }
 
         private void OnDrawGizmosSelected()
@@ -236,6 +350,15 @@ namespace BoneBreaker.Enemy
                 // 덮치기 착지 원: 조준 중 노랑, 고정 뒤 빨강
                 Gizmos.color = PounceState.IsLocked ? Color.red : Color.yellow;
                 Gizmos.DrawWireSphere(PounceState.Center, PounceState.CatchRadius);
+                return;
+            }
+
+            if (_controller.CurrentState == SkirmishState)
+            {
+                // 치고 빠지기: 물러나거나 둘레를 도는 지점
+                Gizmos.color = Color.magenta;
+                Gizmos.DrawLine(transform.position + Vector3.up * 0.1f, SkirmishState.MovePoint + Vector3.up * 0.1f);
+                Gizmos.DrawWireSphere(SkirmishState.MovePoint, 0.3f);
                 return;
             }
 
