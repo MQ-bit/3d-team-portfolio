@@ -239,11 +239,6 @@ MonoBehaviour:
     m_Bits: 768
   _rescueKickClip: {fileID: 4422042881024832256, guid: 5b85c322c06f9e7429d6c8d3930fef69, type: 3}
   _rescueKickImpact: 0.48
-  _strikesPerRun: {x: 1, y: 2}
-  _skirmishRadius: 3.5
-  _skirmishTimeout: 3
-  _backstabAngle: 110
-  _backstabMultiplier: 1.5
 --- !u!114 &8719334572889174297
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -308,6 +303,8 @@ MonoBehaviour:
   - handslot.l
   - handslot.r
   _glintOffset: {x: 0, y: 0.7, z: 0}
+  _glintRepeat: 0.22
+  _glintMaxSeconds: 1.2
   _slashPrefab: {fileID: 3649574274446033678, guid: ba037a8f1aa980148a318bc39f0b91f1, type: 3}
   _slashHeight: 1.1
   _slashOutward: 0.05

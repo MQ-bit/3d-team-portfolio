@@ -5,7 +5,7 @@ namespace BoneBreaker.Enemy
     /// <summary>
     /// Brute 갑옷이 깨지는 순간 (갑옷 단계 변화, 11/23). 비틀거리다가(피격 모션) 포효하며 다음 단계로 넘어간다. 그동안 멈춰 있고
     /// 경직·밀림으로 끊기지 않는다 (플레이어에게는 반격 타이밍). 끝나면 Chase.
-    /// 시간은 BruteBehaviour.ArmorBreakSeconds (TODO(SO)).
+    /// 시간은 EnemyData.ArmorBreakSeconds.
     /// </summary>
     public sealed class ArmorBreakState : IEnemyState
     {

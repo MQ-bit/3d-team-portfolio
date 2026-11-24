@@ -26,18 +26,6 @@ namespace BoneBreaker.Enemy
         [Tooltip("발차기 클립에서 발이 가장 멀리 뻗는 지점(0~1). 이 순간 동료가 풀린다. Melee_Unarmed_Attack_Kick은 0.48")]
         [SerializeField, Range(0f, 1f)] private float _rescueKickImpact = 0.48f;
 
-        [Header("치고 빠지기·뒤 공격 (11/24, 가안)")]
-        [Tooltip("TODO(SO) 한 번 파고들어 기본 공격을 몇 번 한 뒤 빠지는지 (최소~최대, 무작위)")]
-        [SerializeField] private Vector2Int _strikesPerRun = new Vector2Int(1, 2);
-        [Tooltip("TODO(SO) 빠질 때 대상에게서 벗어나는 거리(m). 이 반지름으로 대상 둘레를 돈다")]
-        [SerializeField, Min(0.5f)] private float _skirmishRadius = 3.5f;
-        [Tooltip("TODO(SO) 둘레를 돌다가 등 쪽을 못 잡아도 파고드는 시간(초). 대상이 계속 돌아서는 경우")]
-        [SerializeField, Min(0f)] private float _skirmishTimeout = 3f;
-        [Tooltip("TODO(SO) 대상 정면 기준 이 각도(도) 밖이면 등 뒤로 본다. 둘레를 돌다 여기 들어서면 파고들고, 여기서 때리면 피해 배율")]
-        [SerializeField, Range(90f, 179f)] private float _backstabAngle = 110f;
-        [Tooltip("TODO(SO) 등 뒤에서 때린 기본 공격의 피해 배율")]
-        [SerializeField, Min(1f)] private float _backstabMultiplier = 1.5f;
-
         private EnemyController _controller;
         private FlankState _flankState;
         // 이번에 파고들어 더 때릴 수 있는 횟수. 0이면 다음 공격 대신 빠진다
@@ -99,13 +87,14 @@ namespace BoneBreaker.Enemy
         /// </summary>
         public override IEnemyState PickAttackState()
         {
+            EnemyData data = _controller.Data;
             if (_strikesLeft > 0)
             {
                 _strikesLeft--;
                 return AttackState;
             }
 
-            if (SkirmishState != null && SkirmishState.Prepare(_skirmishRadius, _backstabAngle, _skirmishTimeout))
+            if (SkirmishState != null && SkirmishState.Prepare(data.SkirmishRadius, data.BackstabAngle, data.SkirmishTimeout))
             {
                 _strikesLeft = RollStrikes();
                 return SkirmishState;
@@ -114,8 +103,8 @@ namespace BoneBreaker.Enemy
             return AttackState;
         }
 
-        /// <summary>등 뒤 공격: 지금 대상 정면 기준 _backstabAngle 밖에서 때리면 피해 배율.</summary>
-        public override float AttackDamageMultiplier => IsBehindTarget() ? _backstabMultiplier : 1f;
+        /// <summary>등 뒤 공격: 지금 대상 정면 기준 EnemyData.BackstabAngle 밖에서 때리면 피해 배율(BackstabMultiplier).</summary>
+        public override float AttackDamageMultiplier => IsBehindTarget() ? Mathf.Max(1f, _controller.Data.BackstabMultiplier) : 1f;
 
         // 등 뒤에서 예비 동작을 시작하면 칼이 반짝인다(파고들 때부터 빛나고 있었으면 이어 감).
         // 대상이 돌아봐 등 뒤가 아니면 경고를 끈다 (돌아보면 배율이 빠진다는 걸 보여 준다)
@@ -155,7 +144,7 @@ namespace BoneBreaker.Enemy
                 _backstabView.CancelWarning();
         }
 
-        // 지금 대상의 정면 기준 _backstabAngle 밖(등 쪽)에 있는지
+        // 지금 대상의 정면 기준 EnemyData.BackstabAngle 밖(등 쪽)에 있는지
         private bool IsBehindTarget()
         {
             if (_controller == null || !_controller.HasTarget)
@@ -169,14 +158,22 @@ namespace BoneBreaker.Enemy
             if (forward.sqrMagnitude < 0.0001f || toSelf.sqrMagnitude < 0.0001f)
                 return false;
 
-            return Vector3.Angle(forward, toSelf) >= _backstabAngle;
+            return Vector3.Angle(forward, toSelf) >= _controller.Data.BackstabAngle;
         }
 
+        // 이번에 파고들어 벨 횟수 (EnemyData.SkirmishStrikeRange). 범위가 0이면 치고 빠지지 않고 계속 벤다
         private int RollStrikes()
         {
-            int min = Mathf.Max(1, Mathf.Min(_strikesPerRun.x, _strikesPerRun.y));
-            int max = Mathf.Max(min, Mathf.Max(_strikesPerRun.x, _strikesPerRun.y));
-            return Random.Range(min, max + 1);
+            if (_controller == null)
+                return int.MaxValue;
+
+            Vector2Int range = _controller.Data.SkirmishStrikeRange;
+            int max = Mathf.Max(range.x, range.y);
+            if (max <= 0)
+                return int.MaxValue;
+
+            int min = Mathf.Max(1, Mathf.Min(range.x, range.y));
+            return Random.Range(min, Mathf.Max(min, max) + 1);
         }
 
         public override IEnemyState PickSpecialState()
