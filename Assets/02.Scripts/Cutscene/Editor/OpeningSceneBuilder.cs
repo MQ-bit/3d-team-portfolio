@@ -96,6 +96,7 @@ public static class OpeningSceneBuilder
         serialized.FindProperty("_player").objectReferenceValue = player;
         serialized.FindProperty("_classPrefabs").objectReferenceValue = AssetDatabase.LoadAssetAtPath<ClassPrefabs>(ClassPrefabsPath);
         serialized.FindProperty("_heroPoint").objectReferenceValue = heroPoint;
+        serialized.FindProperty("_cellLock").objectReferenceValue = lockBody;
         SetArray(serialized.FindProperty("_dustPoints"), dustPoints);
         serialized.FindProperty("_outsideFlash").objectReferenceValue = flash;
         SetArray(serialized.FindProperty("_torchLights"), lights.ToArray());

@@ -37,6 +37,7 @@ namespace BoneBreaker
 
         private Companion _prisoner;
         private bool _isOpened;
+        private JailPortcullis _portcullis;   // 문틀 + 올라가는 쇠창살 (11/24)
 
         public Transform CellPoint => _cellPoint != null ? _cellPoint : transform;
         /// <summary>F 안내 글자. 뼈 지갑이 있으면 가격을 붙이고, 모자라면 얼마나 모자란지 보여 준다 (11/23 성장 개편).</summary>
@@ -74,6 +75,7 @@ namespace BoneBreaker
         private void Awake()
         {
             SetOpenVisual(false);
+            _portcullis = JailPortcullis.Attach(this, _closedGate, _openGate);
             JailPadlock.Attach(this);
         }
 
@@ -139,7 +141,14 @@ namespace BoneBreaker
         {
             yield return new WaitForSecondsRealtime(UnlockSeconds);
             SetOpenVisual(true);
-            SoundManager.Play(SoundId.Gimmick_JailBars, transform.position);
+            if (_portcullis != null)
+            {
+                _portcullis.Raise();   // 창살이 끌려 올라간다 (소리 포함)
+            }
+            else
+            {
+                SoundManager.Play(SoundId.Gimmick_JailBars, transform.position);
+            }
             if (_prisoner != null)
             {
                 _prisoner.Rescue(_joinVfx);
