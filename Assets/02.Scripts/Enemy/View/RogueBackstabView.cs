@@ -132,6 +132,23 @@ namespace BoneBreaker.Enemy
             _glintRemaining = 0f;
         }
 
+        /// <summary>경고(반짝임 반복·잔상)가 진행 중인지.</summary>
+        public bool IsWarning => _glintRemaining > 0f || _trailRemaining > 0f;
+
+        /// <summary>
+        /// 경고를 멈추고 이미 터진 반짝임도 바로 지운다. 파고들다 공격이 아닌 다른 행동(은신·덮치기 준비·경직 등)으로 바뀌었을 때 쓴다.
+        /// 은신한 로그 위에 반짝임이 남으면 위치가 드러나고, 오지 않을 베기를 경고하게 된다.
+        /// </summary>
+        public void HideWarning()
+        {
+            CancelWarning();
+            if (_glints == null)
+                return;
+
+            foreach (ParticleSystem[] systems in _glints)
+                Stop(systems);
+        }
+
         /// <summary>등 뒤 공격 적중: 대상 등 쪽(Rogue 쪽)에 칼자국을 띄우고 Rogue 모션을 잠깐 멈춘다.</summary>
         public void PlaySlash(Vector3 targetPosition, Vector3 attackerPosition)
         {

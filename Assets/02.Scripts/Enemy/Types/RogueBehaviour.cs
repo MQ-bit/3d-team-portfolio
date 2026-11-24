@@ -295,6 +295,15 @@ namespace BoneBreaker.Enemy
         {
             if (_stealth != null)
                 _stealth.SetCloaked(WantsStealth);
+
+            // 등 뒤 경고는 파고들기(접근)와 공격 중에만 유지한다. 그사이 덮치기 대기시간이 끝나 숨거나 물러나거나(덮치기 준비)
+            // 경직 등으로 다른 상태가 되면 바로 지운다 — 숨은 로그 위치를 드러내고, 오지 않을 베기를 경고하게 되므로 (11/24 확인)
+            if (_backstabView != null && _backstabView.IsWarning && _controller != null)
+            {
+                IEnemyState state = _controller.CurrentState;
+                if (WantsStealth || (state != _flankState && state != AttackState))
+                    _backstabView.HideWarning();
+            }
         }
 
         private void OnEnable()
