@@ -33,7 +33,7 @@ MonoBehaviour:
     - 0.25
   - Key: Cooldown
     Values:
-    - 1
+    - 3
   - Key: NextShotBonus
     Values:
     - 0.3
