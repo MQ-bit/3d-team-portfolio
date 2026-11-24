@@ -15,7 +15,7 @@ MonoBehaviour:
   _clips:
   - {fileID: 8300000, guid: f8d21889258b4af1b6694d41d03770c8, type: 3}
   _category: 1
-  _priority: 1
+  _priority: 2
   _volume: 0.7
   _pitchVariation: 0.03
   _minInterval: 0.3

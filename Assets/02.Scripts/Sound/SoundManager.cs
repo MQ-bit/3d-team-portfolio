@@ -79,6 +79,14 @@ namespace BoneBreaker
         private float _musicBoostTarget = 1f;
         private float _musicPreviousVolume;
 
+        // 배경음악 스피커는 씬이 바뀌어도 남겨 둔다. 다음 씬의 매니저가 이어받아, 같은 곡이면 끊기지 않고 다른 곡이면 교차 전환한다
+        private static GameObject _sharedMusicHost;
+        private static AudioSource _sharedMusicA;
+        private static AudioSource _sharedMusicB;
+        private static AudioSource _sharedMusicCurrent;
+        private static string _sharedMusicId;
+        private static float _sharedMusicBoost = 1f;
+
         public static SoundManager Instance => _instance;
         public static SoundSettings Settings => _instance != null ? _instance._settings : null;
         public static SoundLibrary Library => _instance != null ? _instance._library : null;
@@ -250,13 +258,7 @@ namespace BoneBreaker
                 _voices.Add(new Voice { Source = CreateSource("Voice " + i) });
             }
 
-            _musicA = CreateSource("Music A");
-            _musicB = CreateSource("Music B");
-            _musicA.loop = true;
-            _musicB.loop = true;
-            _musicA.spatialBlend = 0f;
-            _musicB.spatialBlend = 0f;
-            _musicCurrent = _musicA;
+            TakeOverMusic();
 
             for (int i = 0; i < CategoryCount; i++)
             {
@@ -288,7 +290,44 @@ namespace BoneBreaker
             if (_instance == this)
             {
                 _instance = null;
+                _sharedMusicCurrent = _musicCurrent;
+                _sharedMusicId = _musicId;
+                _sharedMusicBoost = _musicBoost;
             }
+        }
+
+        private void TakeOverMusic()
+        {
+            if (_sharedMusicHost == null)
+            {
+                _sharedMusicHost = new GameObject("SoundManager Music");
+                DontDestroyOnLoad(_sharedMusicHost);
+                _sharedMusicA = CreateMusicSource("Music A");
+                _sharedMusicB = CreateMusicSource("Music B");
+                _sharedMusicCurrent = _sharedMusicA;
+                _sharedMusicId = null;
+                _sharedMusicBoost = 1f;
+            }
+
+            _musicA = _sharedMusicA;
+            _musicB = _sharedMusicB;
+            _musicCurrent = _sharedMusicCurrent != null ? _sharedMusicCurrent : _sharedMusicA;
+            _musicId = _sharedMusicId;
+            _musicBoost = _sharedMusicBoost;
+            _musicBoostTarget = _sharedMusicBoost;
+            _musicPreviousVolume = 0f;
+        }
+
+        private static AudioSource CreateMusicSource(string sourceName)
+        {
+            var child = new GameObject(sourceName);
+            child.transform.SetParent(_sharedMusicHost.transform, false);
+            AudioSource source = child.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = true;
+            source.spatialBlend = 0f;
+            source.dopplerLevel = 0f;
+            return source;
         }
 
         private void LateUpdate()
@@ -377,7 +416,35 @@ namespace BoneBreaker
             }
 
             _lastPlayed[key] = now;
+            StartVoice(voice, cue, category, priority, position, pitchScale, cue.Volume * volumeScale, delay, follow, now);
 
+            // 연발: 같은 큐를 짧은 간격으로 더 낸다 (쌍석궁 우클릭처럼 여러 발이 한꺼번에 나가는 소리). 반복 소리에는 쓰지 않는다
+            if (cue.BurstCount > 1 && follow == null && !cue.Loop)
+            {
+                for (int i = 1; i < cue.BurstCount; i++)
+                {
+                    Voice extra = AcquireVoice(priority);
+                    if (extra == null)
+                    {
+                        break;
+                    }
+
+                    float extraVolume = cue.Volume * volumeScale * Mathf.Pow(cue.BurstVolume, i);
+                    StartVoice(extra, cue, category, priority, position, pitchScale, extraVolume, delay + cue.BurstSpacing * i, null, now);
+                }
+            }
+
+            if (!byCompanion && cue.Duck != DuckPreset.None)
+            {
+                StartDuck(cue.Duck);
+            }
+
+            return new SoundHandle(voice.HandleId);
+        }
+
+        private void StartVoice(Voice voice, SoundCue cue, SoundCategory category, SoundPriority priority, Vector3 position,
+            float pitchScale, float baseVolume, float delay, Transform follow, float now)
+        {
             AudioSource source = voice.Source;
             source.clip = PickClip(cue);
             // PlayLoop으로 부르면 큐 설정과 상관없이 반복한다
@@ -391,7 +458,7 @@ namespace BoneBreaker
             voice.Cue = cue;
             voice.Category = category;
             voice.Priority = priority;
-            voice.BaseVolume = cue.Volume * volumeScale;
+            voice.BaseVolume = baseVolume;
             voice.StartedAt = now;
             voice.PlayAt = now + delay;
             voice.HandleId = _nextHandle++;
@@ -411,13 +478,6 @@ namespace BoneBreaker
             {
                 source.Play();
             }
-
-            if (!byCompanion && cue.Duck != DuckPreset.None)
-            {
-                StartDuck(cue.Duck);
-            }
-
-            return new SoundHandle(voice.HandleId);
         }
 
         private int CountPlaying(SoundCue cue, SoundCategory category)
