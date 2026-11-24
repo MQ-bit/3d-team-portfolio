@@ -105,8 +105,8 @@ namespace BoneBreaker
             return true;
         }
 
-        /// <summary>특성 가격 (뼈).</summary>
-        public int GetTraitCost(TraitTier tier) => _economy != null ? _economy.GetTraitCost(tier) : 0;
+        /// <summary>그 칸의 특성을 처음 사는 가격 (뼈).</summary>
+        public int GetTraitCost(SkillSlot slot) => _economy != null ? _economy.GetTraitCost(slot) : 0;
 
         /// <summary>모은 뼈로 본 난이도 0~1.</summary>
         public float Difficulty => _economy != null ? _economy.GetDifficulty(TotalCollected) : 0f;

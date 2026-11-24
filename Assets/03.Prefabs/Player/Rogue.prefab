@@ -1236,6 +1236,14 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1c4b33f3320216346900f334bf032c20, type: 2}
   - {fileID: 11400000, guid: 6994a5b10c4eb054b9596475bc22c7f3, type: 2}
   - {fileID: 11400000, guid: fbff660d983cd9043b2a31f0d9673ba2, type: 2}
+  - {fileID: 11400000, guid: 064ca8fe293a345ea940bd032179d890, type: 2}
+  - {fileID: 11400000, guid: 054ca8fe293a345ea940bd032179d890, type: 2}
+  - {fileID: 11400000, guid: 0523baab4d23c4a18bcce67a1dbb3560, type: 2}
+  - {fileID: 11400000, guid: 0623baab4d23c4a18bcce67a1dbb3560, type: 2}
+  - {fileID: 11400000, guid: 08d1a3517e2f34af0ad093d099cdd700, type: 2}
+  - {fileID: 11400000, guid: 05d1a3517e2f34af0ad093d099cdd700, type: 2}
+  - {fileID: 11400000, guid: 5015b5f450147a84ea8c9c97d82db082, type: 2}
+  - {fileID: 11400000, guid: 2bf2658fa33f0ff4a85470a56bbeacb4, type: 2}
 --- !u!4 &489247690105279821 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7397162098512366591, guid: 3816ead77979a0d4384f65af7e1443e1, type: 3}

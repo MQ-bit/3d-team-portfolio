@@ -4,7 +4,7 @@ namespace BoneBreaker
 {
     /// <summary>
     /// 뼈 재화 가격표 (11/23 성장 개편: 레벨·경험치·레벨 피해 성장을 없애고, 적이 떨어뜨리는 뼈를 모아 쓴다).
-    /// 뼈로 하는 것: 스킬 해금(Q·E·R, 처음엔 모두 잠김), 특성 배우기, 동료 구출(감옥 앞에서).
+    /// 뼈로 하는 것: 스킬 해금(Q·E·R, 처음엔 모두 잠김), 칸마다 특성 하나 사기, 동료 구출(감옥 앞에서).
     /// 뼈를 많이 모을수록 적이 강해지고 많이 나온다 (FullDifficultyBones에서 가장 어렵다).
     /// 값은 모두 가안이다. 적이 주는 뼈 양은 ExperienceData(적별 경험치)를 그대로 쓴다.
     /// 에셋: 06.ScriptableObjects/Flow/BoneEconomy
@@ -17,13 +17,11 @@ namespace BoneBreaker
         [SerializeField, Min(0)] private int _eCost = 70;
         [SerializeField, Min(0)] private int _rCost = 140;
 
-        [Header("특성 (가안)")]
-        [Tooltip("기본 특성 (스킬마다 첫 단계)")]
-        [SerializeField, Min(0)] private int _basicTraitCost = 30;
-        [Tooltip("추가 특성 (Q·E는 둘 중 하나)")]
-        [SerializeField, Min(0)] private int _extraTraitCost = 60;
-        [Tooltip("궁극기(R) 특성")]
-        [SerializeField, Min(0)] private int _ultimateTraitCost = 50;
+        [Header("특성 (가안, 11/23 칸마다 하나)")]
+        [Tooltip("평타·우클릭·회피·Q·E·패시브 칸의 특성을 처음 사는 가격. 산 뒤에는 그 칸 안에서 무료로 바꾼다")]
+        [SerializeField, Min(0)] private int _traitCost = 50;
+        [Tooltip("궁극기(R) 칸의 특성을 처음 사는 가격")]
+        [SerializeField, Min(0)] private int _ultimateTraitCost = 80;
 
         [Header("동료 구출 (가안)")]
         [Tooltip("구출 순서대로의 가격. 첫 동료, 두 번째 동료 …. 칸이 모자라면 마지막 값")]
@@ -47,15 +45,8 @@ namespace BoneBreaker
             };
         }
 
-        public int GetTraitCost(TraitTier tier)
-        {
-            return tier switch
-            {
-                TraitTier.Basic => _basicTraitCost,
-                TraitTier.Extra => _extraTraitCost,
-                _ => _ultimateTraitCost
-            };
-        }
+        /// <summary>그 칸의 특성을 처음 사는 가격.</summary>
+        public int GetTraitCost(SkillSlot slot) => slot == SkillSlot.R ? _ultimateTraitCost : _traitCost;
 
         /// <summary>rescuedSoFar명을 이미 구한 상태에서 다음 동료를 구하는 가격.</summary>
         public int GetRescueCost(int rescuedSoFar)

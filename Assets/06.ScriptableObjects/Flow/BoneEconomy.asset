@@ -15,8 +15,7 @@ MonoBehaviour:
   _qCost: 40
   _eCost: 70
   _rCost: 140
-  _basicTraitCost: 30
-  _extraTraitCost: 60
-  _ultimateTraitCost: 50
+  _traitCost: 50
+  _ultimateTraitCost: 80
   _rescueCosts: 1e00000050000000
   _fullDifficultyBones: 600

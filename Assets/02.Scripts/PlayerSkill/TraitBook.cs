@@ -4,12 +4,11 @@ using BoneBreaker;
 using UnityEngine;
 
 /// <summary>
-/// 특성 구매 규칙 (ITraitBook, 직업별 기획서 5장). 효과는 ITraitRunner가 적용한다.
-/// - 기본 특성: 그 스킬이 해금돼 있으면 배운다.
-/// - 추가 특성: 같은 스킬의 기본 특성을 배운 뒤에 배운다.
-/// - Q·E 추가 특성(ChoiceIndex 0/1): 한 번 사면 두 선택지가 모두 열리고, 산 쪽이 적용된다. 이후 TrySelectChoice로 무료로 바꾼다.
-/// - 궁극기 특성: R이 해금된 뒤 원하는 순서로 배운다.
-/// 포인트는 같은 캐릭터의 ILeveling에서 쓴다. ILeveling이 없으면 포인트가 없어 배울 수 없다.
+/// 특성 구매 규칙 (ITraitBook). 효과는 ITraitRunner가 적용한다.
+/// 11/23 특성 개편: 칸(스킬 슬롯)마다 특성은 하나만 켜진다.
+/// - 그 칸의 스킬이 해금돼 있으면, 칸의 특성 중 하나를 골라 산다. 가격은 칸마다 한 번이다.
+/// - 산 칸은 그 칸의 다른 특성으로 언제든 무료로 바꾼다 (TrySelect). 예전의 기본 → 추가 → 궁극기 단계(Tier)는 쓰지 않는다.
+/// 가격은 같은 캐릭터의 ILeveling에서 낸다 (뼈 지갑이면 뼈). ILeveling이 없으면 살 수 없다.
 /// </summary>
 public class TraitBook : MonoBehaviour, ITraitBook
 {
@@ -20,8 +19,8 @@ public class TraitBook : MonoBehaviour, ITraitBook
     [Tooltip("이 캐릭터가 배울 수 있는 특성 전부")]
     [SerializeField] private TraitData[] _traits;
 
-    private readonly HashSet<TraitData> _learned = new();
-    private readonly Dictionary<SkillSlot, int> _choices = new();
+    // 칸마다 지금 켜진 특성. 들어 있으면 그 칸은 산 것이다
+    private readonly Dictionary<SkillSlot, TraitData> _active = new();
 
     private ITraitRunner _runner;
     private ISkillBook _skillBook;
@@ -37,7 +36,7 @@ public class TraitBook : MonoBehaviour, ITraitBook
         _skillBook = GetComponent<ISkillBook>();
     }
 
-    // PlayerSpawner가 만든 뒤에 PlayerLeveling을 붙이므로 Awake에서 찾으면 놓친다. 처음 쓸 때 찾는다
+    // PlayerSpawner가 만든 뒤에 지갑을 붙이므로 Awake에서 찾으면 놓친다. 처음 쓸 때 찾는다
     private ILeveling Leveling
     {
         get
@@ -51,9 +50,12 @@ public class TraitBook : MonoBehaviour, ITraitBook
         }
     }
 
+    /// <summary>이 칸의 특성을 이미 샀는지.</summary>
+    public bool IsOwned(SkillSlot slot) => _active.ContainsKey(slot);
+
     public bool CanLearn(TraitData trait)
     {
-        if (trait == null || !Contains(trait) || IsLearned(trait))
+        if (trait == null || !Contains(trait) || IsOwned(trait.Slot))
         {
             return false;
         }
@@ -63,15 +65,10 @@ public class TraitBook : MonoBehaviour, ITraitBook
             return false;
         }
 
-        if (trait.Tier == TraitTier.Extra && !HasLearnedBasic(trait.Slot))
-        {
-            return false;
-        }
-
         return Leveling != null && Leveling.TraitPoints >= PriceOf(trait);
     }
 
-    /// <summary>특성 가격. 뼈 지갑이면 뼈(BoneEconomyData, 11/23 성장 개편), 예전 레벨이면 포인트(TraitData.Cost).</summary>
+    /// <summary>그 칸 특성의 가격 (칸마다 한 번). 뼈 지갑이면 뼈(BoneEconomyData), 예전 레벨이면 포인트(TraitData.Cost).</summary>
     public int PriceOf(TraitData trait)
     {
         if (trait == null)
@@ -79,7 +76,7 @@ public class TraitBook : MonoBehaviour, ITraitBook
             return 0;
         }
 
-        return Leveling is BoneWallet wallet ? wallet.GetTraitCost(trait.Tier) : trait.Cost;
+        return Leveling is BoneWallet wallet ? wallet.GetTraitCost(trait.Slot) : trait.Cost;
     }
 
     public bool TryLearn(TraitData trait)
@@ -89,119 +86,66 @@ public class TraitBook : MonoBehaviour, ITraitBook
             return false;
         }
 
-        if (IsChoice(trait))
-        {
-            _choices[trait.Slot] = trait.ChoiceIndex;
-        }
-        else
-        {
-            _learned.Add(trait);
-        }
-
+        _active[trait.Slot] = trait;
         _runner?.Activate(trait);
         Changed?.Invoke();
         return true;
     }
 
-    /// <summary>Q·E 추가 특성은 한쪽을 사면 두 선택지 모두 배운 것으로 본다.</summary>
+    /// <summary>산 칸의 특성은 모두 고를 수 있으므로 배운 것으로 본다.</summary>
     public bool IsLearned(TraitData trait)
     {
-        if (trait == null)
-        {
-            return false;
-        }
-
-        return IsChoice(trait) ? _choices.ContainsKey(trait.Slot) : _learned.Contains(trait);
+        return trait != null && Contains(trait) && IsOwned(trait.Slot);
     }
 
     public bool IsActive(TraitData trait)
     {
-        if (trait == null)
-        {
-            return false;
-        }
-
-        return IsChoice(trait)
-            ? _choices.TryGetValue(trait.Slot, out int choice) && choice == trait.ChoiceIndex
-            : _learned.Contains(trait);
+        return trait != null && _active.TryGetValue(trait.Slot, out TraitData active) && active == trait;
     }
 
+    /// <summary>켜진 특성의 ChoiceIndex. 아직 안 샀으면 -1.</summary>
     public int GetActiveChoice(SkillSlot slot)
     {
-        return _choices.TryGetValue(slot, out int choice) ? choice : NoChoice;
+        return _active.TryGetValue(slot, out TraitData active) ? active.ChoiceIndex : NoChoice;
     }
 
-    /// <summary>
-    /// 선택지를 산 뒤에는 언제든 바꿀 수 있다 (11/11 확정: 스킬 트리 화면에서 무료로, 여는 동안 게임 정지).
-    /// 이미 시작한 시전은 시전 때의 선택지를 끝까지 쓴다 (SkillCastContext가 시전 순간의 특성을 고정한다).
-    /// </summary>
+    /// <summary>산 칸은 언제든 무료로 바꿀 수 있다. 이미 시작한 시전은 시전 때의 특성을 끝까지 쓴다 (SkillCastContext).</summary>
     public bool CanChangeChoice(SkillSlot slot)
     {
-        return _choices.ContainsKey(slot);
+        return IsOwned(slot);
     }
 
-    public bool TrySelectChoice(SkillSlot slot, int choice)
+    /// <summary>산 칸에서 켜진 특성을 trait로 바꾼다 (무료).</summary>
+    public bool TrySelect(TraitData trait)
     {
-        if (!_choices.TryGetValue(slot, out int current) || current == choice)
+        if (trait == null || !Contains(trait) || !_active.TryGetValue(trait.Slot, out TraitData current) || current == trait)
         {
             return false;
         }
 
-        TraitData next = FindChoice(slot, choice);
-        if (next == null)
-        {
-            return false;
-        }
-
-        _runner?.Deactivate(FindChoice(slot, current));
-        _choices[slot] = choice;
-        _runner?.Activate(next);
+        _runner?.Deactivate(current);
+        _active[trait.Slot] = trait;
+        _runner?.Activate(trait);
         Changed?.Invoke();
         return true;
     }
 
-    // Q·E 추가 특성의 선택지인지
-    private static bool IsChoice(TraitData trait)
+    /// <summary>ChoiceIndex로 고르는 예전 방식. 같은 칸에서 ChoiceIndex가 같은 특성을 켠다.</summary>
+    public bool TrySelectChoice(SkillSlot slot, int choice)
     {
-        return trait.Tier == TraitTier.Extra && trait.ChoiceIndex >= 0;
+        foreach (TraitData trait in Traits)
+        {
+            if (trait != null && trait.Slot == slot && trait.ChoiceIndex == choice)
+            {
+                return TrySelect(trait);
+            }
+        }
+
+        return false;
     }
 
     private bool Contains(TraitData trait)
     {
         return _traits != null && Array.IndexOf(_traits, trait) >= 0;
-    }
-
-    // 이 슬롯의 기본 특성을 배웠는지. 기본 특성이 없는 슬롯은 조건 없이 통과한다
-    private bool HasLearnedBasic(SkillSlot slot)
-    {
-        bool hasBasic = false;
-        foreach (TraitData trait in Traits)
-        {
-            if (trait == null || trait.Slot != slot || trait.Tier != TraitTier.Basic)
-            {
-                continue;
-            }
-
-            hasBasic = true;
-            if (_learned.Contains(trait))
-            {
-                return true;
-            }
-        }
-
-        return !hasBasic;
-    }
-
-    private TraitData FindChoice(SkillSlot slot, int choice)
-    {
-        foreach (TraitData trait in Traits)
-        {
-            if (trait != null && trait.Slot == slot && IsChoice(trait) && trait.ChoiceIndex == choice)
-            {
-                return trait;
-            }
-        }
-
-        return null;
     }
 }

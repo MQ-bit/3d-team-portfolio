@@ -9,6 +9,7 @@ namespace BoneBreaker.Enemy
     /// 최소 거리보다 가까우면 그 자리로 물러난다. 사거리(AttackRange) 안이고 벽이 없고 간격이 지났으면 마법탄을 쏜다.
     /// 물러나는 중에는 쏘지 않지만, 막혀서 못 물러나면 그 자리에서 쏜다. 버프 조건이 맞으면 버프를 먼저 건다.
     /// 대상이 벽·기둥에 가려 있으면 설 자리 대신 대상 쪽으로 걸어가 보이는 곳까지 다가간다(가만히 서 있지 않게).
+    /// 단, 보이는 설 자리로 가는 길에 잠깐 가린 것이면 설 자리로 계속 가고, 최소 거리 안인데도 안 보이면 더 붙지 않고 기다린다.
     /// 설 자리도 대상이 보이는 곳만 고르고, 보이지 않으면 지금 자리(보이는 곳)에 머문다.
     /// </summary>
     public sealed class WizardKeepRangeState : IEnemyState
@@ -83,10 +84,27 @@ namespace BoneBreaker.Enemy
             // 벽에 가려 있으면 보일 때까지 대상 쪽으로 간다. 길찾기가 벽을 돌아가므로 곧 시야가 열린다
             if (!_wizard.HasLineOfSight(target))
             {
-                _isHolding = false;
-                _hasSpot = false;
                 _stuckTime = 0f;
-                motor.MoveTo(target);
+                if (_hasSpot && HorizontalDistance(self, _spot) > data.RangedArriveDistance && _wizard.HasLineOfSight(_spot, target))
+                {
+                    // 대상이 보이는 설 자리로 가는 길에 잠깐 가린 것이다. 다가가지 않고 설 자리로 계속 간다 (왔다 갔다 하지 않게)
+                    _isHolding = false;
+                    motor.MoveTo(_spot, data.RangedArriveDistance * 0.5f);
+                }
+                else if (distance <= data.RangedKeepDistance.x)
+                {
+                    // 최소 거리 안까지 왔는데도 안 보인다 (턱 위·닿을 수 없는 단상 등). 더 붙지 않고 그 자리에서 기다린다
+                    _hasSpot = false;
+                    Hold(motor);
+                    motor.FaceTowards(target, data.AimTurnSpeed);
+                }
+                else
+                {
+                    _hasSpot = false;
+                    _isHolding = false;
+                    motor.MoveTo(target);
+                }
+
                 _controller.Anim.SetMoveSpeed(motor.CurrentSpeed);
                 return;
             }

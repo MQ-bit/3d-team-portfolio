@@ -240,6 +240,26 @@ public class PlayerAim : MonoBehaviour, IInterruptible
     {
         HasAimInput = false;
 
+        // 커서가 적을 가리키면(GameCursor가 공격 커서·발밑 고리를 띄운 적) 그 적의 발 위치를 조준점으로 쓴다 (11/23).
+        // 레이가 적을 지나 닿는 바닥은 적보다 뒤쪽이라, 커서가 표시한 적과 공격 방향이 어긋났다.
+        // 닿은 몸통 높이가 아니라 발밑 바닥 높이를 써서 경사 각도가 위로 튀지 않게 한다.
+        if (GameCursor.TryGetHoveredEnemy(out Vector3 enemyFeet))
+        {
+            bool grounded = TryGroundBelow(enemyFeet, out float groundY, out Vector3 groundNormal);
+            if (grounded)
+                enemyFeet.y = groundY;
+
+            ApplyAimPoint(enemyFeet, grounded, groundNormal);
+
+            // 위아래 각도는 바닥 기울기가 아니라 적까지의 실제 높이 차로 정한다 (윗층·아래층 적도 맞게)
+            Vector3 toEnemy = enemyFeet - transform.position;
+            float flatDistance = new Vector2(toEnemy.x, toEnemy.z).magnitude;
+            if (HasAimInput && flatDistance > 0.01f)
+                AimPitch = Mathf.Clamp(Mathf.Atan2(toEnemy.y, flatDistance) * Mathf.Rad2Deg, -MaxAimPitch, MaxAimPitch);
+
+            return;
+        }
+
         // 실제 바닥(경사 포함)에 닿는 곳을 조준점으로 쓴다. 닿는 곳이 없거나 벽 옆면이면 발 높이의 수평면으로 대신한다.
         bool hitGround = TryGroundHit(ray, out Vector3 point, out Vector3 normal);
         if (!hitGround)

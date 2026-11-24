@@ -7,6 +7,8 @@ namespace BoneBreaker
     /// - Q·E (JH19-4): 스킬 범위 안에 적이 기준 수 이상 모이면 스스로 쓴다. 한 동료는 Q·E 사이, 동료끼리는 스킬 사이에 간격을 둔다.
     /// - 궁극기 (JH19-1~3): 숫자 키 지시(CompanionBrain.TryUseCompanionSkill)를 받으면 '간다!'로 대답하고,
     ///   쓰기 좋은 자리로 간 뒤 쓴다. 자리 잡는 중 같은 키를 다시 누르면 바로 쓰고, 칠 적이 없으면 취소한다.
+    ///   지시 예약 (11/23): 다른 스킬 시전·회피 중이라 지금 못 쓰지만 쿨타임은 찼으면 거절하지 않고 예약해 두었다가,
+    ///   끝나는 대로 자리를 잡고 쓴다. 예약은 자리 잡는 시간(UltSetupSeconds) 안에 못 쓰면 취소한다.
     /// 자리를 잡는 동안(IsSettingUp)은 뇌가 이동을 이 컴포넌트에 넘긴다. 시전·쿨타임·해금 확인은 몸의 ISkillCaster(PlayerSkill)가 한다.
     /// 수치는 CompanionData(가안)와 SkillData(사거리·반경)에서 읽는다. 스킬이 있는 몸이면 뇌가 Awake에서 붙인다.
     /// </summary>
@@ -25,11 +27,15 @@ namespace BoneBreaker
         private CompanionBrain _brain;
         private ISkillCaster _caster;
         private ICompanionMotor _motor;
+        private SkillCooldowns _cooldowns;
 
         private float _thinkTimer;
         private float _selfNextCast;
         private bool _settingUp;
         private float _setupDeadline;
+        private bool _reserved;          // 다른 행동이 끝나면 궁극기를 쓰도록 예약됨
+        private float _reserveDeadline;
+        private bool _castAsap;          // 자리 잡는 중 다시 눌렀다: 쓸 수 있게 되는 즉시 그 자리에서 쓴다
 
         /// <summary>궁극기를 쓰려고 자리를 잡는 중. 이 동안 뇌는 이동하지 않고 Q·E도 쓰지 않는다.</summary>
         public bool IsSettingUp => _settingUp;
@@ -49,11 +55,25 @@ namespace BoneBreaker
             _brain = GetComponent<CompanionBrain>();
             _caster = GetComponent<ISkillCaster>();
             TryGetComponent(out _motor);
+            TryGetComponent(out _cooldowns);
         }
 
         private void OnDisable()
         {
+            CancelUltimate();
+        }
+
+        private void CancelUltimate()
+        {
             _settingUp = false;
+            _reserved = false;
+            _castAsap = false;
+        }
+
+        // 쿨타임·충전은 찼는지 (CanCast가 false여도 다른 스킬·회피가 끝나면 쓸 수 있는 상태인지 가린다)
+        private bool IsCooldownReady(SkillSlot slot)
+        {
+            return _cooldowns != null && _cooldowns.GetCharges(slot) > 0;
         }
 
         /// <summary>
@@ -71,8 +91,18 @@ namespace BoneBreaker
                 return false;
             }
 
+            // 자리 잡는 중 다시 누르면 바로 쓴다. 지금 다른 행동 중이면 끝나는 즉시 쓴다
             if (_settingUp)
-                return CastUltimate();
+            {
+                if (_caster.CanCast(UltimateSlot))
+                    return CastUltimate();
+
+                _castAsap = true;
+                return true;
+            }
+
+            if (_reserved)
+                return true;
 
             SkillSlot slot = UltimateSlot;
             // 뼈로 아직 궁극기를 열지 않았다 (동료는 플레이어가 연 스킬만 쓴다, 11/23 성장 개편)
@@ -82,15 +112,24 @@ namespace BoneBreaker
                 return false;
             }
 
-            if (!_caster.CanCast(slot))
-            {
-                Say("아직 못 써!", SpeechKind.Unable, CommandReplyDelay);
-                return false;
-            }
-
             if (!FindUltimateCenter(out _))
             {
                 Say("칠 게 없어!", SpeechKind.Unable, CommandReplyDelay);
+                return false;
+            }
+
+            if (!_caster.CanCast(slot))
+            {
+                // 다른 스킬·회피 중이지만 쿨타임은 찼다 → 지시를 씹지 않고 예약한다
+                if (IsCooldownReady(slot))
+                {
+                    _reserved = true;
+                    _reserveDeadline = Time.time + Data.UltSetupSeconds;
+                    Say("이것만 끝내고!", SpeechKind.Accept, CommandReplyDelay);
+                    return true;
+                }
+
+                Say("아직 못 써!", SpeechKind.Unable, CommandReplyDelay);
                 return false;
             }
 
@@ -104,13 +143,19 @@ namespace BoneBreaker
         {
             if (!_brain.enabled || _caster == null || _motor == null || Stats == null)
             {
-                _settingUp = false;
+                CancelUltimate();
                 return;
             }
 
             if (!_brain.IsAvailable)
             {
-                _settingUp = false;
+                CancelUltimate();
+                return;
+            }
+
+            if (_reserved)
+            {
+                UpdateReserved();
                 return;
             }
 
@@ -131,6 +176,30 @@ namespace BoneBreaker
 
         // ---------------------------------------------------------------- 궁극기 (JH19-1~3)
 
+        // 예약: 지금 하던 행동이 끝나 쓸 수 있게 되면 평소처럼 자리를 잡고 쓴다. 이 동안 Q·E는 새로 쓰지 않는다
+        private void UpdateReserved()
+        {
+            if (Time.time >= _reserveDeadline)
+            {
+                Say("놓쳤어!", SpeechKind.Unable);
+                CancelUltimate();
+                return;
+            }
+
+            if (!_caster.CanCast(UltimateSlot))
+                return;
+
+            _reserved = false;
+            if (!FindUltimateCenter(out _))
+            {
+                Say("칠 게 없어!", SpeechKind.Unable);
+                return;
+            }
+
+            _settingUp = true;
+            _setupDeadline = Time.time + Data.UltSetupSeconds;
+        }
+
         private void UpdateSetup()
         {
             if (!FindUltimateCenter(out Vector3 center))
@@ -142,7 +211,9 @@ namespace BoneBreaker
 
             SkillData skill = Stats.GetSkill(UltimateSlot);
             bool safe = IsSafeToCast();
-            if (InCastPosition(skill, center) && safe)
+            // 회피 등으로 잠깐 못 쓰는 동안은 지시를 버리지 않고 기다린다
+            bool canCastNow = _caster.CanCast(UltimateSlot);
+            if (canCastNow && (_castAsap || (InCastPosition(skill, center) && safe)))
             {
                 CastUltimate();
                 return;
@@ -151,14 +222,14 @@ namespace BoneBreaker
             // 시간이 다 되면 그 자리에서 쓴다. 단, 지금 쓰면 위험하면(붙은 적, 낮은 체력) 쿨타임을 쓰지 않고 취소한다
             if (Time.time >= _setupDeadline)
             {
-                if (safe)
+                if (safe && canCastNow)
                 {
                     CastUltimate();
                 }
                 else
                 {
-                    Say("지금은 위험해!", SpeechKind.Unable);
-                    _settingUp = false;
+                    Say(safe ? "놓쳤어!" : "지금은 위험해!", SpeechKind.Unable);
+                    CancelUltimate();
                 }
 
                 return;
@@ -173,7 +244,7 @@ namespace BoneBreaker
 
         private bool CastUltimate()
         {
-            _settingUp = false;
+            CancelUltimate();
             SkillSlot slot = UltimateSlot;
             if (!FindUltimateCenter(out Vector3 center))
             {
@@ -201,7 +272,7 @@ namespace BoneBreaker
         {
             score = 0f;
             if (!_brain.enabled || _caster == null || Stats == null || _brain.Health == null || !_brain.Health.IsAlive
-                || !_brain.IsAvailable || _settingUp || !_caster.CanCast(UltimateSlot))
+                || !_brain.IsAvailable || _settingUp || _reserved || !_caster.CanCast(UltimateSlot))
             {
                 return false;
             }
