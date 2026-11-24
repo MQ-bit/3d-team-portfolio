@@ -177,7 +177,7 @@ public class ArcaneStormSkill : SkillBehaviour
             float pull = Mathf.Min(-knockback, Mathf.Max(0f, away.magnitude - PullStopDistance));
             if (pull > 0f)
             {
-                displaceable.Displace(-away.normalized, pull, knockbackTime);
+                displaceable.Displace(-away.normalized, pull, knockbackTime, DisplaceKind.Pull);
             }
 
             return;
@@ -189,7 +189,7 @@ public class ArcaneStormSkill : SkillBehaviour
             away = new Vector3(random.x, 0f, random.y);
         }
 
-        displaceable.Displace(away.normalized, knockback, knockbackTime);
+        displaceable.Displace(away.normalized, knockback, knockbackTime, DisplaceKind.Push);
     }
 
     // 피해를 준다. 밀어내는 폭풍에 맞아 죽는 적은 그 자리에서 쓰러지는 대신 뼈 조각이 세게 흩어져 날아간다.

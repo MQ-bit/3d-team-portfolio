@@ -80,7 +80,7 @@ public class JudgmentStormSkill : SkillBehaviour, IDamageModifier
             float pull = distance - PullStopDistance;
             if (pull > 0f)
             {
-                displaceable.Displace(toCenter / distance, pull, pullTime);
+                displaceable.Displace(toCenter / distance, pull, pullTime, DisplaceKind.Pull);
             }
         }
     }

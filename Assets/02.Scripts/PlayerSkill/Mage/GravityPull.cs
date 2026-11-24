@@ -145,7 +145,7 @@ public class GravityPull : MonoBehaviour
 
             float strength = 1f - Mathf.Clamp01(distance / _radius);
             float step = Mathf.Min(_maxSpeed * Mathf.Lerp(0.25f, 1f, strength) * seconds, distance - StopDistance);
-            displaceable.Displace(toCenter / distance, step, seconds);
+            displaceable.Displace(toCenter / distance, step, seconds, DisplaceKind.Pull);
             _tugEnds[target] = now + seconds;
             if (_visual != null)
             {
