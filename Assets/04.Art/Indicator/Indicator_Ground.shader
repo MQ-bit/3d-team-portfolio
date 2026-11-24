@@ -1,6 +1,7 @@
 // 바닥 범위 표시(인디케이터) 데칼 (URP, 반투명). GroundIndicator가 단위 큐브(-0.5~0.5)에 붙여 그린다.
 // VFX_GlowDecal과 같은 방식: 화면 깊이(_CameraDepthTexture)로 바닥의 월드 위치를 되살려 큐브 안에 든 바닥에만 그린다.
-// 바닥 높이가 달라도 Z-파이팅이 없고, 위를 보는 면에만 그려 캐릭터 몸·벽 옆면에는 묻지 않는다.
+// 바닥 높이가 달라도 Z-파이팅이 없고, 바닥 렌더링 레이어(Ground)가 붙은 위를 보는 면에만 그려 캐릭터 몸·벽·소품에는 묻지 않는다.
+// 렌더링 레이어 텍스처는 렌더러의 Decal 기능에서 Use Rendering Layers가 켜져 있어야 만들어진다.
 // 도형(사각형·원·부채꼴)은 텍스처가 아니라 거리 함수로 그려 크기·각도가 바뀌어도 테두리 두께가 일정하다.
 // 질감: 월드에 고정된 노이즈로 붓질 얼룩·돌 균열을 얹고 테두리를 거칠게 깎아, 손으로 칠한 동굴 그림체에 맞춘다.
 // 도형·색·투명도는 MaterialPropertyBlock으로 GroundIndicator가 매 프레임 넘긴다. URP 에셋의 Depth Texture가 켜져 있어야 한다.
@@ -43,6 +44,10 @@ Shader "BoneBreaker/Indicator/Ground"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareRenderingLayerTexture.hlsl"
+
+            // 바닥 렌더링 레이어 마스크 (GameLayers가 전역으로 넘긴다). 0이면(플레이 전 등) 거르지 않는다
+            int _GroundRenderingLayerMask;
 
             TEXTURE2D(_NoiseTex);
             SAMPLER(sampler_NoiseTex);
@@ -108,6 +113,13 @@ Shader "BoneBreaker/Indicator/Ground"
                 float3 positionWS = ComputeWorldSpacePosition(uv, depth, UNITY_MATRIX_I_VP);
                 float3 positionOS = TransformWorldToObject(positionWS);
                 clip(0.5 - abs(positionOS));
+
+                // 바닥 렌더링 레이어가 붙은 표면에만 (벽·소품·캐릭터 제외). 덕분에 투영 높이를 경사·계단만큼 넉넉히 잡을 수 있다
+                uint groundMask = (uint)_GroundRenderingLayerMask;
+                if (groundMask != 0)
+                {
+                    clip((LoadSceneRenderingLayer((uint2)input.positionCS.xy) & groundMask) != 0 ? 1 : -1);
+                }
 
                 // 위를 보는 면에만 (캐릭터 몸·벽 옆면 제외). 화면 미분으로 표면 법선을 구한다
                 float3 normalWS = normalize(cross(ddy(positionWS), ddx(positionWS)));
