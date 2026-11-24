@@ -403,6 +403,14 @@ namespace BoneBreaker
             if (_brain.Health != null && _brain.Health.Ratio < profile.RetreatHpRatio)
                 return false;
 
+            // 적의 공격 경고 범위 안이면 시전하지 않는다. 시전 중에 경고를 피하려고 회피하면 시전이 끊긴다 (11/24)
+            float now = Time.time;
+            foreach (DangerZone zone in CombatRegistry.Zones)
+            {
+                if (zone != null && now <= zone.HitTime && zone.Contains(transform.position, 0.6f))
+                    return false;
+            }
+
             return _brain.Class != ClassType.Mage
                    || CombatRegistry.CountNear(transform.position, Data.CasterSafeDistance) == 0;
         }
