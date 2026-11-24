@@ -67,12 +67,17 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
     private float _buffEndTime;
     private float _extended;
     private float _baseMaxHp;
+    // 광폭화로 올려 둔 최대 체력. 끝날 때 그대로면 _baseMaxHp로 되돌리고, 그사이 다른 쪽(레벨업)이 바꿨으면 그 값을 둔다
+    private float _buffedMaxHp;
     private float _capsuleRadius;
     private float _capsuleHeight;
     private Vector3 _capsuleCenter;
 
     /// <summary>변신 중이거나(지속·축소) 탈진 중이면 다시 쓸 수 없다.</summary>
     public override bool CanExecute => base.CanExecute && _state == null;
+
+    // 탈진 중에도 회피를 막는다. PlayerAnimator를 끄는 것만으로는 Tab 전환이 다시 켜면 풀리므로 회피 코드가 묻는 이 값으로도 막는다
+    public override bool BlocksDodge => base.BlocksDodge || _exhausted;
 
     protected override void Awake()
     {
@@ -315,6 +320,7 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
         {
             _baseMaxHp = Health.Max;
             Health.SetMaxHp(_baseMaxHp * context.Value(SkillKeys.MaxHpMul, 1f));
+            _buffedMaxHp = Health.Max;
         }
 
         if (_capsule != null)
@@ -340,10 +346,14 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
         _damageBonus = 0f;
         StopAura();
 
-        if (Health != null && _baseMaxHp > 0f)
+        // 광폭화 중에 레벨업이 최대 체력을 새로 정했으면(광폭화 배율이 빠진 새 기본값) 옛 값으로 덮어쓰지 않는다
+        if (Health != null && _baseMaxHp > 0f && Mathf.Approximately(Health.Max, _buffedMaxHp))
         {
             Health.SetMaxHp(_baseMaxHp);
         }
+
+        _baseMaxHp = 0f;
+        _buffedMaxHp = 0f;
 
         if (_capsule != null)
         {

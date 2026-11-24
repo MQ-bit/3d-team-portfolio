@@ -17,7 +17,7 @@ public class SkillProjectile : MonoBehaviour
     private const float LingerTime = 0.6f;
 
     private const int MaxHits = 16;
-    private static readonly RaycastHit[] Hits = new RaycastHit[MaxHits];
+    private static RaycastHit[] _hits = new RaycastHit[MaxHits];
 
     // 지면을 따라 날 때 발밑 지면을 찾는 범위: 지키는 높이보다 이만큼 위에서 쏘아 이만큼 아래까지 본다 (판정 여유값)
     private const float GroundProbeUp = 1.5f;
@@ -208,13 +208,21 @@ public class SkillProjectile : MonoBehaviour
     {
         best = default;
         bestTarget = null;
-        int count = Physics.SphereCastNonAlloc(transform.position, _radius, _direction, Hits, distance, GameLayers.ProjectileHitMask,
+        int count = Physics.SphereCastNonAlloc(transform.position, _radius, _direction, _hits, distance, GameLayers.ProjectileHitMask,
                                                QueryTriggerInteraction.Ignore);
+        // 관통하는 구체는 적에게 둘러싸이면 버퍼가 적으로 차서 벽을 놓칠 수 있다: 꽉 차면 늘려서 다시 쏜다 (늘린 버퍼는 계속 쓴다)
+        while (count == _hits.Length)
+        {
+            _hits = new RaycastHit[_hits.Length * 2];
+            count = Physics.SphereCastNonAlloc(transform.position, _radius, _direction, _hits, distance, GameLayers.ProjectileHitMask,
+                                               QueryTriggerInteraction.Ignore);
+        }
+
         float nearest = float.MaxValue;
         bool found = false;
         for (int i = 0; i < count; i++)
         {
-            RaycastHit hit = Hits[i];
+            RaycastHit hit = _hits[i];
             if (hit.distance >= nearest)
             {
                 continue;

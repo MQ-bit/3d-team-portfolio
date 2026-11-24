@@ -10,8 +10,12 @@ using UnityEngine;
 /// </summary>
 public class JudgmentStormSkill : SkillBehaviour, IDamageModifier
 {
+    // 끌어당길 때 시전자에게서 이만큼 떨어진 곳에서 멈춘다 (적끼리·시전자와 한 점에 겹치지 않게, 판정 여유값)
+    private const float PullStopDistance = 1f;
+
     private readonly List<IDamageable> _targets = new();
     private float _damageTakenMultiplier = 1f;
+    private Health _health;
 
     public float Modify(in DamageInfo info, float amount)
     {
@@ -27,6 +31,12 @@ public class JudgmentStormSkill : SkillBehaviour, IDamageModifier
     protected override IEnumerator Run(SkillCastContext context)
     {
         _damageTakenMultiplier = context.Value(SkillKeys.DamageTakenMul, 1f);
+        // Health는 등록된 수정자만 적용한다. 시전이 끝나면(끊겨도) OnFinished가 뺀다
+        if (_health != null)
+        {
+            _health.AddModifier(this);
+        }
+
         SetMoveSpeedScale(0f);
 
         Pull(context);
@@ -39,6 +49,16 @@ public class JudgmentStormSkill : SkillBehaviour, IDamageModifier
     protected override void OnFinished()
     {
         _damageTakenMultiplier = 1f;
+        if (_health != null)
+        {
+            _health.RemoveModifier(this);
+        }
+    }
+
+    protected override void Awake()
+    {
+        base.Awake();
+        _health = GetComponent<Health>();
     }
 
     private void Pull(in SkillCastContext context)
@@ -57,9 +77,10 @@ public class JudgmentStormSkill : SkillBehaviour, IDamageModifier
             Vector3 toCenter = center - component.transform.position;
             toCenter.y = 0f;
             float distance = toCenter.magnitude;
-            if (distance > 0f)
+            float pull = distance - PullStopDistance;
+            if (pull > 0f)
             {
-                displaceable.Displace(toCenter / distance, distance, pullTime);
+                displaceable.Displace(toCenter / distance, pull, pullTime);
             }
         }
     }
