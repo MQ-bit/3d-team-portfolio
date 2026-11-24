@@ -30,6 +30,7 @@ public class ArrowProjectile : MonoBehaviour
     private ICombatEvents _dealer;
     private IDamageable _target;
     private Action<IDamageable, Vector3> _onHit;
+    private Predicate<IDamageable> _canHit;
     private Vector3 _direction;
     private float _speed;
     private float _maxDistance;
@@ -42,10 +43,11 @@ public class ArrowProjectile : MonoBehaviour
     /// prefab을 position에 만들어 direction으로 쏜다. damage는 이 화살이 맞힐 때 줄 피해다.
     /// target이 있으면 그쪽으로 유도한다. onHit은 맞힌 뒤 (맞은 대상, 맞은 지점)으로 한 번 불린다 (분열 화살 등).
     /// speed·maxDistance는 쏘는 스킬의 SkillData 값을 넘긴다.
+    /// canHit이 있으면 대상을 잃고 직진할 때 canHit이 false인 적은 통과한다 (이미 맞힌 적을 다시 맞히지 않게 등).
     /// </summary>
     public static ArrowProjectile Fire(ArrowProjectile prefab, Vector3 position, Vector3 direction, in DamageInfo damage,
                                        IDamageable target, float speed, float maxDistance, float scale = 1f,
-                                       Action<IDamageable, Vector3> onHit = null)
+                                       Action<IDamageable, Vector3> onHit = null, Predicate<IDamageable> canHit = null)
     {
         if (direction.sqrMagnitude < 0.0001f)
         {
@@ -54,13 +56,14 @@ public class ArrowProjectile : MonoBehaviour
 
         ArrowProjectile arrow = Instantiate(prefab, position, Quaternion.LookRotation(direction));
         arrow.transform.localScale = prefab.transform.localScale * scale;
-        arrow.Launch(damage, direction.normalized, target, speed, maxDistance, scale, onHit);
+        arrow.Launch(damage, direction.normalized, target, speed, maxDistance, scale, onHit, canHit);
         return arrow;
     }
 
     private void Launch(in DamageInfo damage, Vector3 direction, IDamageable target, float speed, float maxDistance,
-                        float scale, Action<IDamageable, Vector3> onHit)
+                        float scale, Action<IDamageable, Vector3> onHit, Predicate<IDamageable> canHit)
     {
+        _canHit = canHit;
         _damage = damage;
         _speed = speed;
         _maxDistance = maxDistance;
@@ -142,6 +145,8 @@ public class ArrowProjectile : MonoBehaviour
             return true;
         }
 
+        // shortcut: 한 걸음(한 프레임 이동 거리) 안에 콜라이더가 16개를 넘으면 일부를 못 볼 수 있다.
+        // 가장 가까운 적 하나만 맞히는 판정이라 놓쳐도 다음 걸음에 다시 찾으므로 버퍼를 늘리지 않는다
         int count = Physics.SphereCastNonAlloc(transform.position, _scaledRadius, _direction, Hits, step, GameLayers.TargetMask,
                                                QueryTriggerInteraction.Ignore);
         float nearest = float.MaxValue;
@@ -153,7 +158,7 @@ public class ArrowProjectile : MonoBehaviour
             }
 
             IDamageable candidate = Hits[i].collider.GetComponentInParent<IDamageable>();
-            if (!IsEnemy(candidate))
+            if (!IsEnemy(candidate) || (_canHit != null && !_canHit(candidate)))
             {
                 continue;
             }

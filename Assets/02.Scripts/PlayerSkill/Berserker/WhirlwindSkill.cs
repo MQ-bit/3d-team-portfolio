@@ -13,6 +13,8 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     // 끝난 회오리가 남은 입자를 흩뿌리며 사라질 시간
     private const float TornadoFadeSeconds = 1f;
     private const string BloodSwirlName = "BloodSwirl";
+    // 한 틱에 만드는 흡혈 이펙트 수 상한 (연출 파라미터)
+    private const int MaxDrainsPerTick = 4;
 
     [Tooltip("시전 내내 캐릭터 발밑에 붙어 재생하는 회오리 이펙트")]
     [SerializeField] private GameObject _tornadoPrefab;
@@ -79,13 +81,16 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         float appliedTotal = 0f;
 
         SkillTargeting.FindEnemies(gameObject, transform.position, context.Value(SkillKeys.Radius), _targets);
+        int drains = 0;
         foreach (IDamageable target in _targets)
         {
             DamageResult result = SkillDamage.Deal(context, target, tickDamage, DamageKind.SkillTick);
             appliedTotal += result.AppliedAmount;
-            if (result.AppliedAmount > 0f && target is Component hit)
+            // 적이 몰려 있어도 흡혈 이펙트는 한 틱에 MaxDrainsPerTick개까지만 만든다 (피해·흡혈은 모두에게 들어간다)
+            if (result.AppliedAmount > 0f && drains < MaxDrainsPerTick)
             {
-                PlayDrain(hit);
+                drains++;
+                PlayDrain(target);
             }
         }
 
@@ -225,7 +230,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         _bloodSwirl = null;
     }
 
-    private void PlayDrain(Component target)
+    private void PlayDrain(IDamageable target)
     {
         if (_bloodSwirl != null)
         {
@@ -237,17 +242,12 @@ public class WhirlwindSkill : ChannelSkillBehaviour
             return;
         }
 
-        GameObject drain = Instantiate(_drainPrefab, BodyCenter(target), Quaternion.identity);
+        // 몸통 중심은 SkillTargeting이 정한 기준을 쓴다 (자식의 무기 콜라이더를 집지 않게)
+        GameObject drain = Instantiate(_drainPrefab, SkillTargeting.GetCenter(target), Quaternion.identity);
         if (drain.TryGetComponent(out BloodDrainVfx vfx))
         {
             vfx.Play(transform);
         }
-    }
-
-    private static Vector3 BodyCenter(Component target)
-    {
-        Collider body = target.GetComponentInChildren<Collider>();
-        return body != null ? body.bounds.center : target.transform.position + Vector3.up;
     }
 
     // 몸 메시는 반투명, 무기는 불투명 발광으로 바꾼다 (회피 궤적 같은 다른 렌더러는 그대로)

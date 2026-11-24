@@ -46,6 +46,9 @@ MonoBehaviour:
   - Key: Recovery
     Values:
     - 0.2
+  - Key: KnockdownTime
+    Values:
+    - 1
   - Key: Cooldown
     Values:
     - 3.5

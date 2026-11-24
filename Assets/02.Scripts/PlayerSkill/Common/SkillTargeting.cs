@@ -12,8 +12,9 @@ public static class SkillTargeting
     private const int MaxRayHits = 32;
     private const float FullCircleDegrees = 360f;
 
-    private static readonly Collider[] Overlaps = new Collider[MaxOverlapCount];
-    private static readonly RaycastHit[] Hits = new RaycastHit[MaxRayHits];
+    // 결과가 버퍼를 꽉 채우면 놓친 대상이 있을 수 있어, 두 배로 늘려 다시 조회한다 (늘린 버퍼는 계속 쓰므로 매번 늘리지 않는다)
+    private static Collider[] _overlaps = new Collider[MaxOverlapCount];
+    private static RaycastHit[] _hits = new RaycastHit[MaxRayHits];
     private static readonly HashSet<IDamageable> Seen = new();
     private static readonly List<IDamageable> NearestBuffer = new();
 
@@ -29,11 +30,16 @@ public static class SkillTargeting
 
         Team casterTeam = GetTeam(caster);
         bool usesAngle = angleDegrees < FullCircleDegrees && forward.sqrMagnitude > 0f;
-        int count = Physics.OverlapSphereNonAlloc(origin, radius, Overlaps, GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
+        int count = Physics.OverlapSphereNonAlloc(origin, radius, _overlaps, GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
+        while (count == _overlaps.Length)
+        {
+            _overlaps = new Collider[_overlaps.Length * 2];
+            count = Physics.OverlapSphereNonAlloc(origin, radius, _overlaps, GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
+        }
 
         for (int i = 0; i < count; i++)
         {
-            Collider hit = Overlaps[i];
+            Collider hit = _overlaps[i];
             if (caster != null && hit.transform.IsChildOf(caster.transform))
             {
                 continue;
@@ -67,10 +73,15 @@ public static class SkillTargeting
         Seen.Clear();
 
         Team casterTeam = GetTeam(caster);
-        int count = Physics.OverlapBoxNonAlloc(center, halfExtents, Overlaps, rotation, GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
+        int count = Physics.OverlapBoxNonAlloc(center, halfExtents, _overlaps, rotation, GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
+        while (count == _overlaps.Length)
+        {
+            _overlaps = new Collider[_overlaps.Length * 2];
+            count = Physics.OverlapBoxNonAlloc(center, halfExtents, _overlaps, rotation, GameLayers.TargetMask, QueryTriggerInteraction.Ignore);
+        }
         for (int i = 0; i < count; i++)
         {
-            Collider hit = Overlaps[i];
+            Collider hit = _overlaps[i];
             if (caster != null && hit.transform.IsChildOf(caster.transform))
             {
                 continue;
@@ -119,7 +130,12 @@ public static class SkillTargeting
             return Vector3.zero;
         }
 
-        Collider body = component.GetComponentInChildren<Collider>();
+        // 몸 콜라이더는 대상 루트에 있다. 루트에 없을 때만 자식에서 찾는다 (자식의 무기 판정 콜라이더를 먼저 집지 않게)
+        if (!component.TryGetComponent(out Collider body))
+        {
+            body = component.GetComponentInChildren<Collider>();
+        }
+
         return body != null ? body.bounds.center : component.transform.position + Vector3.up;
     }
 
@@ -130,14 +146,17 @@ public static class SkillTargeting
     public static float GetBlockedDistance(GameObject caster, Vector3 origin, Vector3 direction, float distance,
                                            float radius = 0f)
     {
-        int count = radius > 0f
-            ? Physics.SphereCastNonAlloc(origin, radius, direction, Hits, distance, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore)
-            : Physics.RaycastNonAlloc(origin, direction, Hits, distance, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
+        int count = CastTerrain(origin, direction, distance, radius);
+        while (count == _hits.Length)
+        {
+            _hits = new RaycastHit[_hits.Length * 2];
+            count = CastTerrain(origin, direction, distance, radius);
+        }
 
         float nearest = distance;
         for (int i = 0; i < count; i++)
         {
-            RaycastHit hit = Hits[i];
+            RaycastHit hit = _hits[i];
             if (hit.distance < nearest && IsWall(caster, hit.collider))
             {
                 nearest = hit.distance;
@@ -145,6 +164,13 @@ public static class SkillTargeting
         }
 
         return nearest;
+    }
+
+    private static int CastTerrain(Vector3 origin, Vector3 direction, float distance, float radius)
+    {
+        return radius > 0f
+            ? Physics.SphereCastNonAlloc(origin, radius, direction, _hits, distance, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore)
+            : Physics.RaycastNonAlloc(origin, direction, _hits, distance, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
     }
 
     /// <summary>투사체·광선을 막는 콜라이더인지. 시전자, 피해를 받는 대상, 플레이어 캐릭터가 아니면 벽이다.</summary>
