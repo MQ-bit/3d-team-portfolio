@@ -237,7 +237,13 @@ public class StrafeSkill : SkillBehaviour
     // 슬로우를 걸고 캐릭터만 실제 시간으로 움직이게 한다. 되돌리는 것은 OnFinished가 맡는다 (정상 종료와 중단 모두).
     private void Begin(in SkillCastContext context)
     {
-        TimeControl.Set(this, context.Value(SkillKeys.TimeScale, 1f));
+        // 게임 전체 슬로우는 플레이어가 쓸 때만 건다. 동료가 쓸 때까지 걸면 플레이어 조작이 끊긴다 (11/24)
+        GameObject controlled = PartyControl.Controlled;
+        if (controlled != null && (controlled == gameObject || transform.IsChildOf(controlled.transform)))
+        {
+            TimeControl.Set(this, context.Value(SkillKeys.TimeScale, 1f));
+        }
+
         SetMoveSpeedScale(context.Value(SkillKeys.MoveSpeedMul, 1f));
 
         if (_model != null)
