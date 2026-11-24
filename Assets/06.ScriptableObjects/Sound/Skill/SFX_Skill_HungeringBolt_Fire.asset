@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 091d94f9fbe7c714c96db0df792ff4c3, type: 3}
   m_Name: SFX_Skill_HungeringBolt_Fire
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
-  _clips: []
+  _clips:
+  - {fileID: 8300000, guid: d5ca691a127f466390eb6e69a59554ae, type: 3}
   _category: 1
   _priority: 2
   _volume: 0.8

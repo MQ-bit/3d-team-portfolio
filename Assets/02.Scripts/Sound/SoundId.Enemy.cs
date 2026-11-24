@@ -10,6 +10,8 @@ namespace BoneBreaker
         public const string Enemy_BombDrop = nameof(Enemy_BombDrop);
         public const string Enemy_BombFuse = nameof(Enemy_BombFuse);
         public const string Enemy_BombBlast = nameof(Enemy_BombBlast);
+        public const string Enemy_WizardBolt = nameof(Enemy_WizardBolt);   // 적 마법사 마법탄 발사
+        public const string Enemy_WizardBuff = nameof(Enemy_WizardBuff);   // 적 마법사 버프 시전 시작
         public const string World_Break = nameof(World_Break);
     }
 }

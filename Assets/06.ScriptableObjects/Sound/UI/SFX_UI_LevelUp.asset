@@ -12,7 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 091d94f9fbe7c714c96db0df792ff4c3, type: 3}
   m_Name: SFX_UI_LevelUp
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
-  _clips: []
+  _clips:
+  - {fileID: 8300000, guid: 9841458cd7d34ae28e54e954cf213893, type: 3}
+  - {fileID: 8300000, guid: d866cb8708164514925b95a995676fb6, type: 3}
   _category: 5
   _priority: 2
   _volume: 0.9
