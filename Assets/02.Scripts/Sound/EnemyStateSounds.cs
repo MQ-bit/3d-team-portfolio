@@ -39,13 +39,27 @@ namespace BoneBreaker
                 return;
             }
 
-            if (_last is FuseState)
+            bool wasFusing = _last is FuseState;
+            if (wasFusing)
             {
                 StopFuse();
             }
 
-            _last = state;
             Vector3 position = transform.position;
+            if (state == _enemy.DeadState && _enemy.Type == EnemyType.Bomber)
+            {
+                // 폭탄병: 심지를 다 태우고 죽었으면 자폭, 그 전에 죽었으면 폭탄이 떨어져 심지 시간 뒤에 터진다 (DroppedBomb)
+                if (wasFusing)
+                {
+                    SoundManager.Play(SoundId.Enemy_BombBlast, position);
+                }
+                else
+                {
+                    PlayDroppedBomb(position);
+                }
+            }
+
+            _last = state;
             switch (state)
             {
                 case ChargeState _:
@@ -64,6 +78,22 @@ namespace BoneBreaker
                     SoundManager.Play(SoundId.Enemy_WizardBuff, position);
                     break;
             }
+        }
+
+        // 떨어진 폭탄: 투하음 → 심지(SpecialWarning초) → 폭발. 폭탄은 따로 놓여 있어 그 자리에서 낸다
+        private void PlayDroppedBomb(Vector3 position)
+        {
+            float fuse = _enemy.Data != null ? _enemy.Data.SpecialWarning : 0f;
+            SoundManager.Play(SoundId.Enemy_BombDrop, position);
+            if (fuse <= 0f)
+            {
+                SoundManager.Play(SoundId.Enemy_BombBlast, position);
+                return;
+            }
+
+            SoundHandle fuseLoop = SoundManager.Play(SoundId.Enemy_BombFuse, position);
+            SoundManager.StopAfter(fuseLoop, fuse);
+            SoundManager.PlayTuned(SoundId.Enemy_BombBlast, position, null, 1f, 1f, fuse);
         }
 
         private void StopFuse()
