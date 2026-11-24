@@ -29,10 +29,10 @@ MonoBehaviour:
   _scatterRadius: 1.4
   _scatterSeconds: 0.35
   _restSeconds: 0.3
-  _magnetRadius: 5
+  _magnetRadius: 0
   _pickupRadius: 0.7
   _magnetAcceleration: 40
   _magnetMaxSpeed: 18
-  _autoCollectSeconds: 8
+  _autoCollectSeconds: 0
   _poolPrewarm: 60
   _maxActiveShards: 150
