@@ -1,5 +1,6 @@
 // 피의 문양 바닥 데칼 (URP). 단위 큐브(-0.5~0.5)에 붙여 그리면, 큐브 안에 들어온 바닥 표면에 문양을 투영한다 (VFX_GlowDecal과 같은 방식).
-// 화면 깊이(_CameraDepthTexture)로 바닥의 월드 위치를 되살려 큐브의 로컬 XZ를 UV로 쓴다. 바닥 렌더링 레이어(Ground)·위를 보는 면에만 그린다.
+// 화면 깊이(_CameraDepthTexture)로 표면의 월드 위치를 되살려 큐브의 로컬 XZ를 UV로 쓴다. 상자의 위쪽(투영 축)을 마주 보는 면에만 그린다.
+// _GroundOnly면 바닥 렌더링 레이어(Ground)가 붙은 표면에만 그리고, 끄면 상자 안의 몸 표면(광전사 등)에도 그린다.
 // 두 패스로 그린다: 피(곱하기, 바닥 색에 핏빛과 그을음이 스며든다) + 빛(가산, 문양이 은은하게 일렁이고 타는 경계에 불씨가 붙는다).
 // _MainTex: R = 문양 줄, G = 문양 둘레로 번지는 빛(줄에서 멀어질수록 0), B = 나타나는 순서(가운데부터), A = 타들어가는 노이즈(이음매 없음).
 // 정형화된 문양이 낡아 보이게: 노이즈로 UV를 휘어 줄이 구불거리고 굵기가 군데군데 달라진다.
@@ -29,6 +30,12 @@ Shader "BoneBreaker/VFX/BloodSigilDecal"
         _Wear ("Wear (blood breakup by noise)", Range(0, 1)) = 0.45
         _FloorBlend ("Floor Blend (follow floor brightness)", Range(0, 1)) = 0.7
         _EdgeSoftness ("Outer Edge Softness", Range(0, 0.6)) = 0.35
+        [Toggle] _GroundOnly ("Ground Only (floor decal)", Float) = 1
+        _FacingMin ("Facing Min (dot with projector axis)", Range(0, 0.95)) = 0.55
+        [Toggle] _CircleMask ("Circle Mask (round emblem)", Float) = 1
+        _UnderInk ("Under Ink (dark layer under the lines)", Range(0, 1)) = 0
+        _UnderWidth ("Under Ink Width (halo threshold)", Range(0.05, 1)) = 0.35
+        _InkStrength ("Ink Strength", Range(0.5, 3)) = 1
     }
 
     HLSLINCLUDE
@@ -63,6 +70,12 @@ Shader "BoneBreaker/VFX/BloodSigilDecal"
         float _Wear;
         float _FloorBlend;
         float _EdgeSoftness;
+        float _GroundOnly;
+        float _FacingMin;
+        float _CircleMask;
+        float _UnderInk;
+        float _UnderWidth;
+        float _InkStrength;
     CBUFFER_END
 
     struct Attributes
@@ -122,14 +135,17 @@ Shader "BoneBreaker/VFX/BloodSigilDecal"
         float3 positionOS = TransformWorldToObject(positionWS);
         clip(0.5 - abs(positionOS));
 
+        // 바닥 데칼이면 바닥 렌더링 레이어가 붙은 표면에만 (몸에 그릴 때는 상자 안의 몸 표면에 그린다)
         uint groundMask = (uint)_GroundRenderingLayerMask;
-        if (groundMask != 0)
+        if (_GroundOnly > 0.5 && groundMask != 0)
         {
             clip((LoadSceneRenderingLayer((uint2)input.positionCS.xy) & groundMask) != 0 ? 1 : -1);
         }
 
         float3 normalWS = normalize(cross(ddy(positionWS), ddx(positionWS)));
-        s.facingUp = saturate((abs(normalWS.y) - 0.55) / 0.25);
+        // 투영 축(상자의 위쪽)을 마주 보는 면에만 그린다: 바닥이면 위를 보는 면, 등이면 뒤를 보는 면 (옆면·계단 턱 제외)
+        float3 axisWS = normalize(mul((float3x3)UNITY_MATRIX_M, float3(0, 1, 0)));
+        s.facingUp = saturate((abs(dot(normalWS, axisWS)) - _FacingMin) / 0.25);
 
         float2 uv = positionOS.xz + 0.5;
         s.uv = uv;
@@ -147,7 +163,11 @@ Shader "BoneBreaker/VFX/BloodSigilDecal"
         float r = length(uv - 0.5) * 2.0;
         // 바깥 경계는 원으로 딱 자르지 않고 노이즈를 따라 들쭉날쭉 옅어지며 바닥에 스며든다
         float edgeNoise = BurnNoise(uv, 2.2, float2(0.71, 0.37));
-        s.inside = 1.0 - smoothstep(1.0 - _EdgeSoftness * lerp(0.4, 1.4, edgeNoise), 1.0, r);
+        float circle = 1.0 - smoothstep(1.0 - _EdgeSoftness * lerp(0.4, 1.4, edgeNoise), 1.0, r);
+        // 띠 문신(원이 아닌 무늬)은 상자 끝에서만 노이즈를 따라 옅어진다
+        float2 box = abs(uv - 0.5) * 2.0;
+        float square = 1.0 - smoothstep(1.0 - _EdgeSoftness * lerp(0.4, 1.4, edgeNoise), 1.0, max(box.x, box.y));
+        s.inside = lerp(square, circle, _CircleMask);
 
         // 바닥 밝기: 어두운 던전 바닥이라 밝기를 키워 0~1로 쓴다 (화면 사본이 없으면 회색이라 0.5 근처)
         half3 floorColor = SampleSceneColor(screenUV);
@@ -177,7 +197,9 @@ Shader "BoneBreaker/VFX/BloodSigilDecal"
         float fade = _Opacity * s.facingUp * s.inside;
 
         // 남아 있는 문양 줄은 진한 피, 둘레는 옅게 번진 피 (군데군데 닳는다)
-        float blood = saturate(s.strand * 0.9 + s.halo * 0.25) * s.wear * s.remain * s.shown;
+        // 줄 밑에 한 겹 더 넓고 옅은 먹을 깔아(_UnderInk) 문신이 번진 듯 어둡게 가라앉게 한다
+        float under = smoothstep(1.0 - _UnderWidth, 1.0, s.halo) * _UnderInk;
+        float blood = saturate(max(s.strand * 0.9 + s.halo * 0.25, under)) * s.wear * s.remain * s.shown;
         // 탄 자리: 문양이 있던 곳 주변에 그을음이 남는다
         float soot = s.charred * saturate(s.strand + s.halo * 0.8 + 0.15) * s.shown;
 
@@ -186,7 +208,7 @@ Shader "BoneBreaker/VFX/BloodSigilDecal"
         blood = saturate(blood * seep);
         soot = saturate(soot * seep);
 
-        half3 color = lerp(half3(1, 1, 1), _BloodColor.rgb, _BloodColor.a * blood * fade);
+        half3 color = lerp(half3(1, 1, 1), _BloodColor.rgb, saturate(_BloodColor.a * blood * fade * _InkStrength));
         color *= lerp(half3(1, 1, 1), _CharColor.rgb, _CharColor.a * soot * fade);
         // 곱하기 혼합: 바닥 무늬·조명이 그대로 비친다 (덧칠이 아니라 스며든 얼룩·그을음)
         return half4(color, 1.0);
