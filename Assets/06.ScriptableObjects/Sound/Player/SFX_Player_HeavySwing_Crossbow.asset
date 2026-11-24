@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 091d94f9fbe7c714c96db0df792ff4c3, type: 3}
   m_Name: SFX_Player_HeavySwing_Crossbow
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
-  _clips: []
+  _clips:
+  - {fileID: 8300000, guid: 0b53b8db8c2d45a69643e09cf44b24f1, type: 3}
   _category: 1
   _priority: 2
   _volume: 0.8
