@@ -75,12 +75,8 @@ public class PiercingBeamSkill : SkillBehaviour
             ground.y = groundY;
         }
 
-        Vector3 toTarget = ground - transform.position;
-        toTarget.y = 0f;
-        if (_aim != null && toTarget.sqrMagnitude > 0.01f)
-        {
-            _aim.Face(toTarget);
-        }
+        // 광선을 쏠 쪽으로 돌고, 준비하는 동안 그 방향을 유지한다 (이동 입력으로 제자리에서 돌지 않게, E·R과 같다)
+        SkillFacing.FaceAim(_aim, transform.position, ground, context.Value(SkillKeys.Windup));
 
         yield return SpellPreparation.Wait(_preparation, this, context.Value(SkillKeys.Windup),
                                            () => PlayCastMotion(context));
@@ -97,6 +93,11 @@ public class PiercingBeamSkill : SkillBehaviour
         if (_orbLaunch != null)
         {
             yield return _orbLaunch.Fly(hub, _hubDiameter, true, run.Launch);
+        }
+        else if (_mana != null)
+        {
+            // 구슬을 날려 보낼 수 없으면 여기서 쓴다 (시전이 끝날 때 OnFinished가 돌려주지 않게, 첫 yield 전에 처리한다)
+            _mana.ConsumeReserved();
         }
 
         BeamPath[] beams = CreateBeams(context);

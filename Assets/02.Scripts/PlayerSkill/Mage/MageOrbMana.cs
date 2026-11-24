@@ -164,6 +164,36 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// TakeReserved로 꺼냈지만 마법을 풀어 내기 전에 끊긴 구슬 하나를 돌려준다 (구슬을 모으던 중 사망·붙잡힘 등).
+    /// 다시 보이게 하고 쓸 수 있는 구슬로 센다.
+    /// </summary>
+    public void Refund(Transform orb)
+    {
+        if (orb == null || _count >= Max)
+        {
+            return;
+        }
+
+        _count++;
+        if (_visible.Add(orb))
+        {
+            SetVisible(orb, true);
+        }
+        else
+        {
+            // 날아가는 동안 회복으로 그 자리가 이미 다시 보이면 숨은 다른 구슬을 보인다
+            ShowOne();
+        }
+
+        if (_count >= Max)
+        {
+            _progress = 0f;
+        }
+
+        Changed?.Invoke();
+    }
+
     /// <summary>잡아 둔 구슬을 모두 마법에 써서 숨긴다 (마법을 풀어 낼 때, 시전이 끝나거나 끊길 때).</summary>
     public void ConsumeReserved()
     {
