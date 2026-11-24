@@ -106,6 +106,10 @@ PrefabInstance:
       value: BerserkerDummy
       objectReference: {fileID: 0}
     - target: {fileID: 7447046665315378499, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
+      propertyPath: _spinTurns
+      value: 1.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7447046665315378499, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
       propertyPath: _ghostMaterial
       value: 
       objectReference: {fileID: 0}
