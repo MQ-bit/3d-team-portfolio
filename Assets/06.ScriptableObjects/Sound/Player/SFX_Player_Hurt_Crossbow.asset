@@ -13,9 +13,8 @@ MonoBehaviour:
   m_Name: SFX_Player_Hurt_Crossbow
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
   _clips:
-  - {fileID: 8300000, guid: eb1c6fa54bb067f4ead0c7447a451ff4, type: 3}
-  - {fileID: 8300000, guid: fbc348db38d27aa46a90a74748759609, type: 3}
-  - {fileID: 8300000, guid: b2b146551aa08b6488eb4e731b552756, type: 3}
+  - {fileID: 8300000, guid: c3eac5ae6f4a49f28a0b17503096a954, type: 3}
+  - {fileID: 8300000, guid: 1e67fa0610a642b892cfeb46218202fb, type: 3}
   _category: 1
   _priority: 2
   _volume: 0.9
