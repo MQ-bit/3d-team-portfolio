@@ -66,4 +66,21 @@ public static class SkillDamage
 
         receiver.Apply(new StatusEffect(StatusType.Stagger, seconds, 0f, context.Caster, context.Skill));
     }
+
+    /// <summary>
+    /// 대상에게 IStatusReceiver가 있으면 넘어뜨린다 (seconds 동안 누워 있다가 일어난다).
+    /// 적은 source 쪽을 보고 뒤로 넘어진다: 폭발처럼 시전자와 다른 곳에서 터지면 그 자리의 오브젝트를 넘긴다 (비우면 시전자).
+    /// 넘어짐 면역(Brute)이나 지금 끊길 수 없는 상태(공격 판정 뒤 등)면 적이 받지 않는다.
+    /// 밀어내기와 같이 쓰면 밀어내기(Displace)를 먼저 건다: 넘어진 적은 밀리지 않는다.
+    /// </summary>
+    public static void ApplyKnockdown(in SkillCastContext context, IDamageable target, float seconds, GameObject source = null)
+    {
+        if (seconds <= 0f || !target.IsAlive || target is not Component component
+            || !component.TryGetComponent(out IStatusReceiver receiver))
+        {
+            return;
+        }
+
+        receiver.Apply(new StatusEffect(StatusType.Knockdown, seconds, 0f, source != null ? source : context.Caster, context.Skill));
+    }
 }
