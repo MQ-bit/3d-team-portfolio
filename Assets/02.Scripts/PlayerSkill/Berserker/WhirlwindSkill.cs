@@ -67,7 +67,8 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     private float _spinAngle;
     // 시전이 끝난 뒤 남은 바퀴를 마저 돌며 마무리하는 중
     private bool _settling;
-    private float _settleTarget;
+    // 시작할 때의 몸 방향(월드). 몸은 이 방향에서 _spinAngle만큼 돈다
+    private Quaternion _spinStartRotation;
     private float _settleSpeed;
     private bool _windupDone;
     private UnityEngine.Animator _animator;
@@ -143,22 +144,42 @@ public class WhirlwindSkill : ChannelSkillBehaviour
             SetMotionSpeed(0f);
         }
 
-        // 준비 동작이 끝난 뒤부터 돈다
+        // 준비 동작이 끝난 뒤부터 돈다. 시전 시간을 넘긴 프레임(시전이 끝나기 직전)은 끝 속도로 이어 돌아 속도가 끊기지 않게 한다
         float spinTime = SpinTime;
-        float t = Mathf.Clamp01((_spinElapsed - _windupSeconds) / spinTime);
-        _spinAngle = _spinSpeed * spinTime * SpinProgress(t);
+        float spun = _spinElapsed - _windupSeconds;
+        _spinAngle = spun <= spinTime
+            ? _spinSpeed * spinTime * SpinProgress(Mathf.Clamp01(spun / spinTime))
+            : _spinSpeed * (spinTime * SpinProgress(1f) + (spun - spinTime) * _endSpeedRatio);
         ApplySpin();
     }
 
-    // 시전이 끝난 뒤: 끝 속도로 남은 각도를 마저 돌아 한 바퀴 단위(정면)에서 멈춘다
+    // 시전이 끝난 뒤: 끝 속도로 계속 돌다가 몸이 지금 캐릭터 정면과 맞는 순간 멈춘다
+    // (돌던 중에 이동·조준으로 정면이 바뀌어도 그 정면에서 멈춘다)
     private void UpdateSettle()
     {
-        _spinAngle = Mathf.MoveTowards(_spinAngle, _settleTarget, _settleSpeed * Time.deltaTime);
-        ApplySpin();
-        if (Mathf.Approximately(_spinAngle, _settleTarget))
+        float step = _settleSpeed * Time.deltaTime;
+        if (RemainingToFacing() <= step)
         {
             EndSettle();
+            return;
         }
+
+        _spinAngle += step;
+        ApplySpin();
+    }
+
+    // 지금 몸 방향에서 캐릭터 정면까지 도는 방향(시계 방향)으로 남은 각도 (0~360)
+    private float RemainingToFacing()
+    {
+        Quaternion facing = transform.rotation * _modelRotation;
+        Quaternion body = SpinRotation();
+        return Mathf.Repeat(facing.eulerAngles.y - body.eulerAngles.y, 360f);
+    }
+
+    // 시작할 때의 몸 방향(월드)에서 _spinAngle만큼 돈 월드 방향
+    private Quaternion SpinRotation()
+    {
+        return _spinStartRotation * Quaternion.Euler(0f, _spinAngle, 0f);
     }
 
     // 준비 동작을 뺀, 실제로 도는 시간(초)
@@ -177,11 +198,13 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         return ease + (t - ease) - (1f - _endSpeedRatio) * slow * (t - ease) * 0.5f;
     }
 
+    // 몸 회전은 월드 기준으로 준다: 캐릭터 정면(루트)이 이동·조준으로 돌아도 도는 속도가 흔들리지 않는다.
+    // 루트에 붙여 돌리면 루트가 물리 프레임마다 계단식으로 도는 만큼 몸이 거꾸로 튀어 멈칫거린다
     private void ApplySpin()
     {
         if (_model != null)
         {
-            _model.localRotation = _modelRotation * Quaternion.Euler(0f, _spinAngle, 0f);
+            _model.rotation = SpinRotation();
         }
     }
 
@@ -261,6 +284,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         if (_model != null)
         {
             _modelRotation = _model.localRotation;
+            _spinStartRotation = _model.rotation;
         }
 
         _spinning = true;
@@ -312,8 +336,8 @@ public class WhirlwindSkill : ChannelSkillBehaviour
 
         _spinning = false;
         _settling = true;
-        _settleTarget = Mathf.Ceil(_spinAngle / 360f - 0.001f) * 360f;
-        _settleSpeed = Mathf.Max(_spinSpeed * _endSpeedRatio, (_settleTarget - _spinAngle) / _finishSeconds);
+        // 끝 속도 그대로 이어 돈다 (정면이 바뀌어 남은 각도가 커져도 빨라지지 않게, 조금 더 돌고 멈춘다)
+        _settleSpeed = _spinSpeed * _endSpeedRatio;
         float clipLength = GetSkillClipLength(SkillSlot.E);
         SetMotionSpeed(clipLength > _spinPoseClipTime ? (clipLength - _spinPoseClipTime) / _finishSeconds : 1f);
     }
