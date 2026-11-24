@@ -101,6 +101,30 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1323589460361799249, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
+      propertyPath: _bodyAura
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 1323589460361799249, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
+      propertyPath: _auraPrefab
+      value: 
+      objectReference: {fileID: 9114173669399710756, guid: 9854c562edf6b2d4898b1bb7487a177a, type: 3}
+    - target: {fileID: 1323589460361799249, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
+      propertyPath: _sigilPrefab
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 1323589460361799249, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
+      propertyPath: _tattooPrefab
+      value: 
+      objectReference: {fileID: 7768975769695273049, guid: 2ba43d3d24f5faf4a8455870f7251e52, type: 3}
+    - target: {fileID: 1323589460361799249, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
+      propertyPath: _berserkAttack
+      value: 
+      objectReference: {fileID: 1786905111481836596}
+    - target: {fileID: 1323589460361799249, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
+      propertyPath: _impactDebrisPrefab
+      value: 
+      objectReference: {fileID: 6731977475243585933, guid: 0955f17b0391a2b4ba1df72c47fcfd0e, type: 3}
     - target: {fileID: 2731619382034262831, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
       propertyPath: m_Name
       value: BerserkerDummy
@@ -144,6 +168,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2731619382034262831, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6976089630980950853}
+    - targetCorrespondingSourceObject: {fileID: 2731619382034262831, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1786905111481836596}
   m_SourcePrefab: {fileID: 100100000, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
 --- !u!1 &2946238575553243951 stripped
 GameObject:
@@ -212,6 +239,21 @@ MonoBehaviour:
   _darkWidthScale: 1
   _distortMaterial: {fileID: 2100000, guid: e7967c19fc84e1745be2c7b25acf43de, type: 2}
   _distortWidthScale: 1.4
+--- !u!114 &1786905111481836596
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2946238575553243951}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f23ed634fab6ac41bfa42ed44395645, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BerserkAttack
+  _data: {fileID: 11400000, guid: 46758d55b63149b41a330ba6a06aaa16, type: 2}
+  _heavyImpactEffect: {fileID: 743690083237575100, guid: f1e5a5c901d03524bbf866e578e5df41, type: 3}
+  _impactEffectBaseRange: 4.2
 --- !u!4 &8115628578314104492 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 9055344895446068908, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
