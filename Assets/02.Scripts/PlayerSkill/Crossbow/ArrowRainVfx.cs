@@ -50,8 +50,9 @@ public class ArrowRainVfx : MonoBehaviour
     /// center를 중심으로 forward 쪽으로 길게 놓인 직사각형(폭 halfWidth×2, 길이 halfLength×2)에 화살비를 내린다.
     /// 첫 줄(시전자에게 가까운 쪽)은 firstLandDelay초 뒤에, 이후 줄은 rowInterval초 간격으로 착탄한다.
     /// muzzle은 발사 순간 화살이 솟는 위치다.
+    /// 돌려주는 값 = 첫 줄의 실제 착탄 시각(초). 떨어지는 시간보다 빨리 닿을 수 없어 firstLandDelay보다 늦을 수 있다 (피해 시각을 여기에 맞춘다).
     /// </summary>
-    public void Play(Vector3 muzzle, Vector3 center, Vector3 forward, float halfWidth, float halfLength, int rows, float firstLandDelay,
+    public float Play(Vector3 muzzle, Vector3 center, Vector3 forward, float halfWidth, float halfLength, int rows, float firstLandDelay,
                      float rowInterval)
     {
         forward.y = 0f;
@@ -72,6 +73,7 @@ public class ArrowRainVfx : MonoBehaviour
 
         transform.SetPositionAndRotation(center, Quaternion.LookRotation(_forward));
         EmitLaunch(muzzle);
+        return _firstLandTime;
     }
 
     private void Update()
@@ -110,6 +112,12 @@ public class ArrowRainVfx : MonoBehaviour
     // 줄의 띠 안에서 무작위 자리로 떨어지는 화살들. 기운 방향을 거슬러 올라간 하늘에서 출발한다.
     private void EmitRow(int row)
     {
+        // 화살 파티클이 비어 있는 프리팹이면 떨어지는 화살만 빠진다 (착탄 이펙트·피해는 그대로)
+        if (_arrows == null)
+        {
+            return;
+        }
+
         float tilt = _tiltDegrees * Mathf.Deg2Rad;
         Vector3 direction = (Vector3.down * Mathf.Cos(tilt) + _forward * Mathf.Sin(tilt)).normalized;
         float distance = _fallSpeed * _fallSeconds;
@@ -147,6 +155,11 @@ public class ArrowRainVfx : MonoBehaviour
     private void EmitLaunch(Vector3 muzzle)
     {
         ParticleSystem system = _launchArrowSystem != null ? _launchArrowSystem : _arrows;
+        if (system == null)
+        {
+            return;
+        }
+
         for (int i = 0; i < _launchArrows; i++)
         {
             Vector3 direction = (Vector3.up + _forward * Random.Range(0.15f, 0.4f) + _right * Random.Range(-0.2f, 0.2f)).normalized;

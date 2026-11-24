@@ -10,15 +10,17 @@ using UnityEngine;
 /// 화살은 판정 없는 연출이다: 오브젝트가 아니라 파티클 한 시스템의 메시 입자라서 물리 쿼리도 화살별 갱신도 없다.
 /// 슬로우 동안에는 ProjectileSpeed로 천천히 떠 있다가, 시전이 끝나(또는 끊겨) 슬로우가 풀리는 순간 ReleaseSpeed로 날아간다.
 /// 피해는 슬로우가 풀리는 순간 한 번: 캐릭터 둘레 Range 안의 적 모두에게 Damage를 준다.
-/// 회피로 중간에 끊기면 그때까지 쏜 발 수의 비율만큼만 준다 (1발 쏘고 끊어서 전체 피해를 받는 것을 막는다).
+/// 시전이 끝까지 가지 못하고 끊기면(사망·붙잡힘·비활성화) 화살만 날려 보내고 피해는 주지 않는다.
+/// 시전 중에는 무적이다: 받는 피해를 0으로 만들고(IDamageModifier·시간 무적) 상태 이상도 받지 않는다(IStatusFilter).
+/// 슬로우는 조작 중인 캐릭터가 쓸 때만 건다. 동료가 쓰면 게임 시간 그대로 같은 흐름을 진행한다.
 /// 시전 중에는 PlayerAim을 멈춰 이동 방향 회전과 평타 입력을 막는다.
 /// StrafeArmAim이 붙어 있으면 발마다 팔 자세를 바꾼다: 한 팔로 비스듬히 쏘기, 가슴 앞을 가로질러 쏘기, 몇 발마다(그리고 마지막 발) 양팔을 벌려 양옆으로 쏘기.
 /// 화살은 팔이 겨눈 방향으로 나간다. 화살은 연출이라 피해 범위(캐릭터 둘레)는 그대로다.
 /// shortcut: 잔상(Afterimage)은 발마다 메시를 새로 굽는다. 20발 안팎이라 충분하고, 발 수를 크게 늘리면 풀링한다.
-/// shortcut: 슬로우는 게임 전체에 걸린다. 동료가 이 스킬을 쓰게 되면 슬로우를 뺀 흐름을 따로 정한다.
+/// shortcut: StatusReceiver는 IStatusFilter를 하나만 찾는다. 광폭화(BerserkSkill)와 같은 오브젝트에 붙이면 둘 중 하나만 적용된다.
 /// shortcut: 벽 뒤의 적도 범위 안이면 맞는다 (화살비·강공격과 같다).
 /// </summary>
-public class StrafeSkill : SkillBehaviour
+public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
 {
     // 평타 모션 한 주기와 그 안에서 볼트가 나가는 시점 (Shoot 상태 속도 1 기준, RogueAttack과 같은 클립)
     private const float ClipCycleSeconds = 0.4f;
@@ -39,6 +41,9 @@ public class StrafeSkill : SkillBehaviour
     private const float VfxLingerSeconds = 1f;
 
     private const int Right = 0;
+
+    // 시간 무적을 매 프레임 이만큼 앞으로 늘린다 (Rogue 덮치기처럼 피해 없이 IsInvulnerable만 보는 공격용). 판정 여유값
+    private const float InvulnerableRefreshSeconds = 0.1f;
 
     private static readonly int AttackSpeedHash = UnityEngine.Animator.StringToHash("AttackSpeed");
 
@@ -100,6 +105,12 @@ public class StrafeSkill : SkillBehaviour
     private bool _stoppedAim;
     private bool _modelTaken;
     private bool _flashing;
+    private bool _modelFrozen;
+    // 조작 중인 캐릭터가 써서 게임 전체를 느리게 했는지 (동료는 슬로우 없이 게임 시간으로 진행한다)
+    private bool _slowed;
+    // 마지막 발까지 쏘고 정상으로 끝났는지. 끊기면 피해를 주지 않는다
+    private bool _completed;
+    private Health _health;
 
     public override bool IsChanneling => IsCasting;
 
@@ -112,6 +123,7 @@ public class StrafeSkill : SkillBehaviour
         _aim = GetComponent<PlayerAim>();
         _arms = GetComponent<RogueMotionBake>();   // 없으면 반동 연출만 빠진다
         _armAim = GetComponent<StrafeArmAim>();    // 없으면 팔은 클립 자세 그대로, 화살은 몸 정면으로 나간다
+        _health = GetComponent<Health>();
         _model = GetComponentInChildren<Animator>();
         if (_model == null)
         {
@@ -135,9 +147,31 @@ public class StrafeSkill : SkillBehaviour
         _originalMaterials = new Material[_bodyRenderers.Count][];
     }
 
+    /// <summary>시전 중에는 받는 피해를 0으로 만든다.</summary>
+    public float Modify(in DamageInfo info, float amount)
+    {
+        return IsCasting ? 0f : amount;
+    }
+
+    /// <summary>시전 중에는 어떤 상태 이상도 받지 않는다 (StatusReceiver가 Apply 때 묻는다).</summary>
+    public bool Filter(in StatusEffect effect, ref float duration)
+    {
+        return !IsCasting;
+    }
+
+    protected override void Update()
+    {
+        base.Update();
+        if (IsCasting && _health != null)
+        {
+            _health.SetInvulnerable(InvulnerableRefreshSeconds);
+        }
+    }
+
     protected override IEnumerator Run(SkillCastContext context)
     {
         _cast = context;
+        _completed = false;
         _shots = Mathf.Max(1, Mathf.RoundToInt(context.Value(SkillKeys.MaxTicks, 1f)));
         _fired = 0;
         float freeze = Mathf.Max(0f, context.Value(SkillKeys.FreezeTime));
@@ -186,7 +220,7 @@ public class StrafeSkill : SkillBehaviour
             // 반동은 게임 시간으로 흐르므로 슬로우만큼 빠르게 걸어 실제 시간으로는 모션과 같은 빠르기가 되게 한다
             if (_arms != null && Time.timeScale > 0f)
             {
-                _arms.Kick(side == Right ? RogueMotionBake.Right : RogueMotionBake.Left, motionSpeed / Time.timeScale);
+                _arms.Kick(side == Right ? RogueMotionBake.Right : RogueMotionBake.Left, _slowed ? motionSpeed / Time.timeScale : motionSpeed);
             }
 
             if (_armAim != null)
@@ -202,11 +236,22 @@ public class StrafeSkill : SkillBehaviour
         }
 
         LeaveAfterimage();
+        _completed = true;
     }
 
     protected override void OnFinished()
     {
-        TimeControl.Release(this);
+        if (_health != null)
+        {
+            _health.RemoveModifier(this);
+        }
+
+        if (_slowed)
+        {
+            _slowed = false;
+            TimeControl.Release(this);
+        }
+
         SetFrozen(false);
         if (_armAim != null)
         {
@@ -231,16 +276,29 @@ public class StrafeSkill : SkillBehaviour
             _strafeEffect = null;
         }
 
-        Release();
+        Release(_completed);
+        _completed = false;
     }
 
-    // 슬로우를 걸고 캐릭터만 실제 시간으로 움직이게 한다. 되돌리는 것은 OnFinished가 맡는다 (정상 종료와 중단 모두).
+    // 조작 중인 캐릭터면 슬로우를 걸고 캐릭터만 실제 시간으로 움직이게 한다. 되돌리는 것은 OnFinished가 맡는다 (정상 종료와 중단 모두).
     private void Begin(in SkillCastContext context)
     {
-        TimeControl.Set(this, context.Value(SkillKeys.TimeScale, 1f));
+        if (_health != null)
+        {
+            _health.AddModifier(this);
+            _health.SetInvulnerable(InvulnerableRefreshSeconds);
+        }
+
+        // 동료가 쓴 난사는 게임 전체를 느리게 하지 않는다 (플레이어 조작·적·쿨타임이 함께 느려지는 것을 막는다)
+        _slowed = TryGetComponent(out PlayerSkill caster) && caster.IsControlled;
+        if (_slowed)
+        {
+            TimeControl.Set(this, context.Value(SkillKeys.TimeScale, 1f));
+        }
+
         SetMoveSpeedScale(context.Value(SkillKeys.MoveSpeedMul, 1f));
 
-        if (_model != null)
+        if (_model != null && _slowed)
         {
             _modelUpdateMode = _model.updateMode;
             _model.updateMode = AnimatorUpdateMode.UnscaledTime;
@@ -271,6 +329,13 @@ public class StrafeSkill : SkillBehaviour
         {
             GameObject vfx = Instantiate(_boltPrefab, Vector3.zero, Quaternion.identity);
             _arrows = vfx.GetComponent<ParticleSystem>();
+            if (_arrows == null)
+            {
+                // 루트에 화살 파티클이 없는 프리팹은 쓸 수 없고 지울 주체도 없으니 남기지 않는다
+                Destroy(vfx);
+                return;
+            }
+
             Transform glow = vfx.transform.Find("Glow");
             _glows = glow != null ? glow.GetComponent<ParticleSystem>() : null;
             PrepareEmitter(_arrows);
@@ -338,7 +403,10 @@ public class StrafeSkill : SkillBehaviour
     private void Fire(int side, float speed)
     {
         Vector3 direction = _armAim != null ? _armAim.AimDirection(side) : transform.forward;
-        Vector3 muzzle = _armAim != null ? _armAim.Muzzle(side) : transform.TransformPoint(side == Right ? _rightMuzzle : _leftMuzzle);
+        // 팔 본이 비어 있으면 몸 기준 발사 위치를 쓴다
+        Vector3 muzzle = _armAim != null && _armAim.HasArm(side)
+            ? _armAim.Muzzle(side)
+            : transform.TransformPoint(side == Right ? _rightMuzzle : _leftMuzzle);
         if (_muzzleFlashPrefab != null)
         {
             Instantiate(_muzzleFlashPrefab, muzzle, Quaternion.LookRotation(direction));
@@ -367,8 +435,8 @@ public class StrafeSkill : SkillBehaviour
         }
     }
 
-    // 슬로우가 풀리는 순간: 떠 있던 화살을 날려 보내고, 범위 안의 적에게 피해를 한 번 준다
-    private void Release()
+    // 슬로우가 풀리는 순간: 떠 있던 화살을 날려 보내고, 끝까지 쏘았으면 범위 안의 적에게 피해를 한 번 준다
+    private void Release(bool dealDamage)
     {
         float range = _cast.Value(SkillKeys.Range);
         float speed = _cast.Value(SkillKeys.ReleaseSpeed);
@@ -382,13 +450,15 @@ public class StrafeSkill : SkillBehaviour
         _arrows = null;
         _glows = null;
 
-        if (_fired <= 0)
+        // 끊긴 시전(사망·붙잡힘·비활성화)은 피해를 주지 않는다. 비활성화 중에 Instantiate하지 않는 것도 여기서 막는다
+        int fired = _fired;
+        _fired = 0;
+        if (!dealDamage || fired <= 0)
         {
             return;
         }
 
-        float damage = _cast.Value(SkillKeys.Damage) * _fired / _shots;
-        _fired = 0;
+        float damage = _cast.Value(SkillKeys.Damage) * fired / _shots;
         SkillTargeting.FindEnemies(gameObject, transform.position, range, _targets);
         foreach (IDamageable target in _targets)
         {
@@ -455,9 +525,11 @@ public class StrafeSkill : SkillBehaviour
     // 모션을 멈추고 몸을 흰색 머티리얼로 덮는다. 풀 때 원래 머티리얼로 돌려 놓는다.
     private void SetFrozen(bool frozen)
     {
-        if (_model != null && (frozen || _modelTaken))
+        // 멈춘 적이 있을 때만 되돌린다 (시전 전 SetFrozen(false)가 다른 쪽이 정한 속도를 덮어쓰지 않게)
+        if (_model != null && (frozen || _modelFrozen))
         {
             _model.speed = frozen ? 0f : 1f;
+            _modelFrozen = frozen;
         }
 
         if (_flashMaterial == null || frozen == _flashing)
@@ -492,8 +564,9 @@ public class StrafeSkill : SkillBehaviour
         }
     }
 
-    // 슬로우와 상관없이 실제 시간으로 기다린다. 결과 화면처럼 게임이 완전히 멈춘 동안에는 세지 않는다.
-    private static IEnumerator WaitRealtime(float seconds)
+    // 슬로우를 건 시전은 슬로우와 상관없이 실제 시간으로, 동료의 시전은 게임 시간으로 기다린다.
+    // 결과 화면처럼 게임이 완전히 멈춘 동안에는 세지 않는다.
+    private IEnumerator WaitRealtime(float seconds)
     {
         float elapsed = 0f;
         while (elapsed < seconds)
@@ -501,7 +574,7 @@ public class StrafeSkill : SkillBehaviour
             yield return null;
             if (Time.timeScale > 0f)
             {
-                elapsed += Time.unscaledDeltaTime;
+                elapsed += _slowed ? Time.unscaledDeltaTime : Time.deltaTime;
             }
         }
     }
