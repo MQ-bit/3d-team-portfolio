@@ -276,7 +276,7 @@ public class UI_Tutorial : MonoBehaviour
 
         // 부순 뼈·경험치 바는 HUD 프리팹 밖에서 스스로 만든 캔버스에 그린다. 안내를 열 때 한 번만 찾는다
         BoneCounter bones = FindAnyObjectByType<BoneCounter>();
-        _boneGraphics = bones != null ? bones.GetComponentsInChildren<Graphic>() : null;
+        _boneGraphics = bones != null && bones.HudRect != null ? bones.HudRect.GetComponentsInChildren<Graphic>() : null;
         ExpBarOverlay exp = FindAnyObjectByType<ExpBarOverlay>();
         _expGraphics = exp != null ? exp.GetComponentsInChildren<Graphic>() : null;
     }

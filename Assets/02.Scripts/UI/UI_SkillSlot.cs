@@ -41,9 +41,10 @@ public class UI_SkillSlot : MonoBehaviour
     private const float BlockedIconBrightness = 0.45f;
 
     // 패시브(가운데 마름모) 연출: 직업마다 색이 다르고, 중첩이 쌓일수록 환해진다
-    private static readonly Color BerserkerAccent = new(1f, 0.42f, 0.16f, 1f);   // 투지: 타오르는 주황
-    private static readonly Color RogueAccent = new(0.36f, 0.94f, 0.68f, 1f);      // 증오: 쌍석궁 스킬 아이콘과 같은 청록
-    private static readonly Color MageAccent = new(0.78f, 0.50f, 1f, 1f);         // 여세: 마법사 스킬 아이콘과 같은 보라
+    private static readonly Color BerserkerAccent = new(0.46f, 0.12f, 0.16f, 1f);  // 투지: 검붉은 기본색
+    private static readonly Color BerserkerPeakAccent = new(0.89f, 0.20f, 0.29f, 1f);
+    private static readonly Color RogueAccent = new(0.43f, 0.75f, 0.64f, 1f);  // 증오: 차분한 청록
+    private static readonly Color MageAccent = new(0.67f, 0.54f, 0.82f, 1f);  // 여세와 마력 구슬: 차분한 보라
     private static readonly Color PipEmptyColor = new(0.14f, 0.11f, 0.12f, 1f);
     private const float PipSide = 5f;          // 중첩 점(마름모) 한 변
     private const float PipEdgeOffset = 7f;    // 마름모 아래 두 변에서 점까지 (바깥쪽으로)
@@ -84,8 +85,10 @@ public class UI_SkillSlot : MonoBehaviour
     private ISkillBook _book;          // 잠긴 스킬(해금 전)이면 아이콘을 회색으로 눌러 둔다. 해금은 캐릭터 창(UI_CharacterBook)에서 한다
     private float _readyFlashEndTime;
     private Color _accent = new(0.98f, 0.78f, 0.36f, 1f);
+    private bool _isFuryPassive;
     private System.Collections.Generic.List<Image> _pips = new();
     private Image _border;
+    private Color _borderColor;
     private MageMomentum _momentum;
     private float _procEndTime;
     private RectTransform _fillRoot;      // 마름모 안, 그림 뒤에서 아래부터 차오르는 빛 (중첩 패시브만)
@@ -168,6 +171,7 @@ public class UI_SkillSlot : MonoBehaviour
         if (transform.Find("Border") != null && transform.Find("Border").TryGetComponent(out Image border))
         {
             _border = border;
+            _borderColor = border.color;
         }
 
         BuildLabel();
@@ -446,6 +450,7 @@ public class UI_SkillSlot : MonoBehaviour
     // 패시브 칸이면 그 캐릭터의 중첩 패시브를 찾아 둔다 (캐릭터가 바뀔 때만)
     private void BindStacks(SkillCooldowns cooldowns)
     {
+        _isFuryPassive = false;
         _stacks = null;
         _maxStacks = null;
         _orbMana = null;
@@ -467,6 +472,7 @@ public class UI_SkillSlot : MonoBehaviour
                 _stacks = () => fury.Stacks;
                 _maxStacks = () => fury.MaxStacks;
                 _accent = BerserkerAccent;
+                _isFuryPassive = true;
             }
             else if (cooldowns.TryGetComponent(out RogueHatred hatred))
             {
@@ -711,28 +717,31 @@ public class UI_SkillSlot : MonoBehaviour
         float now = Time.unscaledTime;
         float proc = Mathf.Clamp01((_procEndTime - now) / ProcFlashSeconds);
         float pulse = maxed ? 0.5f + 0.5f * Mathf.Sin(now * 6f) : 0f;
+        Color accent = _isFuryPassive
+            ? Color.Lerp(_accent, BerserkerPeakAccent, Mathf.Max(proc, ratio * (0.68f + 0.32f * pulse)))
+            : _accent;
         if (_readyGlow != null)
         {
-            _readyGlow.color = new Color(_accent.r, _accent.g, _accent.b, Mathf.Clamp01(0.16f + 0.45f * ratio + 0.25f * pulse + 0.6f * proc));
+            _readyGlow.color = new Color(accent.r, accent.g, accent.b, Mathf.Clamp01(0.10f + 0.31f * ratio + 0.17f * pulse + 0.53f * proc));
         }
 
         if (_border != null)
         {
-            _border.color = Color.Lerp(Color.white, _accent, Mathf.Clamp01(0.4f + 0.3f * ratio + 0.3f * Mathf.Max(pulse, proc)));
+            _border.color = Color.Lerp(_borderColor, _borderColor * new Color(1.28f, 1.28f, 1.28f, 1f), Mathf.Max(ratio, Mathf.Max(pulse, proc)));
         }
 
         for (int i = 0; i < _pips.Count; i++)
         {
             // 점 하나씩 켜지고 꺼지는 정도 (사라질 때 마지막 점이 서서히 어두워진다)
-            _pips[i].color = Color.Lerp(PipEmptyColor, Color.Lerp(_accent, Color.white, 0.45f * pulse), Mathf.Clamp01(_shownStacks - i));
+            _pips[i].color = Color.Lerp(PipEmptyColor, Color.Lerp(accent, Color.white, 0.45f * pulse), Mathf.Clamp01(_shownStacks - i));
         }
 
-        RefreshFill(ratio, pulse);
+        RefreshFill(ratio, pulse, accent);
         RefreshOrbs();
     }
 
     // 중첩이 쌓일수록 마름모 안이 아래에서 위로 차오른다 (중첩이 없는 패시브는 보이지 않는다)
-    private void RefreshFill(float ratio, float pulse)
+    private void RefreshFill(float ratio, float pulse, Color accent)
     {
         if (_fillRoot == null)
         {
@@ -753,8 +762,10 @@ public class UI_SkillSlot : MonoBehaviour
 
         _fillShown = ratio;
         _fillBody.sizeDelta = new Vector2(0f, _fillShown * _fillRoot.rect.height);
-        _fillImage.color = new Color(_accent.r, _accent.g, _accent.b, 0.26f + 0.12f * pulse);
-        _fillEdge.color = new Color(Mathf.Lerp(_accent.r, 1f, 0.5f), Mathf.Lerp(_accent.g, 1f, 0.5f), Mathf.Lerp(_accent.b, 1f, 0.5f), _fillShown > 0.01f ? 0.95f : 0f);
+        _fillImage.color = new Color(accent.r, accent.g, accent.b, 0.21f + 0.09f * pulse);
+        var edge = Color.Lerp(accent, Color.white, _isFuryPassive ? 0.24f : 0.5f);
+        edge.a = _fillShown > 0.01f ? 0.95f : 0f;
+        _fillEdge.color = edge;
     }
 
     private void RefreshCharges(int maxCharges, int charges)

@@ -28,6 +28,7 @@ public class UI_PlayerHealth : MonoBehaviour
     private Image _fill;
     private Image _ghost;
     private Image _rim;
+    private Color _rimColor;
     private float _lastFill = -1f;
     private float _ghostHoldUntil;
     private float _flashUntil;
@@ -38,6 +39,7 @@ public class UI_PlayerHealth : MonoBehaviour
         _fill = fillArea != null ? fillArea.GetComponentInChildren<Image>() : null;
         Transform frame = transform.Find("Frame");
         _rim = frame != null ? frame.GetComponent<Image>() : null;
+        _rimColor = _rim != null ? _rim.color : Color.white;
         if (_fill != null)
         {
             // 채움 바로 뒤에 같은 모양의 옅은 층을 깔아, 줄어든 만큼이 잠깐 남았다가 따라 줄어든다
@@ -98,7 +100,7 @@ public class UI_PlayerHealth : MonoBehaviour
         if (_rim != null)
         {
             float flash = Mathf.Clamp01((_flashUntil - now) / HitFlashSeconds);
-            _rim.color = Color.Lerp(Color.white, HitRimColor, Mathf.Max(flash, LowHealthPulse(now) * 0.8f));
+            _rim.color = Color.Lerp(_rimColor, HitRimColor, Mathf.Max(flash, LowHealthPulse(now) * 0.8f));
         }
     }
 
