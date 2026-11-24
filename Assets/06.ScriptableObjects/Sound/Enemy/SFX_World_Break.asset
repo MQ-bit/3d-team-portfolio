@@ -14,6 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
   _clips:
   - {fileID: 8300000, guid: 8afdfad2f0da4528b653b9c97a6c9f3d, type: 3}
+  - {fileID: 8300000, guid: efe2fe2d834949b0b52a1fdca7f74372, type: 3}
+  - {fileID: 8300000, guid: 90529fa2f4ea4b0bacd23f7740adb516, type: 3}
+  - {fileID: 8300000, guid: a7496092c57f4b608f527ec37eb600da, type: 3}
+  - {fileID: 8300000, guid: 845ee585b0d94bd5ac06b9c991668b64, type: 3}
   _category: 4
   _priority: 0
   _volume: 0.6
