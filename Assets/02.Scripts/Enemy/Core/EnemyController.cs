@@ -341,15 +341,21 @@ namespace BoneBreaker.Enemy
             _fsm.Change(stagger);
         }
 
-        /// <summary>
-        /// 끌어당김(심판의 폭풍)·밀어내기(충격파). 공통 Displace에 종류 정보가 없어 PullImmune·KnockbackImmune 중
-        /// 하나라도 true면 무시한다. 지금 상태가 CanDisplace가 아니면(등장·사망) 무시한다.
-        /// </summary>
+        /// <summary>종류를 모르는 끌림·밀림. 모션은 이동 방향으로 짐작하고, 면역은 둘 중 하나라도 true면 무시한다.</summary>
         public void Displace(Vector3 direction, float distance, float duration)
+        {
+            Displace(direction, distance, duration, DisplaceKind.Unknown);
+        }
+
+        /// <summary>
+        /// 끌어당김(심판의 폭풍·블랙홀)·밀어내기(충격파·돌진). Pull은 PullImmune, Push는 KnockbackImmune이면 무시하고,
+        /// Unknown은 둘 중 하나라도 true면 무시한다. 지금 상태가 CanDisplace가 아니면(등장·사망) 무시한다.
+        /// </summary>
+        public void Displace(Vector3 direction, float distance, float duration, DisplaceKind kind)
         {
             if (!_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanDisplace)
                 return;
-            if (_data.PullImmune || _data.KnockbackImmune)
+            if (IsDisplaceImmune(kind))
                 return;
 
             // 끌려가면 자리가 바뀌므로 공격 슬롯을 내놓는다
@@ -362,22 +368,37 @@ namespace BoneBreaker.Enemy
             if (_fsm.Current != _behaviour.StaggerState)
                 return;
 
-            // 모션이 이동보다 길면(클립 0.4초 > 충격파 0.25초) 모션이 끝날 때까지 경직을 늘려 추스르는 동안 걷지 않게 한다
-            float motionSeconds = PlayDisplacedMotion(direction, duration);
+            // 자세가 풀리는 시간(이동 + 추스르기)까지 경직을 늘려 그동안 걷지 않게 한다
+            float motionSeconds = PlayDisplacedMotion(direction, duration, kind);
             if (motionSeconds > duration)
                 Stagger(motionSeconds);
         }
 
-        // 이동 방향이 몸 앞쪽이면 끌림(앞으로 휩쓸림), 뒤쪽이면 밀림(뒤로 튕김).
-        // 이동 방향과 일직선이 되게 ReactionTurnSeconds 동안 몸을 돌린다. 돌려주는 값 = 모션 시간
-        private float PlayDisplacedMotion(Vector3 direction, float duration)
+        private bool IsDisplaceImmune(DisplaceKind kind)
+        {
+            return kind switch
+            {
+                DisplaceKind.Pull => _data.PullImmune,
+                DisplaceKind.Push => _data.KnockbackImmune,
+                _ => _data.PullImmune || _data.KnockbackImmune,
+            };
+        }
+
+        // Pull이면 끌림(이동 방향으로 휩쓸림), Push면 밀림(뒤로 튕김). Unknown이면 이동 방향이 몸 앞쪽일 때 끌림으로 짐작한다.
+        // 끌림은 이동 방향을, 밀림은 그 반대를 보도록 ReactionTurnSeconds 동안 몸을 돌린다. 돌려주는 값 = 모션 시간
+        private float PlayDisplacedMotion(Vector3 direction, float duration, DisplaceKind kind)
         {
             direction.y = 0f;
             if (direction.sqrMagnitude < 0.0001f || duration <= 0f)
                 return 0f;
 
             direction.Normalize();
-            bool forward = Vector3.Dot(direction, transform.forward) >= 0f;
+            bool forward = kind switch
+            {
+                DisplaceKind.Pull => true,
+                DisplaceKind.Push => false,
+                _ => Vector3.Dot(direction, transform.forward) >= 0f,
+            };
             StartTurn(Quaternion.LookRotation(forward ? direction : -direction));
             return _anim.PlayDisplaced(forward, duration);
         }

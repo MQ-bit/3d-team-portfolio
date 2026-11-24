@@ -21,10 +21,27 @@ namespace BoneBreaker
         event Action<StatusType, bool> StatusChanged;
     }
 
+    /// <summary>강제 이동의 종류. 받는 쪽이 면역·모션을 고르는 데 쓴다. Unknown이면 받는 쪽이 방향으로 짐작한다.</summary>
+    public enum DisplaceKind
+    {
+        Unknown,
+        /// <summary>한 점 쪽으로 끌어당김 (블랙홀, 심판의 폭풍).</summary>
+        Pull,
+        /// <summary>바깥쪽으로 밀어냄 (충격파, 돌진).</summary>
+        Push,
+    }
+
     /// <summary>끌어당김(심판의 폭풍)과 밀어내기(충격파).</summary>
     public interface IDisplaceable
     {
         /// <summary>받는 쪽이 EnemyData.PullImmune·KnockbackImmune이면 무시하고, NavMesh와 벽 앞에서 멈춘다.</summary>
         void Displace(Vector3 direction, float distance, float duration);
+
+        /// <summary>
+        /// 끌기·밀기 종류를 함께 넘긴다. 종류를 쓰지 않는 구현체는 따로 구현하지 않아도 기존 Displace로 넘어간다.
+        /// 기본 구현은 인터페이스 타입으로 부를 때만 쓰이므로 IDisplaceable 변수로 부른다.
+        /// </summary>
+        void Displace(Vector3 direction, float distance, float duration, DisplaceKind kind)
+            => Displace(direction, distance, duration);
     }
 }
