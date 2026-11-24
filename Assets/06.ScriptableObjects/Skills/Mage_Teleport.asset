@@ -33,5 +33,5 @@ MonoBehaviour:
     - 0.12
   - Key: Cooldown
     Values:
-    - 1.5
+    - 4.5
   _effectPrefab: {fileID: 0}
