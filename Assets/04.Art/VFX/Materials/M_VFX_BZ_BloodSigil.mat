@@ -29,15 +29,25 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Age: 0
+    - _CharWidth: 0.18
     - _Dissolve: 1
+    - _EdgeSoftness: 0.35
     - _EdgeWidth: 0.08
+    - _EmberWidth: 0.05
+    - _FloorBlend: 0.7
     - _Opacity: 1
-    - _ShimmerAmount: 0.6
+    - _ShimmerAmount: 0.35
     - _ShimmerRings: 6
     - _ShimmerSpeed: 2.2
+    - _Thickness: 0.5
+    - _Warp: 0.012
+    - _Wear: 0.45
     m_Colors:
-    - _BloodColor: {r: 0.27999997, g: 0.01, b: 0.03, a: 0.9}
-    - _EdgeColor: {r: 4, g: 0.8, b: 0.4, a: 1}
-    - _GlowColor: {r: 2.2, g: 0.15, b: 0.1, a: 1}
+    - _BloodColor: {r: 0.45, g: 0.05, b: 0.06, a: 0.85}
+    - _CharColor: {r: 0.24999997, g: 0.17999998, b: 0.15999997, a: 0.7}
+    - _EdgeColor: {r: 0.9, g: 0.18, b: 0.08, a: 1}
+    - _EmberColor: {r: 1.1, g: 0.24, b: 0.05, a: 1}
+    - _GlowColor: {r: 0.55, g: 0.04, b: 0.03, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
