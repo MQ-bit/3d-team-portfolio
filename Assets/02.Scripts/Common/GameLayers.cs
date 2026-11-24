@@ -39,6 +39,21 @@ namespace BoneBreaker
         /// <summary>투사체가 검사하는 것: 공격 대상 + 벽.</summary>
         public static readonly int ProjectileHitMask = TargetMask | TerrainMask;
 
+        /// <summary>
+        /// 바닥 렌더링 레이어(TagManager의 Rendering Layers "Ground"). 물리 레이어와 별개로, 보이는 바닥 메시의 Renderer에 붙인다.
+        /// 바닥 데칼(인디케이터·균열·마법진 등)은 이 레이어가 붙은 표면에만 그려져 벽·소품·캐릭터에 묻지 않는다.
+        /// </summary>
+        public static readonly uint GroundRenderingLayerMask = RenderingLayerMask.GetMask("Ground");
+
+        private static readonly int GroundRenderingLayerMaskId = Shader.PropertyToID("_GroundRenderingLayerMask");
+
+        // 화면 깊이로 그리는 데칼 셰이더(Indicator_Ground, VFX_GlowDecal)가 바닥만 고르도록 마스크를 넘긴다
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void SetShaderGlobals()
+        {
+            Shader.SetGlobalInteger(GroundRenderingLayerMaskId, (int)GroundRenderingLayerMask);
+        }
+
         /// <summary>layer에 있는 물체가 물리적으로 부딪히는 레이어 (Physics 충돌 매트릭스 기준). 몸 쓸기처럼 "실제로 막히는 것"을 미리 잴 때 쓴다.</summary>
         public static int CollisionMaskOf(int layer)
         {

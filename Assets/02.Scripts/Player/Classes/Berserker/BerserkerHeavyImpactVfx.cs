@@ -11,8 +11,13 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
     private const float Lifetime = 1.6f;
     private const int VerticesPerSegment = 8;
 
-    // 균열 데칼이 지면을 덮는 깊이(m). 경사면에 붙여도 완만한 굴곡에서 끊기지 않도록 여유를 둔다
-    private const float CrackDepth = 1.5f;
+    // 균열 데칼이 지면을 덮는 깊이(m). 타격점 위아래로 절반씩 덮어 오르막·내리막 경사에서도 끊기지 않게 한다.
+    // 바닥 렌더링 레이어(Ground)가 붙은 표면에만 그려지므로 벽·캐릭터에 묻을 걱정 없이 넉넉히 둔다. 층 높이(2m)의 두 배보다는 작게
+    private const float CrackDepth = 3f;
+
+    // 이 각도(도)부터 끝 각도까지 위를 보지 않는 면(계단 옆면·턱)에서 균열을 흐리게 지운다. 인디케이터의 위를 보는 면 판정과 같은 범위
+    private const float SideFadeStartAngle = 40f;
+    private const float SideFadeEndAngle = 60f;
 
     // 지면을 찾는 레이: 내려친 지점 위 ProbeUp에서 ProbeLength만큼 아래로 쏜다. 이 값 이상 위를 보는 면만 바닥으로 본다(약 60도 경사까지)
     private const float ProbeUp = 2.5f;
@@ -57,7 +62,10 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
         ground.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
         effect._crack = ground.AddComponent<DecalProjector>();
         effect._crack.material = crack;
-        effect._crack.pivot = new Vector3(0f, 0f, CrackDepth * 0.5f);
+        effect._crack.pivot = Vector3.zero;
+        effect._crack.renderingLayerMask = GameLayers.GroundRenderingLayerMask;
+        effect._crack.startAngleFade = SideFadeStartAngle;
+        effect._crack.endAngleFade = SideFadeEndAngle;
         if (heat != null)
         {
             var glow = new GameObject("Brief warmth inside opening cracks");
@@ -65,7 +73,10 @@ public sealed class BerserkerHeavyImpactVfx : MonoBehaviour
             glow.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             effect._heat = glow.AddComponent<DecalProjector>();
             effect._heat.material = heat;
-            effect._heat.pivot = new Vector3(0f, 0f, CrackDepth * 0.5f);
+            effect._heat.pivot = Vector3.zero;
+            effect._heat.renderingLayerMask = GameLayers.GroundRenderingLayerMask;
+            effect._heat.startAngleFade = SideFadeStartAngle;
+            effect._heat.endAngleFade = SideFadeEndAngle;
             effect._heat.fadeFactor = 0f;
         }
         return effect;
