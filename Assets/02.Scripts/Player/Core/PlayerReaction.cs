@@ -9,6 +9,14 @@ using UnityEngine;
 /// </summary>
 public sealed class PlayerReaction
 {
+    /// <summary>맞은 뒤의 짧은 경직. Normal = 이동 감속 + 행동 입력 보류, Strong = 완전히 멈춤 + 행동 입력 보류. Space 회피는 둘 다 막지 않는다.</summary>
+    public enum StaggerKind
+    {
+        None,
+        Normal,
+        Strong,
+    }
+
     private static readonly int[] HitStates = { Animator.StringToHash("FullBody.HitA"), Animator.StringToHash("FullBody.HitB") };
     private static readonly int DeathState = Animator.StringToHash("FullBody.Death");
     private static readonly int ReviveState = Animator.StringToHash("FullBody.Revive");
@@ -29,19 +37,34 @@ public sealed class PlayerReaction
     private readonly int _fullBodyLayer;
     private readonly Health _health;
     private readonly IStatusReceiver _status;
+    private readonly GameFeelData _feel;            // 없으면 경직을 걸지 않는다(피격 모션만)
+    private readonly PlayerMovement _movement;
+    private readonly CharacterControl _control;     // 없는 몸(테스트 더미)은 경직을 걸지 않는다
+    private readonly BerserkSkill _berserk;         // 광전사만 있다
 
     private RuntimeAnimatorController _deathController;   // 쓰러질 때의 컨트롤러. 이후 바뀌면 쓰러진 자세를 다시 맞춘다
     private float _nextHitTime;
     private int _hitIndex;
+    private StaggerKind _staggerKind;
+    private float _staggerEnd;
+    private float _staggerImmuneUntil;
+    private bool _slowApplied;
 
-    public PlayerReaction(PlayerAnimator owner, Animator animator, int fullBodyLayer)
+    public PlayerReaction(PlayerAnimator owner, Animator animator, int fullBodyLayer, GameFeelData feel)
     {
         _owner = owner;
         _animator = animator;
         _fullBodyLayer = fullBodyLayer;
+        _feel = feel;
         _health = owner.GetComponent<Health>();
         _status = owner.GetComponent<IStatusReceiver>();   // 없는 프리팹은 넘어짐 모션만 빠진다
+        _movement = owner.GetComponent<PlayerMovement>();
+        _control = owner.GetComponent<CharacterControl>();
+        _berserk = owner.GetComponent<BerserkSkill>();
     }
+
+    /// <summary>지금 걸려 있는 경직. 시간이 지나면 저절로 None이 된다(컴포넌트가 꺼져 있어도 입력이 영원히 막히지 않는다). CharacterControl이 읽는다.</summary>
+    public StaggerKind Stagger => Time.time < _staggerEnd ? _staggerKind : StaggerKind.None;
 
     /// <summary>체력이 0인 동안 true. 입력은 CharacterControl이 막고, 모션은 Death → DeathPose가 맡는다.</summary>
     public bool IsDead { get; private set; }
@@ -105,6 +128,10 @@ public sealed class PlayerReaction
     /// </summary>
     public void Tick()
     {
+        // 경직 감속은 끝나거나 회피로 빠져나오면 푼다 (입력 보류는 Stagger가 시간으로 스스로 끝난다)
+        if (_slowApplied && (Time.time >= _staggerEnd || _owner.IsDodging))
+            EndStagger();
+
         if (!IsDead || _animator.runtimeAnimatorController == _deathController)
             return;
 
@@ -126,7 +153,12 @@ public sealed class PlayerReaction
     // 맞았을 때: 공격·스킬·회피 중이거나 실제로 깎인 피해가 없으면(무적 등) 재생하지 않는다. 조작 중인 동작이 우선이다
     private void OnDamaged(DamageInfo info, DamageResult result)
     {
-        if (IsDead || IsDown || result.FinalAmount <= 0f || Time.time < _nextHitTime || _fullBodyLayer < 0)
+        if (IsDead || IsDown || result.FinalAmount <= 0f)
+            return;
+
+        TryStagger(info);
+
+        if (Time.time < _nextHitTime || _fullBodyLayer < 0)
             return;
         if (_owner.IsDodging || _owner.IsCastingSkill || _owner.IsAttackMotionPlaying())
             return;
@@ -140,9 +172,50 @@ public sealed class PlayerReaction
         _animator.Play(state, _fullBodyLayer, 0f);
     }
 
+    // 조종 중인 플레이어가 맞으면 짧게 경직을 건다: 일반 피격은 이동만 감속(입력은 CharacterControl이 보류), 특수 몬스터 스킬(강한 피격)은 완전히 멈춘다.
+    // 연속으로 묶이지 않도록 한 번 걸리면 면역 시간 동안 다시 걸지 않는다. 시전·광폭화·회피 중에는 걸지 않는다(피격 연출만).
+    private void TryStagger(in DamageInfo info)
+    {
+        if (_feel == null || _control == null || _control.Mode != ControlMode.Player || Time.time < _staggerImmuneUntil)
+            return;
+        if (_owner.IsDodging || _owner.IsCastingSkill || IsSkillActive() || (_berserk != null && _berserk.IsBerserk))
+            return;
+
+        bool strong = PlayerHitFeedback.IsStrongHit(info);
+        _staggerKind = strong ? StaggerKind.Strong : StaggerKind.Normal;
+        _staggerEnd = Time.time + (strong ? _feel.PlayerStrongStaggerSeconds : _feel.NormalStaggerSeconds);
+        _staggerImmuneUntil = Time.time + _feel.PlayerStaggerImmunitySeconds;
+        if (!strong && _movement != null)
+        {
+            _movement.SetSpeedScale(_owner, _feel.PlayerStaggerMoveMultiplier);
+            _slowApplied = true;
+        }
+    }
+
+    private bool IsSkillActive()
+    {
+        foreach (SkillBehaviour skill in _owner.GetComponents<SkillBehaviour>())
+        {
+            if (skill.IsCasting || skill.IsChanneling)
+                return true;
+        }
+
+        return false;
+    }
+
+    // 경직을 끝낸다(감속도 푼다). 면역 시간은 그대로 둔다
+    private void EndStagger()
+    {
+        _staggerEnd = 0f;
+        if (_slowApplied && _movement != null)
+            _movement.ClearSpeedScale(_owner);
+        _slowApplied = false;
+    }
+
     // 쓰러졌을 때: 예약된 타격·스킬·연출을 모두 끊고(IInterruptible) Death를 재생한다. 죽은 뒤에 타격이 들어가지 않게 한다
     private void OnDied()
     {
+        EndStagger();
         IsDead = true;
         IsDown = false;   // 쓰러진 자세는 Death가 맡는다
         _deathController = _animator.runtimeAnimatorController;
@@ -180,6 +253,7 @@ public sealed class PlayerReaction
         IsDown = down;
         if (down)
         {
+            EndStagger();
             StopActions();
             _animator.SetBool(PlayerAnimator.IsMovingHash, false);
         }

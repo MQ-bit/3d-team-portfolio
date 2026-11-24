@@ -21,6 +21,9 @@ namespace BoneBreaker.Enemy
         [Tooltip("기본 공격이 찾는 레이어 (Player·Companion). 레이어로 후보를 줄이고 팀으로 한 번 더 거른다")]
         [SerializeField] private LayerMask _attackTargetMask;
 
+        /// <summary>기본 공격이 찾는 레이어. 종류별 공격 상태(Brute 2연타 등)가 같은 마스크를 쓴다.</summary>
+        protected LayerMask AttackTargetMask => _attackTargetMask;
+
         public IEnemyState SpawnState { get; private set; }
         public IEnemyState ChaseState { get; private set; }
         public IEnemyState AttackState { get; private set; }
@@ -74,6 +77,12 @@ namespace BoneBreaker.Enemy
         /// ChaseState가 매 Tick 이동 속도에 곱한다. 기본 1. 폭탄병처럼 대상이 가까우면 달려가는 종류가 바꾼다.
         /// </summary>
         public virtual float ChaseSpeedMultiplier => 1f;
+
+        /// <summary>
+        /// AttackState가 판정 뒤 시간(Active·Recovery)을 나눈다. 기본 1. Brute 갑옷 단계처럼 싸우는 중에 빨라지는 종류가 바꾼다.
+        /// 마법사 가속 버프(EnemyHaste)와 곱한다.
+        /// </summary>
+        public virtual float AttackSpeedMultiplier => 1f;
 
         /// <summary>
         /// ChaseState가 매 Tick 묻는다. 돌진·덮치기 조건이 맞으면 그 상태를 돌려준다. 기본은 없음(null).

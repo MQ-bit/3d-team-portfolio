@@ -106,6 +106,12 @@ public class PlayerHitFeedback : MonoBehaviour
         Hit?.Invoke(kind != ShakeKind.PlayerHit);
     }
 
+    /// <summary>특수 몬스터 스킬(Brute 돌진 등)에 맞은 강한 피격인가. 카메라 쉐이크와 플레이어 경직(PlayerReaction)이 같은 기준을 쓴다.</summary>
+    public static bool IsStrongHit(in DamageInfo info)
+    {
+        return PickShake(info) != ShakeKind.PlayerHit;
+    }
+
     // 특수 몬스터의 스킬 피해(돌진, 덮치기)만 전용 쉐이크를 쓴다. 평타와 붙잡힌 동안의 지속 피해는 일반 피격이다.
     private static ShakeKind PickShake(in DamageInfo info)
     {

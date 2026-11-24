@@ -395,7 +395,7 @@ namespace BoneBreaker.Enemy
 
             IDisplaceable displaceable = collider.GetComponentInParent<IDisplaceable>();
             if (displaceable != null)
-                displaceable.Displace(_direction, _knockbackDistance, _knockbackSeconds);
+                displaceable.Displace(_direction, _knockbackDistance, _knockbackSeconds, DisplaceKind.Push);
         }
 
         private void ShowTelegraph()

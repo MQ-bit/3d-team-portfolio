@@ -87,7 +87,7 @@ namespace BoneBreaker
                 float distance = _heavy.Get(Stat.PushDistance, 1);
                 IDisplaceable receiver = victim.GetComponentInParent<IDisplaceable>();
                 if (receiver != null)
-                    receiver.Displace(direction, distance, _heavy.Get("PushDuration", 1, 0.25f));
+                    receiver.Displace(direction, distance, _heavy.Get("PushDuration", 1, 0.25f), DisplaceKind.Push);
                 else
                     MageShockwavePush.Begin(victim, direction, distance, _heavy.Get("PushDuration", 1, 0.25f));
             }
