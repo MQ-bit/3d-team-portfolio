@@ -40,6 +40,12 @@ MonoBehaviour:
   - Key: KnockbackTime
     Values:
     - 0.4
+  - Key: KnockdownTime
+    Values:
+    - 1
+  - Key: WaveRadiusMul
+    Values:
+    - 2
   - Key: Cooldown
     Values:
     - 15
