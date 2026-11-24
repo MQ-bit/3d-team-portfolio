@@ -31,6 +31,8 @@ namespace BoneBreaker.Generation
         [Range(0f, 1f)] public float FirstJailRatio = 0.125f;
         [Range(0f, 1f)] public float BlockedWallRatio = 0.35f;
         [Range(0f, 1f)] public float SecondJailRatio = 0.5f;
+        [Tooltip("두 번째 막힌 벽 (11/24 추가, 두 번째 감옥 뒤). 0이면 놓지 않는다")]
+        [Range(0f, 1f)] public float SecondBlockedWallRatio = 0f;
 
         [Header("잔가지 (3.4)")]
         public Vector2Int BranchCount = new Vector2Int(2, 3);
