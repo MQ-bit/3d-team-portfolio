@@ -103,6 +103,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5737067674865004008, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7700086249391335775}
+    - targetCorrespondingSourceObject: {fileID: 5737067674865004008, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1136087831335534471}
   m_SourcePrefab: {fileID: 100100000, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
 --- !u!4 &4062081329309125320 stripped
 Transform:
@@ -135,6 +138,19 @@ MonoBehaviour:
   _chargeTargetMask:
     serializedVersion: 2
     m_Bits: 2816
+  _stage2HpRatio: 0.6
+  _stage3HpRatio: 0.3
+  _armorBreakSeconds: 2
+  _stage2MoveMultiplier: 1.3
+  _stage2AttackSpeedMultiplier: 1.4
+  _stage3MoveMultiplier: 1.6
+  _stage3AttackSpeedMultiplier: 1.8
+  _stage3ChargeChain: 2
+  _chargeChainDelay: 0.3
+  _chainChargeMinRange: 1
+  _stage3ChargeCooldownMultiplier: 0.5
+  _comboGapSeconds: 0.2
+  _comboSecondWindup: 0.35
 --- !u!114 &7700086249391335775
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -157,6 +173,9 @@ MonoBehaviour:
   _arrowWidthRatio: 0.45
   _arrowAlpha: {x: 0.5, y: 0.9}
   _arrowFlowSpeed: {x: 0.8, y: 4}
+  _groundMask:
+    serializedVersion: 2
+    m_Bits: 32768
   _material: {fileID: 2100000, guid: 8787dccc02d64d7489c0cf922776ad57, type: 2}
   _color: {r: 0.95, g: 0.15, b: 0.1, a: 1}
   _areaAlpha: 0.25
@@ -164,6 +183,52 @@ MonoBehaviour:
   _lockedAlphaMin: 0.6
   _lockedAlphaMax: 0.9
   _blinkPerSecond: 6
+--- !u!114 &1136087831335534471
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6127551301089551972}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b80c76b561bce9e48ac5f4613bf0abe4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.BruteArmorView
+  _modelRoot: {fileID: 0}
+  _stage2PartNames:
+  - Skeleton_Warrior_Cloak
+  _stage3PartNames: []
+  _eyesName: Skeleton_Warrior_Eyes
+  _enragedEyeColor: {r: 1, g: 0.12, b: 0.08, a: 1}
+  _breakVfx: {fileID: 6457027689117059037, guid: 55333984289e76c43bd073bf69437742, type: 3}
+  _stage3ScaleMultiplier: 1.115
+  _growSeconds: 0.6
+  _stage2AuraPrefab: {fileID: 5371027704707398237, guid: 501ed9f533a8f4f4bbcb1a7d9fa78b71, type: 3}
+  _stage2AuraBone: chest
+  _stage3AuraPrefab: {fileID: 6590022006907351301, guid: 54ea62a3bdf68ee49bdde814f9a53d4a, type: 3}
+  _stage3AuraBone: chest
+  _stage3EmberPrefab: {fileID: 9135929486693295346, guid: b4c0dcec150a82b448e4318f903c0794, type: 3}
+  _stage3EmberBones:
+  - handslot.r
+  - hand.l
+  - upperarm.l
+  - upperarm.r
+  _eyeFirePrefab: {fileID: 6854613451805747657, guid: 59b516167a23d6d40ba82fddb1a956d9, type: 3}
+  _eyeFireBone: head
+  _eyeForward: 0.1
+  _eyePop: {x: 2.5, y: 0.3}
+  _eyeLeftInHead: {x: -0.1853583, y: 0.39950797, z: 0.26233736}
+  _eyeRightInHead: {x: 0.18534683, y: 0.39950797, z: 0.26233736}
+  _pushSpeed: 2.5
+  _upSpeed: 5
+  _randomSpeed: 1
+  _spinSpeed: 540
+  _gravity: 22
+  _bounce: 0.3
+  _lingerSeconds: 2
+  _sinkSeconds: 0.5
+  _sinkDepth: 0.6
 --- !u!1001 &5422029022971716811
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -346,6 +411,7 @@ MonoBehaviour:
   _chargeStateName: Charge
   _chargeRoarStateName: ChargeRoar
   _fuseStateName: Fuse
+  _castStateName: Cast
   _chargeWindupStateName: ChargeWindup
   _chargeRecoverStateName: ChargeRecover
   _pulledStateName: Pulled
@@ -401,6 +467,13 @@ MonoBehaviour:
   _fallbackChargeWindupClipLength: 0.8
   _chargeRecoverClipName: Enemy_Headbutt_Hit
   _fallbackChargeRecoverClipLength: 0.6
+  _attack2StateName: Attack2
+  _attack2ClipName: Melee_2H_Attack_Slice
+  _fallbackAttack2ClipLength: 1.1
+  _attack2ImpactNormalized: 0.38
+  _castClipName: Ranged_Magic_Raise
+  _fallbackCastClipLength: 2.1
+  _castReleaseNormalized: 0.67
   _grabStabClipName: Melee_Dualwield_Attack_Stab
   _fallbackGrabStabClipLength: 1.6
   _grabStabImpactNormalized: 0.3

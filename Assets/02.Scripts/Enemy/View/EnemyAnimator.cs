@@ -128,6 +128,14 @@ namespace BoneBreaker.Enemy
         [SerializeField] private string _chargeRecoverClipName = "Enemy_Headbutt_Hit";
         [SerializeField] private float _fallbackChargeRecoverClipLength = 0.6f;
 
+        [Header("Attack2 (Brute 2단계 2연타의 두 번째 휘두르기)")]
+        [Tooltip("두 번째 휘두르기 상태. 컨트롤러에 없으면 첫 공격 모션을 다시 쓴다")]
+        [SerializeField] private string _attack2StateName = "Attack2";
+        [SerializeField] private string _attack2ClipName = "Melee_2H_Attack_Slice";
+        [SerializeField] private float _fallbackAttack2ClipLength = 1.1f;
+        [Tooltip("두 번째 휘두르기 클립에서 도끼가 정면을 지나는 지점(0~1). Melee_2H_Attack_Slice는 0.38")]
+        [SerializeField, Range(0.05f, 0.95f)] private float _attack2ImpactNormalized = 0.38f;
+
         [Header("Cast (마법사 버프 시전)")]
         [Tooltip("버프 시전 클립 이름 (지팡이를 머리 위로 들었다 내림)")]
         [SerializeField] private string _castClipName = "Ranged_Magic_Raise";
@@ -168,6 +176,10 @@ namespace BoneBreaker.Enemy
         private int _stateChargeRecover;
         private bool _hasChargeRecoverState;
         private float _chargeRecoverClipLength;
+        private int _stateAttack2;
+        private bool _hasAttack2State;
+        private float _attack2ClipLength;
+        private float _attack2FollowSeconds;
 
         private int _statePulled;
         private int _statePushed;
@@ -249,6 +261,8 @@ namespace BoneBreaker.Enemy
             _hasCastState = _animator != null && _animator.HasState(0, _stateCast);
             _stateChargeRecover = Animator.StringToHash(_chargeRecoverStateName);
             _hasChargeRecoverState = _animator != null && _animator.HasState(0, _stateChargeRecover);
+            _stateAttack2 = Animator.StringToHash(_attack2StateName);
+            _hasAttack2State = _animator != null && _animator.HasState(0, _stateAttack2);
             _statePulled = Animator.StringToHash(_pulledStateName);
             _statePushed = Animator.StringToHash(_pushedStateName);
             _hasPulledState = _animator != null && _animator.HasState(0, _statePulled);
@@ -296,6 +310,9 @@ namespace BoneBreaker.Enemy
                 : 0f;
             _chargeRecoverClipLength = _hasChargeRecoverState
                 ? FindClipLength(clips, _chargeRecoverClipName, _fallbackChargeRecoverClipLength)
+                : 0f;
+            _attack2ClipLength = _hasAttack2State
+                ? FindClipLength(clips, _attack2ClipName, _fallbackAttack2ClipLength)
                 : 0f;
             _pulledClipLength = _hasPulledState
                 ? FindClipLength(clips, _pulledClipName, _fallbackDisplaceClipLength)
@@ -417,6 +434,51 @@ namespace BoneBreaker.Enemy
         {
             if (!PlayTimed(_hasChargeRecoverState, _stateChargeRecover, _chargeRecoverClipLength, seconds))
                 SetMoveSpeed(0f);
+        }
+
+        /// <summary>
+        /// 2연타의 두 번째 휘두르기: 도끼가 정면을 지나는 지점까지를 windupSeconds에, 나머지를 followSeconds에 맞춘다.
+        /// 판정 순간 PlayAttack2FollowThrough로 뒤쪽 속도로 바꾼다. 상태가 없으면 첫 공격 모션을 다시 쓴다.
+        /// </summary>
+        public void PlayAttack2(float windupSeconds, float followSeconds)
+        {
+            if (_isDead)
+            {
+                return;
+            }
+
+            if (!_hasAttack2State || _attack2ClipLength <= 0f)
+            {
+                PlayAttack(windupSeconds, followSeconds);
+                return;
+            }
+
+            float windup = Mathf.Max(windupSeconds, 0.01f);
+            _attack2FollowSeconds = Mathf.Max(followSeconds, 0.01f);
+            _animator.SetFloat(_paramSpeed, 0f);
+            _animator.speed = _attack2ClipLength * _attack2ImpactNormalized / windup;
+            Play(_stateAttack2);
+            _lockedUntil = Time.time + windup + _attack2FollowSeconds;
+        }
+
+        /// <summary>두 번째 휘두르기 판정 순간 부른다.</summary>
+        public void PlayAttack2FollowThrough()
+        {
+            if (_isDead)
+            {
+                return;
+            }
+
+            if (_currentState == _stateAttack)
+            {
+                PlayAttackFollowThrough();
+                return;
+            }
+
+            if (_currentState == _stateAttack2)
+            {
+                _animator.speed = _attack2ClipLength * (1f - _attack2ImpactNormalized) / _attack2FollowSeconds;
+            }
         }
 
         /// <summary>
