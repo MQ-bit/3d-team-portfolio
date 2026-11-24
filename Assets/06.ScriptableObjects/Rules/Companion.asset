@@ -28,8 +28,8 @@ MonoBehaviour:
   _skillPartyGap: 1
   _crowdRadius: 3
   _casterSafeDistance: 4
-  _skillRangeSlack: 0.85
-  _skillApproachRatio: 0.7
+  _skillRangeSlack: 0.9
+  _skillApproachRatio: 0.88
   _thinkInterval: 0.2
   _minCommitSeconds: 0.5
   _actionInertia: 0.1
