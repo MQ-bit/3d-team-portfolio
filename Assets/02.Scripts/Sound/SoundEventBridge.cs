@@ -445,9 +445,19 @@ namespace BoneBreaker
             SoundManager.Play(SoundId.UI_Command);
         }
 
+        // 핑 종류마다 다른 소리 (11/24). 종류별 소리가 비어 있으면 기본 핑 소리를 낸다
         private static void OnPingIssued(Ping ping)
         {
-            SoundManager.Play(SoundId.UI_Ping);
+            string id = ping.Type switch
+            {
+                PingType.Attack => SoundId.UI_Ping_Attack,
+                PingType.Move => SoundId.UI_Ping_Move,
+                PingType.Defend => SoundId.UI_Ping_Defend,
+                PingType.Avoid => SoundId.UI_Ping_Avoid,
+                _ => SoundId.UI_Ping
+            };
+
+            SoundManager.Play(SoundManager.HasSound(id) ? id : SoundId.UI_Ping);
         }
 
         private void OnGimmickStarted(GimmickKind kind)
