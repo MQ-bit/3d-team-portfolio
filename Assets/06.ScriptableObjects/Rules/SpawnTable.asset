@@ -23,7 +23,7 @@ MonoBehaviour:
     MinionCount: 16
     Specials: 0100000002000000
   - StartProgress: 0.7
-    MinionCount: 20
+    MinionCount: 18
     Specials: 0100000002000000
   _escapeMinionCount: 25
   _maxSpecialAtOnce: 3
@@ -43,7 +43,7 @@ MonoBehaviour:
     UnlockProgress: 0.6
     MaxAtOnce: 1
     RespawnSeconds: 6
-  _bomberUnlockProgress: 0.1
+  _bomberUnlockProgress: 0.5
   _bomberMaxAtOnce: 1
   _bomberRespawnSeconds: 5
   _tensionCurve:
@@ -109,6 +109,8 @@ MonoBehaviour:
   _tensionCycleSeconds: 75
   _specialMinIntensity: 0.7
   _bomberMinIntensity: 0.5
+  _peakEndPosition: 0.76
+  _peakHoldMaxSeconds: 30
   _approachSpeedMultiplier: 0.65
   _approachMaxSeconds: 4
   _buildUpSeconds: 20
@@ -122,8 +124,8 @@ MonoBehaviour:
   _groupSizeRange: {x: 3, y: 5}
   _refillInterval: 0.5
   _groupScatterRadius: 1.5
-  _offscreenDespawnDistance: 30
-  _offscreenDespawnSeconds: 5
+  _offscreenDespawnDistance: 25
+  _offscreenDespawnSeconds: 3
   _offscreenViewportMargin: 0.1
   _attackSlotsPerTarget: 5
   _attackSlotRadius: 1.3

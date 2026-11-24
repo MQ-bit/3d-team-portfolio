@@ -17,7 +17,7 @@ MonoBehaviour:
   _moveSpeed: 6
   _detectRange: 10
   _spawnSeconds: 0.8
-  _attackDamage: 8
+  _attackDamage: 5
   _attackInterval: 0.8
   _attackRange: 1.6
   _attackWindup: 0.25
@@ -72,7 +72,7 @@ MonoBehaviour:
   _skirmishRadius: 3.5
   _skirmishTimeout: 3
   _backstabAngle: 110
-  _backstabMultiplier: 1.5
+  _backstabMultiplier: 3
   _rangedKeepDistance: {x: 0, y: 0}
   _projectileSpeed: 0
   _buffAttackSpeedBonus: 0

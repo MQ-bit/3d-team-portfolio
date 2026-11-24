@@ -122,7 +122,7 @@ namespace BoneBreaker
         [SerializeField, Min(0f)] private float _skirmishTimeout;
         [Tooltip("대상 정면 기준 이 각도(도) 밖이면 등 뒤로 본다. 둘레를 돌다 여기 들어서면 파고들고, 여기서 때리면 피해 배율. 가안 110")]
         [SerializeField, Range(90f, 179f)] private float _backstabAngle = 110f;
-        [Tooltip("등 뒤에서 때린 기본 공격의 피해 배율 (1이면 보통). 가안 1.5")]
+        [Tooltip("등 뒤에서 때린 기본 공격의 피해 배율 (1이면 보통). 가안 3 (기본 5 → 등 뒤 15, 11/24 사용자 결정)")]
         [SerializeField, Min(1f)] private float _backstabMultiplier = 1f;
 
         [Header("원거리 공격·버프 (Wizard)")]

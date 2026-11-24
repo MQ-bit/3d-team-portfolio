@@ -14,9 +14,12 @@ namespace BoneBreaker.Enemy
     /// 폭탄병: 일반 몹 취급. 등장 진행률 이상이면 동시 최대 수까지 한 마리씩 채우고, 처치되면 BomberRespawnSeconds 뒤에 다시 낸다 (특수 최대·간격에 세지 않음).
     /// 템포(공식 HJ23 리듬, 11/24): TensionRhythm의 강도(SpawnTableData.TensionCurve)를 Minion 목표 수에 곱하고, 특수 몬스터·폭탄병은
     /// 강도가 기준 이상(몰려오는 전투)일 때만 새로 낸다. 이미 나온 적은 그대로 두므로 쉬는 구간에도 남은 적과는 싸운다.
+    /// 몰려오기 끝내기(11/24): 몰려오기마다 낼 특수 몬스터 수(해금된 종류 수, 최대 MaxSpecialAtOnce)를 정하고, 그만큼 낸 뒤
+    /// 다 잡으면 곧장 내려가기 → 쉬기로 넘어간다. 못 잡으면 몰려오기 끝(PeakEndPosition)에서 PeakHoldMaxSeconds까지 버틴 뒤 넘어간다.
     /// 자연스러운 접근(11/24): 새로 낸 적은 대상을 알아채기 전까지 천천히 다가온다 (EnemyController.BeginApproach).
     /// 구역 습격(공식 HJ23-1/2)은 나중에 얹는다.
-    /// HJ07: 플레이어에게서 멀고 화면 밖에 오래 있는 적은 풀로 돌려보낸다 (처치로 세지 않는다). 빈 만큼 보충이 앞에 다시 뽑는다.
+    /// HJ07 → 11/24: 플레이어에게서 멀고 화면 밖에 오래 있는 적은 풀로 돌려보내지 않고 가까운 화면 밖 자리로 옮긴다
+    /// (체력·상태 그대로). 쫓는 중이 아니면(공격·돌진·덮치기·붙잡기 등) 끝날 때까지 기다린다. 자리를 못 찾으면 다음 검사 때 다시.
     /// </summary>
     public class SpawnDirector : MonoBehaviour
     {
@@ -41,6 +44,11 @@ namespace BoneBreaker.Enemy
         private float _refillTimer;
         private float _offscreenTimer;
         private float _lastSpecialSpawnTime = float.NegativeInfinity;
+        // 이번 몰려오기(주기)에 낸 특수 몬스터 수와 그 주기 번호. 몰려오기를 다 잡았는지·더 낼지를 센다
+        private int _waveCycle = -1;
+        private int _waveSpawned;
+        private bool _waveCleared;
+        private float _peakHeldSeconds;
 
         /// <summary>지금 템포 강도 0~1 (쉬는 전투 ↔ 몰려오는 전투).</summary>
         public float Intensity => _rhythm.Intensity;
@@ -82,7 +90,7 @@ namespace BoneBreaker.Enemy
 
             SpawnTableData table = _config.SpawnTable;
             UpdateProgress();
-            _rhythm.Tick(Time.deltaTime, table.TensionCurve, table.TensionCycleSeconds);
+            TickRhythm(Time.deltaTime, table);
             TickOffscreenCleanup(Time.deltaTime, table);
 
             _refillTimer -= Time.deltaTime;
@@ -98,6 +106,58 @@ namespace BoneBreaker.Enemy
             float progress = Progress;
             TrySpawnBomber(table, progress);
             TrySpawnSpecial(table, progress);
+        }
+
+        // 템포를 진행한다. 이번 몰려오기의 특수 몬스터를 다 잡았으면 곧장 내려가기로, 남아 있으면 몰려오기 끝에서 (최대 시간까지) 버틴다
+        private void TickRhythm(float deltaTime, SpawnTableData table)
+        {
+            if (_rhythm.Cycle != _waveCycle)
+            {
+                _waveCycle = _rhythm.Cycle;
+                _waveSpawned = 0;
+                _waveCleared = false;
+                _peakHeldSeconds = 0f;
+            }
+
+            int alive = CountAliveSpecials(table);
+            bool beforePeakEnd = _rhythm.CyclePosition < table.PeakEndPosition;
+            // 이번 몫을 다 낸 뒤 다 잡았을 때만 끝낸다 (첫 마리만 잡고 바로 쉬지 않게)
+            if (!_waveCleared && _waveSpawned > 0 && _waveSpawned >= WaveSize(table, Progress) && alive == 0 && beforePeakEnd)
+            {
+                // 몰려온 특수 몬스터를 다 막아 냈다: 쉬는 구간을 보상으로 준다
+                _waveCleared = true;
+                _rhythm.SkipTo(table.PeakEndPosition, table.TensionCycleSeconds);
+            }
+
+            // 아직 이번 몰려오기를 못 끝냈으면(남아 있거나, 몫을 아직 다 못 냈으면) 몰려오기 끝에서 버틴다
+            bool unfinished = !_waveCleared && (alive > 0 || _waveSpawned < WaveSize(table, Progress));
+            bool hold = unfinished && _peakHeldSeconds < table.PeakHoldMaxSeconds;
+            _rhythm.Tick(deltaTime, table.TensionCurve, table.TensionCycleSeconds, table.PeakEndPosition, hold);
+            if (_rhythm.IsHeld)
+                _peakHeldSeconds += deltaTime;
+        }
+
+        // 이번 몰려오기에 낼 특수 몬스터 수: 해금됐고 풀 칸이 있는 종류 수 (최대 MaxSpecialAtOnce)
+        private int WaveSize(SpawnTableData table, float progress)
+        {
+            IReadOnlyList<SpecialSpawnRule> rules = table.SpecialRules;
+            int count = 0;
+            for (int i = 0; i < rules.Count; i++)
+            {
+                if (progress >= rules[i].UnlockProgress && rules[i].MaxAtOnce > 0 && _pool.HasPool(rules[i].Type))
+                    count++;
+            }
+
+            return Mathf.Min(count, table.MaxSpecialAtOnce);
+        }
+
+        private int CountAliveSpecials(SpawnTableData table)
+        {
+            IReadOnlyList<SpecialSpawnRule> rules = table.SpecialRules;
+            int alive = 0;
+            for (int i = 0; i < rules.Count; i++)
+                alive += _pool.AliveCount(rules[i].Type);
+            return alive;
         }
 
         // 모은 뼈가 바뀔 때만 진행률을 다시 알린다 (11/23까지는 임시 TempSpecialSpawner가 하던 일)
@@ -135,13 +195,13 @@ namespace BoneBreaker.Enemy
             // 쉬는 전투에는 새 특수 몬스터를 내지 않는다 (몰려오는 전투 때 함께 온다)
             if (_rhythm.Intensity < table.SpecialMinIntensity)
                 return;
+            // 이번 몰려오기 몫을 다 냈으면 더 내지 않는다 (잡을수록 계속 나오면 몰려오기가 끝나지 않는다)
+            if (_waveCleared || _waveSpawned >= WaveSize(table, progress))
+                return;
 
             IReadOnlyList<SpecialSpawnRule> rules = table.SpecialRules;
             // 규칙은 종류마다 한 줄이라고 보고 종류별 살아 있는 수를 더한다
-            int aliveSpecials = 0;
-            for (int i = 0; i < rules.Count; i++)
-                aliveSpecials += _pool.AliveCount(rules[i].Type);
-            if (aliveSpecials >= table.MaxSpecialAtOnce)
+            if (CountAliveSpecials(table) >= table.MaxSpecialAtOnce)
                 return;
 
             _eligibleSpecials.Clear();
@@ -166,7 +226,10 @@ namespace BoneBreaker.Enemy
 
             // 자리가 없으면 다음 보충 때 다시 (간격은 시작하지 않는다)
             if (SpawnSingle(pick.Type, table, progress))
+            {
                 _lastSpecialSpawnTime = Time.time;
+                _waveSpawned++;
+            }
         }
 
         // 한 마리를 플레이어를 바라보게 낸다. 자리가 없거나 풀이 가득이면 false
@@ -317,8 +380,24 @@ namespace BoneBreaker.Enemy
 
                 enemy.OffscreenSeconds += OffscreenCheckInterval;
                 if (enemy.OffscreenSeconds >= table.OffscreenDespawnSeconds)
-                    _pool.Despawn(enemy);
+                    TryRelocate(enemy, table);
             }
+        }
+
+        // 쫓는 중인 적만 옮긴다 (공격·돌진·덮치기·붙잡기·심지 등 하던 일은 끝난 뒤에). 체력·상태는 그대로
+        private void TryRelocate(EnemyController enemy, SpawnTableData table)
+        {
+            IEnemyState state = enemy.CurrentState;
+            if (state != enemy.ChaseState && state != enemy.Behaviour.SlotWaitState)
+                return;
+
+            Transform player = Party.Player.Object.transform;
+            if (!_finder.TryFind(player.position, player.forward, _camera, out Vector3 point))
+                return;
+
+            var facePlayer = Quaternion.LookRotation(Vector3.ProjectOnPlane(player.position - point, Vector3.up));
+            enemy.Relocate(point, facePlayer);
+            enemy.BeginApproach(table.ApproachSpeedMultiplier, table.ApproachMaxSeconds);
         }
 
         private bool IsFarAndOffscreen(Vector3 position, Vector3 player, SpawnTableData table)

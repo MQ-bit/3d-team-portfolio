@@ -452,6 +452,19 @@ namespace BoneBreaker.Enemy
         }
 
         /// <summary>
+        /// 플레이어에게서 멀어진 적을 가까운 자리로 옮긴다 (SpawnDirector, 11/24). 체력·갑옷 단계·버프·대기시간은 그대로 두고
+        /// 위치만 바꾼 뒤 쫓기 상태로 돌린다. 공격 슬롯은 내놓는다. 알아채기 전 접근은 부르는 쪽이 BeginApproach로 다시 건다.
+        /// </summary>
+        public void Relocate(Vector3 position, Quaternion rotation)
+        {
+            ReleaseSlot();
+            _motor.Warp(position);
+            transform.rotation = rotation;
+            OffscreenSeconds = 0f;
+            _fsm.Change(_behaviour.ChaseState);
+        }
+
+        /// <summary>
         /// 스폰 직후 부른다 (SpawnDirector). 대상을 알아채기 전까지 speedMultiplier로 천천히 다가온다.
         /// 대상이 EnemyData.DetectRange 안에 들어오거나, 맞거나, maxSeconds(등장 시간 뒤부터)가 지나면 알아채고 평소 속도가 된다.
         /// </summary>

@@ -38,7 +38,7 @@ namespace BoneBreaker
             new SpawnSegment { StartProgress = 0f, MinionCount = 10, Specials = new EnemyType[0] },
             new SpawnSegment { StartProgress = 0.2f, MinionCount = 13, Specials = new[] { EnemyType.Brute } },
             new SpawnSegment { StartProgress = 0.4f, MinionCount = 16, Specials = new[] { EnemyType.Brute, EnemyType.Rogue } },
-            new SpawnSegment { StartProgress = 0.7f, MinionCount = 20, Specials = new[] { EnemyType.Brute, EnemyType.Rogue } },
+            new SpawnSegment { StartProgress = 0.7f, MinionCount = 18, Specials = new[] { EnemyType.Brute, EnemyType.Rogue } },
         };
 
         [Tooltip("탈출 지점 버티기 동안의 잡몹 동시 수")]
@@ -65,7 +65,7 @@ namespace BoneBreaker
 
         [Header("폭탄병 (11/24: 일반 몹 취급, 특수 몬스터 최대·간격에 세지 않음, 가안)")]
         [Tooltip("진행률이 이 이상이면 등장한다")]
-        [SerializeField, Range(0f, 1f)] private float _bomberUnlockProgress = 0.1f;
+        [SerializeField, Range(0f, 1f)] private float _bomberUnlockProgress = 0.5f;
         [Tooltip("동시 최대 수")]
         [SerializeField, Min(0)] private int _bomberMaxAtOnce = 1;
         [Tooltip("폭탄병이 처치(자폭 포함)된 뒤 다시 나오기까지(초). 화면 밖 정리로 돌아간 것은 기다리지 않는다")]
@@ -81,6 +81,12 @@ namespace BoneBreaker
         [SerializeField, Range(0f, 1f)] private float _specialMinIntensity = 0.7f;
         [Tooltip("강도가 이 이상일 때만 폭탄병을 새로 낸다. 가안 0.5")]
         [SerializeField, Range(0f, 1f)] private float _bomberMinIntensity = 0.5f;
+        [Tooltip("강도 그래프에서 몰려오기가 끝나는 위치(x, 0~1). 이번 몰려오기의 특수 몬스터를 다 잡기 전에는 여기서 더 내려가지 않고 버틴다. " +
+                 "다 잡으면 그 순간 여기로 건너뛰어 내려가기 → 쉬기가 온다. 기본 그래프 0.76")]
+        [SerializeField, Range(0f, 1f)] private float _peakEndPosition = 0.76f;
+        [Tooltip("특수 몬스터를 못 잡아도 몰려오기 끝에서 더 버티는 최대 시간(초). 지나면 쉬는 구간으로 넘어간다(남은 특수 몬스터는 계속 싸운다). " +
+                 "가안 30 = 몰려오기가 길어야 약 60초")]
+        [SerializeField, Min(0f)] private float _peakHoldMaxSeconds = 30f;
 
         [Header("자연스러운 접근 (11/24, 가안)")]
         [Tooltip("새로 나온 적이 아직 플레이어를 알아채기 전 걷는 속도 배율. 나오자마자 달려들지 않고 어슬렁 다가온다. 1이면 끔")]
@@ -111,10 +117,10 @@ namespace BoneBreaker
         [Tooltip("묶음 기준점에서 Minion을 흩뿌리는 반경(m) (가안)")]
         [SerializeField] private float _groupScatterRadius = 1.5f;
 
-        [Header("화면 밖 정리 (가안, 적 상세 기획서 5.5)")]
+        [Header("멀어진 적 재배치 (가안, 적 상세 기획서 5.5, 11/24 풀 반환 → 가까운 자리로 옮기기)")]
         [Tooltip("플레이어에게서 이 거리(m)보다 멀고")]
         [SerializeField] private float _offscreenDespawnDistance = 30f;
-        [Tooltip("화면 밖에 이 시간(초) 넘게 있으면 풀로 돌려보낸다 (처치로 세지 않음)")]
+        [Tooltip("화면 밖에 이 시간(초) 넘게 있으면 플레이어 가까운 화면 밖 자리로 옮긴다 (체력·상태 그대로, 처치로 세지 않음)")]
         [SerializeField] private float _offscreenDespawnSeconds = 5f;
         [Tooltip("화면 가장자리 여유 (뷰포트 비율). 이만큼 바깥까지는 보이는 것으로 친다")]
         [SerializeField, Range(0f, 0.5f)] private float _offscreenViewportMargin = 0.1f;
@@ -153,6 +159,8 @@ namespace BoneBreaker
         public float TensionCycleSeconds => _tensionCycleSeconds;
         public float SpecialMinIntensity => _specialMinIntensity;
         public float BomberMinIntensity => _bomberMinIntensity;
+        public float PeakEndPosition => _peakEndPosition;
+        public float PeakHoldMaxSeconds => _peakHoldMaxSeconds;
         public float ApproachSpeedMultiplier => _approachSpeedMultiplier;
         public float ApproachMaxSeconds => _approachMaxSeconds;
         public float BomberUnlockProgress => _bomberUnlockProgress;
