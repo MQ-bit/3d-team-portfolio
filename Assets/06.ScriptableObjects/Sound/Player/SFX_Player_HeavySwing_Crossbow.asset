@@ -13,18 +13,23 @@ MonoBehaviour:
   m_Name: SFX_Player_HeavySwing_Crossbow
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
   _clips:
-  - {fileID: 8300000, guid: 0b53b8db8c2d45a69643e09cf44b24f1, type: 3}
+  - {fileID: 8300000, guid: 968a93f20ee440c0a3686662290002f6, type: 3}
+  - {fileID: 8300000, guid: 01414deab4f5421fbae2bd50e41aace7, type: 3}
+  - {fileID: 8300000, guid: 3ac39889fb02484aaf8ca0d67676b21a, type: 3}
   _category: 1
   _priority: 2
   _volume: 0.8
   _pitchVariation: 0.04
   _minInterval: 0.1
-  _maxConcurrent: 2
+  _maxConcurrent: 4
   _is2D: 0
   _maxDistance: 25
   _loop: 0
   _duck: 0
   _playerOnly: 0
+  _burstCount: 4
+  _burstSpacing: 0.06
+  _burstVolume: 0.9
   _rampStep: 0
   _rampMax: 0
   _rampResetSeconds: 1
