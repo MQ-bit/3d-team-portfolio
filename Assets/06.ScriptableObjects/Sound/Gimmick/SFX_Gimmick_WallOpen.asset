@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 091d94f9fbe7c714c96db0df792ff4c3, type: 3}
   m_Name: SFX_Gimmick_WallOpen
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
-  _clips: []
+  _clips:
+  - {fileID: 8300000, guid: 6cf28d7624a14c8fa931d1e24d22aa41, type: 3}
   _category: 4
   _priority: 2
   _volume: 0.9

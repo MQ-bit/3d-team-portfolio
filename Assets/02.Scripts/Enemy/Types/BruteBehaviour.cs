@@ -15,35 +15,6 @@ namespace BoneBreaker.Enemy
         [Tooltip("돌진이 찾는 레이어 (Player·Companion + 부수고 지나갈 통·상자 Breakable). 레이어로 후보를 줄이고 팀으로 한 번 더 거른다")]
         [SerializeField] private LayerMask _chargeTargetMask;
 
-        [Header("갑옷 단계 변화 (11/23, 가안)")]
-        // TODO(SO): 아래 갑옷 단계 수치도 EnemyData 추가 요청 대상이다
-        [Tooltip("TODO(SO) 체력 비율이 이 값 이하가 되면 2단계(망토 찢김)")]
-        [SerializeField, Range(0f, 1f)] private float _stage2HpRatio = 0.6f;
-        [Tooltip("TODO(SO) 체력 비율이 이 값 이하가 되면 3단계(격노: 붉은 눈·커짐)")]
-        [SerializeField, Range(0f, 1f)] private float _stage3HpRatio = 0.3f;
-        [Tooltip("TODO(SO) 갑옷이 깨질 때 비틀거리고 포효하는 시간(초). 이 동안 멈춰 있어 반격 타이밍이 된다")]
-        [SerializeField, Min(0f)] private float _armorBreakSeconds = 2f;
-        [Tooltip("TODO(SO) 2단계 이동 속도 배율")]
-        [SerializeField, Min(0f)] private float _stage2MoveMultiplier = 1.3f;
-        [Tooltip("TODO(SO) 2단계 공격 속도 배율 (판정 뒤 시간을 줄인다. 예비 동작은 그대로라 피할 수 있다)")]
-        [SerializeField, Min(0.01f)] private float _stage2AttackSpeedMultiplier = 1.4f;
-        [Tooltip("TODO(SO) 3단계 이동 속도 배율")]
-        [SerializeField, Min(0f)] private float _stage3MoveMultiplier = 1.6f;
-        [Tooltip("TODO(SO) 3단계 공격 속도 배율")]
-        [SerializeField, Min(0.01f)] private float _stage3AttackSpeedMultiplier = 1.8f;
-        [Tooltip("TODO(SO) 3단계에서 돌진을 연달아 쓰는 횟수 (1이면 연달아 쓰지 않음)")]
-        [SerializeField, Min(1)] private int _stage3ChargeChain = 2;
-        [Tooltip("TODO(SO) 연달아 돌진할 때 앞 돌진이 끝나고 다음 돌진을 시작할 수 있기까지(초)")]
-        [SerializeField, Min(0f)] private float _chargeChainDelay = 0.3f;
-        [Tooltip("TODO(SO) 이어지는 돌진의 최소 거리(m). 빗나간 돌진은 끝까지 달려 대상 바로 앞에서 멈추므로 첫 돌진(ChargeMinRange)보다 짧게 둔다")]
-        [SerializeField, Min(0f)] private float _chainChargeMinRange = 1f;
-        [Tooltip("TODO(SO) 3단계 돌진 대기시간 배율 (0.5 = 절반)")]
-        [SerializeField, Min(0f)] private float _stage3ChargeCooldownMultiplier = 0.5f;
-        [Tooltip("TODO(SO) 2단계부터 2연타: 첫 판정 뒤 둘째 예비 동작을 시작하기까지(초)")]
-        [SerializeField, Min(0f)] private float _comboGapSeconds = 0.2f;
-        [Tooltip("TODO(SO) 2연타 둘째 휘두르기의 예비 동작 시간(초). 첫 휘두르기(AttackWindup)보다 짧다")]
-        [SerializeField, Min(0.01f)] private float _comboSecondWindup = 0.35f;
-
         // 연달아 돌진할 기회가 열려 있는 시간(초). 지나면 보통 대기시간으로 돌아간다. 기술 여유값
         private const float ChainWindowSeconds = 1f;
 
@@ -60,23 +31,24 @@ namespace BoneBreaker.Enemy
         public WallStunState WallStunState { get; private set; }
         public ArmorBreakState ArmorBreakState { get; private set; }
         public BruteComboState ComboState { get; private set; }
-        public float ComboGapSeconds => _comboGapSeconds;
-        public float ComboSecondWindup => _comboSecondWindup;
+        // 갑옷 단계 수치는 EnemyData (ArmorStage*·Stage*·Combo*·ChargeChain*, 11/24)
+        public float ComboGapSeconds => _controller.Data.ComboGapSeconds;
+        public float ComboSecondWindup => _controller.Data.ComboSecondWindup;
 
         /// <summary>갑옷 단계 (1 중무장, 2 망토 찢김, 3 격노).</summary>
         public int Stage => _stage;
-        public float ArmorBreakSeconds => _armorBreakSeconds;
+        public float ArmorBreakSeconds => _controller.Data.ArmorBreakSeconds;
 
         // 3단계에서는 돌진을 더 자주 쓴다
         private float ChargeCooldown =>
-            Mathf.Max(0f, _controller.Data.SpecialCooldown) * (_stage >= 3 ? _stage3ChargeCooldownMultiplier : 1f);
+            Mathf.Max(0f, _controller.Data.SpecialCooldown) * (_stage >= 3 ? _controller.Data.Stage3ChargeCooldownMultiplier : 1f);
 
         // 단계에 따라 빨라진다. ChaseState가 매 Tick 이동 속도에 곱한다
         public override float ChaseSpeedMultiplier =>
-            _stage >= 3 ? _stage3MoveMultiplier : _stage == 2 ? _stage2MoveMultiplier : 1f;
+            _stage >= 3 ? _controller.Data.Stage3MoveMultiplier : _stage == 2 ? _controller.Data.Stage2MoveMultiplier : 1f;
 
         public override float AttackSpeedMultiplier =>
-            _stage >= 3 ? _stage3AttackSpeedMultiplier : _stage == 2 ? _stage2AttackSpeedMultiplier : 1f;
+            _stage >= 3 ? _controller.Data.Stage3AttackSpeedMultiplier : _stage == 2 ? _controller.Data.Stage2AttackSpeedMultiplier : 1f;
 
         protected override void BuildSpecialStates(EnemyController controller)
         {
@@ -137,7 +109,7 @@ namespace BoneBreaker.Enemy
             _lastHitDirection = transform.position - from;
 
             float ratio = _controller.Health.Max > 0f ? _controller.Health.Current / _controller.Health.Max : 1f;
-            int stage = ratio <= _stage3HpRatio ? 3 : ratio <= _stage2HpRatio ? 2 : 1;
+            int stage = ratio <= _controller.Data.ArmorStage3HpRatio ? 3 : ratio <= _controller.Data.ArmorStage2HpRatio ? 2 : 1;
             if (stage <= _stage)
                 return;
 
@@ -177,7 +149,7 @@ namespace BoneBreaker.Enemy
                 return null;
 
             // 이어지는 돌진은 대상 바로 앞에서 다시 출발하므로 최소 거리를 따로 쓴다
-            float minRange = _chainedCharges > 0 ? _chainChargeMinRange : _controller.Data.ChargeMinRange;
+            float minRange = _chainedCharges > 0 ? _controller.Data.ChainChargeMinRange : _controller.Data.ChargeMinRange;
             float maxRange = _controller.Data.SpecialRange;
             if (sqrDistance < minRange * minRange || sqrDistance > maxRange * maxRange)
                 return null;
@@ -214,11 +186,11 @@ namespace BoneBreaker.Enemy
         public void StartChargeCooldown()
         {
             // 3단계: 정해진 횟수만큼 곧바로 다시 돌진한다 (대상이 돌진 거리 안에 있을 때만 실제로 나간다)
-            int chain = _stage >= 3 ? _stage3ChargeChain : 1;
+            int chain = _stage >= 3 ? _controller.Data.Stage3ChargeChain : 1;
             _chainedCharges++;
             if (_chainedCharges < chain)
             {
-                _nextChargeTime = Time.time + _chargeChainDelay;
+                _nextChargeTime = Time.time + _controller.Data.ChargeChainDelay;
                 // 이 안에 이어서 돌진하지 못하면(대상이 거리 밖) 보통 대기시간으로 돌아간다
                 _chainExpireTime = _nextChargeTime + ChainWindowSeconds;
                 _chainFallbackChargeTime = Time.time + ChargeCooldown;

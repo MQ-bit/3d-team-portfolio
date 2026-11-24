@@ -21,7 +21,7 @@ MonoBehaviour:
   _stats:
   - Key: Damage
     Values:
-    - 14
+    - 20
   - Key: Range
     Values:
     - 6

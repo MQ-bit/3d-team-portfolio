@@ -59,6 +59,7 @@ namespace BoneBreaker.Enemy
             _controller.Motor.Stop();
             // 클립의 타격 지점이 판정 순간(Windup 끝)과 겹치도록 앞뒤를 따로 맞춘다
             _controller.Anim.PlayAttack(_windup, _activeNow + _recoveryNow);
+            _controller.Behaviour.OnAttackWindup();
         }
 
         public void Tick(float deltaTime)
@@ -112,8 +113,10 @@ namespace BoneBreaker.Enemy
 
             Transform self = _controller.transform;
             EnemyData data = _controller.Data;
-            EnemyHitbox.HitCone(_controller.gameObject, self.position, self.forward, data.AttackRange, _angle,
-                                data.AttackDamage, DamageKind.Basic, _targetMask);
+            float damage = data.AttackDamage * Mathf.Max(0f, _controller.Behaviour.AttackDamageMultiplier);
+            int hitCount = EnemyHitbox.HitCone(_controller.gameObject, self.position, self.forward, data.AttackRange, _angle,
+                                               damage, DamageKind.Basic, _targetMask);
+            _controller.Behaviour.OnAttackStruck(hitCount);
         }
     }
 }

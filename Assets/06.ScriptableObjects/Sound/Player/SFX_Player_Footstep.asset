@@ -12,10 +12,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 091d94f9fbe7c714c96db0df792ff4c3, type: 3}
   m_Name: SFX_Player_Footstep
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
-  _clips: []
+  _clips:
+  - {fileID: 8300000, guid: 92e79db3e7af4adfa10c5ceed647da58, type: 3}
+  - {fileID: 8300000, guid: 1fdea152128d48a3a74646c034fadc0c, type: 3}
+  - {fileID: 8300000, guid: c66fcfeb83d8451281a55cf666a244d6, type: 3}
+  - {fileID: 8300000, guid: 6872d2073b8043df9b306169f29caefb, type: 3}
+  - {fileID: 8300000, guid: 3b8208b2a2bb4fdfb783937dcc6b9fb3, type: 3}
   _category: 1
   _priority: 0
-  _volume: 0.25
+  _volume: 0.12
   _pitchVariation: 0.08
   _minInterval: 0.25
   _maxConcurrent: 2

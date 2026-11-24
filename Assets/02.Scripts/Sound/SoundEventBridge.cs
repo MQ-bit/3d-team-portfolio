@@ -445,9 +445,19 @@ namespace BoneBreaker
             SoundManager.Play(SoundId.UI_Command);
         }
 
+        // 핑 종류마다 다른 소리 (11/24). 종류별 소리가 비어 있으면 기본 핑 소리를 낸다
         private static void OnPingIssued(Ping ping)
         {
-            SoundManager.Play(SoundId.UI_Ping);
+            string id = ping.Type switch
+            {
+                PingType.Attack => SoundId.UI_Ping_Attack,
+                PingType.Move => SoundId.UI_Ping_Move,
+                PingType.Defend => SoundId.UI_Ping_Defend,
+                PingType.Avoid => SoundId.UI_Ping_Avoid,
+                _ => SoundId.UI_Ping
+            };
+
+            SoundManager.Play(SoundManager.HasSound(id) ? id : SoundId.UI_Ping);
         }
 
         private void OnGimmickStarted(GimmickKind kind)
@@ -480,7 +490,9 @@ namespace BoneBreaker
 
         // ── 배경음악 ──
 
-        // 전투 = 살아 있는 적 하나라도 파티원을 노리는 중. 아무도 안 노린 채 CombatExitDelay가 지나면 탐색으로
+        // 탐색 곡 = 메뉴·연출 음악 (직업 선택·오프닝·엔딩처럼 적이 없는 씬).
+        // 살아 있는 적 하나라도 파티원을 노리면 그 씬은 끝까지 전투 곡을 튼다. 적이 계속 몰려오는 게임이라
+        // 잠깐 끊길 때마다 곡을 바꾸면 거슬리기 때문이다 (11/24 결정, CombatExitDelay는 쓰지 않음)
         private void UpdateMusic(float now)
         {
             SoundSettings settings = SoundManager.Settings;
@@ -505,7 +517,7 @@ namespace BoneBreaker
                 return;
             }
 
-            bool inCombat = now - _lastCombatTime < settings.CombatExitDelay;
+            bool inCombat = !float.IsNegativeInfinity(_lastCombatTime);
             if (inCombat && SoundManager.HasSound(SoundId.BGM_Combat))
             {
                 SoundManager.PlayMusic(SoundId.BGM_Combat, settings.CombatCrossfadeSeconds);

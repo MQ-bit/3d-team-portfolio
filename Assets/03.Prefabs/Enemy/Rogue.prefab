@@ -210,6 +210,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5737067674865004008, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6438243106188969206}
+    - targetCorrespondingSourceObject: {fileID: 5737067674865004008, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6789229159230714544}
   m_SourcePrefab: {fileID: 100100000, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
 --- !u!1 &1176137449848607740 stripped
 GameObject:
@@ -283,6 +286,35 @@ MonoBehaviour:
   _cloakMaterial: {fileID: 2100000, guid: c155aae957d7e2d41a8294d245a378b4, type: 2}
   _cloakSeconds: 0.35
   _revealSeconds: 0.2
+--- !u!114 &6789229159230714544
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1176137449848607740}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96787d144511060408fa97de843239f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.RogueBackstabView
+  _glintPrefab: {fileID: 2512645517391150100, guid: 809e66a3d3125fe4db3fdd666892a5e4, type: 3}
+  _glintBones:
+  - handslot.l
+  - handslot.r
+  _glintOffset: {x: 0, y: 0.7, z: 0}
+  _glintRepeat: 0.22
+  _glintMaxSeconds: 1.2
+  _slashPrefab: {fileID: 3649574274446033678, guid: ba037a8f1aa980148a318bc39f0b91f1, type: 3}
+  _slashHeight: 1.1
+  _slashOutward: 0.05
+  _slashTowardCamera: 2
+  _slashRollJitter: 10
+  _hitPauseSeconds: 0.06
+  _afterimageMaterial: {fileID: 2100000, guid: c33ab9b981941b248b97ac6fc57eff85, type: 2}
+  _afterimageSeconds: 0.22
+  _afterimageInterval: 0.09
+  _afterimageDuration: 0.3
 --- !u!4 &9008462337901461328 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2506304476201025860, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
@@ -407,8 +439,6 @@ MonoBehaviour:
   _castStateName: Cast
   _chargeWindupStateName: ChargeWindup
   _chargeRecoverStateName: ChargeRecover
-  _pulledStateName: Pulled
-  _pushedStateName: Pushed
   _knockStateName: Knocked
   _knockTimeParamName: KnockTime
   _leapStateName: Leap
@@ -423,9 +453,26 @@ MonoBehaviour:
   _hitClipName: Hit_B
   _fallbackHitClipLength: 0.9
   _hitPlaybackSpeed: 1.5
-  _pulledClipName: Dodge_Forward
-  _pushedClipName: Dodge_Backward
-  _fallbackDisplaceClipLength: 0.4
+  _displacePose:
+    _pullBlendIn: 0.12
+    _pushBlendIn: 0.05
+    _recoverSeconds: 0.3
+    _pullLift: 0.25
+    _pullLean: 55
+    _pullArmTrail: 70
+    _pullFlailDegrees: 28
+    _pullFlailHz: 6.5
+    _pullKickDegrees: 22
+    _pullKickHz: 5
+    _pullShakeDegrees: 6
+    _pushLift: 0.3
+    _pushFold: 38
+    _pushArmFling: 90
+    _pushArmSpread: 65
+    _pushHeadSnap: 30
+    _pushSnapSeconds: 0.12
+    _pushLegTrail: 30
+    _pushKneeBend: 35
   _hipsBoneName: hips
   _knockClipName: Skeletons_Awaken_Floor
   _fallbackKnockClipLength: 2.3

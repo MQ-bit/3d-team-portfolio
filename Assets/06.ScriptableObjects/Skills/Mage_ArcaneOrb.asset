@@ -21,10 +21,10 @@ MonoBehaviour:
   _stats:
   - Key: MinDamage
     Values:
-    - 170
+    - 230
   - Key: MaxDamage
     Values:
-    - 280
+    - 380
   - Key: MinRadius
     Values:
     - 1.3
@@ -45,7 +45,7 @@ MonoBehaviour:
     - 0.8
   - Key: Cooldown
     Values:
-    - 26
+    - 65
   - Key: ProjectileSpeed
     Values:
     - 3.5
@@ -57,7 +57,7 @@ MonoBehaviour:
     - 2.5
   - Key: TickDamage
     Values:
-    - 10
+    - 14
   - Key: TickInterval
     Values:
     - 0.5

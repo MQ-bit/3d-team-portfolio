@@ -47,6 +47,7 @@ namespace BoneBreaker
                 if (enemy != null && !enemy.TryGetComponent(out EnemyThreat _))
                 {
                     enemy.gameObject.AddComponent<EnemyThreat>();
+                    enemy.gameObject.AddComponent<EnemyStateSounds>();   // 경고음·특수 행동 소리
                 }
             }
         }

@@ -138,19 +138,6 @@ MonoBehaviour:
   _chargeTargetMask:
     serializedVersion: 2
     m_Bits: 2816
-  _stage2HpRatio: 0.6
-  _stage3HpRatio: 0.3
-  _armorBreakSeconds: 2
-  _stage2MoveMultiplier: 1.3
-  _stage2AttackSpeedMultiplier: 1.4
-  _stage3MoveMultiplier: 1.6
-  _stage3AttackSpeedMultiplier: 1.8
-  _stage3ChargeChain: 2
-  _chargeChainDelay: 0.3
-  _chainChargeMinRange: 1
-  _stage3ChargeCooldownMultiplier: 0.5
-  _comboGapSeconds: 0.2
-  _comboSecondWindup: 0.35
 --- !u!114 &7700086249391335775
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -414,8 +401,6 @@ MonoBehaviour:
   _castStateName: Cast
   _chargeWindupStateName: ChargeWindup
   _chargeRecoverStateName: ChargeRecover
-  _pulledStateName: Pulled
-  _pushedStateName: Pushed
   _knockStateName: Knocked
   _knockTimeParamName: KnockTime
   _leapStateName: Leap
@@ -430,9 +415,26 @@ MonoBehaviour:
   _hitClipName: Hit_B
   _fallbackHitClipLength: 0.9
   _hitPlaybackSpeed: 1.5
-  _pulledClipName: Dodge_Forward
-  _pushedClipName: Dodge_Backward
-  _fallbackDisplaceClipLength: 0.4
+  _displacePose:
+    _pullBlendIn: 0.12
+    _pushBlendIn: 0.05
+    _recoverSeconds: 0.3
+    _pullLift: 0.25
+    _pullLean: 55
+    _pullArmTrail: 70
+    _pullFlailDegrees: 28
+    _pullFlailHz: 6.5
+    _pullKickDegrees: 22
+    _pullKickHz: 5
+    _pullShakeDegrees: 6
+    _pushLift: 0.3
+    _pushFold: 38
+    _pushArmFling: 90
+    _pushArmSpread: 65
+    _pushHeadSnap: 30
+    _pushSnapSeconds: 0.12
+    _pushLegTrail: 30
+    _pushKneeBend: 35
   _hipsBoneName: hips
   _knockClipName: Skeletons_Awaken_Floor
   _fallbackKnockClipLength: 2.3

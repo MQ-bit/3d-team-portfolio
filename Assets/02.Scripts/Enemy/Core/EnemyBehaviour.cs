@@ -85,6 +85,21 @@ namespace BoneBreaker.Enemy
         public virtual float AttackSpeedMultiplier => 1f;
 
         /// <summary>
+        /// AttackState가 판정 순간 기본 공격 피해에 곱한다. 기본 1. Rogue처럼 대상 등 뒤에서 더 아프게 때리는 종류가 바꾼다.
+        /// </summary>
+        public virtual float AttackDamageMultiplier => 1f;
+
+        /// <summary>AttackState가 기본 공격 예비 동작을 시작할 때 부른다. 종류별 예고 연출(Rogue 등 뒤 반짝임 등)용.</summary>
+        public virtual void OnAttackWindup()
+        {
+        }
+
+        /// <summary>AttackState가 기본 공격 판정 직후 부른다. hitCount = 맞은 대상 수. 종류별 적중 연출용.</summary>
+        public virtual void OnAttackStruck(int hitCount)
+        {
+        }
+
+        /// <summary>
         /// ChaseState가 매 Tick 묻는다. 돌진·덮치기 조건이 맞으면 그 상태를 돌려준다. 기본은 없음(null).
         /// </summary>
         public virtual IEnemyState PickSpecialState()
