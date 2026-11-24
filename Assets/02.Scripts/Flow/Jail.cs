@@ -17,6 +17,10 @@ namespace BoneBreaker
         /// <summary>F를 누른 뒤 자물쇠가 부서지고 창살이 열리기까지 (연출 간격). 창살에 걸린 자물쇠(JailPadlock)가 이 시점에 터진다.</summary>
         public const float UnlockSeconds = 0.58f;
 
+        // 구출된 동료가 먼저 걸어 나갈 자리 (감옥 앞 = +X, 문틀에서 2.5m 밖)와 최대 시간. 판정 여유값
+        private static readonly Vector3 ExitLocalPoint = new Vector3(4.5f, 0f, 0f);
+        private const float ExitSeconds = 3f;
+
         /// <summary>F를 눌러 구출을 시작한 감옥. 창살은 UnlockSeconds 뒤에 열린다 → 자물쇠 파괴 연출.</summary>
         public static event Action<Jail> Unlocking;
 
@@ -152,6 +156,12 @@ namespace BoneBreaker
             if (_prisoner != null)
             {
                 _prisoner.Rescue(_joinVfx);
+
+                // 주변에 적이 있어도 감옥 안에 머물지 않고 먼저 문 밖으로 나온다 (11/24)
+                if (_prisoner.TryGetComponent(out CompanionBrain brain))
+                {
+                    brain.LeaveCell(transform.TransformPoint(ExitLocalPoint), ExitSeconds);
+                }
             }
         }
 
