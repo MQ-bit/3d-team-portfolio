@@ -8,7 +8,7 @@ using UnityEngine;
 /// 역동성: 오래된 자리일수록 노이즈로 출렁이고, 번지는 빛은 넓어지며 가장자리가 들쭉날쭉해진다.
 /// 머티리얼 텍스처(결 무늬)는 u가 궤적을 따라, v가 폭을 가로지르게 붙는다.
 /// 줄은 회전축에서 바깥쪽(수평) 방향으로 폭을 가져, 위에서 내려다보는 카메라에 고리처럼 넓게 보인다.
-/// 위치는 캐릭터 루트 기준으로 기록해, 이동해도 궤적이 캐릭터를 따라 원을 그린다.
+/// 위치는 캐릭터 위치 기준·월드 방향으로 기록해, 이동해도 궤적이 캐릭터를 따라 원을 그리고 캐릭터 정면이 돌아도 궤적은 같이 돌지 않는다.
 /// 빠르게 돌면 프레임 사이 간격이 크므로, 루트의 위쪽 축을 중심으로 각도를 나눠 원호로 메운다.
 /// 판정은 하지 않는다 (WhirlwindSkill이 Begin·End·AddBlood를 부른다).
 /// </summary>
@@ -69,10 +69,25 @@ public class WhirlwindAxeTrail : MonoBehaviour
     [Tooltip("결 무늬가 궤적을 따라 반복되는 빈도 (궤적 1초 분량에 반복되는 수)")]
     [SerializeField, Min(0f)] private float _textureRepeat = 4f;
 
+    [Header("어두운 띠 (대비)")]
+    [Tooltip("이웃한 빛나는 줄 사이(한가운데)에 깔리는 어두운 띠 머티리얼 (반투명, 정점 색 사용. 비우면 없다). 빛나는 줄보다 먼저 그린다")]
+    [SerializeField] private Material _darkMaterial;
+    [SerializeField] private Color _darkColor = new(0.02f, 0f, 0.01f, 0.95f);
+    [Tooltip("어두운 띠 폭 = 줄의 번지는 빛 폭 × 이 값")]
+    [SerializeField, Min(0f)] private float _darkWidthScale = 1f;
+
+    [Header("공간 굴곡")]
+    [Tooltip("궤적 자리의 뒤쪽 화면을 휘게 그리는 머티리얼 (BoneBreaker/VFX/DistortionTrail. 비우면 없다)")]
+    [SerializeField] private Material _distortMaterial;
+    [Tooltip("휘는 띠 폭 = 줄의 번지는 빛 폭 × 이 값")]
+    [SerializeField, Min(0f)] private float _distortWidthScale = 1.4f;
+
     private readonly List<Vector3> _vertices = new();
     private readonly List<Color> _colors = new();
     private readonly List<Vector2> _uvs = new();
     private readonly List<int> _triangles = new();
+    private readonly List<int> _darkTriangles = new();
+    private readonly List<int> _distortTriangles = new();
 
     private Vector3[] _samples;
     private Vector3[] _last;
@@ -154,6 +169,8 @@ public class WhirlwindAxeTrail : MonoBehaviour
             _count--;
         }
 
+        // 궤적은 캐릭터 위치를 따라가되 방향은 월드에 고정한다 (캐릭터 정면이 돌아도 궤적이 같이 돌지 않게)
+        _renderer.transform.rotation = Quaternion.identity;
         Rebuild(now);
     }
 
@@ -192,11 +209,28 @@ public class WhirlwindAxeTrail : MonoBehaviour
         _renderer = holder.AddComponent<MeshRenderer>();
         _renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         _renderer.receiveShadows = false;
-        _renderer.sharedMaterial = _material;
+        // 서브메시 순서 = 머티리얼 순서: 빛나는 줄, (어두운 띠), (공간 굴곡). 그리는 순서는 머티리얼의 렌더 큐가 정한다
+        var materials = new List<Material> { _material };
+        _darkSubMesh = _darkMaterial != null ? materials.Count : -1;
+        if (_darkMaterial != null)
+        {
+            materials.Add(_darkMaterial);
+        }
+
+        _distortSubMesh = _distortMaterial != null ? materials.Count : -1;
+        if (_distortMaterial != null)
+        {
+            materials.Add(_distortMaterial);
+        }
+
+        _renderer.sharedMaterials = materials.ToArray();
         _renderer.enabled = false;
         _ready = true;
         return true;
     }
+
+    private int _darkSubMesh = -1;
+    private int _distortSubMesh = -1;
 
     // 지금 위치를 기록한다. 지난 프레임과 사이가 벌어졌으면 루트 축을 중심으로 원호를 따라 나눠 메운다
     private void Capture(float now)
@@ -205,7 +239,7 @@ public class WhirlwindAxeTrail : MonoBehaviour
         int steps = 1;
         if (_hasLast)
         {
-            Vector3 first = transform.InverseTransformPoint(_lines[0].Point.position);
+            Vector3 first = ToTrailSpace(_lines[0].Point.position);
             float delta = Mathf.Abs(Mathf.DeltaAngle(Angle(_last[0]), Angle(first)));
             if (delta < MinStepDegrees)
             {
@@ -221,7 +255,7 @@ public class WhirlwindAxeTrail : MonoBehaviour
             int slot = _head * count;
             for (int i = 0; i < count; i++)
             {
-                Vector3 current = transform.InverseTransformPoint(_lines[i].Point.position);
+                Vector3 current = ToTrailSpace(_lines[i].Point.position);
                 _samples[slot + i] = _hasLast ? Arc(_last[i], current, t) : current;
             }
 
@@ -232,11 +266,17 @@ public class WhirlwindAxeTrail : MonoBehaviour
 
         for (int i = 0; i < count; i++)
         {
-            _last[i] = transform.InverseTransformPoint(_lines[i].Point.position);
+            _last[i] = ToTrailSpace(_lines[i].Point.position);
         }
 
         _lastTime = now;
         _hasLast = true;
+    }
+
+    // 기록 공간: 캐릭터 위치 기준, 방향은 월드 (캐릭터 정면이 이동·조준으로 돌아도 궤적이 같이 돌지 않는다)
+    private Vector3 ToTrailSpace(Vector3 world)
+    {
+        return world - transform.position;
     }
 
     private static float Angle(Vector3 local)
@@ -266,6 +306,8 @@ public class WhirlwindAxeTrail : MonoBehaviour
         _colors.Clear();
         _uvs.Clear();
         _triangles.Clear();
+        _darkTriangles.Clear();
+        _distortTriangles.Clear();
 
         if (_count >= 2)
         {
@@ -273,9 +315,21 @@ public class WhirlwindAxeTrail : MonoBehaviour
             for (int i = 0; i < _lines.Length; i++)
             {
                 Line line = _lines[i];
-                AddRibbon(now, i, line.Width, line.Head, line.Tail, _haloAlpha * brightness, true);
+                if (_distortSubMesh >= 0)
+                {
+                    AddRibbon(now, i, i, line.Width * _distortWidthScale, Color.white, Color.white, 1f, true, _distortTriangles);
+                }
+
+                // 어두운 띠는 이웃한 두 줄의 한가운데에 깐다
+                if (_darkSubMesh >= 0 && i + 1 < _lines.Length)
+                {
+                    float width = (line.Width + _lines[i + 1].Width) * 0.5f * _darkWidthScale;
+                    AddRibbon(now, i, i + 1, width, _darkColor, _darkColor, 1f, true, _darkTriangles);
+                }
+
+                AddRibbon(now, i, i, line.Width, line.Head, line.Tail, _haloAlpha * brightness, true, _triangles);
                 var coreHead = Color.Lerp(line.Head, Color.white * Mathf.Max(1f, line.Head.maxColorComponent), _coreWhiten);
-                AddRibbon(now, i, line.CoreWidth, coreHead, line.Tail, brightness, false);
+                AddRibbon(now, i, i, line.CoreWidth, coreHead, line.Tail, brightness, false, _triangles);
             }
         }
 
@@ -290,45 +344,51 @@ public class WhirlwindAxeTrail : MonoBehaviour
         _mesh.SetVertices(_vertices);
         _mesh.SetColors(_colors);
         _mesh.SetUVs(0, _uvs);
+        _mesh.subMeshCount = _renderer.sharedMaterials.Length;
         _mesh.SetTriangles(_triangles, 0, false);
+        if (_darkSubMesh >= 0)
+        {
+            _mesh.SetTriangles(_darkTriangles, _darkSubMesh, false);
+        }
+
+        if (_distortSubMesh >= 0)
+        {
+            _mesh.SetTriangles(_distortTriangles, _distortSubMesh, false);
+        }
+
         _mesh.RecalculateBounds();
     }
 
-    // 한 지점이 지나간 자리를 따라 수평 바깥 방향으로 width 폭의 띠를 더한다.
-    // 가로로 세 줄(가장자리·가운데·가장자리)의 정점을 두어 가운데만 밝고 가장자리는 투명하게 번지게 한다.
-    // 오래된 자리일수록 노이즈로 출렁이고(심과 번지는 빛이 같이 움직인다), 번지는 빛은 넓어지며 가장자리가 들쭉날쭉해진다.
+    // 한 줄(lineA)이 지나간 자리, 또는 두 줄(lineA·lineB)의 한가운데를 따라 수평 바깥 방향으로 width 폭의 띠를 더한다.
+    // 가로로 세 줄(가장자리·가운데·가장자리)의 정점을 두어 가운데만 진하고 가장자리는 투명하게 번지게 한다.
+    // 오래된 자리일수록 노이즈로 출렁이고(같은 줄의 띠끼리 같이 움직인다), 번지는 띠는 넓어지며 가장자리가 들쭉날쭉해진다.
     // UV의 u는 그 자리가 기록된 시각을 따라가 결 무늬가 궤적에 붙어 흘러간다
-    private void AddRibbon(float now, int line, float width, Color head, Color tail, float alpha, bool halo)
+    private void AddRibbon(float now, int lineA, int lineB, float width, Color head, Color tail, float alpha, bool halo,
+                           List<int> triangles)
     {
         if (width <= 0f)
         {
             return;
         }
 
-        int count = _lines.Length;
         int start = _vertices.Count;
-        float seed = line * 17.31f;
+        float seed = (lineA + lineB) * 0.5f * 17.31f;
         for (int n = 0; n < _count; n++)
         {
             int index = (Oldest + n) % MaxSamples;
             float sampleTime = _times[index];
-            Vector3 center = _samples[index * count + line];
-            var outward = new Vector3(center.x, 0f, center.z);
-            outward = outward.sqrMagnitude > MinArcRadius * MinArcRadius ? outward.normalized : Vector3.right;
-            center += outward * _lines[line].RadiusOffset;
-
             float age = Mathf.Clamp01((now - sampleTime) / _lifetime);
-            float wave = sampleTime * _turbulenceFrequency;
-            float evolve = now * _turbulenceEvolve;
-            float sway = _turbulence * Mathf.Pow(age, 0.7f);
-            float radial = (Mathf.PerlinNoise(wave, seed + evolve) - 0.5f) * 2f;
-            float lift = (Mathf.PerlinNoise(seed + 7.7f + evolve, wave) - 0.5f) * 2f;
-            center += outward * (radial * sway) + Vector3.up * (lift * sway * 0.6f);
+            Vector3 center = LineCenter(index, lineA, now, age, out Vector3 outward);
+            if (lineB != lineA)
+            {
+                center = (center + LineCenter(index, lineB, now, age, out _)) * 0.5f;
+            }
 
             float half = width * 0.5f;
             if (halo)
             {
-                float ragged = Mathf.Lerp(0.7f, 1.3f, Mathf.PerlinNoise(wave * 2.3f, seed + 3.1f + evolve));
+                float wave = sampleTime * _turbulenceFrequency;
+                float ragged = Mathf.Lerp(0.7f, 1.3f, Mathf.PerlinNoise(wave * 2.3f, seed + 3.1f + now * _turbulenceEvolve));
                 half *= (1f + age * _haloSpread) * ragged;
             }
 
@@ -359,13 +419,30 @@ public class WhirlwindAxeTrail : MonoBehaviour
             {
                 int a = v - 3 + k;
                 int b = v + k;
-                _triangles.Add(a);
-                _triangles.Add(a + 1);
-                _triangles.Add(b);
-                _triangles.Add(b);
-                _triangles.Add(a + 1);
-                _triangles.Add(b + 1);
+                triangles.Add(a);
+                triangles.Add(a + 1);
+                triangles.Add(b);
+                triangles.Add(b);
+                triangles.Add(a + 1);
+                triangles.Add(b + 1);
             }
         }
+    }
+
+    // 한 줄의 기록 위치: 줄의 바깥 밀기(RadiusOffset)와 출렁임을 더한 자리. outward는 회전축에서 바깥(수평) 방향
+    private Vector3 LineCenter(int index, int line, float now, float age, out Vector3 outward)
+    {
+        Vector3 center = _samples[index * _lines.Length + line];
+        outward = new Vector3(center.x, 0f, center.z);
+        outward = outward.sqrMagnitude > MinArcRadius * MinArcRadius ? outward.normalized : Vector3.right;
+        center += outward * _lines[line].RadiusOffset;
+
+        float seed = line * 17.31f;
+        float wave = _times[index] * _turbulenceFrequency;
+        float evolve = now * _turbulenceEvolve;
+        float sway = _turbulence * Mathf.Pow(age, 0.7f);
+        float radial = (Mathf.PerlinNoise(wave, seed + evolve) - 0.5f) * 2f;
+        float lift = (Mathf.PerlinNoise(seed + 7.7f + evolve, wave) - 0.5f) * 2f;
+        return center + outward * (radial * sway) + Vector3.up * (lift * sway * 0.6f);
     }
 }
