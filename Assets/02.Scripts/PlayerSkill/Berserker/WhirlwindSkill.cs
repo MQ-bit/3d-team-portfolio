@@ -48,7 +48,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     [SerializeField, Min(0f)] private float _weaponLightRange = 3.5f;
     [Header("회전·모션 (연출)")]
     [Tooltip("시전(Duration) 동안 몸이 도는 바퀴 수. 도는 속도는 Duration에 맞춰 정한다")]
-    [SerializeField, Min(0f)] private float _spinTurns = 2.5f;
+    [SerializeField, Min(0f)] private float _spinTurns = 1.5f;
     [Tooltip("마지막에 느려지기 시작하는 시점 (시전 시간 대비 비율)")]
     [SerializeField, Range(0f, 1f)] private float _easeStart = 0.8f;
     [Tooltip("끝날 때 도는 속도 (최고 속도 대비 비율). 1이면 느려지지 않는다")]
