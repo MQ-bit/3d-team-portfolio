@@ -186,7 +186,7 @@ public abstract class SkillBehaviour : MonoBehaviour
     }
 
     // 직업별 Override 에셋에서 슬롯의 placeholder(Skill_Q_Placeholder 등)에 끼운 클립 길이를 읽는다
-    private float GetSkillClipLength(SkillSlot slot)
+    protected float GetSkillClipLength(SkillSlot slot)
     {
         if (_animatorComponent == null || _animatorComponent.runtimeAnimatorController == null)
         {

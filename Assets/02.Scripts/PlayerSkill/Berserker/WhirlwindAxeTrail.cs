@@ -5,6 +5,8 @@ using UnityEngine;
 /// <summary>
 /// 광전사 E 소용돌이의 도끼 궤적. 도끼에 붙인 지점(도끼날 바깥 끝·도끼날 안쪽 끝·손잡이)마다 빛나는 줄을 하나씩 남긴다.
 /// 줄은 두 겹이다: 넓고 옅게 번지는 빛 + 가운데의 가늘고 밝은 심. 방금 지나간 자리는 밝고, 수명이 다할수록 짙은 색으로 옅어진다.
+/// 역동성: 오래된 자리일수록 노이즈로 출렁이고, 번지는 빛은 넓어지며 가장자리가 들쭉날쭉해진다.
+/// 머티리얼 텍스처(결 무늬)는 u가 궤적을 따라, v가 폭을 가로지르게 붙는다.
 /// 줄은 회전축에서 바깥쪽(수평) 방향으로 폭을 가져, 위에서 내려다보는 카메라에 고리처럼 넓게 보인다.
 /// 위치는 캐릭터 루트 기준으로 기록해, 이동해도 궤적이 캐릭터를 따라 원을 그린다.
 /// 빠르게 돌면 프레임 사이 간격이 크므로, 루트의 위쪽 축을 중심으로 각도를 나눠 원호로 메운다.
@@ -15,7 +17,9 @@ public class WhirlwindAxeTrail : MonoBehaviour
     // 프레임 사이를 원호로 나눌 때 한 칸의 최대 각도와 한 프레임에 나누는 최대 칸 수 (연출 파라미터)
     private const float MaxStepDegrees = 6f;
     private const int MaxStepsPerFrame = 24;
-    private const int MaxSamples = 192;
+    // 지난 기록에서 이보다 적게 돌았으면 기록하지 않는다: 프레임이 높을 때 기록 수가 MaxSamples를 넘어 궤적이 잘리지 않게
+    private const float MinStepDegrees = 1.5f;
+    private const int MaxSamples = 384;
     // 이보다 루트 축에 가까운 점은 원호 대신 직선으로 잇고, 폭 방향은 루트의 오른쪽을 쓴다 (판정 여유값)
     private const float MinArcRadius = 0.05f;
 
@@ -28,6 +32,8 @@ public class WhirlwindAxeTrail : MonoBehaviour
         public float Width;
         [Tooltip("가운데 밝은 심의 폭(m)")]
         public float CoreWidth;
+        [Tooltip("지점보다 이만큼 바깥(회전축에서 먼 쪽, m)에 그린다. 줄 사이를 벌리고 도끼보다 넓게 그릴 때 쓴다")]
+        public float RadiusOffset;
         [Tooltip("방금 지나간 자리 색 (HDR)")]
         [ColorUsage(true, true)] public Color Head;
         [Tooltip("사라지기 직전 색 (HDR)")]
@@ -39,11 +45,11 @@ public class WhirlwindAxeTrail : MonoBehaviour
     [Tooltip("궤적 머티리얼 (가산, 정점 색 사용)")]
     [SerializeField] private Material _material;
     [Tooltip("궤적이 남는 시간(초)")]
-    [SerializeField] private float _lifetime = 0.3f;
+    [SerializeField] private float _lifetime = 0.35f;
     [Tooltip("번지는 빛의 진하기 (심은 1)")]
-    [SerializeField, Range(0f, 1f)] private float _haloAlpha = 0.65f;
+    [SerializeField, Range(0f, 1f)] private float _haloAlpha = 0.75f;
     [Tooltip("심의 색: 줄 색에 이만큼 흰빛을 섞는다")]
-    [SerializeField, Range(0f, 1f)] private float _coreWhiten = 0.45f;
+    [SerializeField, Range(0f, 1f)] private float _coreWhiten = 0.25f;
     [Tooltip("적을 벨 때마다 궤적이 이만큼 밝아진다 (배율에 더함)")]
     [SerializeField] private float _flashPerHit = 0.25f;
     [Tooltip("벤 뒤 밝아진 궤적이 초당 돌아오는 양")]
@@ -51,8 +57,21 @@ public class WhirlwindAxeTrail : MonoBehaviour
     [Tooltip("밝아지는 최대치 (배율에 더함)")]
     [SerializeField] private float _maxFlash = 0.6f;
 
+    [Header("역동성")]
+    [Tooltip("궤적이 출렁이는 최대 폭(m). 방금 지나간 자리는 도끼에 붙어 있고, 오래될수록 크게 출렁인다")]
+    [SerializeField, Min(0f)] private float _turbulence = 0.6f;
+    [Tooltip("출렁임의 촘촘함 (궤적 1초 분량에 들어가는 물결 수)")]
+    [SerializeField, Min(0f)] private float _turbulenceFrequency = 9f;
+    [Tooltip("출렁임 모양이 시간에 따라 바뀌는 빠르기")]
+    [SerializeField, Min(0f)] private float _turbulenceEvolve = 2.5f;
+    [Tooltip("번지는 빛이 오래될수록 넓어지는 비율 (사라지기 직전 폭 = 폭 × (1 + 이 값))")]
+    [SerializeField, Min(0f)] private float _haloSpread = 1.6f;
+    [Tooltip("결 무늬가 궤적을 따라 반복되는 빈도 (궤적 1초 분량에 반복되는 수)")]
+    [SerializeField, Min(0f)] private float _textureRepeat = 4f;
+
     private readonly List<Vector3> _vertices = new();
     private readonly List<Color> _colors = new();
+    private readonly List<Vector2> _uvs = new();
     private readonly List<int> _triangles = new();
 
     private Vector3[] _samples;
@@ -188,6 +207,11 @@ public class WhirlwindAxeTrail : MonoBehaviour
         {
             Vector3 first = transform.InverseTransformPoint(_lines[0].Point.position);
             float delta = Mathf.Abs(Mathf.DeltaAngle(Angle(_last[0]), Angle(first)));
+            if (delta < MinStepDegrees)
+            {
+                return;
+            }
+
             steps = Mathf.Clamp(Mathf.CeilToInt(delta / MaxStepDegrees), 1, MaxStepsPerFrame);
         }
 
@@ -240,6 +264,7 @@ public class WhirlwindAxeTrail : MonoBehaviour
     {
         _vertices.Clear();
         _colors.Clear();
+        _uvs.Clear();
         _triangles.Clear();
 
         if (_count >= 2)
@@ -248,9 +273,9 @@ public class WhirlwindAxeTrail : MonoBehaviour
             for (int i = 0; i < _lines.Length; i++)
             {
                 Line line = _lines[i];
-                AddRibbon(now, i, line.Width, line.Head, line.Tail, _haloAlpha * brightness);
+                AddRibbon(now, i, line.Width, line.Head, line.Tail, _haloAlpha * brightness, true);
                 var coreHead = Color.Lerp(line.Head, Color.white * Mathf.Max(1f, line.Head.maxColorComponent), _coreWhiten);
-                AddRibbon(now, i, line.CoreWidth, coreHead, line.Tail, brightness);
+                AddRibbon(now, i, line.CoreWidth, coreHead, line.Tail, brightness, false);
             }
         }
 
@@ -264,13 +289,16 @@ public class WhirlwindAxeTrail : MonoBehaviour
 
         _mesh.SetVertices(_vertices);
         _mesh.SetColors(_colors);
+        _mesh.SetUVs(0, _uvs);
         _mesh.SetTriangles(_triangles, 0, false);
         _mesh.RecalculateBounds();
     }
 
     // 한 지점이 지나간 자리를 따라 수평 바깥 방향으로 width 폭의 띠를 더한다.
-    // 가로로 세 줄(가장자리·가운데·가장자리)의 정점을 두어 가운데만 밝고 가장자리는 투명하게 번지게 한다
-    private void AddRibbon(float now, int line, float width, Color head, Color tail, float alpha)
+    // 가로로 세 줄(가장자리·가운데·가장자리)의 정점을 두어 가운데만 밝고 가장자리는 투명하게 번지게 한다.
+    // 오래된 자리일수록 노이즈로 출렁이고(심과 번지는 빛이 같이 움직인다), 번지는 빛은 넓어지며 가장자리가 들쭉날쭉해진다.
+    // UV의 u는 그 자리가 기록된 시각을 따라가 결 무늬가 궤적에 붙어 흘러간다
+    private void AddRibbon(float now, int line, float width, Color head, Color tail, float alpha, bool halo)
     {
         if (width <= 0f)
         {
@@ -279,27 +307,47 @@ public class WhirlwindAxeTrail : MonoBehaviour
 
         int count = _lines.Length;
         int start = _vertices.Count;
-        float half = width * 0.5f;
+        float seed = line * 17.31f;
         for (int n = 0; n < _count; n++)
         {
             int index = (Oldest + n) % MaxSamples;
+            float sampleTime = _times[index];
             Vector3 center = _samples[index * count + line];
             var outward = new Vector3(center.x, 0f, center.z);
             outward = outward.sqrMagnitude > MinArcRadius * MinArcRadius ? outward.normalized : Vector3.right;
+            center += outward * _lines[line].RadiusOffset;
 
-            float age = Mathf.Clamp01((now - _times[index]) / _lifetime);
+            float age = Mathf.Clamp01((now - sampleTime) / _lifetime);
+            float wave = sampleTime * _turbulenceFrequency;
+            float evolve = now * _turbulenceEvolve;
+            float sway = _turbulence * Mathf.Pow(age, 0.7f);
+            float radial = (Mathf.PerlinNoise(wave, seed + evolve) - 0.5f) * 2f;
+            float lift = (Mathf.PerlinNoise(seed + 7.7f + evolve, wave) - 0.5f) * 2f;
+            center += outward * (radial * sway) + Vector3.up * (lift * sway * 0.6f);
+
+            float half = width * 0.5f;
+            if (halo)
+            {
+                float ragged = Mathf.Lerp(0.7f, 1.3f, Mathf.PerlinNoise(wave * 2.3f, seed + 3.1f + evolve));
+                half *= (1f + age * _haloSpread) * ragged;
+            }
+
             float fade = (1f - age) * (1f - age) * _opacity * alpha;
             var color = Color.Lerp(head, tail, age);
             Color edge = color;
             color.a = Mathf.Clamp01(color.a * fade);
             edge.a = 0f;
 
+            float u = sampleTime * _textureRepeat + seed;
             _vertices.Add(center - outward * half);
             _vertices.Add(center);
             _vertices.Add(center + outward * half);
             _colors.Add(edge);
             _colors.Add(color);
             _colors.Add(edge);
+            _uvs.Add(new Vector2(u, 0f));
+            _uvs.Add(new Vector2(u, 0.5f));
+            _uvs.Add(new Vector2(u, 1f));
 
             if (n == 0)
             {

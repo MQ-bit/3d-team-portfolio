@@ -24,6 +24,11 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     private const int SprayPerHit = 10;
     // 한 틱에 만드는 흡혈 이펙트 수 상한 (연출 파라미터)
     private const int MaxDrainsPerTick = 4;
+    // PlayerAnimator가 스킬 모션 재생 속도로 쓰는 Animator 파라미터
+    private static readonly int SkillSpeedId = UnityEngine.Animator.StringToHash("SkillSpeed");
+    // 스킬 모션이 도는 Animator 레이어와 E 모션 상태 이름 (플레이어 Animator Controller)
+    private const string SkillLayerName = "Skill";
+    private static readonly int SkillEStateId = UnityEngine.Animator.StringToHash("SkillE");
 
     [Tooltip("시전 내내 캐릭터 발밑에 붙어 재생하는 이펙트 (먼지·핏방울)")]
     [SerializeField] private GameObject _tornadoPrefab;
@@ -41,8 +46,33 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     [SerializeField] private Color _weaponLightColor = new(0.85f, 0.12f, 0.3f, 1f);
     [SerializeField, Min(0f)] private float _weaponLightIntensity = 4f;
     [SerializeField, Min(0f)] private float _weaponLightRange = 3.5f;
-    [Tooltip("몸이 도는 속도(도/초)")]
-    [SerializeField] private float _spinDegreesPerSecond = 1080f;
+    [Header("회전·모션 (연출)")]
+    [Tooltip("시전(Duration) 동안 몸이 도는 바퀴 수. 도는 속도는 Duration에 맞춰 정한다")]
+    [SerializeField, Min(0f)] private float _spinTurns = 2.5f;
+    [Tooltip("마지막에 느려지기 시작하는 시점 (시전 시간 대비 비율)")]
+    [SerializeField, Range(0f, 1f)] private float _easeStart = 0.8f;
+    [Tooltip("끝날 때 도는 속도 (최고 속도 대비 비율). 1이면 느려지지 않는다")]
+    [SerializeField, Range(0.1f, 1f)] private float _endSpeedRatio = 0.8f;
+    [Tooltip("회전 모션 클립에서 준비 동작이 끝나 팔을 뻗고 도는 자세의 시각(초). 시전 중에는 이 자세로 멈춰 두고 몸 전체를 돌린다")]
+    [SerializeField, Min(0f)] private float _spinPoseClipTime = 1.1f;
+    [Tooltip("준비 동작(클립 처음 → 도는 자세)을 재생하는 시간(초)")]
+    [SerializeField, Min(0.01f)] private float _windupSeconds = 0.2f;
+    [Tooltip("시전이 끝난 뒤 남은 클립(마무리 자세)을 재생하는 시간(초). 몸은 이 동안 남은 바퀴를 마저 돌아 정면에서 멈춘다")]
+    [SerializeField, Min(0.01f)] private float _finishSeconds = 0.3f;
+    // 시전 시작 때 바퀴 수와 Duration으로 정한 최고 속도(도/초). 양수 = 위에서 볼 때 시계 방향
+    private float _spinSpeed;
+    private float _spinDuration;
+    private float _spinElapsed;
+    // 지금까지 돈 각도(도)
+    private float _spinAngle;
+    // 시전이 끝난 뒤 남은 바퀴를 마저 돌며 마무리하는 중
+    private bool _settling;
+    private float _settleTarget;
+    private float _settleSpeed;
+    private bool _windupDone;
+    private UnityEngine.Animator _animator;
+    private int _skillLayer = -1;
+    private float _clipLength;
     [Tooltip("적 하나를 벨 때마다 회오리에 더하는 핏방울 수")]
     [SerializeField] private int _bloodPerHit = 6;
     [Tooltip("돌릴 모델 (비우면 Animator가 붙은 자식)")]
@@ -73,22 +103,134 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     {
         base.Awake();
         _axeTrail = GetComponent<WhirlwindAxeTrail>();
+        _animator = GetComponentInChildren<UnityEngine.Animator>();
         if (_model == null)
         {
-            Animator animator = GetComponentInChildren<Animator>();
-            _model = animator != null && animator.transform != transform ? animator.transform : null;
+            _model = _animator != null && _animator.transform != transform ? _animator.transform : null;
         }
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        EndSettle();
     }
 
     protected override void Update()
     {
         base.Update();
-        if (_spinning && _model != null)
+        if (_spinning)
         {
-            _model.Rotate(0f, _spinDegreesPerSecond * Time.deltaTime, 0f, Space.Self);
+            UpdateSpin();
+        }
+        else if (_settling)
+        {
+            UpdateSettle();
         }
 
         UpdateWeaponScale();
+    }
+
+    // 시전 중: 준비 동작을 빠르게 재생한 뒤 도는 자세로 멈춰 두고, 몸 전체를 속도 곡선대로 돌린다
+    private void UpdateSpin()
+    {
+        _spinElapsed += Time.deltaTime;
+        // 클립이 실제로 도는 자세에 닿으면 멈춰 둔다 (전이가 늦게 시작해도 자세가 맞게).
+        // 끝내 닿지 못하면(모션이 끊김 등) 준비 시간의 두 배가 지난 뒤 그 자리에서 멈춘다
+        if (!_windupDone && (ClipTime() >= _spinPoseClipTime || _spinElapsed >= _windupSeconds * 2f))
+        {
+            _windupDone = true;
+            SetMotionSpeed(0f);
+        }
+
+        // 준비 동작이 끝난 뒤부터 돈다
+        float spinTime = SpinTime;
+        float t = Mathf.Clamp01((_spinElapsed - _windupSeconds) / spinTime);
+        _spinAngle = _spinSpeed * spinTime * SpinProgress(t);
+        ApplySpin();
+    }
+
+    // 시전이 끝난 뒤: 끝 속도로 남은 각도를 마저 돌아 한 바퀴 단위(정면)에서 멈춘다
+    private void UpdateSettle()
+    {
+        _spinAngle = Mathf.MoveTowards(_spinAngle, _settleTarget, _settleSpeed * Time.deltaTime);
+        ApplySpin();
+        if (Mathf.Approximately(_spinAngle, _settleTarget))
+        {
+            EndSettle();
+        }
+    }
+
+    // 준비 동작을 뺀, 실제로 도는 시간(초)
+    private float SpinTime => Mathf.Max(0.01f, _spinDuration - _windupSeconds);
+
+    // 도는 시간 대비 진행(0~1) → 최고 속도로 돈 시간으로 환산한 진행 (마지막 구간은 _endSpeedRatio까지 느려진다)
+    private float SpinProgress(float t)
+    {
+        float ease = Mathf.Clamp01(_easeStart);
+        if (t <= ease || ease >= 1f)
+        {
+            return t;
+        }
+
+        float slow = (t - ease) / (1f - ease);
+        return ease + (t - ease) - (1f - _endSpeedRatio) * slow * (t - ease) * 0.5f;
+    }
+
+    private void ApplySpin()
+    {
+        if (_model != null)
+        {
+            _model.localRotation = _modelRotation * Quaternion.Euler(0f, _spinAngle, 0f);
+        }
+    }
+
+    // 스킬 레이어에서 E 모션이 재생된 시각(초). E 모션이 아니면 0
+    private float ClipTime()
+    {
+        if (_animator == null || _skillLayer < 0)
+        {
+            return 0f;
+        }
+
+        AnimatorStateInfo state = _animator.IsInTransition(_skillLayer)
+            ? _animator.GetNextAnimatorStateInfo(_skillLayer)
+            : _animator.GetCurrentAnimatorStateInfo(_skillLayer);
+        return state.shortNameHash == SkillEStateId ? state.normalizedTime * _clipLength : 0f;
+    }
+
+    private void SetMotionSpeed(float speed)
+    {
+        if (_animator != null)
+        {
+            _animator.SetFloat(SkillSpeedId, speed);
+        }
+    }
+
+    // 마무리를 끝낸다 (끊기거나 꺼졌을 때도 부른다): 몸을 원래 방향으로, 무기와 궤적을 되돌린다
+    private void EndSettle()
+    {
+        bool wasSettling = _settling;
+        _settling = false;
+        if (_model != null && (wasSettling || _spinning))
+        {
+            _model.localRotation = _modelRotation;
+        }
+
+        _spinning = false;
+        RestoreWeaponGlow();
+        if (_axeTrail != null)
+        {
+            _axeTrail.End();
+        }
+
+        // 꺼진 채로 끝나면(사망 등) Update가 돌지 않으므로 무기 크기를 바로 되돌린다
+        if (!isActiveAndEnabled)
+        {
+            _snapWeaponScale = true;
+            UpdateWeaponScale();
+            _snapWeaponScale = false;
+        }
     }
 
     protected override void OnChannelStarted(in SkillCastContext context)
@@ -101,10 +243,36 @@ public class WhirlwindSkill : ChannelSkillBehaviour
             _axeTrail.Begin(IsCompanion() ? _companionTornadoOpacity : 1f);
         }
 
+        // 마무리 중에 다시 쓰면 마무리를 끝내고 정면에서 새로 시작한다
+        if (_settling)
+        {
+            _settling = false;
+            ApplyEndRotation();
+        }
+
+        _spinDuration = Mathf.Max(0.01f, context.Value(SkillKeys.Duration));
+        // 최고 속도: 준비 동작 뒤 남은 시간 동안(느려지는 구간 포함) 정확히 _spinTurns바퀴를 돈다
+        _spinSpeed = _spinTurns * 360f / (SpinTime * SpinProgress(1f));
+        _spinElapsed = 0f;
+        _spinAngle = 0f;
+        _windupDone = false;
+        _clipLength = GetSkillClipLength(SkillSlot.E);
+        _skillLayer = _animator != null ? _animator.GetLayerIndex(SkillLayerName) : -1;
         if (_model != null)
         {
             _modelRotation = _model.localRotation;
-            _spinning = true;
+        }
+
+        _spinning = true;
+        // 준비 동작(클립 처음 → 도는 자세)을 _windupSeconds 안에 재생한다
+        SetMotionSpeed(_spinPoseClipTime / _windupSeconds);
+    }
+
+    private void ApplyEndRotation()
+    {
+        if (_model != null)
+        {
+            _model.localRotation = _modelRotation;
         }
     }
 
@@ -132,25 +300,22 @@ public class WhirlwindSkill : ChannelSkillBehaviour
 
     protected override void OnFinished()
     {
-        _spinning = false;
-        if (_model != null)
+        StopTornado();
+        // 끝까지 돌았으면 남은 클립을 빠르게 재생하며 남은 바퀴를 마저 돌아 정면에서 멈춘다.
+        // 중간에 끊겼으면(회피·피격·사망) 바로 원래대로 돌린다 (모션은 SkillBehaviour가 끊는다)
+        bool completed = _spinning && _spinElapsed >= _spinDuration * 0.9f && isActiveAndEnabled;
+        if (!completed)
         {
-            _model.localRotation = _modelRotation;
+            EndSettle();
+            return;
         }
 
-        RestoreWeaponGlow();
-        // 꺼진 채로 끝나면(사망 등) Update가 돌지 않으므로 무기 크기를 바로 되돌린다
-        if (!isActiveAndEnabled)
-        {
-            _snapWeaponScale = true;
-            UpdateWeaponScale();
-            _snapWeaponScale = false;
-        }
-        StopTornado();
-        if (_axeTrail != null)
-        {
-            _axeTrail.End();
-        }
+        _spinning = false;
+        _settling = true;
+        _settleTarget = Mathf.Ceil(_spinAngle / 360f - 0.001f) * 360f;
+        _settleSpeed = Mathf.Max(_spinSpeed * _endSpeedRatio, (_settleTarget - _spinAngle) / _finishSeconds);
+        float clipLength = GetSkillClipLength(SkillSlot.E);
+        SetMotionSpeed(clipLength > _spinPoseClipTime ? (clipLength - _spinPoseClipTime) / _finishSeconds : 1f);
     }
 
     private bool IsCompanion()
@@ -335,7 +500,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         outward.y = 0f;
         outward = outward.sqrMagnitude > 0.0001f ? outward.normalized : transform.forward;
         // 몸은 위에서 볼 때 시계 방향(+Y 회전)으로 돈다: 접선 = 위 × 바깥
-        float spin = Mathf.Sign(_spinDegreesPerSecond);
+        float spin = Mathf.Sign(_spinSpeed);
         Vector3 tangent = Vector3.Cross(Vector3.up, outward) * spin;
 
         var emit = new ParticleSystem.EmitParams { position = point, applyShapeToPosition = true };
@@ -411,7 +576,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
             return;
         }
 
-        float target = _spinning ? 1f : 0f;
+        float target = _spinning || _settling ? 1f : 0f;
         if (Mathf.Approximately(_weaponGrow, target))
         {
             return;
