@@ -53,7 +53,7 @@ namespace BoneBreaker.Enemy
         {
             _phase = Phase.Windup;
             _elapsed = 0f;
-            float attackSpeed = Mathf.Max(0.01f, _controller.Haste.AttackSpeedMultiplier);
+            float attackSpeed = Mathf.Max(0.01f, _controller.Haste.AttackSpeedMultiplier * _controller.Behaviour.AttackSpeedMultiplier);
             _activeNow = _active / attackSpeed;
             _recoveryNow = _recovery / attackSpeed;
             _controller.Motor.Stop();

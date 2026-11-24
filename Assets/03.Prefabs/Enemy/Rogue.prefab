@@ -258,6 +258,9 @@ MonoBehaviour:
   _arrowWidthRatio: 0.45
   _arrowAlpha: {x: 0.35, y: 0.85}
   _arrowFlowSpeed: {x: 0.8, y: 4}
+  _groundMask:
+    serializedVersion: 2
+    m_Bits: 32768
   _material: {fileID: 2100000, guid: 8787dccc02d64d7489c0cf922776ad57, type: 2}
   _color: {r: 0.95, g: 0.15, b: 0.1, a: 1}
   _areaAlpha: 0.25
@@ -457,6 +460,10 @@ MonoBehaviour:
   _fallbackChargeWindupClipLength: 1.07
   _chargeRecoverClipName: Enemy_Headbutt_Hit
   _fallbackChargeRecoverClipLength: 0.6
+  _attack2StateName: Attack2
+  _attack2ClipName: Melee_2H_Attack_Slice
+  _fallbackAttack2ClipLength: 1.1
+  _attack2ImpactNormalized: 0.38
   _castClipName: Ranged_Magic_Raise
   _fallbackCastClipLength: 2.1
   _castReleaseNormalized: 0.67
