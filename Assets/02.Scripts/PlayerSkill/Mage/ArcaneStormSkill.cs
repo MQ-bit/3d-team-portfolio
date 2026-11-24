@@ -8,7 +8,8 @@ using UnityEngine;
 /// 날아가 커지고, 그 자리에서 마력 폭풍 구체로 바뀌어 띠가 휘감겨 든다. 날려 보낸 구슬은 소모되어 마법 구슬 회복 시간이 지나야 다시 생긴다
 /// (MageOrbMana가 없으면 터진 뒤 마법사 곁에 다시 나타난다).
 /// Duration 동안 띠들이 구체 둘레를 돌며 늘어나고 진해지다가 구체를 감싸 조이고, 그 순간 터져
-/// Radius 안의 적에게 Damage를 한 번 주고 폭풍 중심에서 바깥으로 KnockbackDistance만큼 KnockbackTime 동안 밀어낸다.
+/// Radius 안의 적에게 Damage를 한 번 주고, 그보다 넓은 파장(Radius × WaveRadiusMul) 안의 적 모두를
+/// 폭풍 중심에서 바깥으로 KnockbackDistance만큼 KnockbackTime 동안 밀어내며 KnockdownTime 동안 넘어뜨린다.
 /// 연출은 ArcaneStormVfx(3D 구체·띠·마력 파편)가 같은 시각표로 맡고, 피해와 넉백은 여기서 준다.
 /// 시전 상태는 구체를 만든 순간 끝난다: 폭풍이 모이는 동안 마법사는 움직이고 다른 스킬도 쓸 수 있다.
 /// </summary>
@@ -105,14 +106,20 @@ public class ArcaneStormSkill : SkillBehaviour
             _mana.TakeReserved();
         }
 
+        float waveRadius = radius * context.Value(SkillKeys.WaveRadiusMul);
         if (_stormPrefab != null)
         {
             ArcaneStormVfx storm = Instantiate(_stormPrefab, stormPosition, Quaternion.identity);
-            storm.Play(buildUp, radius, center.y, launch.Source != null);
+            storm.Play(buildUp, radius, center.y, launch.Source != null, waveRadius);
+            // 폭발 시각은 폭풍 오브젝트가 센다: 그사이 마법사가 꺼져도(코루틴이 멈춰도) 폭풍은 연출대로 터진다.
+            // 적은 폭풍 쪽을 보고 뒤로 넘어지도록 폭풍 오브젝트를 넘어뜨린 쪽으로 넘긴다
+            storm.StartCoroutine(BurstAfter(context, center, radius, waveRadius, buildUp, storm.gameObject));
+            yield return new WaitForSeconds(buildUp);
         }
-
-        yield return new WaitForSeconds(buildUp);
-        Burst(context, center, radius);
+        else
+        {
+            yield return BurstAfter(context, center, radius, waveRadius, buildUp, null);
+        }
 
         // 터지고 나면 날려 보낸 구슬이 마법사 곁에 다시 나타난다
         yield return new WaitForSeconds(OrbReturnDelay);
@@ -122,44 +129,67 @@ public class ArcaneStormSkill : SkillBehaviour
         }
     }
 
-    private void Burst(in SkillCastContext context, Vector3 center, float radius)
+    private IEnumerator BurstAfter(SkillCastContext context, Vector3 center, float radius, float waveRadius, float buildUp,
+                                   GameObject knockdownSource)
     {
+        yield return new WaitForSeconds(buildUp);
+        Burst(context, center, radius, waveRadius, knockdownSource);
+    }
 
+    // 피해는 radius 안에만 주고, 밀어내기와 넘어뜨리기는 그보다 넓은 파장(waveRadius) 안의 적 모두에게 건다
+    private void Burst(in SkillCastContext context, Vector3 center, float radius, float waveRadius, GameObject knockdownSource)
+    {
         float damage = context.Value(SkillKeys.Damage);
         float knockback = context.Value(SkillKeys.KnockbackDistance);
         float knockbackTime = context.Value(SkillKeys.KnockbackTime);
-        SkillTargeting.FindEnemies(context.Caster, center + Vector3.up * EffectHeight, radius, _targets);
+        float knockdownTime = context.Value(SkillKeys.KnockdownTime);
+        Vector3 origin = center + Vector3.up * EffectHeight;
+        SkillTargeting.FindEnemies(context.Caster, origin, radius, _targets);
         foreach (IDamageable target in _targets)
         {
             DealPushing(context, target, damage, knockback > 0f);
-            if (Mathf.Approximately(knockback, 0f) || target is not Component component ||
-                !component.TryGetComponent(out IDisplaceable displaceable))
-            {
-                continue;
-            }
-
-            Vector3 away = component.transform.position - center;
-            away.y = 0f;
-            if (knockback < 0f)
-            {
-                // 음수면 중심으로 끌어당긴다 (특성 "응집하는 폭풍"). 중심을 지나치지 않게 남은 거리까지만
-                float pull = Mathf.Min(-knockback, Mathf.Max(0f, away.magnitude - PullStopDistance));
-                if (pull > 0f)
-                {
-                    displaceable.Displace(-away.normalized, pull, knockbackTime);
-                }
-
-                continue;
-            }
-
-            if (away.sqrMagnitude < 0.0001f)
-            {
-                away = Random.insideUnitCircle.normalized;
-                away = new Vector3(away.x, 0f, away.y);
-            }
-
-            displaceable.Displace(away.normalized, knockback, knockbackTime);
         }
+
+        // 피해에 죽은 적은 다시 찾을 때 빠진다
+        SkillTargeting.FindEnemies(context.Caster, origin, Mathf.Max(radius, waveRadius), _targets);
+        foreach (IDamageable target in _targets)
+        {
+            Push(target, center, knockback, knockbackTime);
+            // 밀어내기를 먼저 건다: 넘어진 적은 밀리지 않는다 (넘어짐 상태는 끌림·밀림을 받지 않는다)
+            SkillDamage.ApplyKnockdown(context, target, knockdownTime, knockdownSource);
+        }
+    }
+
+    // 폭풍 중심에서 바깥으로 knockback만큼 민다. 음수면 중심으로 끌어당긴다 (특성 "응집하는 폭풍")
+    private static void Push(IDamageable target, Vector3 center, float knockback, float knockbackTime)
+    {
+        if (Mathf.Approximately(knockback, 0f) || target is not Component component ||
+            !component.TryGetComponent(out IDisplaceable displaceable))
+        {
+            return;
+        }
+
+        Vector3 away = component.transform.position - center;
+        away.y = 0f;
+        if (knockback < 0f)
+        {
+            // 중심을 지나치지 않게 남은 거리까지만 끈다
+            float pull = Mathf.Min(-knockback, Mathf.Max(0f, away.magnitude - PullStopDistance));
+            if (pull > 0f)
+            {
+                displaceable.Displace(-away.normalized, pull, knockbackTime);
+            }
+
+            return;
+        }
+
+        if (away.sqrMagnitude < 0.0001f)
+        {
+            Vector2 random = Random.insideUnitCircle.normalized;
+            away = new Vector3(random.x, 0f, random.y);
+        }
+
+        displaceable.Displace(away.normalized, knockback, knockbackTime);
     }
 
     // 피해를 준다. 밀어내는 폭풍에 맞아 죽는 적은 그 자리에서 쓰러지는 대신 뼈 조각이 세게 흩어져 날아간다.

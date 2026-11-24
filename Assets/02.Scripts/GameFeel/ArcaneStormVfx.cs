@@ -14,6 +14,9 @@ public class ArcaneStormVfx : MonoBehaviour
 {
     private static readonly int IntensityId = Shader.PropertyToID("_Intensity");
     private static readonly int StreakId = Shader.PropertyToID("_StreakStrength");
+    // 밀어내기 파장이 다 퍼지는 시간과 바닥 위 높이 (연출)
+    private const float WaveSeconds = 0.35f;
+    private const float WaveHeight = 0.15f;
 
     [SerializeField] private Transform _core;
     [SerializeField] private Transform[] _bands;
@@ -56,6 +59,11 @@ public class ArcaneStormVfx : MonoBehaviour
     private float _burstTime;
     private MagicCircleVfx _circle;
     private Transform _groundAnchor;
+    // 폭발 때 바닥을 따라 퍼지는 밀어내기 파장 (띠 하나를 바닥에 눕혀 복제한다). 반경 0이면 없다
+    private float _waveRadius;
+    private float _groundY;
+    private Transform _wave;
+    private Renderer _waveRenderer;
 
     /// <summary>다 자란 가운데 구체의 지름(m). 날아오는 구체를 이 크기까지 키워 자연스럽게 이어 붙일 때 쓴다.</summary>
     public float CoreDiameter => _core != null ? _core.localScale.x : 1f;
@@ -64,9 +72,11 @@ public class ArcaneStormVfx : MonoBehaviour
     /// buildUp초 동안 모았다가 터진다. radius는 판정 반지름(바닥 마법진 크기), groundY는 바닥 높이.
     /// fromOrb면 구체가 이미 날아와 커진 상태로 시작한다 (튀어나오는 등장 없이 띠만 휘감겨 든다).
     /// </summary>
-    public void Play(float buildUp, float radius, float groundY, bool fromOrb = false)
+    public void Play(float buildUp, float radius, float groundY, bool fromOrb = false, float waveRadius = 0f)
     {
         _buildUp = Mathf.Max(0.2f, buildUp);
+        _waveRadius = waveRadius;
+        _groundY = groundY;
         _block = new MaterialPropertyBlock();
         _coreScale = _core.localScale;
         _coreRadius = _coreScale.x * 0.5f;
@@ -188,6 +198,7 @@ public class ArcaneStormVfx : MonoBehaviour
         }
 
         Shatter();
+        SpawnWave();
 
         if (_shards != null)
         {
@@ -204,6 +215,39 @@ public class ArcaneStormVfx : MonoBehaviour
                 emit.angularVelocity3D = Random.insideUnitSphere * 720f;
                 _shards.Emit(emit, 1);
             }
+        }
+    }
+
+    // 밀어내기 파장: 띠 하나를 복제해 바닥에 눕힌다 (띠 메시는 로컬 XZ 평면의 반지름 1 고리라 크기 = 반지름)
+    private void SpawnWave()
+    {
+        if (_waveRadius <= 0f || _bands.Length == 0)
+        {
+            return;
+        }
+
+        var position = new Vector3(transform.position.x, _groundY + WaveHeight, transform.position.z);
+        _wave = Instantiate(_bands[0].gameObject, position, Quaternion.identity, transform).transform;
+        _wave.gameObject.SetActive(true);
+        _waveRenderer = _wave.GetComponent<Renderer>();
+        SetWave(0f);
+    }
+
+    // 파장이 time초 동안 바깥으로 퍼진 모습: 구체 크기에서 파장 반경까지 빠르게 퍼지며 옅어진다
+    private void SetWave(float time)
+    {
+        if (_wave == null)
+        {
+            return;
+        }
+
+        float spread = Mathf.Clamp01(time / WaveSeconds);
+        float scale = transform.lossyScale.x > 0.0001f ? transform.lossyScale.x : 1f;
+        _wave.localScale = Vector3.one * (Mathf.Lerp(_coreRadius, _waveRadius, EaseOut(spread)) / scale);
+        SetFloat(_waveRenderer, IntensityId, Mathf.Lerp(3f, 0f, spread * spread));
+        if (spread >= 1f)
+        {
+            _wave.gameObject.SetActive(false);
         }
     }
 
@@ -260,6 +304,7 @@ public class ArcaneStormVfx : MonoBehaviour
     private void UpdateBurst(float time)
     {
         UpdatePieces(time);
+        SetWave(time);
         if (_shatterRoot == null)
         {
             float flash = Mathf.Clamp01(time / 0.12f);
