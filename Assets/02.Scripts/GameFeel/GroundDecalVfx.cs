@@ -27,8 +27,9 @@ public class GroundDecalVfx : MonoBehaviour
     [SerializeField] private AnimationCurve _sizeOverLife = AnimationCurve.Constant(0f, 1f, 1f);
     [Tooltip("켜질 때마다 바닥 위에서 무작위로 돌린다 (균열 모양이 매번 다르게 보이게)")]
     [SerializeField] private bool _randomYaw = true;
-    [Tooltip("투영 깊이(m). 바닥 위아래로 이 절반만큼만 그려, 서 있는 캐릭터 몸에는 거의 묻지 않게 한다")]
-    [SerializeField, Min(0.05f)] private float _projectionDepth = 0.5f;
+    [Tooltip("투영 깊이(m). 이 오브젝트 위아래로 절반씩 덮어 오르막·내리막 경사에서도 끊기지 않게 한다. " +
+             "데칼은 바닥 렌더링 레이어(Ground)가 붙은 표면에만 그려져 캐릭터·벽에 묻지 않는다. 층 높이(2m)의 두 배보다는 작게 둔다")]
+    [SerializeField, Min(0.05f)] private float _projectionDepth = 3f;
     [SerializeField] private Layer[] _layers;
 
     [Serializable]
@@ -102,7 +103,7 @@ public class GroundDecalVfx : MonoBehaviour
             }
 
             layer.Projector.size = new Vector3(size, size, _projectionDepth);
-            layer.Projector.pivot = new Vector3(0f, 0f, _projectionDepth * 0.5f);
+            layer.Projector.pivot = Vector3.zero;
             layer.Projector.fadeFactor = Mathf.Clamp01(layer.Opacity.Evaluate(t));
         }
 

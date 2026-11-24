@@ -34,8 +34,8 @@ namespace BoneBreaker.Indicators
         [Header("모양")]
         [Tooltip("테두리 두께(m)")]
         [SerializeField, Min(0f)] private float _edgeWidth = 0.12f;
-        [Tooltip("투영 높이(m). 표시 지점 위아래로 이 절반 안에 있는 바닥에만 그린다. 계단·경사가 있으면 늘린다")]
-        [SerializeField, Min(0.1f)] private float _projectionHeight = 1.2f;
+        [Tooltip("투영 높이(m). 표시 지점 위아래로 이 절반 안에 있는 바닥에만 그린다. 바닥 렌더링 레이어로 거르므로 계단·경사를 덮게 넉넉히 둔다. 층 높이(2m)의 두 배보다 작게 해 아래·위층 바닥에는 묻지 않게 한다")]
+        [SerializeField, Min(0.1f)] private float _projectionHeight = 3.6f;
 
         public Material Material => _material;
         public Color Color => _color;

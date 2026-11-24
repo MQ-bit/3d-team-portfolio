@@ -22,4 +22,4 @@ MonoBehaviour:
   _lockedAlphaMax: 0.95
   _blinkPerSecond: 8
   _edgeWidth: 0.12
-  _projectionHeight: 1.2
+  _projectionHeight: 3.6

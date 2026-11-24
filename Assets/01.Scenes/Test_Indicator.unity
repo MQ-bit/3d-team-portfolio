@@ -1799,7 +1799,7 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 3
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 6892232844440235036, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
@@ -2605,6 +2605,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96e551c66a5dda24f84ad03d33c0d308, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.TelegraphView
+  _style: {fileID: 0}
+  _tintWithFill: 0
+  _tintStartColor: {r: 1, g: 0.5, b: 0.05, a: 1}
+  _rectArrows: 0
+  _arrowMaterial: {fileID: 0}
+  _arrowColor: {r: 1, g: 0.45, b: 0.35, a: 1}
+  _arrowSpacing: 0.9
+  _arrowWidthRatio: 0.45
+  _arrowAlpha: {x: 0.5, y: 0.9}
+  _arrowFlowSpeed: {x: 0.8, y: 4}
   _material: {fileID: 2100000, guid: 8787dccc02d64d7489c0cf922776ad57, type: 2}
   _color: {r: 0.95, g: 0.15, b: 0.1, a: 1}
   _areaAlpha: 0.25
@@ -3074,7 +3084,7 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 3
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 6892232844440235036, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
@@ -6641,7 +6651,7 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 3
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 6892232844440235036, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
@@ -7818,7 +7828,7 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 3
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 6892232844440235036, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
@@ -9946,7 +9956,7 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 3
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 6892232844440235036, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
@@ -11023,7 +11033,7 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 3
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 6892232844440235036, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
@@ -12750,7 +12760,7 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 3
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 6892232844440235036, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
@@ -17941,7 +17951,7 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 3
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 6892232844440235036, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
@@ -18397,6 +18407,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96e551c66a5dda24f84ad03d33c0d308, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.TelegraphView
+  _style: {fileID: 0}
+  _tintWithFill: 0
+  _tintStartColor: {r: 1, g: 0.5, b: 0.05, a: 1}
+  _rectArrows: 0
+  _arrowMaterial: {fileID: 0}
+  _arrowColor: {r: 1, g: 0.45, b: 0.35, a: 1}
+  _arrowSpacing: 0.9
+  _arrowWidthRatio: 0.45
+  _arrowAlpha: {x: 0.5, y: 0.9}
+  _arrowFlowSpeed: {x: 0.8, y: 4}
   _material: {fileID: 2100000, guid: 8787dccc02d64d7489c0cf922776ad57, type: 2}
   _color: {r: 0.95, g: 0.15, b: 0.1, a: 1}
   _areaAlpha: 0.25
@@ -18908,7 +18928,7 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 3
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 6892232844440235036, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
