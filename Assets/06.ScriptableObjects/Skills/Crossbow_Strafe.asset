@@ -21,7 +21,7 @@ MonoBehaviour:
   _stats:
   - Key: Damage
     Values:
-    - 80
+    - 240
   - Key: MaxTicks
     Values:
     - 20
@@ -48,5 +48,5 @@ MonoBehaviour:
     - 0
   - Key: Cooldown
     Values:
-    - 18
+    - 45
   _effectPrefab: {fileID: 0}

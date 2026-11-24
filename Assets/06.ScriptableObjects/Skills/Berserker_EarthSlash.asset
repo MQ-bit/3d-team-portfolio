@@ -21,10 +21,10 @@ MonoBehaviour:
   _stats:
   - Key: Damage
     Values:
-    - 28
+    - 34
   - Key: ShockDamage
     Values:
-    - 12
+    - 15
   - Key: ShockDistance
     Values:
     - 2.8
