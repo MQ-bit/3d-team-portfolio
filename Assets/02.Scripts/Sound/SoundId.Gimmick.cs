@@ -5,6 +5,7 @@ namespace BoneBreaker
     {
         public const string Gimmick_JailChain = nameof(Gimmick_JailChain);
         public const string Gimmick_JailBars = nameof(Gimmick_JailBars);
+        public const string Gimmick_LockBreak = nameof(Gimmick_LockBreak);   // 감옥 자물쇠가 터지는 순간 (JailPadlock)
         public const string Gimmick_CompanionJoin = nameof(Gimmick_CompanionJoin);
         public const string Gimmick_WallActivate = nameof(Gimmick_WallActivate);
         public const string Gimmick_WallOpen = nameof(Gimmick_WallOpen);

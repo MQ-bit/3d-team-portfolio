@@ -22,6 +22,8 @@ public sealed class OpeningCutscene : MonoBehaviour
     [SerializeField] private Light _outsideFlash;
     [Tooltip("소음에 흔들리는 횃불 불빛")]
     [SerializeField] private Light[] _torchLights;
+    [Tooltip("감방 문 자물쇠 자리 (CellLock). 게임 속 감옥과 같은 3D 자물쇠를 달고, 잠금이 풀리는 신호에 터뜨린다")]
+    [SerializeField] private Transform _cellLock;
     [Tooltip("테스트용: 고른 직업이 없을 때(이 씬을 바로 재생할 때) 세울 직업")]
     [SerializeField] private ClassType _fallbackClass = ClassType.Berserker;
 
@@ -29,6 +31,7 @@ public sealed class OpeningCutscene : MonoBehaviour
     private readonly List<Object> _owned = new();
     private float[] _torchIntensity;
     private GameObject _hero;
+    private JailPadlock _padlock;
     private float _flash;
     private float _flashIntensity;
     private float _time;
@@ -51,6 +54,7 @@ public sealed class OpeningCutscene : MonoBehaviour
         }
 
         BuildDust();
+        AttachPadlock();
         SpawnHero(ClassSelection.HasSelection ? ClassSelection.Selected : _fallbackClass);
     }
 
@@ -112,7 +116,35 @@ public sealed class OpeningCutscene : MonoBehaviour
     public void OnUnlock()
     {
         SoundManager.Play(SoundId.Gimmick_Lever);
-        SoundManager.Play(SoundId.Gimmick_JailChain);
+        if (_padlock != null)
+        {
+            _padlock.Break(PadlockBreakDelay);   // 터지는 소리는 자물쇠가 낸다 (Gimmick_LockBreak)
+        }
+        else
+        {
+            SoundManager.Play(SoundId.Gimmick_JailChain);
+        }
+    }
+
+    // ── 감방 자물쇠: 게임 속 감옥과 같은 3D 자물쇠 (JailPadlock) ──
+
+    private const float PadlockBreakDelay = 0.25f;   // 열쇠가 부딪힌 뒤 덜컥거리다 터지기까지 (연출 값)
+    private const float PadlockScale = 0.85f;        // 문짝 크기에 맞춘 크기 (연출 값)
+
+    // 빌더가 만든 단순 자물쇠(CellLock)는 감추고, 그 자리에 3D 자물쇠를 단다. 앞면이 복도(-Z)를 본다
+    private void AttachPadlock()
+    {
+        if (_cellLock == null)
+        {
+            return;
+        }
+
+        foreach (Renderer renderer in _cellLock.GetComponentsInChildren<Renderer>(true))
+        {
+            renderer.enabled = false;
+        }
+
+        _padlock = JailPadlock.Create(_cellLock, Vector3.zero, Quaternion.Inverse(_cellLock.rotation) * Quaternion.Euler(0f, 180f, 0f), PadlockScale);
     }
 
     /// <summary>감방 문이 열림.</summary>
