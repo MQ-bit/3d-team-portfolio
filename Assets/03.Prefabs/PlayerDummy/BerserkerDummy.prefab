@@ -207,6 +207,11 @@ MonoBehaviour:
   _turbulenceEvolve: 2.5
   _haloSpread: 1.6
   _textureRepeat: 4
+  _darkMaterial: {fileID: 2100000, guid: d363dc60535535b4e94ccf8b457dc314, type: 2}
+  _darkColor: {r: 0.02, g: 0, b: 0.01, a: 0.95}
+  _darkWidthScale: 1
+  _distortMaterial: {fileID: 2100000, guid: e7967c19fc84e1745be2c7b25acf43de, type: 2}
+  _distortWidthScale: 1.4
 --- !u!4 &8115628578314104492 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 9055344895446068908, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
