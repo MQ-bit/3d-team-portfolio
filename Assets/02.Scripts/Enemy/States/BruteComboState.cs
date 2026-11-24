@@ -6,7 +6,7 @@ namespace BoneBreaker.Enemy
     /// Brute 2단계 이후 기본 공격 2연타 (갑옷 단계 변화, 11/23): 내려찍기(첫 판정) → 잠깐 뒤 옆으로 휘두르기(둘째 판정) → 복귀 → Chase.
     /// 두 판정은 공격 하나씩(AttackId 따로)이라 같은 대상이 두 번 맞을 수 있다. 첫 휘두르기를 피하고 들어간 대상을 둘째가 노린다.
     /// 경직은 두 예비 동작 중에만 끊긴다 (AttackState와 같은 규칙). 둘째 예비 동작 동안에도 대상 쪽으로 돈다.
-    /// 수치는 BruteBehaviour 임시 필드 (TODO(SO)).
+    /// 수치는 EnemyData (ComboGapSeconds·ComboSecondWindup).
     /// </summary>
     public sealed class BruteComboState : IEnemyState
     {
