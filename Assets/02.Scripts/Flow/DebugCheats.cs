@@ -16,6 +16,7 @@ namespace BoneBreaker
     ///   F5 플레이어 주변 3~6m에 잡몹 5마리 몫의 경험치 뼛조각 (적 사망 연결 전 줍기 확인용)
     ///   F7 뼈 100개를 바로 준다 (11/23 성장 개편 전에는 다음 레벨까지 경험치)
     ///   F8 다음 목표 앞으로 파티 전원 순간이동 (갇힌 동료 → 닫힌 막힌 벽 → 탈출구 순서. 맵이 넓어 확인할 때 쓴다)
+    ///   Shift+F1 / F2 / F3 광전사 / 쌍석궁 / 메이지로 이 씬을 처음부터 다시 시작 (직업 선택 화면을 거치지 않고 던전을 바로 확인할 때)
     /// 판 끝내기(탈출·사망)는 GameFlow 컴포넌트 우클릭 메뉴를 쓴다.
     /// </summary>
     public class DebugCheats : MonoBehaviour
@@ -53,6 +54,25 @@ namespace BoneBreaker
             Keyboard keyboard = Keyboard.current;
             if (keyboard == null)
             {
+                return;
+            }
+
+            // Shift를 누른 채면 F1~F3은 직업을 바꿔 다시 시작하는 키다 (잡몹 소환 등은 하지 않는다)
+            if (keyboard.shiftKey.isPressed)
+            {
+                if (keyboard.f1Key.wasPressedThisFrame)
+                {
+                    RestartAs(ClassType.Berserker);
+                }
+                else if (keyboard.f2Key.wasPressedThisFrame)
+                {
+                    RestartAs(ClassType.Crossbow);
+                }
+                else if (keyboard.f3Key.wasPressedThisFrame)
+                {
+                    RestartAs(ClassType.Mage);
+                }
+
                 return;
             }
 
@@ -97,6 +117,22 @@ namespace BoneBreaker
             {
                 health.SetInvulnerable(1f);
             }
+        }
+
+        // ── Shift+F1~F3 직업 바꿔 다시 시작 ──
+
+        private static void RestartAs(ClassType classType)
+        {
+            ClassSelection.Select(classType);
+            GameFlow flow = FindFirstObjectByType<GameFlow>();
+            if (flow == null)
+            {
+                Debug.LogWarning("[DebugCheats] 이 씬에 GameFlow가 없어 다시 시작하지 못했습니다.");
+                return;
+            }
+
+            Debug.Log($"[DebugCheats] {classType}로 다시 시작");
+            flow.Restart();
         }
 
         // ── F8 순간이동 ──
