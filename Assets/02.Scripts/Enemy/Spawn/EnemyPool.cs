@@ -90,6 +90,12 @@ namespace BoneBreaker.Enemy
             }
         }
 
+        /// <summary>이 종류의 풀 칸이 있는지 (씬·Run 프리팹의 EnemyPool에 프리팹을 넣었는지).</summary>
+        public bool HasPool(EnemyType type)
+        {
+            return _pools.ContainsKey(type);
+        }
+
         /// <summary>꺼낼 수 없으면(프리팹 없음, 최대 수 도달) null.</summary>
         public EnemyController Spawn(EnemyType type, Vector3 position, Quaternion rotation, float hpScale = 1f)
         {

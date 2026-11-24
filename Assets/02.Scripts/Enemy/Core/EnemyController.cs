@@ -66,6 +66,13 @@ namespace BoneBreaker.Enemy
         public bool HasSlot => _slotIndex >= 0;
         /// <summary>화면 밖 정리용: 멀리 화면 밖에 있던 누적 시간(초). SpawnDirector가 쓰고, 스폰 때 0으로 돌린다.</summary>
         public float OffscreenSeconds { get; set; }
+
+        // 스폰 직후 아직 대상을 알아채기 전인지 (SpawnDirector가 BeginApproach로 켠다. 디버그 스포너 등으로 나온 적은 처음부터 알아챈 상태)
+        private bool _approaching;
+        private float _approachUntil;
+
+        /// <summary>스폰 직후 아직 대상을 알아채기 전이라 천천히 다가오는 중인지.</summary>
+        public bool IsApproaching => _approaching;
         /// <summary>가진 슬롯의 월드 위치. HasSlot일 때만 쓴다.</summary>
         public Vector3 SlotPosition => AttackSlotManager.GetSlotPosition(_slotTarget, _slotIndex);
         /// <summary>가속 버프(마법사). 걸려 있지 않으면 배율 1.</summary>
@@ -138,6 +145,7 @@ namespace BoneBreaker.Enemy
                     ReleaseSlot();
                 _haste.Tick(deltaTime);
                 _motor.HasteMultiplier = _haste.MoveSpeedMultiplier;
+                TickApproach();
             }
 
             _fsm.Tick(deltaTime);
@@ -163,6 +171,7 @@ namespace BoneBreaker.Enemy
             _haste.Clear();
             _targets.Clear();
             OffscreenSeconds = 0f;
+            _approaching = false;
             _fsm.Change(SpawnState);
         }
 
@@ -442,9 +451,53 @@ namespace BoneBreaker.Enemy
             }
         }
 
-        // 사망 연출 방향용으로 마지막 피격 방향만 기억한다. Died보다 먼저 온다 (Health 규칙)
+        /// <summary>
+        /// 스폰 직후 부른다 (SpawnDirector). 대상을 알아채기 전까지 speedMultiplier로 천천히 다가온다.
+        /// 대상이 EnemyData.DetectRange 안에 들어오거나, 맞거나, maxSeconds(등장 시간 뒤부터)가 지나면 알아채고 평소 속도가 된다.
+        /// </summary>
+        public void BeginApproach(float speedMultiplier, float maxSeconds)
+        {
+            if (speedMultiplier >= 1f || maxSeconds <= 0f)
+                return;
+
+            _approaching = true;
+            _approachUntil = Time.time + _data.SpawnSeconds + maxSeconds;
+            _motor.ApproachMultiplier = Mathf.Clamp(speedMultiplier, 0.1f, 1f);
+        }
+
+        private void TickApproach()
+        {
+            if (!_approaching)
+                return;
+
+            if (Time.time >= _approachUntil)
+            {
+                EndApproach();
+                return;
+            }
+
+            if (!_targets.HasCurrent)
+                return;
+
+            Vector3 offset = _targets.Current.Object.transform.position - transform.position;
+            offset.y = 0f;
+            float range = _data.DetectRange;
+            if (offset.sqrMagnitude <= range * range)
+                EndApproach();
+        }
+
+        private void EndApproach()
+        {
+            _approaching = false;
+            _motor.ApproachMultiplier = 1f;
+        }
+
+        // 사망 연출 방향용으로 마지막 피격 방향만 기억한다. Died보다 먼저 온다 (Health 규칙). 맞으면 바로 알아챈다
         private void OnDamaged(DamageInfo info, DamageResult result)
         {
+            if (_approaching)
+                EndApproach();
+
             Vector3 from = info.Attacker != null ? info.Attacker.transform.position : info.HitPoint;
             Vector3 direction = transform.position - from;
             direction.y = 0f;
