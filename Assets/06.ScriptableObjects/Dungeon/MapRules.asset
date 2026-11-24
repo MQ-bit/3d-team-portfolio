@@ -23,9 +23,10 @@ MonoBehaviour:
   - 0.35
   - 0.15
   MaxStraightRows: 2
-  FirstJailRatio: 0.225
-  BlockedWallRatio: 0.35
-  SecondJailRatio: 0.6
+  FirstJailRatio: 0.15
+  BlockedWallRatio: 0.3
+  SecondJailRatio: 0.45
+  SecondBlockedWallRatio: 0.6
   BranchCount: {x: 6, y: 8}
   BranchLength: {x: 1, y: 3}
   LevelChanges: {x: 5, y: 9}

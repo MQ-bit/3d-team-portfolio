@@ -96,6 +96,18 @@ namespace BoneBreaker.Generation
             }
 
             SetArena(path, blocked + 1);
+
+            // 두 번째 막힌 벽: 두 번째 감옥 뒤, 탈출 앞 전투장보다 앞에 둔다
+            if (rules.SecondBlockedWallRatio > 0f)
+            {
+                int blocked2 = Mathf.Clamp(Mathf.RoundToInt(rules.SecondBlockedWallRatio * last), secondJail + 1, last - 2);
+                if (path[blocked2].Role == ZoneRole.Normal)
+                {
+                    path[blocked2].Role = ZoneRole.BlockedWall;
+                    SetArena(path, blocked2 + 1);
+                }
+            }
+
             SetArena(path, last - 1);
         }
 
