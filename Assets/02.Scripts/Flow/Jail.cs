@@ -17,8 +17,8 @@ namespace BoneBreaker
         /// <summary>F를 누른 뒤 자물쇠가 부서지고 창살이 열리기까지 (연출 간격). 창살에 걸린 자물쇠(JailPadlock)가 이 시점에 터진다.</summary>
         public const float UnlockSeconds = 0.58f;
 
-        // 구출된 동료가 먼저 걸어 나갈 자리 (감옥 앞 = +X, 문틀에서 2.5m 밖)와 최대 시간. 판정 여유값
-        private static readonly Vector3 ExitLocalPoint = new Vector3(4.5f, 0f, 0f);
+        // 구출된 동료가 먼저 걸어 나갈 자리 (감옥 앞 = +X, 창살 문에서 이만큼 밖)와 최대 시간. 판정 여유값
+        private const float ExitDistance = 2.5f;
         private const float ExitSeconds = 3f;
 
         /// <summary>F를 눌러 구출을 시작한 감옥. 창살은 UnlockSeconds 뒤에 열린다 → 자물쇠 파괴 연출.</summary>
@@ -26,9 +26,13 @@ namespace BoneBreaker
 
         [Tooltip("동료가 서는 자리 (감옥 안쪽). 앞쪽(파란 축)이 창살을 본다")]
         [SerializeField] private Transform _cellPoint;
-        [Tooltip("닫힌 창살 (wall_gated). 열리면 숨긴다")]
+        [Tooltip("창살이 내려가는 연출 수치 (막힌 벽과 같은 06.ScriptableObjects/Dungeon/GimmickData)")]
+        [SerializeField] private GimmickData _gimmickData;
+        [Tooltip("창살 벽 (벽틀 Gate_Frame + 창살 Gate_Bars). 열어도 벽틀은 남는다")]
         [SerializeField] private GameObject _closedGate;
-        [Tooltip("열린 문틀 (wall_doorway). 열리면 보인다")]
+        [Tooltip("바닥으로 내려갈 창살 (Gate_Bars, _closedGate의 자식). 막힌 벽과 같은 연출 (GateBars)")]
+        [SerializeField] private Transform _bars;
+        [Tooltip("열린 문틀 (wall_doorway). 11/24부터 창살만 내려서 쓰지 않는다 (예전 바꿔 끼우기용)")]
         [SerializeField] private GameObject _openGate;
         [Tooltip("창살 충돌체. 열리면 끈다")]
         [SerializeField] private Collider _gateBlocker;
@@ -41,7 +45,7 @@ namespace BoneBreaker
 
         private Companion _prisoner;
         private bool _isOpened;
-        private JailPortcullis _portcullis;   // 문틀 + 올라가는 쇠창살 (11/24)
+        private Bounds _gateBounds;   // 닫힌 창살의 크기 (감옥 기준). 자물쇠 자리·나올 자리를 여기서 정한다
 
         public Transform CellPoint => _cellPoint != null ? _cellPoint : transform;
         /// <summary>F 안내 글자. 뼈 지갑이 있으면 가격을 붙이고, 모자라면 얼마나 모자란지 보여 준다 (11/23 성장 개편).</summary>
@@ -79,8 +83,8 @@ namespace BoneBreaker
         private void Awake()
         {
             SetOpenVisual(false);
-            _portcullis = JailPortcullis.Attach(this, _closedGate, _openGate);
-            JailPadlock.Attach(this);
+            _gateBounds = MeasureLocal(_closedGate);
+            JailPadlock.Attach(this, _gateBounds);
         }
 
         public void Hold(Companion companion)
@@ -144,15 +148,8 @@ namespace BoneBreaker
         private IEnumerator OpenAfterUnlock()
         {
             yield return new WaitForSecondsRealtime(UnlockSeconds);
-            SetOpenVisual(true);
-            if (_portcullis != null)
-            {
-                _portcullis.Raise();   // 창살이 끌려 올라간다 (소리 포함)
-            }
-            else
-            {
-                SoundManager.Play(SoundId.Gimmick_JailBars, transform.position);
-            }
+            // 막힌 벽과 같은 연출로 창살만 바닥으로 내린다. 지나갈 만큼 내려가면 길을 연다 (GateBars)
+            StartCoroutine(GateBars.Lower(_bars, _gimmickData, SoundId.Gimmick_JailBars, OpenPath, true));
             if (_prisoner != null)
             {
                 _prisoner.Rescue(_joinVfx);
@@ -160,9 +157,61 @@ namespace BoneBreaker
                 // 주변에 적이 있어도 감옥 안에 머물지 않고 먼저 문 밖으로 나온다 (11/24)
                 if (_prisoner.TryGetComponent(out CompanionBrain brain))
                 {
-                    brain.LeaveCell(transform.TransformPoint(ExitLocalPoint), ExitSeconds);
+                    var exit = new Vector3(_gateBounds.center.x + ExitDistance, 0f, _gateBounds.center.z);
+                    brain.LeaveCell(transform.TransformPoint(exit), ExitSeconds);
                 }
             }
+        }
+
+        // 창살이 지나갈 만큼 내려가면 길막이와 NavMesh 구멍을 끈다 (벽틀은 그대로 둔다)
+        private void OpenPath()
+        {
+            if (_gateBlocker != null)
+            {
+                _gateBlocker.enabled = false;
+            }
+
+            if (_gateObstacle != null)
+            {
+                _gateObstacle.enabled = false;
+            }
+        }
+
+        // target 메시의 크기를 감옥 기준으로 잰다. 없으면 크기 0
+        private Bounds MeasureLocal(GameObject target)
+        {
+            var bounds = new Bounds();
+            bool found = false;
+            if (target == null)
+            {
+                return bounds;
+            }
+
+            foreach (MeshFilter filter in target.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (filter.sharedMesh == null)
+                {
+                    continue;
+                }
+
+                Bounds local = filter.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = new Vector3(i % 2 == 0 ? local.min.x : local.max.x, i / 2 % 2 == 0 ? local.min.y : local.max.y, i / 4 == 0 ? local.min.z : local.max.z);
+                    Vector3 point = transform.InverseTransformPoint(filter.transform.TransformPoint(corner));
+                    if (found)
+                    {
+                        bounds.Encapsulate(point);
+                    }
+                    else
+                    {
+                        bounds = new Bounds(point, Vector3.zero);
+                        found = true;
+                    }
+                }
+            }
+
+            return bounds;
         }
 
         private void SetOpenVisual(bool isOpen)

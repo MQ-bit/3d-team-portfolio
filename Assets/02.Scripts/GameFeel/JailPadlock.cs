@@ -14,7 +14,9 @@ namespace BoneBreaker
     public sealed class JailPadlock : MonoBehaviour
     {
         // ── 배치 (감옥 기준, 감옥 앞 = +X) ──
-        private static readonly Vector3 JailLocalPosition = new Vector3(2.16f, 1.15f, 0f);
+        private static readonly Vector3 JailLocalPosition = new Vector3(2.16f, 1.15f, 0f);   // 창살 크기를 못 쟀을 때만 쓰는 자리
+        private const float LockHeightRatio = 0.29f;   // 창살(벽 모델) 높이의 이 비율에 건다
+        private const float LockOutward = 0.16f;       // 창살 가운데에서 바깥(+X)으로 떨어진 거리 (m)
         private const float BodyWidth = 0.34f;
         private const float BodyHeight = 0.3f;
         private const float BodyDepth = 0.14f;
@@ -58,7 +60,7 @@ namespace BoneBreaker
         private Quaternion _restRotation;
 
         /// <summary>감옥에 자물쇠를 단다 (Jail.Awake가 부른다). 이미 있으면 그대로 둔다.</summary>
-        public static void Attach(Jail jail)
+        public static void Attach(Jail jail, Bounds gateBounds)
         {
             if (jail == null || jail.GetComponentInChildren<JailPadlock>(true) != null)
             {
@@ -66,7 +68,10 @@ namespace BoneBreaker
             }
 
             // 자물쇠 앞(+Z)이 감옥 앞(+X)을 본다
-            JailPadlock padlock = Create(jail.transform, JailLocalPosition, Quaternion.Euler(0f, 90f, 0f), JailLockScale);
+            Vector3 position = gateBounds.size.y > 0f
+                ? new Vector3(gateBounds.center.x + LockOutward, gateBounds.min.y + gateBounds.size.y * LockHeightRatio, gateBounds.center.z)
+                : JailLocalPosition;
+            JailPadlock padlock = Create(jail.transform, position, Quaternion.Euler(0f, 90f, 0f), JailLockScale);
             padlock._jail = jail;
         }
 
@@ -339,16 +344,8 @@ namespace BoneBreaker
 
         private static Renderer Part(PrimitiveType type, Transform parent, Vector3 position, Vector3 scale, Material material, Quaternion? rotation = null)
         {
-            var part = GameObject.CreatePrimitive(type);
-            Object.Destroy(part.GetComponent<Collider>());
-            part.transform.SetParent(parent, false);
-            part.transform.localPosition = position;
-            part.transform.localRotation = rotation ?? Quaternion.identity;
-            part.transform.localScale = scale;
-            MeshRenderer renderer = part.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            return renderer;
+            // 충돌체 없이 만든다 (길찾기 지도를 막지 않게, VisualPrimitive 참고)
+            return VisualPrimitive.Create(type, parent, position, rotation ?? Quaternion.identity, scale, material);
         }
 
         private ParticleSystem CreateSparks(string name, short count, Vector2 speed, Vector2 lifetime, float gravity)
