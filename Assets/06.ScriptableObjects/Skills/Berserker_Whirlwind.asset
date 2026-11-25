@@ -24,7 +24,7 @@ MonoBehaviour:
     - 7
   - Key: TickInterval
     Values:
-    - 0.085
+    - 0.055
   - Key: MaxTicks
     Values:
     - 10
@@ -33,7 +33,7 @@ MonoBehaviour:
     - 2.8
   - Key: Duration
     Values:
-    - 0.85
+    - 0.55
   - Key: MoveSpeedMul
     Values:
     - 0.85

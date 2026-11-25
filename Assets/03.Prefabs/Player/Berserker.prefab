@@ -104,6 +104,8 @@ GameObject:
   - component: {fileID: 7916063208316193605}
   - component: {fileID: 1569453610375996468}
   - component: {fileID: 2197322639823072771}
+  - component: {fileID: 3738819016538775623}
+  - component: {fileID: 4277760763775166597}
   m_Layer: 0
   m_Name: Berserker
   m_TagString: Untagged
@@ -1311,7 +1313,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WhirlwindSkill
   _data: {fileID: 11400000, guid: 14ad4759cc71a1d45b79d53de2e3e99b, type: 2}
-  _tornadoPrefab: {fileID: 808476797804134606, guid: 40093f46f3f58b74ca58a5a96ff7ce89, type: 3}
+  _tornadoPrefab: {fileID: 0}
   _drainPrefab: {fileID: 3936610821585323533, guid: 8a80a96750130734ea8547333a4be38f, type: 3}
   _weapons:
   - {fileID: 7917364326521525699}
@@ -1321,12 +1323,13 @@ MonoBehaviour:
   _weaponLightColor: {r: 0.85, g: 0.12, b: 0.3, a: 1}
   _weaponLightIntensity: 4
   _weaponLightRange: 3.5
-  _spinTurns: 1.5
-  _easeStart: 0.8
-  _endSpeedRatio: 0.8
+  _spinTurns: 0.45
+  _endSpeedRatio: 0.3
+  _burstDecay: 6.5
+  _windbackDegrees: 35
   _spinPoseClipTime: 1.1
-  _windupSeconds: 0.2
-  _finishSeconds: 0.3
+  _windupSeconds: 0.14
+  _finishSeconds: 0.18
   _bloodPerHit: 6
   _model: {fileID: 6583157455172094327}
   _companionTornadoOpacity: 0.35
@@ -1687,6 +1690,49 @@ MonoBehaviour:
     m_Bits: 40960
   _intervalSeconds: {x: 30, y: 75}
   _burstSeconds: {x: 2, y: 3.5}
+--- !u!114 &3738819016538775623
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0723fa16a50ac634e8843a45743da0bc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BerserkerDashFacing
+--- !u!114 &4277760763775166597
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f877466bafedca34eba8202d043787b1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CrescentSlashTrail
+  _bladeInner: {fileID: 5220242177974735304}
+  _bladeOuter: {fileID: 9150008414973886961}
+  _innerExtend: 0.2
+  _outerExtend: 0.4
+  _lifetime: 0.32
+  _taper: 0.85
+  _glowMaterial: {fileID: 2100000, guid: 6915cf23c6458914cae707216e288e56, type: 2}
+  _head: {r: 1, g: 0.88, b: 0.62, a: 1}
+  _mid: {r: 1, g: 0.42, b: 0.1, a: 0.9}
+  _tail: {r: 0.65, g: 0.1, b: 0.03, a: 0}
+  _darkMaterial: {fileID: 2100000, guid: d363dc60535535b4e94ccf8b457dc314, type: 2}
+  _darkColor: {r: 0.03, g: 0, b: 0.01, a: 0.85}
+  _darkExtra: 0.12
+  _darkLifeScale: 1.25
+  _distortMaterial: {fileID: 2100000, guid: e7967c19fc84e1745be2c7b25acf43de, type: 2}
+  _distortExtra: 0.3
+  _distortLifeScale: 1.1
+  _flashPerHit: 0.2
+  _flashDecay: 2
 --- !u!1 &2914743015663865193
 GameObject:
   m_ObjectHideFlags: 0
