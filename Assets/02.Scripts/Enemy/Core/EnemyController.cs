@@ -29,6 +29,8 @@ namespace BoneBreaker.Enemy
         private readonly List<Collider> _colliders = new List<Collider>();
         private GameObject _slotTarget;
         private int _slotIndex = -1;
+        // 공격 토큰을 받은 대상 (기본 공격 중일 때만, 슬롯 쓰는 종류만). null이면 없음
+        private GameObject _tokenTarget;
         private Vector3 _deathPushDirection;
         // 끌림·밀림·넘어짐 때 몸을 돌리는 시간(연출). 한 프레임에 돌리면 순간 회전이 보인다
         private const float ReactionTurnSeconds = 0.1f;
@@ -66,6 +68,9 @@ namespace BoneBreaker.Enemy
         public bool HasSlot => _slotIndex >= 0;
         /// <summary>화면 밖 정리용: 멀리 화면 밖에 있던 누적 시간(초). SpawnDirector가 쓰고, 스폰 때 0으로 돌린다.</summary>
         public float OffscreenSeconds { get; set; }
+
+        /// <summary>멀리서 다가올 때 대상 옆으로 비트는 성향 -1(왼쪽)~1(오른쪽). 나올 때마다 새로 정한다 (ChaseState, 11/25).</summary>
+        public float ApproachSide { get; private set; }
 
         // 스폰 직후 아직 대상을 알아채기 전인지 (SpawnDirector가 BeginApproach로 켠다. 디버그 스포너 등으로 나온 적은 처음부터 알아챈 상태)
         private bool _approaching;
@@ -171,6 +176,7 @@ namespace BoneBreaker.Enemy
             _haste.Clear();
             _targets.Clear();
             OffscreenSeconds = 0f;
+            ApproachSide = UnityEngine.Random.Range(-1f, 1f);
             _approaching = false;
             _fsm.Change(SpawnState);
         }
@@ -184,6 +190,7 @@ namespace BoneBreaker.Enemy
 
             _fsm.Clear();
             ReleaseSlot();
+            ReturnAttackToken();
             _targets.Clear();
             _behaviour.ResetForReuse();
             if (_scatter != null)
@@ -226,6 +233,50 @@ namespace BoneBreaker.Enemy
 
             _slotTarget = target;
             _slotIndex = index;
+            return true;
+        }
+
+        /// <summary>
+        /// 기본 공격을 시작한다 (ChaseState·SlotWaitState). 어떤 공격 상태로 갈지는 종류별 Behaviour가 정한다.
+        /// 슬롯 쓰는 종류의 기본 공격(AttackState)은 공격 토큰이 있어야 시작한다 (대상마다 동시 공격 수 제한, 11/25).
+        /// 토큰은 AttackState.Exit에서 돌려준다. 공격 상태가 없거나 토큰이 없으면 false (상태를 바꾸지 않는다).
+        /// </summary>
+        public bool TryStartAttack()
+        {
+            // null이면 상태 머신이 비어 멈춰 버리므로, 그때는 전환하지 않는다
+            IEnemyState attack = _behaviour.PickAttackState();
+            if (attack == null)
+                return false;
+            if (_data.UsesAttackSlot && attack == _behaviour.AttackState && !TryTakeAttackToken())
+                return false;
+
+            _fsm.Change(attack);
+            return true;
+        }
+
+        /// <summary>AttackState가 끝날 때 부른다. 받은 공격 토큰이 없으면 아무것도 안 한다.</summary>
+        public void ReturnAttackToken()
+        {
+            if (_tokenTarget == null)
+                return;
+
+            AttackSlotManager.ReturnAttackToken(_tokenTarget);
+            _tokenTarget = null;
+        }
+
+        private bool TryTakeAttackToken()
+        {
+            if (_tokenTarget != null)
+                return true;
+            if (!_targets.HasCurrent)
+                return false;
+
+            GameObject target = _targets.Current.Object;
+            if (!AttackSlotManager.TryTakeAttackToken(target, out bool counted))
+                return false;
+
+            if (counted)
+                _tokenTarget = target;
             return true;
         }
 
@@ -449,19 +500,6 @@ namespace BoneBreaker.Enemy
             {
                 target.enabled = isEnabled;
             }
-        }
-
-        /// <summary>
-        /// 플레이어에게서 멀어진 적을 가까운 자리로 옮긴다 (SpawnDirector, 11/24). 체력·갑옷 단계·버프·대기시간은 그대로 두고
-        /// 위치만 바꾼 뒤 쫓기 상태로 돌린다. 공격 슬롯은 내놓는다. 알아채기 전 접근은 부르는 쪽이 BeginApproach로 다시 건다.
-        /// </summary>
-        public void Relocate(Vector3 position, Quaternion rotation)
-        {
-            ReleaseSlot();
-            _motor.Warp(position);
-            transform.rotation = rotation;
-            OffscreenSeconds = 0f;
-            _fsm.Change(_behaviour.ChaseState);
         }
 
         /// <summary>
