@@ -48,7 +48,7 @@ namespace BoneBreaker
         [Tooltip("끄면 몸의 색과 이름을 바꾸지 않는다. 자기 모델과 이름이 있는 직업 프리팹 몸용")]
         [SerializeField] private bool _paintBody = true;
         [Tooltip("핑이 없을 때 경고에 반응하는 시각. 판정 시각(돌진 시작·착지) 기준 초 (음수 = 판정 전). 대부분 늦어서 맞고 멀리 있으면 가끔 피한다 (Q6)")]
-        [SerializeField] private Vector2 _lateReaction = new Vector2(-0.15f, 0.2f);
+        [SerializeField] private Vector2 _lateReaction = new Vector2(-0.05f, 0.3f);
 
         private readonly List<string> _debugScores = new List<string>();
         private readonly Dictionary<DangerZone, float> _noticedZones = new Dictionary<DangerZone, float>();
@@ -238,19 +238,48 @@ namespace BoneBreaker
         private const float ExitArriveDistance = 0.8f;   // 이만큼 가까워지면 나온 것으로 본다 (판정 여유값)
         private Vector3 _exitPoint;
         private float _exitUntil = -1f;
+        private bool _waitingInCell;
+        private float _waitUntil;
 
         /// <summary>
         /// 구출 직후 감옥 밖 exitPoint까지 먼저 걸어 나온다 (Jail이 부른다). 주변에 적이 있어도 감옥 안에 머물지 않게 한다.
-        /// 나오는 동안에도 닿는 적은 때리고, 위험 경고는 피한다. seconds가 지나면 못 나왔어도 평소 판단으로 돌아간다.
+        /// 11/25: 무슨 일이 있어도 나오는 게 1순위다. 나오는 동안에는 공격·위험 피하기·지시를 하지 않고 문 밖으로만 간다
+        /// (전에는 닿는 적을 때리거나 위험 경고를 피하느라 감옥 안에 머물렀다). seconds가 지나면 못 나왔어도 평소 판단으로 돌아간다.
         /// </summary>
         public void LeaveCell(Vector3 exitPoint, float seconds)
         {
+            _waitingInCell = false;
             _exitPoint = exitPoint;
             _exitUntil = Time.time + seconds;
         }
 
+        /// <summary>
+        /// 구출됐지만 창살이 아직 올라가는 중이라 길이 없을 때 감옥 안에 가만히 서 있게 한다 (11/25, Jail이 부른다).
+        /// 길이 열리면 Jail이 LeaveCell을 불러 나오게 한다. 길이 없는데 나오려다 감옥 안을 왔다 갔다 하지 않게 한다.
+        /// maxSeconds가 지나도 LeaveCell이 오지 않으면(창살 연출이 끊긴 경우) 평소 판단으로 돌아간다.
+        /// </summary>
+        public void WaitInCell(float maxSeconds)
+        {
+            _waitingInCell = true;
+            _waitUntil = Time.time + maxSeconds;
+            _exitUntil = -1f;
+        }
+
         private bool UpdateLeaveCell()
         {
+            if (_waitingInCell)
+            {
+                if (Time.time > _waitUntil)
+                {
+                    _waitingInCell = false;
+                    Think(true);
+                    return false;
+                }
+
+                StopMoving();
+                return true;
+            }
+
             if (_exitUntil < 0f)
                 return false;
 
@@ -262,11 +291,7 @@ namespace BoneBreaker
                 return false;
             }
 
-            if (_dodgeZone != null)
-                return false;
-
             MoveTo(_exitPoint, true);
-            TryAttack(NearestThreat(me, _motor.AttackRange));
             return true;
         }
 
