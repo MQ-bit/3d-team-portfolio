@@ -391,7 +391,7 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
     }
 
     // 둥근 칸: 어두운 속, 위가 밝고 아래가 어두운 은빛 테두리, 안쪽 아래 그림자
-    private static Texture2D DrawKeyCap(int size)
+    internal static Texture2D DrawKeyCap(int size)
     {
         var pixels = new Color[size * size];
         const float radius = 12f;
@@ -428,7 +428,7 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
         return NewTexture(size, pixels);
     }
 
-    private static Texture2D DrawPill(int size)
+    internal static Texture2D DrawPill(int size)
     {
         var pixels = new Color[size * size];
         for (int y = 0; y < size; y++)
