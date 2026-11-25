@@ -1,13 +1,17 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.AI;
 
 namespace BoneBreaker.Enemy
 {
     /// <summary>
     /// 진행률에 맞춰 적을 스폰한다 (씬에 하나). 진행률 = 이번 판에 모은 뼈 ÷ BoneEconomyData.FullDifficultyBones (BoneWallet.Difficulty, 11/23 성장 개편).
     /// 진행률이 바뀌면 GameEvents.ProgressChanged로 알린다.
-    /// Minion: 진행률 구간(SpawnTableData 구간)의 목표 수를 유지하도록 묶음 단위로 보충한다.
+    /// Minion: 진행률 구간(SpawnTableData 구간)의 목표 수를 유지하도록 보충한다. 11/25: 묶음으로 한곳에 내면 같은 길로 줄줄이 따라와서
+    /// 한 마리씩 따로 자리를 찾는다. 자리 찾기(경로 계산)는 비싸므로 한 프레임에 한 번만 한다 (다시 내기 → 특수 → 폭탄병 → Minion 순).
+    /// 자리(SpawnPointFinder): 방향마다 화면 가장자리 바로 바깥. '앞' = 진행 방향(DungeonRoute, 주 경로 다음 구역 쪽).
+    /// 사방에서 오게(11/25): 앞·옆·뒤를 비중대로 돌아가며 고르고(가중 라운드 로빈), 막힌 방향은 다음 방향으로 넘긴다.
+    /// 앞·뒤는 먼저 주 경로를 따라(두 구역 앞·뒤) 화면을 벗어나는 지점을 찾는다 (던전은 화면 위쪽 멀리가 벽일 때가 많다).
+    /// 화면 밖 자리를 연달아 못 찾으면(막다른 방) 화면 안이라도 떨어진 자리에 낸다 (적은 땅에서 솟아오르며 등장).
     /// 특수 몬스터(공식 HJ19·HJ21, 11/24): 종류별 규칙(SpawnTableData.SpecialRules)대로 한 마리씩 낸다.
     /// 등장 진행률 이상 · 그 종류 동시 최대 미만 · 특수 전체 동시 최대 미만 · 특수끼리 최소 간격 지남 · 그 종류 처치 후 재등장 대기 지남이면
     /// 그중 무작위로 하나를 낸다. 풀 칸이 없는 종류는 건너뛴다.
@@ -16,16 +20,26 @@ namespace BoneBreaker.Enemy
     /// 강도가 기준 이상(몰려오는 전투)일 때만 새로 낸다. 이미 나온 적은 그대로 두므로 쉬는 구간에도 남은 적과는 싸운다.
     /// 몰려오기 끝내기(11/24): 몰려오기마다 낼 특수 몬스터 수(해금된 종류 수, 최대 MaxSpecialAtOnce)를 정하고, 그만큼 낸 뒤
     /// 다 잡으면 곧장 내려가기 → 쉬기로 넘어간다. 못 잡으면 몰려오기 끝(PeakEndPosition)에서 PeakHoldMaxSeconds까지 버틴 뒤 넘어간다.
+    /// 시작 구역(11/25): 플레이어가 시작 구역을 처음 벗어날 때까지 템포 시계를 멈추고 쉬는 구간 강도로 둔다
+    /// (시작 구역엔 스폰 자리가 없어 첫 몰려오기가 그냥 지나가던 문제). 생성기 없는 씬은 멈추지 않는다.
     /// 자연스러운 접근(11/24): 새로 낸 적은 대상을 알아채기 전까지 천천히 다가온다 (EnemyController.BeginApproach).
     /// 구역 습격(공식 HJ23-1/2)은 나중에 얹는다.
-    /// HJ07 → 11/24: 플레이어에게서 멀고 화면 밖에 오래 있는 적은 풀로 돌려보내지 않고 가까운 화면 밖 자리로 옮긴다
-    /// (체력·상태 그대로). 쫓는 중이 아니면(공격·돌진·덮치기·붙잡기 등) 끝날 때까지 기다린다. 자리를 못 찾으면 다음 검사 때 다시.
+    /// 뒤처진 적 다시 내기(HJ07 → 11/24 → 11/25): 플레이어에게서 멀고, 진행 방향 앞쪽이 아니고, 화면 밖에 오래 있는 적은
+    /// 풀로 돌려보내고 같은 종류를 진행 방향 앞 화면 밖에 새로 낸다 (체력·상태 처음부터 — 플레이어는 다른 곳에서 온 적을 아까 그 적으로 보지 않는다).
+    /// 처치가 아니라 재등장 대기·처치 수에 안 센다. 쫓는 중이 아니면(공격·돌진·덮치기·붙잡기 등) 다음 검사 때 다시.
     /// </summary>
     public class SpawnDirector : MonoBehaviour
     {
-        private const float GroupSampleRadius = 1f;
-        private const int GroupScatterAttempts = 4;
         private const float OffscreenCheckInterval = 0.5f;
+        // 화면 밖 자리를 이만큼 연달아 못 찾으면 화면 안 대비책을 쓴다 (한두 번 운 나쁘게 실패한 것으로 화면 안에 내지 않게)
+        private const int FallbackAfterFailures = 3;
+        // 진행 방향에서 이 각도(코사인) 안쪽에 있는 먼 적은 앞에서 다가오는 중이라 다시 내지 않는다 (cos 60°)
+        private const float AheadCos = 0.5f;
+        // 경로 따라 스폰할 때 목표 구역 거리 (두 구역 앞·뒤)
+        private const int RouteGoalZones = 2;
+        private static readonly Vector3 FrontOnly = new Vector3(1f, 0f, 0f);
+        private static readonly Vector3 SideOnly = new Vector3(0f, 1f, 0f);
+        private static readonly Vector3 BackOnly = new Vector3(0f, 0f, 1f);
 
         [SerializeField] private GameConfig _config;
         [SerializeField] private EnemyPool _pool;
@@ -38,12 +52,24 @@ namespace BoneBreaker.Enemy
         private readonly Dictionary<EnemyType, float> _respawnReadyTime = new Dictionary<EnemyType, float>();
         private readonly List<int> _eligibleSpecials = new List<int>();
         private readonly TensionRhythm _rhythm = new TensionRhythm();
+        private readonly DungeonRoute _route = new DungeonRoute();
+        private readonly Queue<EnemyController> _relocateQueue = new Queue<EnemyController>();
+        private readonly HashSet<EnemyController> _relocateQueued = new HashSet<EnemyController>();
         private SpawnPointFinder _finder;
         private Camera _camera;
         private float _progress = -1f;
         private float _refillTimer;
         private float _offscreenTimer;
         private float _lastSpecialSpawnTime = float.NegativeInfinity;
+        // 이번 보충 때 더 낼 Minion 수, 특수 몬스터·폭탄병을 확인할 차례인지 (보충 간격마다 다시 정한다)
+        private int _minionBudget;
+        private bool _specialPending;
+        private bool _bomberPending;
+        private int _offscreenFailures;
+        // 앞·옆·뒤 차례 (가중 라운드 로빈). 평소 스폰과 다시 내기는 비중이 달라 따로 센다
+        private readonly float[] _spawnTurns = new float[3];
+        private readonly float[] _relocateTurns = new float[3];
+        private readonly bool[] _triedDirection = new bool[3];
         // 이번 몰려오기(주기)에 낸 특수 몬스터 수와 그 주기 번호. 몰려오기를 다 잡았는지·더 낼지를 센다
         private int _waveCycle = -1;
         private int _waveSpawned;
@@ -73,6 +99,17 @@ namespace BoneBreaker.Enemy
             AttackSlotManager.Configure(_config.SpawnTable);
         }
 
+        // 생성기는 Awake에서 맵을 만들므로 Start에서 한 번만 찾는다 (다시 만들면 Generated로 진행 정보를 초기화)
+        private void Start()
+        {
+            _route.Bind(FindFirstObjectByType<Generation.DungeonGenerator>());
+        }
+
+        private void OnDestroy()
+        {
+            _route.Unbind();
+        }
+
         private void OnEnable()
         {
             GameEvents.EnemyKilled += OnEnemyKilled;
@@ -88,29 +125,69 @@ namespace BoneBreaker.Enemy
             if (_pool == null || _finder == null || !Party.HasPlayer)
                 return;
 
+            // 카메라가 이 컴포넌트보다 늦게 생기거나 바뀌면 Awake에서 못 잡으므로 없을 때마다 다시 찾는다
+            if (_camera == null)
+                _camera = Camera.main;
+
             SpawnTableData table = _config.SpawnTable;
+            _route.Tick(Party.Player.Object.transform.position);
             UpdateProgress();
             TickRhythm(Time.deltaTime, table);
             TickOffscreenCleanup(Time.deltaTime, table);
 
             _refillTimer -= Time.deltaTime;
-            if (_refillTimer > 0f)
-                return;
-            _refillTimer = table.RefillInterval;
+            if (_refillTimer <= 0f)
+            {
+                _refillTimer = table.RefillInterval;
+                // 사망 연출 중인 적은 빼고 센다 (연출 시간과 상관없이 처치하면 바로 보충)
+                int missing = GetMinionTarget() - _pool.AliveCount(EnemyType.Minion);
+                _minionBudget = missing > 0 ? Mathf.Min(missing, PickGroupSize(table)) : 0;
+                _specialPending = true;
+                _bomberPending = true;
+            }
 
-            // 사망 연출 중인 적은 빼고 센다 (연출 시간과 상관없이 처치하면 바로 보충)
-            int missing = GetMinionTarget() - _pool.AliveCount(EnemyType.Minion);
-            if (missing > 0)
-                SpawnMinionGroup(Mathf.Min(missing, PickGroupSize(table)));
+            SpawnOneThisFrame(table);
+        }
+
+        // 자리 찾기는 한 프레임에 한 번 (경로 계산이 비싸다). 할 일이 여럿이면 다음 프레임으로 넘긴다
+        private void SpawnOneThisFrame(SpawnTableData table)
+        {
+            if (TryRelocateNext(table))
+                return;
 
             float progress = Progress;
-            TrySpawnBomber(table, progress);
-            TrySpawnSpecial(table, progress);
+            if (_specialPending)
+            {
+                _specialPending = false;
+                if (TrySpawnSpecial(table, progress))
+                    return;
+            }
+
+            if (_bomberPending)
+            {
+                _bomberPending = false;
+                if (TrySpawnBomber(table, progress))
+                    return;
+            }
+
+            if (_minionBudget <= 0)
+                return;
+
+            _minionBudget--;
+            if (GetMinionTarget() > _pool.AliveCount(EnemyType.Minion))
+                SpawnSingle(EnemyType.Minion, table, progress);
         }
 
         // 템포를 진행한다. 이번 몰려오기의 특수 몬스터를 다 잡았으면 곧장 내려가기로, 남아 있으면 몰려오기 끝에서 (최대 시간까지) 버틴다
         private void TickRhythm(float deltaTime, SpawnTableData table)
         {
+            // 시작 구역을 나가기 전엔 시계를 멈추고 주기 처음(쉬는 구간)의 강도만 계산한다
+            if (!_route.LeftStart)
+            {
+                _rhythm.Tick(0f, table.TensionCurve, table.TensionCycleSeconds, table.PeakEndPosition, false);
+                return;
+            }
+
             if (_rhythm.Cycle != _waveCycle)
             {
                 _waveCycle = _rhythm.Cycle;
@@ -172,37 +249,38 @@ namespace BoneBreaker.Enemy
             GameEvents.RaiseProgressChanged(progress);
         }
 
-        // 폭탄병은 일반 몹: 동시 최대 미만이면 보충 간격마다 한 마리씩
-        private void TrySpawnBomber(SpawnTableData table, float progress)
+        // 폭탄병은 일반 몹: 동시 최대 미만이면 보충 간격마다 한 마리씩. 자리를 찾아봤으면 true
+        private bool TrySpawnBomber(SpawnTableData table, float progress)
         {
             if (progress < table.BomberUnlockProgress || !_pool.HasPool(EnemyType.Bomber))
-                return;
+                return false;
             if (_rhythm.Intensity < table.BomberMinIntensity)
-                return;
+                return false;
             if (_pool.AliveCount(EnemyType.Bomber) >= table.BomberMaxAtOnce)
-                return;
+                return false;
             if (_respawnReadyTime.TryGetValue(EnemyType.Bomber, out float readyAt) && Time.time < readyAt)
-                return;
+                return false;
 
             SpawnSingle(EnemyType.Bomber, table, progress);
+            return true;
         }
 
-        // 조건을 모두 만족하는 특수 몬스터 종류 중 하나를 한 마리 낸다 (보충 간격마다 한 번)
-        private void TrySpawnSpecial(SpawnTableData table, float progress)
+        // 조건을 모두 만족하는 특수 몬스터 종류 중 하나를 한 마리 낸다 (보충 간격마다 한 번). 자리를 찾아봤으면 true
+        private bool TrySpawnSpecial(SpawnTableData table, float progress)
         {
             if (Time.time < _lastSpecialSpawnTime + table.SpecialMinGapSeconds)
-                return;
+                return false;
             // 쉬는 전투에는 새 특수 몬스터를 내지 않는다 (몰려오는 전투 때 함께 온다)
             if (_rhythm.Intensity < table.SpecialMinIntensity)
-                return;
+                return false;
             // 이번 몰려오기 몫을 다 냈으면 더 내지 않는다 (잡을수록 계속 나오면 몰려오기가 끝나지 않는다)
             if (_waveCleared || _waveSpawned >= WaveSize(table, progress))
-                return;
+                return false;
 
             IReadOnlyList<SpecialSpawnRule> rules = table.SpecialRules;
             // 규칙은 종류마다 한 줄이라고 보고 종류별 살아 있는 수를 더한다
             if (CountAliveSpecials(table) >= table.MaxSpecialAtOnce)
-                return;
+                return false;
 
             _eligibleSpecials.Clear();
             for (int i = 0; i < rules.Count; i++)
@@ -219,7 +297,7 @@ namespace BoneBreaker.Enemy
             }
 
             if (_eligibleSpecials.Count == 0)
-                return;
+                return false;
 
             SpecialSpawnRule pick = rules[_eligibleSpecials[Random.Range(0, _eligibleSpecials.Count)]];
             _eligibleSpecials.Clear();
@@ -230,29 +308,88 @@ namespace BoneBreaker.Enemy
                 _lastSpecialSpawnTime = Time.time;
                 _waveSpawned++;
             }
+
+            return true;
         }
 
         // 한 마리를 플레이어를 바라보게 낸다. 자리가 없거나 풀이 가득이면 false
         private bool SpawnSingle(EnemyType type, SpawnTableData table, float progress)
         {
-            if (_camera == null)
-                _camera = Camera.main;
-
-            Transform player = Party.Player.Object.transform;
-            if (!_finder.TryFind(player.position, player.forward, _camera, out Vector3 point))
+            if (!TryFindPoint(table.SpawnDirectionWeights, _spawnTurns, true, out Vector3 point))
                 return false;
 
-            var facePlayer = Quaternion.LookRotation(Vector3.ProjectOnPlane(player.position - point, Vector3.up));
-            float hpScale = table.GetHpMultiplier(table.GetSegmentIndex(progress));
-            EnemyController enemy = _pool.Spawn(type, point, facePlayer, hpScale);
-            if (enemy == null)
-                return false;
-
-            enemy.BeginApproach(table.ApproachSpeedMultiplier, table.ApproachMaxSeconds);
-            return true;
+            return SpawnAt(type, point, table, progress) != null;
         }
 
-        // 특수 몬스터·폭탄병이 처치되면 그 종류의 재등장 대기를 시작한다 (화면 밖 정리로 돌아간 것은 처치가 아니라 대기 없음)
+        private EnemyController SpawnAt(EnemyType type, Vector3 point, SpawnTableData table, float progress)
+        {
+            var toPlayer = Vector3.ProjectOnPlane(Party.Player.Object.transform.position - point, Vector3.up);
+            Quaternion facePlayer = toPlayer.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(toPlayer) : Quaternion.identity;
+            float hpScale = table.GetHpMultiplier(table.GetSegmentIndex(progress));
+            EnemyController enemy = _pool.Spawn(type, point, facePlayer, hpScale);
+            if (enemy != null)
+                enemy.BeginApproach(table.ApproachSpeedMultiplier, table.ApproachMaxSeconds);
+            return enemy;
+        }
+
+        // 화면 밖 자리. 앞·옆·뒤 중 차례가 가장 많이 쌓인 방향부터 찾고, 막혀 있으면 다음 방향으로 (성공한 방향만 차례를 쓴다).
+        // 모든 방향을 못 찾았으면 연달아 실패한 횟수를 세고, allowFallback이면 화면 안 대비책
+        private bool TryFindPoint(Vector3 directionWeights, float[] turns, bool allowFallback, out Vector3 point)
+        {
+            point = default;
+            float total = directionWeights.x + directionWeights.y + directionWeights.z;
+            if (total > 0f)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    turns[i] += directionWeights[i];
+                    _triedDirection[i] = directionWeights[i] <= 0f;
+                }
+
+                for (int tried = 0; tried < 3; tried++)
+                {
+                    int pick = -1;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        if (!_triedDirection[i] && (pick < 0 || turns[i] > turns[pick]))
+                            pick = i;
+                    }
+
+                    if (pick < 0)
+                        break;
+
+                    _triedDirection[pick] = true;
+                    if (TryFindInDirection(pick, out point))
+                    {
+                        turns[pick] -= total;
+                        _offscreenFailures = 0;
+                        return true;
+                    }
+                }
+            }
+
+            _offscreenFailures++;
+            Transform player = Party.Player.Object.transform;
+            return allowFallback && _offscreenFailures >= FallbackAfterFailures && _finder.TryFindFallback(player.position, out point);
+        }
+
+        // 0 = 앞(경로 앞 → 방향), 1 = 옆(방향), 2 = 뒤(경로 뒤 → 방향)
+        private bool TryFindInDirection(int direction, out Vector3 point)
+        {
+            Transform player = Party.Player.Object.transform;
+            if (direction != 1)
+            {
+                int zones = direction == 0 ? RouteGoalZones : -RouteGoalZones;
+                if (_route.TryGetRouteGoal(zones, out Vector3 goal) && _finder.TryFindAlongRoute(player.position, goal, _camera, out point))
+                    return true;
+            }
+
+            Vector3 forward = _route.GetForward(player.position, player.forward);
+            Vector3 weights = direction == 0 ? FrontOnly : direction == 1 ? SideOnly : BackOnly;
+            return _finder.TryFind(player.position, forward, _camera, weights, out point);
+        }
+
+        // 특수 몬스터·폭탄병이 처치되면 그 종류의 재등장 대기를 시작한다 (다시 내기로 돌아간 것은 처치가 아니라 대기 없음)
         private void OnEnemyKilled(EnemyType type)
         {
             if (_config == null || _config.SpawnTable == null)
@@ -283,11 +420,11 @@ namespace BoneBreaker.Enemy
                 _respawnReadyTime[type] = readyAt;
         }
 
-        [ContextMenu("Spawn Minion Group Now")]
-        private void SpawnMinionGroupNow()
+        [ContextMenu("Spawn Minion Now")]
+        private void SpawnMinionNow()
         {
-            if (_finder != null)
-                SpawnMinionGroup(PickGroupSize(_config.SpawnTable));
+            if (_finder != null && Party.HasPlayer)
+                SpawnSingle(EnemyType.Minion, _config.SpawnTable, Progress);
         }
 
         private static int PickGroupSize(SpawnTableData table)
@@ -304,54 +441,8 @@ namespace BoneBreaker.Enemy
             return Mathf.Max(1, Mathf.RoundToInt(baseCount * _rhythm.Intensity));
         }
 
-        private void SpawnMinionGroup(int count)
-        {
-            if (count <= 0 || !Party.HasPlayer)
-                return;
-
-            Transform player = Party.Player.Object.transform;
-            // TODO(HJ21): ‘앞’은 플레이어가 보는 방향이 아니라 진행 방향이어야 한다 (JH16 진행률과 확인)
-            if (!_finder.TryFind(player.position, player.forward, _camera, out Vector3 anchor))
-                return;
-
-            SpawnTableData table = _config.SpawnTable;
-            float hpScale = table.GetHpMultiplier(table.GetSegmentIndex(Progress));
-            var facePlayer = Quaternion.LookRotation(Vector3.ProjectOnPlane(player.position - anchor, Vector3.up));
-
-            for (int i = 0; i < count; i++)
-            {
-                Vector3 position = PickGroupMemberPosition(anchor, player.position);
-                EnemyController enemy = _pool.Spawn(EnemyType.Minion, position, facePlayer, hpScale);
-                if (enemy == null)
-                    return;    // 풀 최대 수 도달
-                enemy.BeginApproach(table.ApproachSpeedMultiplier, table.ApproachMaxSeconds);
-            }
-        }
-
-        // 묶음 기준점 주변에 흩뿌리되, 흩뿌린 결과가 스폰 거리 범위를 벗어나면 버린다.
-        // 기준점은 SpawnPointFinder가 범위 안을 보장하므로, 마땅한 자리가 없으면 기준점을 쓴다.
-        private Vector3 PickGroupMemberPosition(Vector3 anchor, Vector3 playerPosition)
-        {
-            float scatterRadius = _config.SpawnTable.GroupScatterRadius;
-            for (int attempt = 0; attempt < GroupScatterAttempts; attempt++)
-            {
-                Vector2 scatter = Random.insideUnitCircle * scatterRadius;
-                Vector3 candidate = anchor + new Vector3(scatter.x, 0f, scatter.y);
-                if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, GroupSampleRadius, NavMesh.AllAreas))
-                    continue;
-
-                // 기준점에서 NavMesh로 곧장 이어지지 않는 자리(창살 너머 감옥 안, 벽 너머)는 버린다
-                if (NavMesh.Raycast(anchor, hit.position, out _, NavMesh.AllAreas))
-                    continue;
-
-                if (_finder.IsInDistanceRange(hit.position, playerPosition))
-                    return hit.position;
-            }
-
-            return anchor;
-        }
-
-        // 0.5초마다 활성 적을 훑는다. 멀고 화면 밖이면 시간을 쌓고, 가깝거나 보이면 0으로 돌린다
+        // 0.5초마다 활성 적을 훑는다. 뒤처져(멀고·앞쪽이 아니고·화면 밖) 있거나, 길이 끊겨(닫힌 벽·문 너머) 화면 밖에 갇혀 있으면
+        // 시간을 쌓고, 아니면 0으로 돌린다. 오래 그런 적은 다시 낼 줄에 넣는다 (실제로 다시 내는 것은 한 프레임에 한 마리)
         private void TickOffscreenCleanup(float deltaTime, SpawnTableData table)
         {
             _offscreenTimer -= deltaTime;
@@ -359,55 +450,77 @@ namespace BoneBreaker.Enemy
                 return;
             _offscreenTimer += OffscreenCheckInterval;
 
-            // 카메라가 이 컴포넌트보다 늦게 생기거나 바뀌면 Awake에서 못 잡으므로 없을 때마다 다시 찾는다
-            if (_camera == null)
-                _camera = Camera.main;
             if (_camera == null)
                 return;
 
-            Vector3 player = Party.Player.Object.transform.position;
+            Transform player = Party.Player.Object.transform;
+            Vector3 forward = _route.GetForward(player.position, player.forward);
             IReadOnlyList<EnemyController> active = _pool.Active;
-            // Despawn이 목록에서 빼므로 뒤에서부터 돈다
-            for (int i = active.Count - 1; i >= 0; i--)
+            for (int i = 0; i < active.Count; i++)
             {
                 EnemyController enemy = active[i];
                 // 사망 연출 중인 적은 DeadState가 돌려보낸다
-                if (!enemy.Health.IsAlive || !IsFarAndOffscreen(enemy.transform.position, player, table))
+                bool stuck = enemy.Motor.HasPartialPath && IsOffscreen(enemy.transform.position, table);
+                if (!enemy.Health.IsAlive || !(stuck || IsLeftBehind(enemy.transform.position, player.position, forward, table)))
                 {
                     enemy.OffscreenSeconds = 0f;
                     continue;
                 }
 
                 enemy.OffscreenSeconds += OffscreenCheckInterval;
-                if (enemy.OffscreenSeconds >= table.OffscreenDespawnSeconds)
-                    TryRelocate(enemy, table);
+                if (enemy.OffscreenSeconds >= table.OffscreenDespawnSeconds && _relocateQueued.Add(enemy))
+                    _relocateQueue.Enqueue(enemy);
             }
         }
 
-        // 쫓는 중인 적만 옮긴다 (공격·돌진·덮치기·붙잡기·심지 등 하던 일은 끝난 뒤에). 체력·상태는 그대로
-        private void TryRelocate(EnemyController enemy, SpawnTableData table)
+        // 줄에서 하나 꺼내 진행 방향 앞에 같은 종류를 새로 낸다. 자리를 찾아봤으면 true
+        private bool TryRelocateNext(SpawnTableData table)
         {
-            IEnemyState state = enemy.CurrentState;
-            if (state != enemy.ChaseState && state != enemy.Behaviour.SlotWaitState)
-                return;
+            while (_relocateQueue.Count > 0)
+            {
+                EnemyController enemy = _relocateQueue.Dequeue();
+                _relocateQueued.Remove(enemy);
+                // 그새 죽었거나 풀로 돌아갔거나 따라잡았으면 건너뛴다
+                if (enemy == null || !enemy.isActiveAndEnabled || !enemy.Health.IsAlive
+                    || enemy.OffscreenSeconds < table.OffscreenDespawnSeconds)
+                {
+                    continue;
+                }
 
-            Transform player = Party.Player.Object.transform;
-            if (!_finder.TryFind(player.position, player.forward, _camera, out Vector3 point))
-                return;
+                // 쫓는 중인 적만 (공격·돌진·덮치기·붙잡기 등 하던 일은 끝난 뒤 다음 검사 때)
+                IEnemyState state = enemy.CurrentState;
+                if (state != enemy.ChaseState && state != enemy.Behaviour.SlotWaitState)
+                    continue;
 
-            var facePlayer = Quaternion.LookRotation(Vector3.ProjectOnPlane(player.position - point, Vector3.up));
-            enemy.Relocate(point, facePlayer);
-            enemy.BeginApproach(table.ApproachSpeedMultiplier, table.ApproachMaxSeconds);
+                // 다시 낼 때 비중(앞·옆)으로. 화면 안 대비책은 쓰지 않는다 (못 찾으면 다음 검사 때 다시)
+                if (!TryFindPoint(table.RelocateDirectionWeights, _relocateTurns, false, out Vector3 point))
+                    return true;
+
+                EnemyType type = enemy.Type;
+                _pool.Despawn(enemy);
+                SpawnAt(type, point, table, Progress);
+                return true;
+            }
+
+            return false;
         }
 
-        private bool IsFarAndOffscreen(Vector3 position, Vector3 player, SpawnTableData table)
+        // 멀고, 진행 방향 앞쪽(다가오는 중)이 아니고, 화면 밖이면 뒤처진 것
+        private bool IsLeftBehind(Vector3 position, Vector3 player, Vector3 forward, SpawnTableData table)
         {
             Vector3 offset = position - player;
             offset.y = 0f;
             float distance = table.OffscreenDespawnDistance;
             if (offset.sqrMagnitude <= distance * distance)
                 return false;
+            if (Vector3.Dot(offset.normalized, forward) > AheadCos)
+                return false;
 
+            return IsOffscreen(position, table);
+        }
+
+        private bool IsOffscreen(Vector3 position, SpawnTableData table)
+        {
             // Renderer.isVisible은 씬 뷰 카메라에도 true가 되므로 게임 카메라 뷰포트로 검사한다
             Vector3 viewport = _camera.WorldToViewportPoint(position);
             float min = -table.OffscreenViewportMargin;

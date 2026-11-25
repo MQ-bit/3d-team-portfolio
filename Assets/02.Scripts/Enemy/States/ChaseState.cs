@@ -5,7 +5,7 @@ namespace BoneBreaker.Enemy
 {
     /// <summary>
     /// 대상에게 걸어가다가 공격 거리(EnemyData.AttackRange) 안에 들어오면 공격 상태로 넘어간다.
-    /// 공격 슬롯을 쓰는 종류(Minion)는 대상 가까이(EngageDistance) 오면 슬롯을 받아 그 자리로 가서 공격하고,
+    /// 공격 슬롯을 쓰는 종류(Minion)는 대상 가까이(EngageDistance) 오면 슬롯을 받아 그 자리로 가서 공격하고 (슬롯이 돌아가 있으면 그 거리부터 둘레를 돌며 퍼진다),
     /// 슬롯이 다 찼으면 SlotWaitState로 넘어간다. 대상이 없으면 제자리에서 기다린다.
     /// </summary>
     public sealed class ChaseState : IEnemyState
@@ -23,8 +23,9 @@ namespace BoneBreaker.Enemy
         private const float OrbitStepDegrees = 45f;
         // 둘레를 돌 때 대상과 두는 최소 거리 (슬롯 반지름 + 여유)
         private static float OrbitRadius => AttackSlotManager.SlotRadius + 0.4f;
-        // 대상과 이 거리 안에서만 둘레를 돈다. 멀리서는 슬롯으로 곧장 가도 대상을 지나치지 않는다
-        private static float OrbitStartDistance => OrbitRadius + 1.5f;
+        // 둘레를 돌아 퍼지며 다가올 때 한 걸음(45°)마다 대상 쪽으로 좁히는 거리. 슬롯을 받은 거리(EngageDistance)부터
+        // 나선처럼 돌면서 들어와, 대상 바로 앞에 모였다가 흩어지지 않고 멀리서부터 제 자리 쪽으로 벌어진다 (11/25)
+        private const float SpiralInStep = 1f;
         // 슬롯을 가진 채 대상과 이만큼 멀어지면(대상이 달아남·순간이동) 슬롯을 돌려준다. 가까이 있는 다른 적이 쓰게. 값은 EnemyData
         private float SlotReleaseDistance => EngageDistance + _controller.Data.SlotReleaseMargin;
         private const float NavMeshCheckRadius = 0.3f;
@@ -150,7 +151,7 @@ namespace BoneBreaker.Enemy
             bool inRange = distance <= _controller.Data.AttackRange;
             TrackProgress(slotDistance, nearSlot, deltaTime);
 
-            Vector3 nextPoint = GetPathToSlot(targetPosition, self, slotPosition);
+            Vector3 nextPoint = GetPathToSlot(targetPosition, self, slotPosition, EngageDistance);
             // 둘레를 도는 중간 지점이 아니라 슬롯 자체로 가던 중에 끝까지 갔는지
             bool reachedSlotPathEnd = motor.IsAtDestination && motor.Destination.HasValue
                 && HorizontalDistance(motor.Destination.Value, slotPosition) < 0.5f;
@@ -188,7 +189,7 @@ namespace BoneBreaker.Enemy
                 ResetProgress();
                 Vector3 previous = slotPosition;
                 slotPosition = _controller.SlotPosition;
-                nextPoint = GetPathToSlot(targetPosition, self, slotPosition);
+                nextPoint = GetPathToSlot(targetPosition, self, slotPosition, EngageDistance);
                 // 같은 자리를 다시 받았으면(가장자리라 NavMesh 검사는 통과) 대상 쪽으로 곧장 다가가 거리를 맞춘다
                 if (HorizontalDistance(previous, slotPosition) < 0.01f)
                 {
@@ -203,15 +204,16 @@ namespace BoneBreaker.Enemy
         }
 
         // 대상은 NavMesh 장애물이 아니라서 반대편 슬롯으로 곧장 가면 대상을 밀며 지나간다.
-        // 슬롯이 45°보다 많이 돌아가 있으면 대상 둘레를 45°씩 돌아가는 중간 지점을 준다
-        private static Vector3 GetPathToSlot(Vector3 target, Vector3 self, Vector3 slot)
+        // 슬롯이 45°보다 많이 돌아가 있으면 대상 둘레를 45°씩 돌아가는 중간 지점을 준다.
+        // 11/25: 슬롯을 받은 거리(orbitStartDistance)부터 돌기 시작하고, 한 걸음마다 SpiralInStep씩 좁힌다
+        private static Vector3 GetPathToSlot(Vector3 target, Vector3 self, Vector3 slot, float orbitStartDistance)
         {
             Vector3 fromTarget = self - target;
             fromTarget.y = 0f;
             Vector3 slotFromTarget = slot - target;
             slotFromTarget.y = 0f;
             float selfDistance = fromTarget.magnitude;
-            if (selfDistance < 0.01f || selfDistance > OrbitStartDistance)
+            if (selfDistance < 0.01f || selfDistance > orbitStartDistance)
                 return slot;
 
             float selfAngle = Mathf.Atan2(fromTarget.z, fromTarget.x) * Mathf.Rad2Deg;
@@ -221,7 +223,7 @@ namespace BoneBreaker.Enemy
                 return slot;
 
             float stepAngle = (selfAngle + Mathf.Sign(delta) * OrbitStepDegrees) * Mathf.Deg2Rad;
-            float radius = Mathf.Max(selfDistance, OrbitRadius);
+            float radius = Mathf.Max(selfDistance - SpiralInStep, OrbitRadius);
             var waypoint = new Vector3(target.x + Mathf.Cos(stepAngle) * radius, slot.y, target.z + Mathf.Sin(stepAngle) * radius);
             // 돌아갈 지점이 벽·바닥 밖이면 돌지 않고 슬롯으로 곧장 간다 (막히면 막힘 처리가 슬롯을 내놓는다)
             return NavMesh.SamplePosition(waypoint, out _, NavMeshCheckRadius, NavMesh.AllAreas) ? waypoint : slot;

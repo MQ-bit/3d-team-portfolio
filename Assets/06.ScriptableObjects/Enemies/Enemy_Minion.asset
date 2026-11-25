@@ -65,10 +65,10 @@ MonoBehaviour:
   _retargetInterval: 0.5
   _retargetSwitchMargin: 2
   _usesAttackSlot: 1
-  _slotWaitRadiusRange: {x: 2.5, y: 3.5}
-  _slotEngageMargin: 1.5
+  _slotWaitRadiusRange: {x: 3, y: 5}
+  _slotEngageMargin: 2
   _slotReleaseMargin: 2
-  _slotWaitLeaveMargin: 3
+  _slotWaitLeaveMargin: 2.5
   _slotRetryInterval: 0.5
   _slotWaitSpeedMultiplier: 0.5
   _slotBlockedSeconds: 0.5
