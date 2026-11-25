@@ -8,6 +8,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 340144943660800788, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
+      propertyPath: _basicBoltPrefab
+      value: 
+      objectReference: {fileID: 5026150180478751092, guid: ed2384452cd6e2448a0ea7dc9ce3f296, type: 3}
     - target: {fileID: 2731619382034262831, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
       propertyPath: m_Name
       value: RogueDummy
@@ -20,14 +24,9 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 4510741771205058043}
   m_SourcePrefab: {fileID: 100100000, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
---- !u!1 &2731619382034262831 stripped
+--- !u!1 &2946238575553243950 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2731619382034262831, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
-  m_PrefabInstance: {fileID: 940000000000000001}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &5586912104584599568 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 5586912104584599568, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
   m_PrefabInstance: {fileID: 940000000000000001}
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &4510741771205058043
@@ -36,11 +35,11 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2731619382034262831}
+  m_GameObject: {fileID: 2946238575553243950}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c7975b15fe6d88a42b569ef02e8a70ad, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TestLeveling
   _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
   _level: 20
