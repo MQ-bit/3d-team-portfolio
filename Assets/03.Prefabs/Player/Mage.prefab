@@ -15713,6 +15713,8 @@ MonoBehaviour:
   _classStats: {fileID: 11400000, guid: 2e792de5c9d24b740a1d3d504bf99ef3, type: 2}
   _projectilePrefab: {fileID: 5284991580754406725, guid: 02a001c54b3e9844b861cc41933e7259, type: 3}
   _shockwaveEffectMaterial: {fileID: 2100000, guid: fd0dece999d64b1492dbd084e48a5699, type: 2}
+  _gravityFieldVfx: {fileID: 7965092606288045172, guid: 655497dfea414a447b5ff7d16ee0b89f, type: 3}
+  _gravityShockBuff: {fileID: 5051097017076834439, guid: 403266687ff793d4eafef22b62c9bd1f, type: 3}
   _muzzle: {fileID: 5208812631411059711}
 --- !u!114 &8010975042142102418
 MonoBehaviour:
