@@ -73,3 +73,6 @@ MonoBehaviour:
   _slotWaitSpeedMultiplier: 0.5
   _slotBlockedSeconds: 0.5
   _slotGiveUpSeconds: 2
+  _approachSpreadAngle: 35
+  _approachSpreadFadeRange: {x: 6, y: 14}
+  _approachLeadRatio: 0.6

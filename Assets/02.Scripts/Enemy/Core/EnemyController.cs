@@ -67,6 +67,9 @@ namespace BoneBreaker.Enemy
         /// <summary>화면 밖 정리용: 멀리 화면 밖에 있던 누적 시간(초). SpawnDirector가 쓰고, 스폰 때 0으로 돌린다.</summary>
         public float OffscreenSeconds { get; set; }
 
+        /// <summary>멀리서 다가올 때 대상 옆으로 비트는 성향 -1(왼쪽)~1(오른쪽). 나올 때마다 새로 정한다 (ChaseState, 11/25).</summary>
+        public float ApproachSide { get; private set; }
+
         // 스폰 직후 아직 대상을 알아채기 전인지 (SpawnDirector가 BeginApproach로 켠다. 디버그 스포너 등으로 나온 적은 처음부터 알아챈 상태)
         private bool _approaching;
         private float _approachUntil;
@@ -171,6 +174,7 @@ namespace BoneBreaker.Enemy
             _haste.Clear();
             _targets.Clear();
             OffscreenSeconds = 0f;
+            ApproachSide = UnityEngine.Random.Range(-1f, 1f);
             _approaching = false;
             _fsm.Change(SpawnState);
         }

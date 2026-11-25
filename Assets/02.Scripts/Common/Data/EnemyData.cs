@@ -188,6 +188,15 @@ namespace BoneBreaker
         [Tooltip("공격 거리 밖에서 이 시간(초) 넘게 막혀 있으면 슬롯을 내놓고 기다린다 (가안)")]
         [SerializeField] private float _slotGiveUpSeconds = 2f;
 
+        [Header("접근 경로 비틀기 (가안, 11/25)")]
+        [Tooltip("멀리서 다가올 때 대상 둘레로 비트는 최대 각도(°). 적마다 왼쪽·오른쪽 성향이 달라 나선을 그리며 부채꼴로 다가온다 " +
+                 "(같은 곳에서 나와도 줄줄이 오지 않음). 0이면 곧장 (가안)")]
+        [SerializeField, Range(0f, 80f)] private float _approachSpreadAngle;
+        [Tooltip("대상과 거리가 x m 이하면 비틀지 않고(곧장), y m 이상이면 최대로 비튼다 (가안)")]
+        [SerializeField] private Vector2 _approachSpreadFadeRange = new Vector2(6f, 14f);
+        [Tooltip("비틀 때 노리는 지점의 대상 거리 = 지금 거리 × 이 값 (한 번에 이만큼 안쪽으로 파고들며 옆으로 돈다). 작을수록 가파르게 휜다 (가안)")]
+        [SerializeField, Range(0.3f, 1f)] private float _approachLeadRatio = 0.6f;
+
         public EnemyType EnemyType => _enemyType;
         public float MaxHp => _maxHp;
         public float MoveSpeed => _moveSpeed;
@@ -278,6 +287,9 @@ namespace BoneBreaker
         public float SlotWaitSpeedMultiplier => _slotWaitSpeedMultiplier;
         public float SlotBlockedSeconds => _slotBlockedSeconds;
         public float SlotGiveUpSeconds => _slotGiveUpSeconds;
+        public float ApproachSpreadAngle => _approachSpreadAngle;
+        public Vector2 ApproachSpreadFadeRange => _approachSpreadFadeRange;
+        public float ApproachLeadRatio => _approachLeadRatio;
 
         /// <summary>공격 종류에 따른 경직 내성. SkillTick은 경직 자체를 만들지 않으므로 1을 돌려준다.</summary>
         public float GetStaggerResistance(DamageKind kind)

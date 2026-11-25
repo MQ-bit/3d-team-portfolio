@@ -29,6 +29,8 @@ namespace BoneBreaker.Enemy
         // 슬롯을 가진 채 대상과 이만큼 멀어지면(대상이 달아남·순간이동) 슬롯을 돌려준다. 가까이 있는 다른 적이 쓰게. 값은 EnemyData
         private float SlotReleaseDistance => EngageDistance + _controller.Data.SlotReleaseMargin;
         private const float NavMeshCheckRadius = 0.3f;
+        // 비튼 지점 근처에서 NavMesh를 찾는 반경. 벽 속이면 비틀지 않고 대상으로 곧장 간다
+        private const float ApproachSampleRadius = 1f;
         // 슬롯까지 거리가 이 시간 동안 ProgressStep만큼도 줄지 않으면(무리에 막혀 비집는 중) 막힌 것으로 본다.
         // 속도로 보면 무리 사이를 아주 천천히 비집는 경우를 못 잡는다
         private float BlockedSeconds => _controller.Data.SlotBlockedSeconds;
@@ -116,7 +118,7 @@ namespace BoneBreaker.Enemy
                 return true;
 
             _isHolding = false;
-            motor.MoveTo(targetPosition);
+            motor.MoveTo(GetApproachPoint(targetPosition));
             return false;
         }
 
@@ -139,8 +141,8 @@ namespace BoneBreaker.Enemy
 
             if (!_controller.HasSlot)
             {
-                // 아직 멀다. 대상 쪽으로 간다
-                motor.MoveTo(targetPosition);
+                // 아직 멀다. 대상 쪽으로 가되 적마다 옆으로 조금 비틀어 줄지어 오지 않게 한다
+                motor.MoveTo(GetApproachPoint(targetPosition));
                 return false;
             }
 
@@ -227,6 +229,29 @@ namespace BoneBreaker.Enemy
             var waypoint = new Vector3(target.x + Mathf.Cos(stepAngle) * radius, slot.y, target.z + Mathf.Sin(stepAngle) * radius);
             // 돌아갈 지점이 벽·바닥 밖이면 돌지 않고 슬롯으로 곧장 간다 (막히면 막힘 처리가 슬롯을 내놓는다)
             return NavMesh.SamplePosition(waypoint, out _, NavMeshCheckRadius, NavMesh.AllAreas) ? waypoint : slot;
+        }
+
+        // 멀리서는 지금 방향에서 대상 둘레로 (적마다 정한 쪽으로 최대 ApproachSpreadAngle°) 돌린 쪽, 거리 ×0.6 지점을 노린다 (11/25).
+        // 매번 다시 계산하므로 나선을 그리며 다가오고, 같은 곳에서 나온 적들이 부채꼴로 퍼진다. 가까워질수록 각도를 줄여(FadeRange) 대상으로 모인다.
+        // 노린 지점이 벽 속이면 대상으로 곧장 (좁은 복도에서는 그대로 줄지어 온다)
+        private Vector3 GetApproachPoint(Vector3 target)
+        {
+            EnemyData data = _controller.Data;
+            if (data.ApproachSpreadAngle <= 0f)
+                return target;
+
+            Vector3 fromTarget = _controller.transform.position - target;
+            fromTarget.y = 0f;
+            float distance = fromTarget.magnitude;
+            Vector2 fade = data.ApproachSpreadFadeRange;
+            float amount = Mathf.InverseLerp(fade.x, fade.y, distance);
+            if (amount <= 0f || distance < 0.01f)
+                return target;
+
+            float angle = _controller.ApproachSide * data.ApproachSpreadAngle * amount;
+            Vector3 direction = Quaternion.AngleAxis(angle, Vector3.up) * (fromTarget / distance);
+            Vector3 point = target + direction * (distance * data.ApproachLeadRatio);
+            return NavMesh.SamplePosition(point, out NavMeshHit hit, ApproachSampleRadius, NavMesh.AllAreas) ? hit.position : target;
         }
 
         // 슬롯까지 거리가 ProgressStep 넘게 줄 때마다 막힘 시간을 0으로 돌린다
