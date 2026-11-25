@@ -47,6 +47,7 @@ MonoBehaviour:
   _pounceMinRange: 3
   _pounceBackoffDistance: 6
   _pounceBackoffSpeed: 2.5
+  _pounceBackoffFrontAngle: 45
   _pounceAimLockSeconds: 0.4
   _pounceLeapSeconds: 0.4
   _pounceCatchRadius: 1.2
