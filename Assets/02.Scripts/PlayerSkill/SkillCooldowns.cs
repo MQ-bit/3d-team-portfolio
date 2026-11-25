@@ -153,9 +153,22 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
         return UsesResource(slot, state, out int cost, out int manaCost) ? _resource.GetUses(cost, manaCost) : state.Charges;
     }
 
+    public string ResourceName => _classResource != null ? _classResource.DisplayName : "마나";
+
     public bool HasEnoughClassResource(SkillSlot slot)
     {
         return _classResource == null || _classResource.CanAfford(_classResource.GetCost(slot, GetRank(slot)));
+    }
+
+    public void GetResourceShortage(SkillSlot slot, out bool lacksMana, out bool lacksOrbs)
+    {
+        lacksMana = !HasEnoughClassResource(slot);
+        lacksOrbs = false;
+        if (_slots.TryGetValue(slot, out SlotState state) && UsesResource(slot, state, out int cost, out int manaCost))
+        {
+            lacksOrbs = _resource.GetUses(cost, 0) == 0;
+            lacksMana |= _resource.GetUses(0, manaCost) == 0;
+        }
     }
 
     public bool TrySpendClassResource(SkillSlot slot)
@@ -321,6 +334,13 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
     }
 
     // 비용 키가 있는 슬롯은 자원으로 막는다. 비용에도 특성 수정이 적용된다
+    public int AvailableOrbCount => _resource is MageOrbMana mage ? mage.Count : 0;
+
+    public int GetOrbCost(SkillSlot slot)
+    {
+        return _slots.TryGetValue(slot, out SlotState state) && UsesResource(slot, state, out int cost, out _) ? cost : 0;
+    }
+
     public bool UsesResource(SkillSlot slot)
     {
         return _slots.TryGetValue(slot, out SlotState state) && UsesResource(slot, state, out _, out _);

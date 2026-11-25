@@ -1,9 +1,10 @@
 using BoneBreaker;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>
 /// HUD 스킬 바: 조작 중인 캐릭터의 직업 데이터(ClassStatsData)에서 칸마다 아이콘을 넣고, 그 캐릭터의 SkillCooldowns를 각 칸에 연결한다.
-/// Tab으로 조작 캐릭터가 바뀌면 아이콘과 쿨타임 출처도 그 캐릭터로 바뀐다.
+/// T로 조작 캐릭터가 바뀌면 아이콘과 쿨타임 출처도 그 캐릭터로 바뀐다.
 /// 조작 중인 캐릭터를 못 찾으면 _classStats와 조작 중인 PlayerSkill의 SkillCooldowns를 쓴다 (HUD는 프리팹이라 플레이어를 직접 참조할 수 없음).
 /// </summary>
 public class UI_SkillBar : MonoBehaviour
@@ -21,6 +22,106 @@ public class UI_SkillBar : MonoBehaviour
     private GameObject _current;
     private float _nextSearchTime;
 
+    private const float NoticeSeconds = 1.4f;
+    private const float NoticeFadeSeconds = 0.25f;
+    private static Sprite _noticeStone;
+    private static Sprite _noticeShade;
+    private CanvasGroup _notice;
+    private Image _noticeTrim;
+    private Text _noticeText;
+    private float _noticeUntil;
+
+    private void OnEnable()
+    {
+        PlayerSkill.CastUnavailable += ShowCastNotice;
+    }
+
+    private void OnDisable()
+    {
+        PlayerSkill.CastUnavailable -= ShowCastNotice;
+        if (_notice != null)
+        {
+            _notice.gameObject.SetActive(false);
+        }
+    }
+
+    private void ShowCastNotice(ClassType classType, string message)
+    {
+        if (_notice == null)
+        {
+            Canvas canvas = GetComponentInParent<Canvas>();
+            if (canvas == null)
+            {
+                return;
+            }
+
+            RectTransform rect = UI_StarShine.CreateRect("CastNotice", canvas.rootCanvas.transform);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.8f);
+            rect.sizeDelta = new Vector2(360f, 44f);
+            _notice = rect.gameObject.AddComponent<CanvasGroup>();
+            _notice.blocksRaycasts = false;
+            _notice.interactable = false;
+
+            _noticeShade ??= UI_StarShine.DrawSprite(96, NoticeShadePixel);
+            Image shade = UIKit.CreateImage("Shade", rect, _noticeShade, Color.white);
+            shade.rectTransform.sizeDelta = new Vector2(340f, 38f);
+            shade.rectTransform.anchoredPosition = new Vector2(0f, -7f);
+
+            _noticeStone ??= UI_StarShine.DrawSprite(256, NoticeStonePixel);
+            _noticeTrim = UIKit.CreateImage("StoneLintel", rect, _noticeStone, Color.white);
+            _noticeTrim.rectTransform.sizeDelta = new Vector2(350f, 9f);
+            _noticeTrim.rectTransform.anchoredPosition = new Vector2(0f, 11f);
+
+            _noticeText = UIKit.CreateText("Reason", rect, string.Empty, 18, UIKit.Theme.Text, FontStyle.Bold);
+            _noticeText.rectTransform.sizeDelta = new Vector2(360f, 25f);
+            _noticeText.rectTransform.anchoredPosition = new Vector2(0f, -6f);
+            Shadow shadow = _noticeText.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.9f);
+            shadow.effectDistance = new Vector2(0f, -1f);
+        }
+
+        Color accent = classType switch
+        {
+            ClassType.Berserker => new Color(1f, 0.45f, 0.46f),
+            ClassType.Crossbow => new Color(0.43f, 0.82f, 0.72f),
+            ClassType.Mage => new Color(0.72f, 0.54f, 1f),
+            _ => Color.white,
+        };
+        _noticeTrim.color = accent;
+        _noticeText.color = Color.Lerp(UIKit.Theme.Text, accent, 0.42f);
+        _noticeText.text = message;
+        _noticeUntil = Time.unscaledTime + NoticeSeconds;
+        _notice.alpha = 1f;
+        _notice.gameObject.SetActive(true);
+    }
+
+    private static Color NoticeShadePixel(float x, float y)
+    {
+        float horizontal = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1f, Mathf.Abs(x)));
+        float vertical = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Abs(y));
+        return new Color(0.025f, 0.019f, 0.021f, horizontal * vertical * 0.78f);
+    }
+
+    private static Color NoticeStonePixel(float x, float y)
+    {
+        float taper = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.72f, 1f, Mathf.Abs(x)));
+        float grain = Mathf.PerlinNoise(12f + x * 72f, 6f + y * 4f);
+        float depth = 0.74f * taper - Mathf.Abs(y + 0.04f) - grain * 0.12f;
+        float bevel = Mathf.Clamp01((0.22f - depth) * 5f);
+        float light = Mathf.Lerp(0.19f + grain * 0.12f, y > 0f ? 0.47f : 0.09f, bevel);
+        float seam = Mathf.Clamp01(1f - Mathf.Abs(y + 0.24f) * 8f) * taper;
+        float shade = Mathf.Lerp(light, 0.50f, seam * 0.70f);
+        return new Color(shade, shade, shade, Mathf.Clamp01(depth * 10f));
+    }
+
+    private void OnDestroy()
+    {
+        if (_notice != null)
+        {
+            Destroy(_notice.gameObject);
+        }
+    }
+
     private void Start()
     {
         if (_cooldowns == null)
@@ -36,6 +137,12 @@ public class UI_SkillBar : MonoBehaviour
     private void Update()
     {
         FollowControlled();
+        if (_notice != null && _notice.gameObject.activeSelf)
+        {
+            float remaining = _noticeUntil - Time.unscaledTime;
+            _notice.alpha = Mathf.Clamp01(remaining / NoticeFadeSeconds);
+            _notice.gameObject.SetActive(remaining > 0f);
+        }
     }
 
     // 조작 캐릭터가 바뀌었으면 그 캐릭터의 아이콘과 쿨타임으로 바꾼다.
@@ -75,7 +182,7 @@ public class UI_SkillBar : MonoBehaviour
         {
             slot.SetIcon(GetIcon(classStats, slot.Slot));
             slot.SetSkillName(GetName(classStats, slot.Slot));
-            slot.Bind(cooldowns);
+            slot.Bind(cooldowns, classStats?.ClassType);
         }
     }
 

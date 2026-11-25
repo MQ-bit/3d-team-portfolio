@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Resource_Berserker
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ResourceData
   _classType: 0
-  _displayName: "\uB9C8\uB098"
+  _displayName: "\uBD84\uB178"
   _max: 100
   _regenPerSecond: 5
   _costs:

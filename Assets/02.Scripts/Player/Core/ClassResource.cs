@@ -16,6 +16,7 @@ public class ClassResource : MonoBehaviour
     /// <summary>값이 바뀔 때마다 (UI용).</summary>
     public event Action Changed;
 
+    public string DisplayName => _data != null ? _data.DisplayName : "자원";
     public float Current => _current;
     public float Max => _data != null ? _data.Max : 0f;
     public float Ratio => Max > 0f ? Mathf.Clamp01(_current / Max) : 0f;

@@ -66,5 +66,5 @@ MonoBehaviour:
     - 1
   - Key: ManaCost
     Values:
-    - 20
+    - 25
   _effectPrefab: {fileID: 0}

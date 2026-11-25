@@ -7848,6 +7848,7 @@ GameObject:
   m_Component:
   - component: {fileID: 960223174}
   - component: {fileID: 960223173}
+  - component: {fileID: 960223175}
   m_Layer: 0
   m_Name: ReactionTestOverlay
   m_TagString: Untagged
@@ -7869,6 +7870,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ReactionTestOverlay
   _hitDamage: 10
   _slowScale: 0.3
+  _showHudRings: 1
+--- !u!114 &960223175
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 960223172}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d03460bf31d7e6d4aa2c19d01228d237, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ForceSkillCooldown
 --- !u!4 &960223174
 Transform:
   m_ObjectHideFlags: 0

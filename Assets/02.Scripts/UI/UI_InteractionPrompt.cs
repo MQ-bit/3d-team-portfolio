@@ -20,7 +20,6 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
     private static readonly Vector2 ReferenceResolution = new(1920f, 1080f);
     private const float KeySize = 60f;
     private const float RingSize = 92f;
-    private const float RingThickness = 7f;
     private const float LabelHeight = 44f;
     private const float LabelGap = 10f;
     private const float FontSize = 28f;
@@ -31,11 +30,11 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
     private const float FadeSeconds = 0.12f;
     private const float PopScale = 0.85f;
 
-    private static readonly Color KeyFill = new(0.07f, 0.07f, 0.09f, 0.92f);
-    private static readonly Color LabelFill = new(0.05f, 0.05f, 0.07f, 0.72f);
-    private static readonly Color RingTrack = new(0f, 0f, 0f, 0.55f);
-    private static readonly Color RingFill = new(1f, 0.8f, 0.32f, 1f);
-    private static readonly Color RingFull = new(1f, 0.95f, 0.7f, 1f);
+    private static readonly Color KeyFill = new(0.10f, 0.081f, 0.079f, 0.96f);
+    private static readonly Color LabelFill = new(0.058f, 0.044f, 0.043f, 0.86f);
+    private static readonly Color RingTrack = new(0.23f, 0.19f, 0.18f, 0.95f);
+    private static readonly Color RingFill = new(0.78f, 0.47f, 0.39f, 1f);
+    private static readonly Color RingFull = new(1f, 0.76f, 0.62f, 1f);
 
     private readonly List<Object> _owned = new();
     private readonly List<Collider> _areas = new();
@@ -267,7 +266,7 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
         Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
         // 링 게이지 (길게 누르는 대상만): 어두운 바탕 링 위에 위쪽부터 시계 방향으로 채운다
-        Sprite ring = Own(Sprite.Create(DrawRing(128, RingThickness / RingSize * 128f), new Rect(0, 0, 128, 128), new Vector2(0.5f, 0.5f), 100f));
+        Sprite ring = BoneCounter.RingInlay;
         _ringRoot = NewRect("Ring", _root, new Vector2(RingSize, RingSize));
         Image track = NewImage("Track", _ringRoot, new Vector2(RingSize, RingSize), ring, RingTrack);
         track.type = Image.Type.Simple;
@@ -277,6 +276,7 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
         _ringFill.fillOrigin = (int)Image.Origin360.Top;
         _ringFill.fillClockwise = true;
         _ringFill.fillAmount = 0f;
+        NewImage("StoneCrest", _ringRoot, Vector2.one * RingSize, BoneCounter.RingCrest, Color.white);
 
         // [F] 키: 어두운 칸에 금속 테두리 (HUD 칸과 같은 느낌)
         Sprite keyCap = Own(Sprite.Create(DrawKeyCap(64), new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f, 0,
@@ -301,6 +301,7 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
         _labelText = NewText("Text", _label, Vector2.zero, font, FontSize, TextAnchor.MiddleCenter);
         Stretch(_labelText.rectTransform);
         _labelText.horizontalOverflow = HorizontalWrapMode.Overflow;
+        _labelText.verticalOverflow = VerticalWrapMode.Overflow;
     }
 
     private static RectTransform NewRect(string objectName, Transform parent, Vector2 size)
@@ -331,7 +332,7 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
         text.font = font;
         text.fontSize = Mathf.RoundToInt(fontSize);
         text.alignment = alignment;
-        text.color = Color.white;
+        text.color = new Color(0.96f, 0.94f, 0.88f);
         text.raycastTarget = false;
         Outline outline = rect.gameObject.AddComponent<Outline>();
         outline.effectColor = new Color(0f, 0f, 0f, 0.8f);
@@ -373,28 +374,11 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
         return texture;
     }
 
-    private static Texture2D DrawRing(int size, float thickness)
-    {
-        var pixels = new Color[size * size];
-        float outer = size * 0.5f - 1f;
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float d = new Vector2(x + 0.5f - size * 0.5f, y + 0.5f - size * 0.5f).magnitude;
-                float band = Mathf.Abs(d - (outer - thickness * 0.5f)) - thickness * 0.5f;
-                pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - band));
-            }
-        }
-
-        return NewTexture(size, pixels);
-    }
-
     // 둥근 칸: 어두운 속, 위가 밝고 아래가 어두운 은빛 테두리, 안쪽 아래 그림자
     private static Texture2D DrawKeyCap(int size)
     {
         var pixels = new Color[size * size];
-        const float radius = 12f;
+        const float radius = 8f;
         const float border = 4f;
         for (int y = 0; y < size; y++)
         {
@@ -420,6 +404,8 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
                     color = Color.Lerp(KeyFill * 0.8f, KeyFill * 1.25f, height);
                 }
 
+                float grain = Mathf.PerlinNoise(x * 0.32f + 9f, y * 0.28f + 13f);
+                color *= Mathf.Lerp(0.77f, 1.08f, grain);
                 color.a = coverage * (d > -border ? 1f : KeyFill.a);
                 pixels[y * size + x] = color;
             }
@@ -436,7 +422,7 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
             for (int x = 0; x < size; x++)
             {
                 var p = new Vector2(x + 0.5f - size * 0.5f, y + 0.5f - size * 0.5f);
-                float d = RoundedBox(p, new Vector2(size * 0.5f - 1f, size * 0.5f - 1f), size * 0.5f - 2f);
+                float d = RoundedBox(p, new Vector2(size * 0.5f - 1f, size * 0.5f - 1f), 7f);
                 pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - d));
             }
         }

@@ -35,7 +35,7 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
 
     public float MaxMana => Mathf.Max(1f, Get(SkillKeys.MaxMana, 100f));
     public float ManaRatio => _mana / MaxMana;
-    private float ManaRegenPerSecond => Mathf.Max(0.01f, Get(SkillKeys.ManaRegenPerSecond, 8f));
+    private float ManaRegenPerSecond => Mathf.Max(0.01f, Get(SkillKeys.ManaRegenPerSecond, 5f));
     private int OrbCapacity => Max - _reserved.Count;
 
     private void Awake()

@@ -24,7 +24,7 @@ MonoBehaviour:
     - 1
   - Key: ManaCost
     Values:
-    - 20
+    - 25
   - Key: Windup
     Values:
     - 0.5

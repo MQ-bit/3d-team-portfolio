@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Resource_Crossbow
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ResourceData
   _classType: 1
-  _displayName: "\uB9C8\uB098"
+  _displayName: "\uAE30\uB825"
   _max: 100
   _regenPerSecond: 5
   _costs:

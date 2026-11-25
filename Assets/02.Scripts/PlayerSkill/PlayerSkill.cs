@@ -5,7 +5,7 @@ using UnityEngine;
 
 /// <summary>
 /// Q·E·R 스킬 발동 (ISkillCaster). CharacterControl이 있으면 그 Intent의 Q·E·R 플래그를 읽는다.
-/// 키보드는 PlayerControl(플레이어 모드)이 Intent에 넣으므로, 한 씬에 플레이어가 여럿이어도(Tab 전환) 조작하지 않는 캐릭터는 키를 받지 않는다.
+/// 키보드는 PlayerControl(플레이어 모드)이 Intent에 넣으므로, 한 씬에 플레이어가 여럿이어도(T 전환) 조작하지 않는 캐릭터는 키를 받지 않는다.
 /// CharacterControl이 없는 캐릭터(더미)는 예전처럼 키보드를 직접 읽고, 조작 여부는 PlayerMovement가 켜져 있는지로 본다.
 /// 여기서는 해금·쿨타임 확인과 쿨타임 시작만 하고, 실제 동작은 슬롯에 연결한 SkillBehaviour가 한다.
 /// </summary>
@@ -16,6 +16,7 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
     private const float PlayerDamageScale = 1f;
 
     private static readonly List<PlayerSkill> Enabled = new();
+    public static event Action<ClassType, string> CastUnavailable;
 
     [SerializeField] private SkillBehaviour _skillQ;
     [SerializeField] private SkillBehaviour _skillE;
@@ -130,17 +131,57 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
         Vector3 aimPoint = intent.HasAim ? intent.AimPoint : _aim.AimPoint;
         if (intent.SkillQPressed)
         {
-            TryCast(SkillSlot.Q, aimPoint);
+            TryCastFromInput(SkillSlot.Q, aimPoint);
         }
 
         if (intent.SkillEPressed)
         {
-            TryCast(SkillSlot.E, aimPoint);
+            TryCastFromInput(SkillSlot.E, aimPoint);
         }
 
         if (intent.SkillRPressed)
         {
-            TryCast(SkillSlot.R, aimPoint);
+            TryCastFromInput(SkillSlot.R, aimPoint);
+        }
+    }
+
+    private void TryCastFromInput(SkillSlot slot, Vector3 aimPoint)
+    {
+        if (TryCast(slot, aimPoint) || !IsControlled
+            || (_movement != null && !_movement.isActiveAndEnabled)
+            || GetSkill(slot)?.Data == null)
+        {
+            return;
+        }
+
+        if (_skillBook != null && !_skillBook.IsUnlocked(slot))
+        {
+            return;
+        }
+
+        _cooldowns.GetResourceShortage(slot, out bool lacksMana, out bool lacksOrbs);
+        bool usesOrbResource = _cooldowns.UsesResource(slot);
+        bool cooling = !usesOrbResource && _cooldowns.GetCharges(slot) <= 0
+            && _cooldowns.GetRemaining(slot) > 0f;
+        string reason = lacksOrbs ? "비전 구체가 부족합니다" : null;
+        if (!lacksOrbs && lacksMana)
+        {
+            reason = _cooldowns.ResourceName switch
+            {
+                "마나" => "마나가 부족합니다",
+                "기력" => "기력이 부족합니다",
+                "분노" => "분노가 부족합니다",
+                _ => $"{_cooldowns.ResourceName} 수치가 부족합니다",
+            };
+        }
+        if (cooling)
+        {
+            reason = "스킬이 아직 준비되지 않았습니다";
+        }
+
+        if (reason != null)
+        {
+            CastUnavailable?.Invoke(ClassType, reason);
         }
     }
 
