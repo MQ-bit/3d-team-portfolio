@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// 조건 특성: 지정한 슬롯의 공격에 맞은 적에게 둔화를 건다. 다시 맞히면 시간이 갱신된다.
-/// 예) 쌍석궁 E "엄호 사격", 메이지 Q "견제 광선".
+/// 예) 쌍석궁 E "엄호 사격", 메이지 Q "결박의 조각"(중독의 구슬 조각에 맞으면 둔화).
 /// 특수 몬스터의 둔화 면역·내성은 받는 쪽(IStatusFilter)이 정한다.
 /// </summary>
 [CreateAssetMenu(menuName = "BoneBreaker/Trait Effects/Slow On Hit", fileName = "TraitFx_")]
