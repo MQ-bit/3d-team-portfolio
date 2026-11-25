@@ -17,17 +17,11 @@ MonoBehaviour:
   _tier: 1
   _cost: 2
   _choiceIndex: 0
-  _displayName: "\uAC08\uB798 \uAD11\uC120"
-  _description: "\uAD11\uC120\uC774 6~8\uAC1C\uC5D0\uC11C 8~10\uAC1C\uB85C \uB298\uC5B4\uB09C\uB2E4.
-    \uC5EC\uB7EC \uAD11\uC120\uC5D0 \uB2FF\uC544\uB3C4 \uD2F1\uB9C8\uB2E4 \uD55C
-    \uBC88\uB9CC \uB9DE\uB294\uB2E4."
+  _displayName: "\uBC88\uC9C0\uB294 \uB9C8\uB098"
+  _description: "\uAD6C\uC2AC\uC758 \uAE30\uC6B4\uC774 5m\uC5D0\uC11C 6.5m\uB85C \uB113\uC5B4\uC9C4\uB2E4. \uC870\uAC01\uC774 \uB2FF\uB294 \uBC94\uC704\uC640 \uB9C8\uB098 \uC99D\uD3ED \uACF5\uAC04\uC774 \uD568\uAED8 \uB113\uC5B4\uC9C4\uB2E4."
   _modifiers:
   - Slot: 3
-    Key: MinBeams
+    Key: AuraRadius
     Op: 0
-    Value: 2
-  - Slot: 3
-    Key: MaxBeams
-    Op: 0
-    Value: 2
+    Value: 1.5
   _behaviour: {fileID: 0}

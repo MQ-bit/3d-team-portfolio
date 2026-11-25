@@ -70,5 +70,6 @@ MonoBehaviour:
   _shardPrefab: {fileID: 8108974738744685613, guid: 7612c912f0069924a8e11aebc8f9c061, type: 3}
   _markPrefab: {fileID: 7922358990657685682, guid: 1915dcf2a8f095f40ab1be6c03ccd994, type: 3}
   _detonatePrefab: {fileID: 8150008709403642819, guid: 26a83b1bc65a56b46bf20c49ce8cc795, type: 3}
+  _detonateVfx: {fileID: 5556173334313604257, guid: adb40f2c684713c47ad5040df313b7d4, type: 3}
   _hubDiameter: 0.8
   _detonateSlots: 0400000005000000
