@@ -52,4 +52,7 @@ MonoBehaviour:
   - Key: OrbCost
     Values:
     - 1
+  - Key: ManaCost
+    Values:
+    - 35
   _effectPrefab: {fileID: 0}

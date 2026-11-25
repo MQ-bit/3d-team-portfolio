@@ -170,7 +170,7 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
             return false;
         }
 
-        return _cooldowns.GetCharges(slot) > 0 && skill.CanExecute;
+        return _cooldowns.GetCharges(slot) > 0 && _cooldowns.HasEnoughClassResource(slot) && skill.CanExecute;
     }
 
     public bool TryCast(SkillSlot slot, Vector3 aimPoint)
@@ -203,6 +203,11 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
         float damageScale = PlayerDamageScale * (_levelBook != null ? _levelBook.DamageMultiplier : 1f);
         var context = new SkillCastContext(gameObject, slot, skill.Data, aimPoint, rank, AttackIds.Next(),
                                            damageScale, stats, traits);
+
+        if (!_cooldowns.TrySpendClassResource(slot))
+        {
+            return false;
+        }
 
         _cooldowns.StartCooldown(slot);
         skill.Execute(context);

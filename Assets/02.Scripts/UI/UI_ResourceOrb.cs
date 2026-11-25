@@ -5,7 +5,7 @@ using UnityEngine.UI;
 /// HUD 오른쪽 자원 구슬: 나중에 스킬 코스트로 쓸 마나 같은 자원을 액체 구슬로 보여 준다.
 /// 조종 중인 직업에 맞춰 액체 색이 바뀐다 (광전사 호박색 주황, 쌍석궁 청록, 마법사 보라).
 /// 모양은 왼쪽 체력 구슬(UI_PlayerHealth)과 같고, 채움이 줄면 줄어든 만큼 옅은 층이 잠깐 남았다가 따라 줄어든다.
-/// 채움은 조종 캐릭터의 자원을 읽는다: 광전사·쌍석궁은 ClassResource(ResourceData), 마법사는 마법 구슬(MageOrbMana).
+/// 채움은 조종 캐릭터의 자원을 읽는다: 광전사·쌍석궁은 ClassResource(ResourceData), 마법사는 마나(MageOrbMana).
 /// 자원 컴포넌트가 없으면 가득 찬 것으로 그린다.
 /// 링(UI_HealthRing, 자원 모드)은 이 구슬의 Fill·Ghost·RingColor를 그대로 읽는다.
 /// </summary>
@@ -117,19 +117,7 @@ public class UI_ResourceOrb : MonoBehaviour
 
     private float ReadRatio()
     {
-        if (_resource != null)
-        {
-            return _resource.Ratio;
-        }
-
-        if (_mana != null && _mana.Max > 0)
-        {
-            // 남은 구슬 + 다음 구슬이 차오른 정도
-            float progress = _mana.Count < _mana.Max ? 1f - _mana.GetRemaining(_mana.Count + 1) / _mana.RechargeSeconds : 0f;
-            return Mathf.Clamp01((_mana.Count + progress) / _mana.Max);
-        }
-
-        return 1f;
+        return _mana != null ? _mana.ManaRatio : _resource != null ? _resource.Ratio : 1f;
     }
 
     private void ApplyClass(GameObject player)

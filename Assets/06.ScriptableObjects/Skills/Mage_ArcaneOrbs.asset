@@ -25,4 +25,10 @@ MonoBehaviour:
   - Key: OrbRechargeSeconds
     Values:
     - 5
+  - Key: MaxMana
+    Values:
+    - 100
+  - Key: ManaRegenPerSecond
+    Values:
+    - 8
   _effectPrefab: {fileID: 0}

@@ -410,20 +410,22 @@ public class UI_SkillSlot : MonoBehaviour
     {
         float remaining = _cooldowns != null ? _cooldowns.GetRemaining(_slot) : 0f;
         float duration = _cooldowns != null ? _cooldowns.GetDuration(_slot) : 0f;
-        bool isCooling = remaining > 0f && duration > 0f;
+        bool usesResource = _cooldowns != null && _cooldowns.UsesResource(_slot);
+        bool isCooling = !usesResource && remaining > 0f && duration > 0f;
         int maxCharges = _cooldowns != null ? _cooldowns.GetMaxCharges(_slot) : 1;
         int charges = _cooldowns != null ? _cooldowns.GetCharges(_slot) : 0;
         // 충전이 남아 있으면 쿨타임이 돌아도 지금 쓸 수 있다 → 덮지 않는다
-        bool blocked = isCooling && (maxCharges <= 1 || charges <= 0);
+        bool blocked = usesResource ? charges <= 0 : isCooling && (maxCharges <= 1 || charges <= 0);
 
         if (_cooldownFill != null)
         {
-            _cooldownFill.fillAmount = blocked ? remaining / duration : 0f;
+            _cooldownFill.fillAmount = blocked && isCooling ? remaining / duration : 0f;
         }
 
         if (_icon != null && _icon.sprite != null)
         {
-            float brightness = blocked ? BlockedIconBrightness : 1f;
+            bool lacksClassResource = _cooldowns != null && !_cooldowns.HasEnoughClassResource(_slot);
+            float brightness = blocked || lacksClassResource ? BlockedIconBrightness : 1f;
             bool locked = _book != null && !_book.IsUnlocked(_slot);
             _icon.color = locked ? LockedIconColor : new Color(brightness, brightness, brightness, 1f);
         }
@@ -438,8 +440,8 @@ public class UI_SkillSlot : MonoBehaviour
             return;
         }
 
-        _cooldownText.gameObject.SetActive(blocked);
-        if (blocked)
+        _cooldownText.gameObject.SetActive(blocked && isCooling);
+        if (blocked && isCooling)
         {
             _cooldownText.text = remaining < DecimalThreshold
                 ? remaining.ToString("0.0")

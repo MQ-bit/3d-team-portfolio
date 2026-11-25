@@ -4,8 +4,8 @@ using BoneBreaker;
 using UnityEngine;
 
 /// <summary>
-/// 마법사의 마나: 둘레를 도는 마법 구슬(최대 MaxOrbs개). Q·E·R은 쿨타임 없이 SkillData의 OrbCost만큼 구슬을 쓴다.
-/// 비어 있는 구슬은 하나씩 차례로 OrbRechargeSeconds마다 다시 생긴다 (이 회복 시간이 곧 쿨타임이다).
+/// Q·E·R은 쿨타임 없이 SkillData의 OrbCost만큼 구슬을, ManaCost만큼 마나를 쓴다.
+/// 구슬은 하나씩 차례로 OrbRechargeSeconds마다 다시 생기고 마나는 별도로 연속 회복한다.
 /// ISkillResource라서 SkillCooldowns가 OrbCost가 있는 슬롯을 여기에 맡기고, UI·동료 AI는 따로 고칠 필요가 없다.
 /// 보이는 구슬 수 = 남은 구슬 + 이번 시전이 쓰려고 잡아 둔 구슬. 잡아 둔 구슬은 스킬이 날려 보내거나(TakeReserved)
 /// 마법을 풀어 낼 때(ConsumeReserved) 사라진다. 풀어 내기 전에 끊기면(준비 중 피격 등) 돌려받는다(RefundReserved).
@@ -22,6 +22,7 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
     private readonly HashSet<Transform> _visible = new();
     private int _count;
     private float _progress;
+    private float _mana;
 
     public event Action Changed;
 
@@ -32,8 +33,14 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
     public int Max => Mathf.Min(_orbs != null ? _orbs.Length : 0, Mathf.RoundToInt(Get(SkillKeys.MaxOrbs, 3f)));
     public float RechargeSeconds => Mathf.Max(0.01f, Get(SkillKeys.OrbRechargeSeconds, 5f));
 
+    public float MaxMana => Mathf.Max(1f, Get(SkillKeys.MaxMana, 100f));
+    public float ManaRatio => _mana / MaxMana;
+    private float ManaRegenPerSecond => Mathf.Max(0.01f, Get(SkillKeys.ManaRegenPerSecond, 8f));
+    private int OrbCapacity => Max - _reserved.Count;
+
     private void Awake()
     {
+        _mana = MaxMana;
         _count = Max;
         _visible.Clear();
         for (int i = 0; i < _count; i++)
@@ -55,33 +62,37 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
 
     private void Update()
     {
-        if (_count >= Max)
+        Advance(Time.deltaTime);
+    }
+
+    public int GetUses(int cost, int manaCost)
+    {
+        int orbUses = cost > 0 ? _count / cost : int.MaxValue;
+        int manaUses = manaCost > 0 ? Mathf.FloorToInt(_mana / manaCost) : int.MaxValue;
+        return cost == 0 && manaCost == 0 ? 1 : Mathf.Min(orbUses, manaUses);
+    }
+
+    public float GetRemaining(int cost, int manaCost = 0)
+    {
+        float orbWait = _count >= cost ? 0f : (cost - _count) * RechargeSeconds - _progress;
+        float manaWait = Mathf.Max(0f, manaCost - _mana) / ManaRegenPerSecond;
+        return Mathf.Max(orbWait, manaWait);
+    }
+
+    public float GetDuration(int cost, int manaCost)
+    {
+        return Mathf.Max(cost * RechargeSeconds, manaCost / ManaRegenPerSecond);
+    }
+
+    public void Spend(int cost, int manaCost)
+    {
+        if (GetUses(cost, manaCost) == 0)
         {
-            _progress = 0f;
             return;
         }
 
-        Recharge(Time.deltaTime);
-    }
-
-    public int GetUses(int cost)
-    {
-        return cost <= 0 ? 1 : _count / cost;
-    }
-
-    public float GetRemaining(int cost)
-    {
-        return _count >= cost ? 0f : Mathf.Max(0f, (cost - _count) * RechargeSeconds - _progress);
-    }
-
-    public float GetDuration(int cost)
-    {
-        return Mathf.Max(1, cost) * RechargeSeconds;
-    }
-
-    public void Spend(int cost)
-    {
-        int spent = Mathf.Min(cost, _count);
+        _mana -= manaCost;
+        int spent = cost;
         _count -= spent;
         // 쓸 구슬을 잡아 둔다: 마법을 풀어 낼 때까지는 보이고, 그 뒤에 사라진다
         foreach (Transform orb in _orbs)
@@ -103,19 +114,27 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
 
     public float Advance(float seconds)
     {
-        if (seconds <= 0f || _count >= Max)
+        if (seconds <= 0f)
         {
             return 0f;
         }
 
-        float untilFull = (Max - _count) * RechargeSeconds - _progress;
-        float amount = Mathf.Min(seconds, untilFull);
-        Recharge(amount);
+        float orbTime = Mathf.Max(0f, (OrbCapacity - _count) * RechargeSeconds - _progress);
+        float manaTime = (MaxMana - _mana) / ManaRegenPerSecond;
+        float amount = Mathf.Min(seconds, Mathf.Max(orbTime, manaTime));
+        int previousMana = Mathf.FloorToInt(_mana);
+        _mana = Mathf.MoveTowards(_mana, MaxMana, amount * ManaRegenPerSecond);
+        if (Recharge(amount) || Mathf.FloorToInt(_mana) != previousMana)
+        {
+            Changed?.Invoke();
+        }
+
         return amount;
     }
 
     public void Refill()
     {
+        _mana = MaxMana;
         _reserved.Clear();
         _count = Max;
         _progress = 0f;
@@ -205,11 +224,11 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
         _reserved.Clear();
     }
 
-    private void Recharge(float seconds)
+    private bool Recharge(float seconds)
     {
         _progress += seconds;
         bool gained = false;
-        while (_progress >= RechargeSeconds && _count < Max)
+        while (_progress >= RechargeSeconds && _count < OrbCapacity)
         {
             _progress -= RechargeSeconds;
             _count++;
@@ -217,15 +236,12 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
             gained = true;
         }
 
-        if (_count >= Max)
+        if (_count >= OrbCapacity)
         {
             _progress = 0f;
         }
 
-        if (gained)
-        {
-            Changed?.Invoke();
-        }
+        return gained;
     }
 
     // 숨어 있는 구슬 하나를 다시 보이게 한다
