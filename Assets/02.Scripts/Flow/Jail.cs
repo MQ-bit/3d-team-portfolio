@@ -52,6 +52,12 @@ namespace BoneBreaker
         {
             get
             {
+                // 연 뒤에는 뼈를 이미 냈으므로 가격을 다시 따지지 않는다. 안내 UI는 대상이 바뀌기 전 한 프레임 더 이 글자를 읽는다
+                if (_isOpened)
+                {
+                    return RescuePrompt;
+                }
+
                 BoneWallet wallet = BoneWallet.Current;
                 int cost = RescueCost;
                 if (wallet == null || cost <= 0)
