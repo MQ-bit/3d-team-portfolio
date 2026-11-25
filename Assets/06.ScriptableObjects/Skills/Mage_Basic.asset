@@ -28,6 +28,9 @@ MonoBehaviour:
   - Key: Projectiles
     Values:
     - 3
+  - Key: MaxTargets
+    Values:
+    - 3
   - Key: Range
     Values:
     - 9

@@ -67,11 +67,12 @@ namespace BoneBreaker
             IBoltHitModifier modifier = count == 3 && FocusedFire != null ? FocusedFire.CreateVolley() : null;
             float speed = BasicProjectileSpeed;
             float damage = _basic.Get(Stat.Damage, 1);
+            int maxTargets = Mathf.RoundToInt(_basic.Get("MaxTargets", 1, 1f));
             bool fired = false;
             float range = _basic.Get(Stat.Range, 1);
             // 몸에서 조준점으로 가는 방향: 조준점이 총구 바로 앞이면 모으지 않고 이 방향으로 평행하게 쏜다
             Vector3 forward = _target - (transform.position + Vector3.up * _basic.Get("MuzzleHeight", 1));
-            if (forward.sqrMagnitude <= Mathf.Epsilon)
+            if (forward.sqrMagnitude <= 0.0001f)
                 forward = transform.forward;
             for (int i = 0; i < count; i++)
             {
@@ -92,13 +93,16 @@ namespace BoneBreaker
                     fired = true;
                     damage += AmbushShot?.ConsumeBonus() ?? 0f;
                 }
-                CrossbowBolt projectile = Instantiate(_projectilePrefab, origin, Quaternion.LookRotation(delta));
-                // 조준점에서 사라지지 않고 쌍석궁처럼 총구에서 수평으로 사거리만큼 날아간다(경사면 길이로 환산). 조준점까지는 최소한 간다
                 Vector3 direction = delta.normalized;
+                if (direction == Vector3.zero)
+                    direction = forward.normalized;
+                CrossbowBolt projectile = Instantiate(_projectilePrefab, origin, Quaternion.LookRotation(direction));
+                // 조준점에서 사라지지 않고 쌍석궁처럼 총구에서 수평으로 사거리만큼 날아간다(경사면 길이로 환산). 조준점까지는 최소한 간다
                 // shortcut: 가파른 방향(60° 이상)은 환산을 막아 비행 거리가 사거리의 2배를 넘지 않게 한다, 위·아래로 크게 쏘는 기능이 생기면 다시 본다
                 float horizontal = Mathf.Max(new Vector2(direction.x, direction.z).magnitude, 0.5f);
                 projectile.Launch(_combat, gameObject, direction, speed,
-                    Mathf.Max(delta.magnitude, range / horizontal) + _basic.Get("DespawnAllowance", 1), damage, AttackIds.Next(), castId, hitModifier: modifier);
+                    Mathf.Max(delta.magnitude, range / horizontal) + _basic.Get("DespawnAllowance", 1),
+                    damage, AttackIds.Next(), castId, hitModifier: modifier, maxTargets: maxTargets);
             }
         }
     }
