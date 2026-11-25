@@ -45,6 +45,8 @@ public class VenomOrbSkill : SkillBehaviour
     // 조각이 날아가는 중인 적 (도착하기 전에 같은 적에게 또 날리지 않는다)
     private readonly HashSet<IDamageable> _shardTargets = new();
     private readonly List<SphereRun> _active = new();
+    // 기운이 끝나 줄어들며 지워지는 중인 구슬 복제본
+    private readonly HashSet<GameObject> _shrinking = new();
     private SpellPreparation _preparation;
     private PlayerAim _aim;
     private MageOrbLaunch _orbLaunch;
@@ -137,6 +139,16 @@ public class VenomOrbSkill : SkillBehaviour
             EndSphere(run);
         }
 
+        // 기운이 끝나 줄어들던 구슬도 코루틴이 멈추므로 바로 지운다
+        foreach (GameObject orb in _shrinking)
+        {
+            if (orb != null)
+            {
+                Destroy(orb);
+            }
+        }
+
+        _shrinking.Clear();
         _shardTargets.Clear();
     }
 
@@ -174,71 +186,83 @@ public class VenomOrbSkill : SkillBehaviour
         }
     }
 
+    // 도중에 예외가 나서 코루틴이 죽어도 구슬·기운·증폭 공간이 남지 않게 finally에서 정리한다 (EndSphere는 두 번 불려도 한 번만 정리한다).
+    // finally는 이 반복기 안에서 난 예외에만 돈다: 중첩 코루틴(yield return IEnumerator)의 예외는 Unity가 바깥으로 넘기지 않으므로
+    // 구슬 비행도 yield return으로 맡기지 않고 여기서 한 단계씩 돌린다
     private IEnumerator Sphere(SkillCastContext context, Vector3 ground, SphereRun run)
     {
-        Vector3 hub = ground + Vector3.up * HubHeight;
-        if (_orbLaunch != null)
+        try
         {
-            yield return _orbLaunch.Fly(hub, _hubDiameter, true, run.Launch);
-        }
-        else if (_mana != null)
-        {
-            // 구슬을 날려 보낼 수 없으면 여기서 쓴다 (시전이 끝날 때 OnFinished가 돌려주지 않게, 첫 yield 전에 처리한다)
-            _mana.ConsumeReserved();
-        }
-
-        _lastCast = context;
-        _hasCast = true;
-
-        // 도착: 둘레의 적에게 피해를 주고 중독시킨다
-        if (_arrivePrefab != null)
-        {
-            Instantiate(_arrivePrefab, hub, Quaternion.identity);
-        }
-
-        float poisonSeconds = context.Value(SkillKeys.PoisonDuration);
-        SkillTargeting.FindEnemies(gameObject, ground, context.Value(SkillKeys.Radius), _targets);
-        foreach (IDamageable target in _targets)
-        {
-            SkillDamage.Deal(context, target, context.Value(SkillKeys.Damage), DamageKind.Skill);
-            MagicPoison.Apply(context, target, poisonSeconds, _markPrefab);
-        }
-
-        float auraRadius = context.Value(SkillKeys.AuraRadius);
-        if (_auraPrefab != null)
-        {
-            run.Aura = Instantiate(_auraPrefab, hub, Quaternion.identity);
-            run.Field = run.Aura.GetComponent<ManaFieldVfx>();
-            if (run.Field != null)
+            Vector3 hub = ground + Vector3.up * HubHeight;
+            if (_orbLaunch != null)
             {
-                run.Field.Begin(auraRadius);
+                IEnumerator flight = _orbLaunch.Fly(hub, _hubDiameter, true, run.Launch);
+                while (flight.MoveNext())
+                {
+                    yield return flight.Current;
+                }
             }
-        }
-
-        // 기운이 도는 동안 마나 증폭 공간을 연다
-        run.Owner = gameObject;
-        run.Center = ground;
-        run.Radius = auraRadius;
-        run.Amplify = Mathf.Max(1f, context.Value(SkillKeys.ZoneAmplify, 1f));
-        Zones.Add(run);
-
-        // 머무는 동안: 기운 안에 들어온 적에게 조각을 날려 중독시킨다
-        float duration = context.Value(SkillKeys.Duration);
-        float interval = Mathf.Max(MinTickInterval, context.Value(SkillKeys.TickInterval));
-        int maxTargets = Mathf.Max(1, Mathf.RoundToInt(context.Value(SkillKeys.MaxTargets, 1f)));
-        float nextTick = 0f;
-        for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
-        {
-            if (elapsed >= nextTick)
+            else if (_mana != null)
             {
-                SendShards(context, hub, ground, auraRadius, maxTargets);
-                nextTick += interval;
+                // 구슬을 날려 보낼 수 없으면 여기서 쓴다 (시전이 끝날 때 OnFinished가 돌려주지 않게, 첫 yield 전에 처리한다)
+                _mana.ConsumeReserved();
             }
 
-            yield return null;
-        }
+            _lastCast = context;
+            _hasCast = true;
 
-        EndSphere(run);
+            // 도착: 둘레의 적에게 피해를 주고 중독시킨다
+            if (_arrivePrefab != null)
+            {
+                Instantiate(_arrivePrefab, hub, Quaternion.identity);
+            }
+
+            float poisonSeconds = context.Value(SkillKeys.PoisonDuration);
+            SkillTargeting.FindEnemies(gameObject, ground, context.Value(SkillKeys.Radius), _targets);
+            foreach (IDamageable target in _targets)
+            {
+                SkillDamage.Deal(context, target, context.Value(SkillKeys.Damage), DamageKind.Skill);
+                MagicPoison.Apply(context, target, poisonSeconds, _markPrefab);
+            }
+
+            float auraRadius = context.Value(SkillKeys.AuraRadius);
+            if (_auraPrefab != null)
+            {
+                run.Aura = Instantiate(_auraPrefab, hub, Quaternion.identity);
+                run.Field = run.Aura.GetComponent<ManaFieldVfx>();
+                if (run.Field != null)
+                {
+                    run.Field.Begin(auraRadius);
+                }
+            }
+
+            // 기운이 도는 동안 마나 증폭 공간을 연다
+            run.Owner = gameObject;
+            run.Center = ground;
+            run.Radius = auraRadius;
+            run.Amplify = Mathf.Max(1f, context.Value(SkillKeys.ZoneAmplify, 1f));
+            Zones.Add(run);
+
+            // 머무는 동안: 기운 안에 들어온 적에게 조각을 날려 중독시킨다
+            float duration = context.Value(SkillKeys.Duration);
+            float interval = Mathf.Max(MinTickInterval, context.Value(SkillKeys.TickInterval));
+            int maxTargets = Mathf.Max(1, Mathf.RoundToInt(context.Value(SkillKeys.MaxTargets, 1f)));
+            float nextTick = 0f;
+            for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
+            {
+                if (elapsed >= nextTick)
+                {
+                    SendShards(context, hub, ground, auraRadius, maxTargets);
+                    nextTick += interval;
+                }
+
+                yield return null;
+            }
+        }
+        finally
+        {
+            EndSphere(run);
+        }
     }
 
     // 기운이 한 번 맥동할 때마다 기운 안의 적 모두(가까운 순으로 최대 maxTargets명)에게 조각을 사방으로 동시에 뿌린다.
@@ -404,8 +428,10 @@ public class VenomOrbSkill : SkillBehaviour
         }
     }
 
-    private static IEnumerator ShrinkAndDestroy(Transform orb)
+    // 줄어드는 중에 마법사가 꺼지면 이 코루틴이 멈추므로, _shrinking에 넣어 두고 OnDisable이 지운다
+    private IEnumerator ShrinkAndDestroy(Transform orb)
     {
+        _shrinking.Add(orb.gameObject);
         Vector3 start = orb.localScale;
         for (float t = 0f; t < OrbShrinkSeconds && orb != null; t += Time.deltaTime)
         {
@@ -415,6 +441,7 @@ public class VenomOrbSkill : SkillBehaviour
 
         if (orb != null)
         {
+            _shrinking.Remove(orb.gameObject);
             Destroy(orb.gameObject);
         }
     }
