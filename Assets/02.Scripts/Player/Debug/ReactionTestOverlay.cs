@@ -15,6 +15,7 @@ using UnityEngine.InputSystem;
 /// 대상은 지금 조종 중인 캐릭터다. Tab으로 전환해 직업별로 확인한다. 화면에는 캐릭터마다 체력과 FullBody 레이어 상태를 보여 준다.
 /// X, Z: 진짜 Brute를 소환한다(에디터 전용). X는 동료를 조종 캐릭터 양옆에, Z는 Brute 쪽 일직선에 세운다. 돌진해 넘어뜨리고 민다. 한 번 더 누르면 지운다.
 /// Y, U: 광전사 특성 확인(훈련 표적 세우기, 특성 4개 켜기). TraitTestOverlay가 같이 붙는다.
+/// 시작하면 뼈 지갑을 붙여 잠긴 Q·E·R을 모두 열어 둔다(에디터 전용): 스킬을 바로 써 볼 수 있다. 본 게임에서는 뼈로 해금한다.
 /// 정식 씬에는 두지 않는다.
 /// </summary>
 public class ReactionTestOverlay : MonoBehaviour
@@ -80,8 +81,49 @@ public class ReactionTestOverlay : MonoBehaviour
         Time.timeScale = 1f;
     }
 
+#if UNITY_EDITOR
+    // 시험 씬 값(테스트 도구 값): 지갑에 넣어 주는 뼈. 잠긴 Q·E·R을 열고도 특성을 몇 개 살 만큼 넉넉하게 둔다
+    private const int TestWalletBones = 1000;
+    private const string EconomyPath = "Assets/06.ScriptableObjects/Flow/BoneEconomy.asset";
+    private bool _skillsUnlocked;
+
+    // 시험 씬에는 뼈 지갑이 없어 Q·E·R이 잠겨 있다. 조종 중인 몸에 지갑을 붙이고(PlayerSpawner와 같은 방식) 세 칸을 모두 연다.
+    // 해금은 BoneWallet.Current 하나를 모든 영웅(동료 포함)이 같이 읽으므로 Tab으로 바꿔도 그대로다
+    private void UnlockAllSkills()
+    {
+        BoneWallet wallet = BoneWallet.Current;
+        if (wallet == null)
+        {
+            BoneEconomyData economy = UnityEditor.AssetDatabase.LoadAssetAtPath<BoneEconomyData>(EconomyPath);
+            if (economy == null)
+            {
+                Debug.LogWarning($"[ReactionTestOverlay] {EconomyPath}를 찾지 못해 스킬을 열지 못했다.", this);
+                return;
+            }
+
+            wallet = Party.Player.Object.AddComponent<BoneWallet>();
+            wallet.Init(economy);
+        }
+
+        wallet.Add(TestWalletBones);
+        foreach (SkillSlot slot in new[] { SkillSlot.Q, SkillSlot.E, SkillSlot.R })
+        {
+            wallet.TryUnlock(slot);
+        }
+    }
+#endif
+
     private void Update()
     {
+#if UNITY_EDITOR
+        // 조종하는 영웅이 등록된 첫 프레임에 한 번만 연다 (영웅은 씬 시작 뒤에 등록된다)
+        if (!_skillsUnlocked && Party.HasPlayer && Party.Player.Object != null)
+        {
+            _skillsUnlocked = true;
+            UnlockAllSkills();
+        }
+#endif
+
         Keyboard keyboard = Keyboard.current;
         if (keyboard == null)
         {
