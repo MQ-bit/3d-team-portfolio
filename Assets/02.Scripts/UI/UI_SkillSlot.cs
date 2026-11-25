@@ -31,11 +31,48 @@ public class UI_SkillSlot : MonoBehaviour
     // 키캡·충전 표시·준비 빛 (연출 값)
     private const int CooldownFontSize = 26;
     private const int KeyFontSize = 15;
-    private const float KeyCapPadding = 16f;
-    private const float KeyCapHeight = 22f;
+    // 칸(76×76) 아래 끝에서 키 이름(글자·마우스 그림) 가운데까지의 거리
+    private const float KeyRowCenterBelow = 13f;
+    private const float MouseIconSize = 22f;
+    private static readonly Color UltimateKeyColor = new(1f, 0.84f, 0.42f, 1f);
+    private static readonly Color LockedIconColor = new(0.38f, 0.38f, 0.42f, 1f);
     private const float ChargeBadgeSize = 26f;
     private const float ReadyGlowScale = 1.9f;
     private const float BlockedIconBrightness = 0.45f;
+
+    // 패시브(가운데 마름모) 연출: 직업마다 색이 다르고, 중첩이 쌓일수록 환해진다
+    private static readonly Color BerserkerAccent = new(0.46f, 0.12f, 0.16f, 1f);  // 투지: 검붉은 기본색
+    private static readonly Color BerserkerPeakAccent = new(0.89f, 0.20f, 0.29f, 1f);
+    private static readonly Color RogueAccent = new(0.43f, 0.75f, 0.64f, 1f);  // 증오: 차분한 청록
+    private static readonly Color MageAccent = new(0.67f, 0.54f, 0.82f, 1f);  // 여세와 마력 구슬: 차분한 보라
+    private static readonly Color PipEmptyColor = new(0.14f, 0.11f, 0.12f, 1f);
+    private const float PipSide = 5f;          // 중첩 점(마름모) 한 변
+    private const float PipEdgeOffset = 7f;    // 마름모 아래 두 변에서 점까지 (바깥쪽으로)
+    private const string PassiveLabelText = "Passive";   // 다른 칸의 키 이름(Space·Q·E·R)처럼 영어
+    private const float LabelRowBelow = 53f;   // 칸 가운데에서 "패시브" 글자 줄 가운데까지 (다른 칸의 키 이름 줄과 같은 높이)
+    private const float ProcFlashSeconds = 0.6f;
+    private const float RiseStacksPerSecond = 14f;   // 중첩이 쌓일 때 보이는 값이 따라가는 속도 (빠르게)
+    private const float DrainSeconds = 3.5f;           // 중첩이 사라질 때 가득 찬 상태에서 비는 데 걸리는 시간 (서서히)
+    private const float FillEdgeHeight = 2f;
+    // 마법사 패시브: 마름모 안 네 꼭짓점 자리에 마법 구슬(MageOrbMana)을 그린다
+    // 네 꼭짓점 자리에 다 놓을 수 있는 가장 큰 크기: 자리를 대각선 절반(h)의 반쯤(OrbReach 0.5)에 두면 구슬 반지름은
+    // 이웃 구슬과 (h/2)/√2 ≈ 15, 테두리와도 (h/2)/√2 ≈ 15까지가 한계다. 겹침을 피하려고 바닥판 지름 27(반지름 13.5)로 둔다.
+    private const float OrbSize = 23f;
+    private const float OrbBaseSize = 27f;
+    private const float OrbReach = 0.5f;           // 마름모 꼭짓점까지 거리(대각선의 절반)에 대한 구슬 자리의 비율
+    private const float OrbHeldFlickerSpeed = 14f;
+    private static Sprite _pipSprite;
+    private static Sprite _orbDisc;
+    private static Sprite _orbCore;
+    private static Sprite _orbRing;
+
+    private sealed class UI_OrbView
+    {
+        public RectTransform Root;
+        public Image Core;
+        public Image Ring;
+        public Image Progress;
+    }
 
     private SkillCooldowns _cooldowns;
     private System.Func<int> _stacks;      // 패시브 중첩 (없으면 null)
@@ -45,7 +82,23 @@ public class UI_SkillSlot : MonoBehaviour
     private Image _readyGlow;
     private Color _ringColor;
     private bool _wasCooling;
+    private ISkillBook _book;          // 잠긴 스킬(해금 전)이면 아이콘을 회색으로 눌러 둔다. 해금은 캐릭터 창(UI_CharacterBook)에서 한다
     private float _readyFlashEndTime;
+    private Color _accent = new(0.98f, 0.78f, 0.36f, 1f);
+    private bool _isFuryPassive;
+    private System.Collections.Generic.List<Image> _pips = new();
+    private Image _border;
+    private Color _borderColor;
+    private MageMomentum _momentum;
+    private float _procEndTime;
+    private RectTransform _fillRoot;      // 마름모 안, 그림 뒤에서 아래부터 차오르는 빛 (중첩 패시브만)
+    private RectTransform _fillBody;
+    private Image _fillImage;
+    private Image _fillEdge;
+    private float _fillShown;
+    private float _shownStacks;           // 화면에 보여 주는 중첩 수 (쌓일 땐 빠르게 오르고, 줄어들 땐 서서히 내려간다)
+    private MageOrbMana _orbMana;         // 마법사면 구슬 수를 보여 준다 (중첩 대신)
+    private readonly System.Collections.Generic.List<UI_OrbView> _orbs = new();
 
     public SkillSlot Slot => _slot;
 
@@ -59,6 +112,22 @@ public class UI_SkillSlot : MonoBehaviour
 
     private void Awake()
     {
+        // 아이콘 그림이 칸(마스크)을 빈틈없이 채운다: 정사각형 그림을 칸의 긴 변에 맞춘다
+        if (_icon != null)
+        {
+            Rect cell = ((RectTransform)transform).rect;
+            RectTransform iconRect = _icon.rectTransform;
+            iconRect.anchorMin = iconRect.anchorMax = new Vector2(0.5f, 0.5f);
+            iconRect.anchoredPosition = Vector2.zero;
+            iconRect.sizeDelta = Vector2.one * Mathf.Max(cell.width, cell.height);
+        }
+
+        if (_slot == SkillSlot.Passive && _inactiveOverlay != null)
+        {
+            // 패시브 마름모는 늘 환하게 보인다 (꺼짐 어둡게 덮기는 쓰지 않는다)
+            _inactiveOverlay.SetActive(false);
+        }
+
         if (_cooldownRing != null)
         {
             _ringColor = _cooldownRing.color;
@@ -78,6 +147,97 @@ public class UI_SkillSlot : MonoBehaviour
         BuildReadyGlow();
         BuildKeyCap();
         BuildChargeBadge();
+        BuildUltimateStyle();
+        BuildPassiveStyle();
+    }
+
+    private void OnDestroy()
+    {
+        _orbMana = null;
+        if (_momentum != null)
+        {
+            _momentum.Triggered -= OnMomentum;
+        }
+    }
+
+    // 패시브 마름모의 테두리를 직업 색으로 물들이려고 찾아 둔다
+    private void BuildPassiveStyle()
+    {
+        if (_slot != SkillSlot.Passive)
+        {
+            return;
+        }
+
+        if (transform.Find("Border") != null && transform.Find("Border").TryGetComponent(out Image border))
+        {
+            _border = border;
+            _borderColor = border.color;
+        }
+
+        BuildLabel();
+        BuildFill();
+    }
+
+    // 마름모는 45도 돌아 있어서 칸 안의 Key 글자를 못 쓴다. 칸을 담은 셀에 "패시브" 글자를 따로 두어 다른 칸의 키 이름 줄에 맞춘다
+    private void BuildLabel()
+    {
+        if (transform.parent is not RectTransform cell)
+        {
+            return;
+        }
+
+        Text label = UIKit.CreateText("PassiveLabel", cell, PassiveLabelText, KeyFontSize, UIKit.Theme.Text, FontStyle.Bold);
+        label.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+        label.gameObject.AddComponent<Outline>().effectColor = new Color(0.03f, 0.02f, 0.04f, 0.95f);
+        label.raycastTarget = false;
+        label.alignment = TextAnchor.MiddleCenter;
+        RectTransform rect = label.rectTransform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(84f, 22f);
+        rect.anchoredPosition = new Vector2(0f, -LabelRowBelow);
+    }
+
+    // 마름모(마스크) 안에서 그림 위에 투명하게 덮이는 차오르는 층. 마름모는 45도 돌아 있으니, 층의 뿌리를 -45도로 되돌려 똑바로 세운다
+    private void BuildFill()
+    {
+        Transform mask = transform.Find("IconMask");
+        if (mask == null)
+        {
+            return;
+        }
+
+        if (_pipSprite == null)
+        {
+            _pipSprite = UI_StarShine.DrawSprite(4, (u, v) => Color.white);
+        }
+
+        _fillRoot = UI_StarShine.CreateRect("StackFillRoot", mask);
+        // 그림 바로 위에 얹는다 (그림 뒤에 두면 그림의 어두운 바탕에 가려진다). 쿨타임 덮개·글자는 이 위에 그대로 있다
+        _fillRoot.SetSiblingIndex(_icon != null ? _icon.transform.GetSiblingIndex() + 1 : mask.childCount);
+        float diagonal = ((RectTransform)mask).rect.size.x * 1.4143f;
+        _fillRoot.sizeDelta = new Vector2(diagonal, diagonal);
+        _fillRoot.localRotation = Quaternion.Euler(0f, 0f, -45f);
+
+        _fillBody = UI_StarShine.CreateRect("StackFill", _fillRoot);
+        _fillBody.anchorMin = new Vector2(0f, 0f);
+        _fillBody.anchorMax = new Vector2(1f, 0f);
+        _fillBody.pivot = new Vector2(0.5f, 0f);
+        _fillBody.anchoredPosition = Vector2.zero;
+        _fillBody.sizeDelta = new Vector2(0f, 0f);
+        _fillImage = _fillBody.gameObject.AddComponent<Image>();
+        _fillImage.sprite = _pipSprite;
+        _fillImage.raycastTarget = false;
+
+        RectTransform edge = UI_StarShine.CreateRect("StackFillEdge", _fillBody);
+        edge.anchorMin = new Vector2(0f, 1f);
+        edge.anchorMax = new Vector2(1f, 1f);
+        edge.pivot = new Vector2(0.5f, 1f);
+        edge.anchoredPosition = Vector2.zero;
+        edge.sizeDelta = new Vector2(0f, FillEdgeHeight);
+        _fillEdge = edge.gameObject.AddComponent<Image>();
+        _fillEdge.sprite = _pipSprite;
+        _fillEdge.raycastTarget = false;
+        _fillRoot.gameObject.SetActive(false);
     }
 
     private void BuildReadyGlow()
@@ -88,7 +248,7 @@ public class UI_SkillSlot : MonoBehaviour
         _readyGlow.rectTransform.sizeDelta = rect.rect.size * ReadyGlowScale;
     }
 
-    // 키 글자 뒤에 어두운 키캡 판 + 테두리
+    // 키 이름은 칸 테두리 바로 아래에 글자로 넣고, 좌클릭·우클릭만 마우스 그림으로 바꾼다
     private void BuildKeyCap()
     {
         Transform keyTransform = transform.Find("Key");
@@ -98,30 +258,85 @@ public class UI_SkillSlot : MonoBehaviour
         }
 
         UIThemeData theme = UIKit.Theme;
-        key.text = KeyLabel(_slot, key.text);
+        bool mouse = _slot == SkillSlot.Basic || _slot == SkillSlot.Heavy;
+        // 패시브는 가운데 마름모 칸이라 이름 글자는 여기 대신 셀에 따로 둔다 (BuildLabel)
+        key.text = mouse || _slot == SkillSlot.Passive ? string.Empty : KeyLabel(_slot, key.text);
         key.fontSize = KeyFontSize;
         key.fontStyle = FontStyle.Bold;
         key.color = theme.Text;
 
         var keyRect = (RectTransform)keyTransform;
-        Image cap = UIKit.CreateImage("KeyCap", keyRect.parent, theme.Panel, new Color(0.06f, 0.05f, 0.06f, 0.92f));
-        RectTransform capRect = cap.rectTransform;
-        capRect.anchorMin = keyRect.anchorMin;
-        capRect.anchorMax = keyRect.anchorMax;
-        capRect.pivot = keyRect.pivot;
-        capRect.anchoredPosition = keyRect.anchoredPosition;
-        capRect.sizeDelta = new Vector2(key.preferredWidth + KeyCapPadding, KeyCapHeight);
-        capRect.SetSiblingIndex(keyRect.GetSiblingIndex());
-        if (theme.Frame != null)
+        keyRect.pivot = new Vector2(0.5f, 0.5f);
+        keyRect.anchoredPosition = new Vector2(0f, -KeyRowCenterBelow);
+
+        if (mouse)
         {
-            Image capFrame = UIKit.CreateImage("KeyCapFrame", capRect, theme.Frame, new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.55f));
-            UIKit.Stretch(capFrame.rectTransform, -2f);
+            Image icon = UIKit.CreateImage("MouseIcon", keyRect.parent, DrawMouse(_slot == SkillSlot.Basic), Color.white);
+            icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = keyRect.anchorMin;
+            icon.rectTransform.anchoredPosition = keyRect.anchoredPosition;
+            icon.rectTransform.sizeDelta = new Vector2(MouseIconSize, MouseIconSize);
+        }
+    }
+
+    // 마우스 그림: 누르는 쪽(왼쪽 또는 오른쪽) 버튼이 금색으로 채워진다
+    private static Sprite DrawMouse(bool left)
+    {
+        var outline = new Color(0.90f, 0.82f, 0.66f);
+        var body = new Color(0.20f, 0.17f, 0.18f);
+        var pressed = new Color(0.98f, 0.78f, 0.36f);
+        return UI_StarShine.DrawSprite(64, (u, v) =>
+        {
+            float x = Mathf.Abs(u) - (0.52f - 0.46f);
+            float y = Mathf.Abs(v) - (0.90f - 0.46f);
+            float d = new Vector2(Mathf.Max(x, 0f), Mathf.Max(y, 0f)).magnitude + Mathf.Min(Mathf.Max(x, y), 0f) - 0.46f;
+            float alpha = Mathf.Clamp01(-d * 24f);
+            if (alpha <= 0f)
+            {
+                return Color.clear;
+            }
+
+            Color color = body;
+            if (d > -0.12f)
+            {
+                color = outline;
+            }
+            else if (v > 0.12f && (left ? u < -0.03f : u > 0.03f))
+            {
+                color = pressed;
+            }
+            else if ((Mathf.Abs(u) < 0.04f && v > 0.12f) || Mathf.Abs(v - 0.12f) < 0.04f)
+            {
+                color = outline;
+            }
+
+            color.a = alpha;
+            return color;
+        });
+    }
+
+    // R(궁극기) 칸은 키 이름 글자를 금색으로 해서 다른 칸과 구분한다
+    private void BuildUltimateStyle()
+    {
+        if (_slot != SkillSlot.R)
+        {
+            return;
+        }
+
+        if (transform.Find("Key") != null && transform.Find("Key").TryGetComponent(out Text key))
+        {
+            key.color = UltimateKeyColor;
         }
     }
 
     // 오른쪽 아래 남은 충전 수 (충전이 여럿인 칸만)
     private void BuildChargeBadge()
     {
+        if (_slot == SkillSlot.Passive)
+        {
+            // 패시브(마름모)는 숫자 없이 점 게이지와 차오르는 빛으로만 중첩을 보여 준다 (RebuildPips·RefreshFill)
+            return;
+        }
+
         UIThemeData theme = UIKit.Theme;
         _chargeBadge = UIKit.CreateImage("Charges", transform, theme.Circle, new Color(0.06f, 0.05f, 0.06f, 0.95f));
         RectTransform rect = _chargeBadge.rectTransform;
@@ -174,6 +389,7 @@ public class UI_SkillSlot : MonoBehaviour
     public void Bind(SkillCooldowns cooldowns)
     {
         _cooldowns = cooldowns;
+        _book = cooldowns != null ? cooldowns.GetComponent<ISkillBook>() : null;
         BindStacks(cooldowns);
         // 다른 캐릭터로 바뀐 것은 쿨타임이 끝난 것이 아니므로 반짝이지 않는다
         _wasCooling = false;
@@ -208,12 +424,14 @@ public class UI_SkillSlot : MonoBehaviour
         if (_icon != null && _icon.sprite != null)
         {
             float brightness = blocked ? BlockedIconBrightness : 1f;
-            _icon.color = new Color(brightness, brightness, brightness, 1f);
+            bool locked = _book != null && !_book.IsUnlocked(_slot);
+            _icon.color = locked ? LockedIconColor : new Color(brightness, brightness, brightness, 1f);
         }
 
         RefreshCharges(maxCharges, charges);
         RefreshRing(isCooling, isCooling ? 1f - remaining / duration : 1f);
         RefreshReadyGlow();
+        RefreshPassiveStyle();
 
         if (_cooldownText == null)
         {
@@ -232,23 +450,322 @@ public class UI_SkillSlot : MonoBehaviour
     // 패시브 칸이면 그 캐릭터의 중첩 패시브를 찾아 둔다 (캐릭터가 바뀔 때만)
     private void BindStacks(SkillCooldowns cooldowns)
     {
+        _isFuryPassive = false;
         _stacks = null;
         _maxStacks = null;
-        if (_slot != SkillSlot.Passive || cooldowns == null)
+        _orbMana = null;
+        if (_slot != SkillSlot.Passive)
         {
             return;
         }
 
-        if (cooldowns.TryGetComponent(out BerserkerFury fury))
+        if (_momentum != null)
         {
-            _stacks = () => fury.Stacks;
-            _maxStacks = () => fury.MaxStacks;
+            _momentum.Triggered -= OnMomentum;
+            _momentum = null;
         }
-        else if (cooldowns.TryGetComponent(out RogueHatred hatred))
+
+        if (cooldowns != null)
         {
-            _stacks = () => hatred.Stacks;
-            _maxStacks = () => hatred.MaxStacks;
+            if (cooldowns.TryGetComponent(out BerserkerFury fury))
+            {
+                _stacks = () => fury.Stacks;
+                _maxStacks = () => fury.MaxStacks;
+                _accent = BerserkerAccent;
+                _isFuryPassive = true;
+            }
+            else if (cooldowns.TryGetComponent(out RogueHatred hatred))
+            {
+                _stacks = () => hatred.Stacks;
+                _maxStacks = () => hatred.MaxStacks;
+                _accent = RogueAccent;
+            }
+            else
+            {
+                // 마법사: 중첩 대신 구슬 수를 보여 주고, 여세는 처치로 회복이 빨라지는 순간(Triggered)에 마름모가 번쩍인다
+                if (cooldowns.TryGetComponent(out MageOrbMana mana))
+                {
+                    _orbMana = mana;
+                    _accent = MageAccent;
+                }
+
+                if (cooldowns.TryGetComponent(out MageMomentum momentum))
+                {
+                    _momentum = momentum;
+                    _momentum.Triggered += OnMomentum;
+                    _accent = MageAccent;
+                }
+            }
         }
+
+        RebuildPips(_maxStacks != null ? _maxStacks() : 0);
+        RebuildOrbs(_orbMana != null ? _orbMana.Max : 0);
+        if (_icon != null)
+        {
+            // 마법사는 구슬이 칸을 채우니 패시브 그림(여세)은 지우고, 다른 직업은 그림을 보여 준다
+            _icon.enabled = _orbMana == null;
+        }
+        _shownStacks = _stacks != null ? _stacks() : _orbMana != null ? _orbMana.Count + _orbMana.ReservedCount : 0;
+    }
+
+    private void OnMomentum(float reduced)
+    {
+        _procEndTime = Time.unscaledTime + ProcFlashSeconds;
+    }
+
+    // 중첩 수만큼 마름모 점을 칸 아래에 늘어놓는다 (점의 부모는 칸이 아니라 칸을 담은 셀이라, 칸을 돌려도 똑바로 선다)
+    private void RebuildPips(int count)
+    {
+        foreach (Image pip in _pips)
+        {
+            if (pip != null)
+            {
+                Destroy(pip.gameObject);
+            }
+        }
+
+        _pips.Clear();
+        if (count <= 0 || transform.parent is not RectTransform cell)
+        {
+            return;
+        }
+
+        if (_pipSprite == null)
+        {
+            _pipSprite = UI_StarShine.DrawSprite(4, (u, v) => Color.white);
+        }
+
+        // 점은 마름모 아래 두 변 바깥에 늘어놓는다: 왼쪽 꼭짓점 → 아래 꼭짓점 → 오른쪽 꼭짓점 순으로 켜진다
+        float half = ((RectTransform)transform).rect.size.x * 0.7071f;
+        var left = new Vector2(-half, 0f);
+        var bottom = new Vector2(0f, -half);
+        var right = new Vector2(half, 0f);
+        Vector2 leftNormal = new Vector2(-1f, -1f).normalized;
+        Vector2 rightNormal = new Vector2(1f, -1f).normalized;
+        for (int i = 0; i < count; i++)
+        {
+            Image pip = UIKit.CreateImage("PassivePip", cell, _pipSprite, PipEmptyColor);
+            // 셀의 레이아웃 그룹이 점 위치를 건드리지 않게 한다
+            pip.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            RectTransform rect = pip.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = Vector2.one * PipSide;
+            float along = (i + 0.5f) / count * 2f;
+            rect.anchoredPosition = along < 1f
+                ? Vector2.Lerp(left, bottom, along) + leftNormal * PipEdgeOffset
+                : Vector2.Lerp(bottom, right, along - 1f) + rightNormal * PipEdgeOffset;
+            rect.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            _pips.Add(pip);
+        }
+    }
+
+    // 구슬 자리: 마름모 안 꼭짓점 위치. 3개는 왼쪽·위·오른쪽, 4개는 거기에 아래를 더한다
+    private static Vector2 OrbPosition(int index, int count, float reach)
+    {
+        if (count == 1)
+        {
+            return Vector2.zero;
+        }
+
+        if (count == 2)
+        {
+            return index == 0 ? new Vector2(-reach, 0f) : new Vector2(reach, 0f);
+        }
+
+        if (count <= 4)
+        {
+            Vector2[] points = { new(-reach, 0f), new(0f, reach), new(reach, 0f), new(0f, -reach) };
+            return points[index];
+        }
+
+        float angle = (180f - index * 360f / count) * Mathf.Deg2Rad;
+        return new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * reach;
+    }
+
+    private static void EnsureOrbSprites()
+    {
+        if (_orbDisc != null)
+        {
+            return;
+        }
+
+        _orbDisc = UI_StarShine.DrawSprite(64, (u, v) =>
+        {
+            float r = Mathf.Sqrt(u * u + v * v);
+            return new Color(1f, 1f, 1f, Mathf.Clamp01((1f - r) * 24f));
+        });
+        // 구슬 알맹이: 가운데가 밝고 왼쪽 위에 반짝이는 점이 있다 (직업 색을 곱해 쓴다)
+        _orbCore = UI_StarShine.DrawSprite(64, (u, v) =>
+        {
+            float r = Mathf.Sqrt(u * u + v * v);
+            float highlight = Mathf.Clamp01(1f - Mathf.Sqrt((u + 0.32f) * (u + 0.32f) + (v - 0.34f) * (v - 0.34f)) / 0.36f) * 0.55f;
+            float c = Mathf.Clamp01(Mathf.Lerp(0.6f, 1f, 1f - r) + highlight);
+            return new Color(c, c, c, Mathf.Clamp01((1f - r) * 24f));
+        });
+        _orbRing = UI_StarShine.DrawSprite(64, (u, v) =>
+        {
+            float r = Mathf.Sqrt(u * u + v * v);
+            return new Color(1f, 1f, 1f, Mathf.Clamp01((1f - r) * 24f) * Mathf.Clamp01((r - 0.78f) * 24f));
+        });
+    }
+
+    private void RebuildOrbs(int count)
+    {
+        foreach (UI_OrbView view in _orbs)
+        {
+            if (view.Root != null)
+            {
+                Destroy(view.Root.gameObject);
+            }
+        }
+
+        _orbs.Clear();
+        if (count <= 0 || transform.parent is not RectTransform cell)
+        {
+            return;
+        }
+
+        EnsureOrbSprites();
+        float reach = ((RectTransform)transform).rect.size.x * 0.7071f * OrbReach;
+        for (int i = 0; i < count; i++)
+        {
+            RectTransform root = UI_StarShine.CreateRect("PassiveOrb", cell);
+            root.sizeDelta = Vector2.one * OrbBaseSize;
+            root.anchoredPosition = OrbPosition(i, count, reach);
+
+            // 어두운 바닥판 위에 알맹이·테두리·회복 진행 테두리를 쌓는다
+            Image back = UI_StarShine.CreateImage("Base", root, _orbDisc);
+            back.color = new Color(0.05f, 0.03f, 0.08f, 0.96f);
+            back.rectTransform.sizeDelta = Vector2.one * OrbBaseSize;
+            var view = new UI_OrbView { Root = root };
+            view.Core = UI_StarShine.CreateImage("Core", root, _orbCore);
+            view.Core.rectTransform.sizeDelta = Vector2.one * OrbSize;
+            view.Ring = UI_StarShine.CreateImage("Ring", root, _orbRing);
+            view.Ring.rectTransform.sizeDelta = Vector2.one * OrbBaseSize;
+            view.Progress = UI_StarShine.CreateImage("Progress", root, _orbRing);
+            view.Progress.rectTransform.sizeDelta = Vector2.one * OrbBaseSize;
+            view.Progress.type = Image.Type.Filled;
+            view.Progress.fillMethod = Image.FillMethod.Radial360;
+            view.Progress.fillOrigin = (int)Image.Origin360.Top;
+            view.Progress.fillClockwise = true;
+            _orbs.Add(view);
+        }
+    }
+
+    // 켜진 구슬은 밝게, 시전이 잡아 둔 구슬은 깜박이게, 다시 생기는 구슬은 커지며 테두리가 한 바퀴 돌고, 빈 구슬은 어둡게
+    private void RefreshOrbs()
+    {
+        if (_orbMana == null)
+        {
+            return;
+        }
+
+        int max = _orbMana.Max;
+        if (_orbs.Count != max)
+        {
+            RebuildOrbs(max);
+        }
+
+        int count = _orbMana.Count;
+        int reserved = _orbMana.ReservedCount;
+        int visible = count + reserved;
+        float progress = visible < max ? 1f - Mathf.Clamp01(_orbMana.GetRemaining(count + 1) / _orbMana.RechargeSeconds) : 0f;
+        float flicker = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * OrbHeldFlickerSpeed);
+        var dim = new Color(_accent.r, _accent.g, _accent.b, 0.35f);
+        for (int i = 0; i < _orbs.Count; i++)
+        {
+            UI_OrbView view = _orbs[i];
+            bool lit = i < count;
+            bool held = !lit && i < visible;
+            bool charging = i == visible && i < max;
+            float level = lit ? 1f : held ? 1f : charging ? 0.25f + 0.75f * progress : 0f;
+            float alpha = lit ? 1f : held ? 0.5f + 0.5f * flicker : charging ? 0.6f : 0f;
+            view.Core.color = new Color(_accent.r, _accent.g, _accent.b, alpha);
+            view.Core.rectTransform.localScale = Vector3.one * level;
+            view.Ring.color = lit || held ? _accent : dim;
+            view.Progress.enabled = charging;
+            view.Progress.fillAmount = progress;
+            view.Progress.color = Color.Lerp(_accent, Color.white, 0.5f);
+        }
+    }
+
+    // 패시브 마름모: 평소에도 은은히 빛나고, 중첩이 쌓일수록 밝아지며, 가득 차면 박동한다. 여세는 발동할 때 번쩍인다
+    private void RefreshPassiveStyle()
+    {
+        if (_slot != SkillSlot.Passive)
+        {
+            return;
+        }
+
+        int stacks = _stacks != null ? _stacks() : 0;
+        int max = _maxStacks != null ? _maxStacks() : 0;
+        if (_orbMana != null)
+        {
+            stacks = _orbMana.Count + _orbMana.ReservedCount;
+            max = _orbMana.Max;
+        }
+        else if (_pips.Count != max)
+        {
+            RebuildPips(max);
+        }
+
+        bool maxed = max > 0 && stacks >= max;
+        // 쌓일 땐 빠르게, 사라질 땐 서서히: 점·차오름·빛이 모두 이 보여 주는 값을 따라간다
+        float speed = stacks > _shownStacks ? RiseStacksPerSecond : Mathf.Max(max, 1) / DrainSeconds;
+        _shownStacks = Mathf.MoveTowards(_shownStacks, stacks, speed * Time.unscaledDeltaTime);
+        float ratio = max > 0 ? Mathf.Clamp01(_shownStacks / max) : 0f;
+        float now = Time.unscaledTime;
+        float proc = Mathf.Clamp01((_procEndTime - now) / ProcFlashSeconds);
+        float pulse = maxed ? 0.5f + 0.5f * Mathf.Sin(now * 6f) : 0f;
+        Color accent = _isFuryPassive
+            ? Color.Lerp(_accent, BerserkerPeakAccent, Mathf.Max(proc, ratio * (0.68f + 0.32f * pulse)))
+            : _accent;
+        if (_readyGlow != null)
+        {
+            _readyGlow.color = new Color(accent.r, accent.g, accent.b, Mathf.Clamp01(0.10f + 0.31f * ratio + 0.17f * pulse + 0.53f * proc));
+        }
+
+        if (_border != null)
+        {
+            _border.color = Color.Lerp(_borderColor, _borderColor * new Color(1.28f, 1.28f, 1.28f, 1f), Mathf.Max(ratio, Mathf.Max(pulse, proc)));
+        }
+
+        for (int i = 0; i < _pips.Count; i++)
+        {
+            // 점 하나씩 켜지고 꺼지는 정도 (사라질 때 마지막 점이 서서히 어두워진다)
+            _pips[i].color = Color.Lerp(PipEmptyColor, Color.Lerp(accent, Color.white, 0.45f * pulse), Mathf.Clamp01(_shownStacks - i));
+        }
+
+        RefreshFill(ratio, pulse, accent);
+        RefreshOrbs();
+    }
+
+    // 중첩이 쌓일수록 마름모 안이 아래에서 위로 차오른다 (중첩이 없는 패시브는 보이지 않는다)
+    private void RefreshFill(float ratio, float pulse, Color accent)
+    {
+        if (_fillRoot == null)
+        {
+            return;
+        }
+
+        bool visible = _stacks != null;
+        if (_fillRoot.gameObject.activeSelf != visible)
+        {
+            _fillRoot.gameObject.SetActive(visible);
+        }
+
+        if (!visible)
+        {
+            _fillShown = 0f;
+            return;
+        }
+
+        _fillShown = ratio;
+        _fillBody.sizeDelta = new Vector2(0f, _fillShown * _fillRoot.rect.height);
+        _fillImage.color = new Color(accent.r, accent.g, accent.b, 0.21f + 0.09f * pulse);
+        var edge = Color.Lerp(accent, Color.white, _isFuryPassive ? 0.24f : 0.5f);
+        edge.a = _fillShown > 0.01f ? 0.95f : 0f;
+        _fillEdge.color = edge;
     }
 
     private void RefreshCharges(int maxCharges, int charges)
@@ -260,16 +777,22 @@ public class UI_SkillSlot : MonoBehaviour
 
         if (_stacks != null)
         {
-            if (!_chargeBadge.gameObject.activeSelf)
+            // 점으로 이미 보이니 숫자 배지는 중첩이 있을 때만 띄운다
+            int stacks = _stacks();
+            bool visible = stacks > 0;
+            if (_chargeBadge.gameObject.activeSelf != visible)
             {
-                _chargeBadge.gameObject.SetActive(true);
+                _chargeBadge.gameObject.SetActive(visible);
             }
 
-            int stacks = _stacks();
-            bool full = stacks >= _maxStacks();
-            _chargeText.text = stacks.ToString();
-            _chargeText.color = full ? Color.white : stacks > 0 ? UIKit.Theme.Accent : UIKit.Theme.SubText;
-            _chargeBadge.color = full ? new Color(0.55f, 0.18f, 0.1f, 0.95f) : new Color(0.06f, 0.05f, 0.06f, 0.95f);
+            if (visible)
+            {
+                bool full = stacks >= _maxStacks();
+                _chargeText.text = stacks.ToString();
+                _chargeText.color = full ? Color.white : _accent;
+                _chargeBadge.color = full ? new Color(_accent.r * 0.6f, _accent.g * 0.3f, _accent.b * 0.3f, 0.95f) : new Color(0.06f, 0.05f, 0.06f, 0.95f);
+            }
+
             return;
         }
 
@@ -289,7 +812,7 @@ public class UI_SkillSlot : MonoBehaviour
     // 다시 쓸 수 있게 된 순간 칸 뒤가 금색으로 번쩍이고 사라진다 (테두리 게이지 반짝임과 같은 시간)
     private void RefreshReadyGlow()
     {
-        if (_readyGlow == null)
+        if (_readyGlow == null || _slot == SkillSlot.Passive)
         {
             return;
         }
