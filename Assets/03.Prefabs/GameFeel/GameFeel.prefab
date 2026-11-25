@@ -94,6 +94,18 @@ MonoBehaviour:
   _kill:
     Color: {r: 1, g: 0.42, b: 0.24, a: 1}
     FontSize: 52
+  _comboFirst:
+    Color: {r: 1, g: 1, b: 1, a: 1}
+    FontSize: 40
+  _comboMiddleColor: {r: 1, g: 0.86, b: 0.35, a: 1}
+  _comboLast:
+    Color: {r: 0.9, g: 0.08, b: 0.04, a: 1}
+    FontSize: 74
+  _comboMemorySeconds: 1.5
+  _comboOutlineColor: {r: 0.3, g: 0, b: 0, a: 1}
+  _comboOutlineMin: 2.5
+  _comboOutlineMax: 4.5
+  _comboKillBonusSize: 8
 --- !u!114 &2953927982413486850
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -157,6 +169,11 @@ MonoBehaviour:
     Frequency: 30
     KickRatio: 0.6
     MinInterval: 0
+  - Kind: 7
+    Amplitude: 0.035
+    Frequency: 24
+    KickRatio: 0.3
+    MinInterval: 0.08
   _companionScale: 0.5
   _fullDistance: 6
   _zeroDistance: 14
