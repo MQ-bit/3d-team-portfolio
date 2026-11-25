@@ -49,6 +49,7 @@ MonoBehaviour:
   PropClustersPerZone: {x: 2, y: 3}
   PropClusterSpacing: 6
   SpikeTrapSpacing: 24
+  AltarCount: 2
   MarkerRevealDistance: 28
   MaxAttempts: 60
   TemplateAttempts: 12

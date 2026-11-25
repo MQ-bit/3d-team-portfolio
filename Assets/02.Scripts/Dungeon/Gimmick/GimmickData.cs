@@ -3,7 +3,7 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 지형 기믹 수치 (탈출구 문, 막힌 벽, 가시 함정, 통·상자). 벽 열기 홀드 시간은 CombatRulesData.WallHoldSeconds를 쓴다.
+    /// 지형 기믹 수치 (탈출구 문, 막힌 벽, 가시 함정, 통·상자, 회복 제단). 벽 열기 홀드 시간은 CombatRulesData.WallHoldSeconds를 쓴다.
     /// 기획서에 없는 값은 가안이다.
     /// </summary>
     [CreateAssetMenu(menuName = "BoneBreaker/Gimmick Data", fileName = "GimmickData")]
@@ -30,6 +30,14 @@ namespace BoneBreaker
         [Header("가시 함정 (가안)")]
         [SerializeField] private TrapTiming _spike = new TrapTiming(0.8f, 0.5f, 2.5f, 25f);
 
+        [Header("회복 제단 (가안, 11/25)")]
+        [Tooltip("가안. 제단 둘레 원의 반지름 (m). 이 안에 있는 파티원이 회복된다")]
+        [SerializeField, Min(0.5f)] private float _altarRadius = 4f;
+        [Tooltip("가안. 켜져 있는 동안 원 안의 파티원 한 명이 초마다 회복하는 체력")]
+        [SerializeField, Min(0f)] private float _altarHealPerSecond = 20f;
+        [Tooltip("가안. F로 켠 뒤 회복하는 시간 (초). 한 번 쓰면 다시 켤 수 없다")]
+        [SerializeField, Min(0f)] private float _altarActiveSeconds = 5f;
+
         [Header("통·상자 (가안)")]
         [Tooltip("가안. 작은 통·상자 체력. 1이면 어떤 공격이든 한 대에 부서진다")]
         [SerializeField, Min(1f)] private float _smallPropHp = 1f;
@@ -43,6 +51,9 @@ namespace BoneBreaker
         public float GateRattleSeconds => _gateRattleSeconds;
         public float GateRattle => _gateRattle;
         public TrapTiming Spike => _spike;
+        public float AltarRadius => _altarRadius;
+        public float AltarHealPerSecond => _altarHealPerSecond;
+        public float AltarActiveSeconds => _altarActiveSeconds;
 
         public float GetPropHp(PropSize size) => size == PropSize.Large ? _largePropHp : _smallPropHp;
     }
