@@ -12,12 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e9da80ae45df1f741ac4c8e307f7bf27, type: 3}
   m_Name: MapRules
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Generation.MapRules
-  Zones: {x: 7, y: 15}
+  Zones: {x: 7, y: 19}
   ZoneTiles: 5
   TileSize: 4
   LevelHeight: 2
   MaxLevel: 2
-  MainPathLength: {x: 21, y: 29}
+  MainPathLength: {x: 27, y: 37}
   SideStepWeights:
   - 0.5
   - 0.35
@@ -27,13 +27,19 @@ MonoBehaviour:
   BlockedWallRatio: 0.3
   SecondJailRatio: 0.45
   SecondBlockedWallRatio: 0.6
-  BranchCount: {x: 6, y: 8}
+  BranchCount: {x: 7, y: 10}
   BranchLength: {x: 1, y: 3}
-  LevelChanges: {x: 5, y: 9}
-  BranchLevelChangeChance: 0.3
+  HallCount: {x: 4, y: 5}
+  HallMaxSide: 3
+  HallMaxZones: 6
+  HallMinGap: 3
+  HallCornerDropChance: 0.5
+  HallCornerCut: {x: 1, y: 3}
+  CorridorChance: 0.75
+  CorridorRadius: 1
+  LevelChanges: {x: 6, y: 11}
   OpeningWidth: {x: 2, y: 5}
   GimmickOpeningWidth: 2
-  PlatformStairs: 2
   MinOpenRatio: 0.6
   BorderErosion: 0.35
   CornerErosionMultiplier: 1.8
@@ -44,5 +50,5 @@ MonoBehaviour:
   PropClusterSpacing: 6
   SpikeTrapSpacing: 24
   MarkerRevealDistance: 28
-  MaxAttempts: 30
+  MaxAttempts: 60
   TemplateAttempts: 12
