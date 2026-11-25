@@ -18,6 +18,8 @@ public class UI_HealthGauge : MonoBehaviour
     [SerializeField] private Graphic _dimOnDeath;
     [Tooltip("채움이 목표 비율을 따라가는 속도 (초당 비율). 0이면 바로 맞춘다")]
     [SerializeField, Min(0f)] private float _followSpeed = 3f;
+    [Tooltip("최대 체력일 때 채울 이미지 비율. 원형 링의 문양 구간을 제외할 때 쓴다")]
+    [SerializeField, Range(0f, 1f)] private float _fillSpan = 1f;
 
     private IHealth _health;
     private float _target = 1f;
@@ -25,6 +27,17 @@ public class UI_HealthGauge : MonoBehaviour
     private bool _hasDimBase;
 
     public IHealth Health => _health;
+    /// <summary>실제 체력 비율. 채움 애니메이션의 지연 없이 상태 색을 판정할 때 쓴다.</summary>
+    public float Ratio => _target;
+
+    public void SetFillSpan(float span)
+    {
+        _fillSpan = Mathf.Clamp01(span);
+        if (_fill != null)
+        {
+            _fill.fillAmount = _target * _fillSpan;
+        }
+    }
 
     private void OnDestroy()
     {
@@ -33,14 +46,15 @@ public class UI_HealthGauge : MonoBehaviour
 
     private void Update()
     {
-        if (_fill == null || Mathf.Approximately(_fill.fillAmount, _target))
+        float targetFill = _target * _fillSpan;
+        if (_fill == null || Mathf.Approximately(_fill.fillAmount, targetFill))
         {
             return;
         }
 
         _fill.fillAmount = _followSpeed <= 0f
-            ? _target
-            : Mathf.MoveTowards(_fill.fillAmount, _target, _followSpeed * Time.unscaledDeltaTime);
+            ? targetFill
+            : Mathf.MoveTowards(_fill.fillAmount, targetFill, _followSpeed * _fillSpan * Time.unscaledDeltaTime);
     }
 
     /// <summary>보여 줄 체력을 바꾼다. null이면 연결을 끊는다. 바뀌는 순간에는 채움을 바로 맞춘다.</summary>
@@ -83,7 +97,7 @@ public class UI_HealthGauge : MonoBehaviour
 
         if (_fill != null && snap)
         {
-            _fill.fillAmount = _target;
+            _fill.fillAmount = _target * _fillSpan;
         }
 
         if (_text != null)

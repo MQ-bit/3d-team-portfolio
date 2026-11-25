@@ -16,6 +16,7 @@ namespace BoneBreaker
     {
         private static readonly Color BoneTint = new Color(0.76f, 0.76f, 0.76f);
         private const float HudRingSize = 200f;
+        internal const float RingPlaqueHalfAngle = 0.505f;
         private static readonly Vector2 HealthRingCenter = new Vector2(-450f, HudRingSize * 0.5f);
         private static Sprite _ringInlaySprite;
         private static Sprite _ringCrestSprite;
@@ -214,9 +215,10 @@ namespace BoneBreaker
 
             float angle = Mathf.Atan2(Mathf.Min(absX, absY), Mathf.Max(absX, absY));
             float radius = Mathf.Sqrt(x * x + y * y);
-            float taper = 1f - Mathf.SmoothStep(0.035f, 0.175f, angle);
-            float radial = radius - 0.919f;
-            float edge = Mathf.Min(0.175f - angle, 0.008f + 0.027f * taper - Mathf.Abs(radial));
+            // 좌우도 상하 판처럼 링 띠(0.864~0.965) 전체 두께를 덮고, 끝부분만 가늘게 깎는다.
+            float radial = radius - 0.9145f;
+            float thick = 0.056f - Mathf.Max(0f, angle - 0.13f) * 0.8f;
+            float edge = Mathf.Min((0.175f - angle) * radius, thick - Mathf.Abs(radial));
             float opacity = Mathf.Clamp01(edge * 240f);
             float bevel = 1f - Mathf.SmoothStep(0f, 0.013f, edge);
             float light = Mathf.Lerp(0.19f, 0.54f, Mathf.Clamp01(0.5f + Mathf.Sign(radial) * (0.24f * x + 0.48f * y)));
@@ -255,7 +257,7 @@ namespace BoneBreaker
             float angle = Mathf.Atan2(absX, Mathf.Abs(y));         // 세로 축에서 벌어진 각
             float radial = radius - 0.9145f;                        // 띠 가운데(BoneCounter의 RingInlay 0.864~0.965) 기준
             float thick = 0.056f - Mathf.Max(0f, angle - 0.47f) * 0.8f;
-            float edge = Mathf.Min((0.505f - angle) * radius, thick - Mathf.Abs(radial));
+            float edge = Mathf.Min((RingPlaqueHalfAngle - angle) * radius, thick - Mathf.Abs(radial));
             float opacity = Mathf.Clamp01(edge * 240f);
             float bevel = 1f - Mathf.SmoothStep(0f, 0.013f, edge);
             float light = Mathf.Lerp(0.19f, 0.54f, Mathf.Clamp01(0.5f + Mathf.Sign(radial) * (0.24f * x + 0.48f * y)));
