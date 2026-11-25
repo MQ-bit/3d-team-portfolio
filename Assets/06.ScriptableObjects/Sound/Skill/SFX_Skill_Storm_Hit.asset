@@ -12,10 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 091d94f9fbe7c714c96db0df792ff4c3, type: 3}
   m_Name: SFX_Skill_Storm_Hit
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
-  _clips: []
+  _clips:
+  - {fileID: 8300000, guid: 1c85c5ba4efa464eb2b7a0e368137d82, type: 3}
   _category: 1
   _priority: 0
-  _volume: 0.4
+  _volume: 0.2
   _pitchVariation: 0.06
   _minInterval: 0.15
   _maxConcurrent: 2

@@ -9823,15 +9823,15 @@ MonoBehaviour:
   m_Material: {fileID: 2100000, guid: 5cb4025f61e7d9148bb390b5572ef8f2, type: 2}
   m_DrawDistance: 100
   m_FadeScale: 0.9
-  m_StartAngleFade: 180
-  m_EndAngleFade: 180
+  m_StartAngleFade: 40
+  m_EndAngleFade: 60
   m_UVScale: {x: 1, y: 1}
   m_UVBias: {x: 0, y: 0}
   m_RenderingLayerMask:
     serializedVersion: 0
-    m_Bits: 1
+    m_Bits: 2
   m_ScaleMode: 0
-  m_Offset: {x: 0, y: 0, z: 0.25}
+  m_Offset: {x: 0, y: 0, z: 0}
   m_Size: {x: 3.4, y: 3.4, z: 0.5}
   m_FadeFactor: 0
   version: 1
@@ -14806,7 +14806,7 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   _randomYaw: 0
-  _projectionDepth: 0.5
+  _projectionDepth: 3
   _layers:
   - Projector: {fileID: 5618241879739164182}
     Opacity:
@@ -14842,3 +14842,4 @@ MonoBehaviour:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
+  _glowLayers: []

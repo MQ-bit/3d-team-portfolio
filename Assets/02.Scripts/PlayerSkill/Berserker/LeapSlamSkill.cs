@@ -7,13 +7,10 @@ using UnityEngine;
 /// 광전사 Q 도약 강타: 선딜 후 조준 지점(최대 Range)으로 LeapTime 동안 최고 높이 LeapHeight로 뛰어올라
 /// (LeapApexRatio 시점에 정점, 오르기는 느리게·떨어지기는 빠르게),
 /// 착지 지점 Radius 안의 적에게 피해와 경직을 준다.
-/// 중력 켜고 끄기는 PlayerMovement가 매 물리 프레임 정하므로 건드리지 않고, 대신 공중에서는 매 스텝 속도를 0으로 맞춰 경로만 따르게 한다.
+/// 몸을 옮기는 일(착지 지점 고르기, 벽 넘기 막기, 경로)은 PlayerMovement.ArcLeap이 맡고, 이 스킬은 수치·연출·피해만 다룬다.
 /// </summary>
 public class LeapSlamSkill : SkillBehaviour
 {
-    // 법선의 y가 이보다 크면(경사 약 45도 이하) 바닥으로 본다
-    private const float FloorNormalY = 0.7f;
-
     [Header("착지 이펙트 (재생이 끝나면 스스로 사라진다)")]
     [Tooltip("떨어지기 시작할 때(정점) 착지 지점에 재생하는 전조: 커지는 그림자, 떨리는 자갈, 밀려나는 먼지")]
     [SerializeField] private GameObject _landingAnticipation;
@@ -49,25 +46,32 @@ public class LeapSlamSkill : SkillBehaviour
 
         yield return new WaitForSeconds(context.Value(SkillKeys.Windup));
 
-        Vector3 start = transform.position;
-        Vector3 end = GetLandingPoint(start, context.AimPoint, context.Value(SkillKeys.Range));
-
         float leapTime = context.Value(SkillKeys.LeapTime);
-        float height = context.Value(SkillKeys.LeapHeight);
         float apex = Mathf.Clamp(context.Value(SkillKeys.LeapApexRatio), 0.05f, 0.95f);
-        for (float elapsed = 0f; elapsed < leapTime; elapsed += Time.fixedDeltaTime)
+        // PlayerMovement가 없는 몸이면 제자리에서 내려찍는다
+        Vector3 end = Movement != null
+            ? Movement.ArcLeap(context.AimPoint, context.Value(SkillKeys.Range), leapTime, context.Value(SkillKeys.LeapHeight), apex)
+            : transform.position;
+
+        // 정점에서 착지 지점에 전조 이펙트를 띄운다. 착지 전에 스스로 사라져도 다시 만들지 않는다
+        bool anticipated = false;
+        for (float elapsed = 0f; elapsed < leapTime; elapsed += Time.deltaTime)
         {
-            float t = elapsed / leapTime;
-            if (t >= apex && _anticipation == null)
+            if (!anticipated && elapsed >= leapTime * apex)
             {
+                anticipated = true;
                 _anticipation = SpawnEffect(_landingAnticipation, end);
             }
 
-            MoveTo(Vector3.Lerp(start, end, t) + Vector3.up * (height * ArcHeight(t, apex)));
-            yield return new WaitForFixedUpdate();
+            yield return null;
         }
 
-        MoveTo(end);
+        // 몸은 물리 프레임에 맞춰 움직이므로 실제로 착지할 때까지 기다린다
+        while (Movement != null && Movement.IsArcLeaping)
+        {
+            yield return null;
+        }
+
         _anticipation = null;   // landed: let it finish on its own
         SpawnEffect(_landingShockwave, end);
         SpawnEffect(_landingRocks, end);
@@ -76,27 +80,15 @@ public class LeapSlamSkill : SkillBehaviour
         yield return new WaitForSeconds(context.Value(SkillKeys.Recovery));
     }
 
-    /// <summary>
-    /// 0~1 높이 비율. apex(0~1) 시점에 정점에 닿는 두 개의 포물선을 이어 붙인다:
-    /// 오를 때는 점점 느려지며 정점에 닿고, 떨어질 때는 정점에서부터 가속해 내리꽂는다. 정점에서 속도가 0이라 이음매가 매끄럽다.
-    /// apex가 0.5보다 크면 오르는 시간이 길고 떨어지는 시간이 짧아진다.
-    /// </summary>
-    private static float ArcHeight(float t, float apex)
-    {
-        if (t < apex)
-        {
-            float rise = 1f - t / apex;
-            return 1f - rise * rise;
-        }
-
-        float fall = (t - apex) / (1f - apex);
-        return 1f - fall * fall;
-    }
-
-    // 공중에서 회피 등으로 끊기면 착지하지 않으므로 전조 이펙트를 지운다
+    // 공중에서 사망·붙잡힘 등으로 끊기면 착지하지 않으므로 도약을 멈추고 전조 이펙트를 지운다 (시전 중에는 회피가 막혀 있다)
     // 방향 유지도 풀어, 끊긴 뒤 회피·이동 방향으로 바로 돌 수 있게 한다
     protected override void OnFinished()
     {
+        if (Movement != null)
+        {
+            Movement.CancelArcLeap();
+        }
+
         if (_anticipation != null)
         {
             Destroy(_anticipation);
@@ -140,61 +132,20 @@ public class LeapSlamSkill : SkillBehaviour
         return prefab != null ? Instantiate(prefab, position, Quaternion.identity) : null;
     }
 
-    // 조준 지점을 사거리로 자르고, 앞에 벽이 있으면 그 앞에서 멈춘다 (적은 뛰어넘는다)
-    private Vector3 GetLandingPoint(Vector3 start, Vector3 aimPoint, float range)
-    {
-        Vector3 offset = aimPoint - start;
-        offset.y = 0f;
-        offset = Vector3.ClampMagnitude(offset, range);
-
-        float distance = offset.magnitude;
-        if (Body == null || distance <= 0f)
-        {
-            return start + offset;
-        }
-
-        foreach (RaycastHit hit in Body.SweepTestAll(offset / distance, distance, QueryTriggerInteraction.Ignore))
-        {
-            if (hit.distance < distance && IsWall(hit))
-            {
-                distance = hit.distance;
-            }
-        }
-
-        return start + offset.normalized * distance;
-    }
-
-    // 바닥처럼 위를 향한 면과 피해를 받는 대상은 벽으로 보지 않는다
-    private static bool IsWall(RaycastHit hit)
-    {
-        return hit.normal.y < FloorNormalY && hit.collider.GetComponentInParent<IDamageable>() == null;
-    }
-
-    private void MoveTo(Vector3 position)
-    {
-        if (Body != null)
-        {
-            // 공중에서 쌓인 중력 속도가 경로를 끌어내리거나 착지 후 튕기지 않게 한다
-            Body.linearVelocity = Vector3.zero;
-            Body.MovePosition(position);
-        }
-        else
-        {
-            transform.position = position;
-        }
-    }
-
     private void Slam(in SkillCastContext context, Vector3 center)
     {
         float damage = context.Value(SkillKeys.Damage);
         float staggerTime = context.Value(SkillKeys.StaggerTime);
+        float knockdownTime = context.Value(SkillKeys.KnockdownTime);
 
         SkillTargeting.FindEnemies(gameObject, center, context.Value(SkillKeys.Radius), _targets);
         bool hit = false;
         foreach (IDamageable target in _targets)
         {
             hit |= SkillDamage.Deal(context, target, damage, DamageKind.Skill).Accepted;
+            // 경직을 먼저 걸고 넘어뜨린다: 넘어짐 면역(Brute)이면 경직만 남는다
             SkillDamage.ApplyStagger(context, target, staggerTime);
+            SkillDamage.ApplyKnockdown(context, target, knockdownTime);
         }
 
         // 특성 "착지 분화구": 착지 지점에 둔화 지대를 남긴다 (특성이 없으면 CraterDuration이 0이라 생기지 않는다)

@@ -30,6 +30,10 @@ public class ArcaneOrbSkill : SkillBehaviour
     private const float CameraHoldSeconds = 0.4f;
     // 사거리 끝에서 터진 구체의 비행 거리가 스텝 오차로 조금 모자라도 최대 거리로 본다 (판정 여유값)
     private const float ShakeDistanceMargin = 0.05f;
+    // 구체가 사거리 끝까지 날아갈 시간보다 이만큼 더 기다려도 터지지 않으면 시전을 끝낸다 (판정 여유값)
+    private const float FlightTimeoutMargin = 1f;
+    // 시전 중 조준 방향 유지를 매 프레임 이만큼 앞으로 늘린다 (끝나면 곧 풀린다)
+    private const float FacingHoldRefresh = 0.1f;
 
     [SerializeField] private GameObject _orbPrefab;
     [SerializeField] private GameObject _explosionPrefab;
@@ -41,6 +45,9 @@ public class ArcaneOrbSkill : SkillBehaviour
     // 마법사 둘레의 구슬 3개를 손앞으로 날려 보내 구체로 모은다 (없으면 구체가 바로 생긴다)
     private MageOrbLaunch _orbLaunch;
     private readonly List<MageOrbLaunch.Launch> _gathering = new();
+    private readonly List<Coroutine> _gatherFlights = new();
+    // 카메라가 따라가는 구체. 시전이 끝나거나 끊기면(사망·붙잡힘·비활성화) OnFinished가 캐릭터에게 돌려준다
+    private Transform _cameraOrb;
 
     // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
     protected override bool DeferMotion => _preparation != null;
@@ -64,11 +71,53 @@ public class ArcaneOrbSkill : SkillBehaviour
             _preparation.Abort();
         }
 
-        // 구체를 쏘기 전에 끊기면(준비 중 피격 등) 구슬 3개를 돌려준다
+        // 구슬을 모으던 중에 끊기면 날던 구슬을 지우고, 이미 꺼낸 구슬도 돌려준다
+        AbortGathering();
+
+        // 구체를 쏘기 전에 끊기면(준비 중 피격 등) 잡아 둔 구슬을 돌려준다
         if (_mana != null)
         {
             _mana.RefundReserved();
         }
+
+        // 정상 종료(폭발을 보여 준 뒤)든 끊김(사망·붙잡힘)이든 카메라를 캐릭터에게 돌려준다
+        if (_cameraOrb != null)
+        {
+            CameraFocus.Release(_cameraOrb);
+            _cameraOrb = null;
+        }
+    }
+
+    private void AbortGathering()
+    {
+        foreach (Coroutine flight in _gatherFlights)
+        {
+            if (flight != null)
+            {
+                StopCoroutine(flight);
+            }
+        }
+
+        _gatherFlights.Clear();
+        foreach (MageOrbLaunch.Launch launch in _gathering)
+        {
+            if (_orbLaunch != null)
+            {
+                _orbLaunch.Abort(launch);
+            }
+
+            if (launch.Flyer != null)
+            {
+                Destroy(launch.Flyer);
+            }
+
+            if (_mana != null && launch.Source != null)
+            {
+                _mana.Refund(launch.Source);
+            }
+        }
+
+        _gathering.Clear();
     }
 
     protected override IEnumerator Run(SkillCastContext context)
@@ -93,6 +142,9 @@ public class ArcaneOrbSkill : SkillBehaviour
         SkillCastContext cast = context;
         Vector3 muzzle = transform.position + Vector3.up * MuzzleHeight + direction * MuzzleForward;
 
+        // 준비 뒤에도 시전이 끝날 때까지 쏜 방향을 바라본다 (이동 입력으로 제자리에서 돌지 않게)
+        SkillFacing.FaceAim(_aim, transform.position, transform.position + direction, FacingHoldRefresh);
+
         // 궁극기는 마법 구슬 3개를 모두 손앞으로 날려 보내 하나의 마력 구체로 모은다
         yield return GatherOrbs(muzzle);
 
@@ -116,34 +168,56 @@ public class ArcaneOrbSkill : SkillBehaviour
         pull.SetTickDamage(cast, cast.Value(SkillKeys.TickDamage), cast.Value(SkillKeys.TickInterval));
 
         // 조작 중인 캐릭터가 쏜 구체만 카메라가 따라간다 (동료가 쏜 구체는 화면을 뺏지 않는다)
-        bool focusCamera = TryGetComponent(out PlayerSkill caster) && caster.IsControlled;
-        Transform orbTransform = orb.transform;
-        if (focusCamera)
+        // 카메라를 돌려주는 것은 OnFinished가 맡는다 (폭발을 보여 준 뒤, 또는 사망·붙잡힘으로 끊긴 순간)
+        if (TryGetComponent(out PlayerSkill caster) && caster.IsControlled)
         {
-            CameraFocus.Follow(orbTransform);
+            _cameraOrb = orb.transform;
+            CameraFocus.Follow(_cameraOrb);
         }
 
         bool arrived = false;
-        orb.LaunchStraight(gameObject, direction, cast.Value(SkillKeys.ProjectileSpeed),
-                           cast.Value(SkillKeys.Range), OrbRadius,
+        float speed = cast.Value(SkillKeys.ProjectileSpeed);
+        float range = cast.Value(SkillKeys.Range);
+        orb.LaunchStraight(gameObject, direction, speed, range, OrbRadius,
                            (point, _) =>
                            {
                                arrived = true;
                                pull.enabled = false;
                                // 구체는 발밑 지면에서 MuzzleHeight 높이를 지키며 날았으므로 그 아래가 폭발 지점의 지면이다
                                Explode(cast, point - Vector3.up * MuzzleHeight, orb.GroundNormal, orb.Traveled);
-                               if (focusCamera)
-                               {
-                                   StartCoroutine(ReleaseCamera(orbTransform));
-                               }
                            });
         // 경사로에서도 지면과 나란히, 경사를 타고 오르내리며 난다
         orb.FollowGround(MuzzleHeight);
-
-        // 시전은 구체가 터지고 폭발을 보여 준 뒤에 끝난다 (그동안 이동·다른 스킬 불가)
-        while (!arrived)
+        // 사거리 끝에서 터질 시각을 알려 둔다: 그 직전에는 새로 끌어당기지 않아 폭발 순간 적의 피격 모션이 보인다 (벽에 막혀 일찍 터지면 끌림 모션이 남을 수 있다)
+        if (speed > 0f)
         {
+            pull.SetEndTime(Time.time + range / speed);
+        }
+
+        // 시전은 구체가 터지고 폭발을 보여 준 뒤에 끝난다 (그동안 이동·다른 스킬 불가).
+        // 구체가 밖에서 지워졌거나 속도 값이 잘못돼 사거리 끝까지 갈 시간이 지나도 터지지 않으면 시전을 끝낸다 (이동·회피가 영영 잠기지 않게)
+        float timeout = speed > 0f ? range / speed + FlightTimeoutMargin : FlightTimeoutMargin;
+        float elapsed = 0f;
+        while (!arrived && orb != null && elapsed < timeout)
+        {
+            if (_aim != null)
+            {
+                _aim.Hold(FacingHoldRefresh);
+            }
+
+            elapsed += Time.deltaTime;
             yield return null;
+        }
+
+        if (!arrived)
+        {
+            Debug.LogWarning($"[ArcaneOrbSkill] {name}: 마력 구체가 {timeout:0.##}초 안에 터지지 않아 시전을 끝냅니다.", this);
+            if (orb != null)
+            {
+                Destroy(orb.gameObject);
+            }
+
+            yield break;
         }
 
         yield return new WaitForSeconds(CameraHoldSeconds);
@@ -159,24 +233,32 @@ public class ArcaneOrbSkill : SkillBehaviour
 
         if (_orbLaunch != null)
         {
+            // 날아가는 구슬은 끊기면 OnFinished(AbortGathering)가 지우고 돌려준다. 다 모인 뒤에 목록을 비워 돌려주지 않게 한다
             _gathering.Clear();
+            _gatherFlights.Clear();
             int count = _mana.ReservedCount;
             for (int i = 0; i < count; i++)
             {
                 var launch = new MageOrbLaunch.Launch();
                 _gathering.Add(launch);
-                StartCoroutine(_orbLaunch.Fly(point, StartOrbScale, false, launch));
+                _gatherFlights.Add(StartCoroutine(_orbLaunch.Fly(point, StartOrbScale, false, launch)));
             }
 
             foreach (MageOrbLaunch.Launch launch in _gathering)
             {
                 while (launch.Source != null && !launch.Arrived)
                 {
+                    if (_aim != null)
+                    {
+                        _aim.Hold(FacingHoldRefresh);
+                    }
+
                     yield return null;
                 }
             }
 
             _gathering.Clear();
+            _gatherFlights.Clear();
         }
 
         // 날려 보내지 못하고 남은 구슬이 있으면 여기서 쓴다
@@ -189,13 +271,6 @@ public class ArcaneOrbSkill : SkillBehaviour
         float t = Mathf.Clamp01(traveled / GrowDistance);
         float eased = 1f - (1f - t) * (1f - t) * (1f - t);
         return Mathf.Lerp(StartOrbScale, MaxOrbScale, eased);
-    }
-
-    // 폭발을 잠깐 보여 준 뒤 카메라를 캐릭터에게 돌려준다
-    private static IEnumerator ReleaseCamera(Transform orb)
-    {
-        yield return new WaitForSeconds(CameraHoldSeconds);
-        CameraFocus.Release(orb);
     }
 
     private void Explode(in SkillCastContext context, Vector3 center, Vector3 groundNormal, float traveled)

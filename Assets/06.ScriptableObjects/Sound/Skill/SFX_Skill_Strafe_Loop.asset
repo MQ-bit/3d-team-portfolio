@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 091d94f9fbe7c714c96db0df792ff4c3, type: 3}
   m_Name: SFX_Skill_Strafe_Loop
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
-  _clips: []
+  _clips:
+  - {fileID: 8300000, guid: 1341d7dcb16048739b2cad0a4c4043ce, type: 3}
   _category: 1
   _priority: 2
   _volume: 0.8

@@ -39,8 +39,10 @@ public class BonusVsSpecialTrait : TraitBehaviour
 
         private void OnHitLanded(HitReport report)
         {
+            // IDamageable이 적의 자식 오브젝트에 있어도 찾는다
             if (SkillDamage.IsDealingBonus || report.Info.Slot != _trait._slot || report.Result.IsKilled
-                || report.Target is not Component component || !component.TryGetComponent(out EnemyController enemy)
+                || report.Target is not Component component
+                || component.GetComponentInParent<EnemyController>() is not EnemyController enemy
                 || enemy.Type == EnemyType.Minion)
             {
                 return;

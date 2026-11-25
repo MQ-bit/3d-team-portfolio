@@ -24,6 +24,8 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
 
     [SerializeField] private Animator _animator;
     [SerializeField] private TrailRenderer _trail;   // 임시 회피 트레일. 회피 중에만 켠다
+    [Tooltip("피격 경직 수치(GameFeelData)를 읽는다. 비우면 피격 모션만 나오고 경직은 걸지 않는다")]
+    [SerializeField] private BoneBreaker.GameConfig _config;
 
     private Rigidbody _body;
     private int _fullBodyLayer;
@@ -65,6 +67,9 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     /// <summary>일어나는 모션이 재생 중인가. 넘어짐 상태가 풀린 뒤에도 true일 수 있다(CharacterControl이 이 동안 행동 입력을 막는다).</summary>
     public bool IsGettingUp => _reaction.IsGettingUp;
 
+    /// <summary>맞은 뒤의 짧은 경직(이동 감속·완전 정지). CharacterControl이 이 동안 행동 입력을 보류한다.</summary>
+    public PlayerReaction.StaggerKind Stagger => _reaction.Stagger;
+
     public bool IsDodging => (_dodgeRule != null && _dodgeRule.TeleportedThisFrame) || _fullBodyLayer >= 0 &&
         (_animator.GetCurrentAnimatorStateInfo(_fullBodyLayer).tagHash == DodgeTagHash ||
          (_animator.IsInTransition(_fullBodyLayer) &&
@@ -77,7 +82,7 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
         _fullBodyLayer = _animator.GetLayerIndex("FullBody");
         _skillLayer = _animator.GetLayerIndex("Skill");
         RefreshAttackSpeedParameter();
-        _reaction = new PlayerReaction(this, _animator, _fullBodyLayer);
+        _reaction = new PlayerReaction(this, _animator, _fullBodyLayer, _config != null ? _config.GameFeel : null);
         _reaction.Subscribe();
     }
 

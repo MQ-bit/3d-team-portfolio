@@ -1,5 +1,7 @@
 # 마법사 기획서 — 마법 구슬 리메이크 (11/18)
 
+> **11/24 갱신:** Q는 관통 광선에서 **중독의 구슬**로 바뀌었다. 새 Q·마법 중독·마나 증폭 공간·Q 특성은 [MageVenomOrbDesign.md](MageVenomOrbDesign.md)를 본다. 아래의 Q(관통 광선) 내용은 이전 설계 기록이다.
+
 > 수치는 모두 **가안**이다. 데이터는 `06.ScriptableObjects/Skills/Mage_*.asset`에 있고, 플레이 테스트 뒤 조정한다.
 > 이 리메이크는 스킬 테스트용 `MageDummy`에 먼저 적용했다. 원본 `Player/Mage.prefab`은 아직 예전 쿨타임 방식이다.
 

@@ -1,5 +1,6 @@
 using BoneBreaker.Indicators;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace BoneBreaker.Enemy
 {
@@ -21,6 +22,13 @@ namespace BoneBreaker.Enemy
         private const float FillOffset = 0.005f;
         // 원 둘레를 나누는 조각 수. 쿼터뷰 크기(반지름 1~2m)에서 모서리가 보이지 않을 만큼
         private const int CircleSegments = 48;
+        // 경사 높이를 잴 때 경로를 나누는 간격(m)과 위·아래로 쏘는 범위(m). 기술 여유값
+        private const float SlopeProbeStep = 1f;
+        private const float SlopeProbeUp = 4f;
+        private const float SlopeProbeDown = 8f;
+        // 원 안 바닥 높이를 잴 때 고리 수와 방향 수 (가운데 + 고리마다 방향 수만큼)
+        private const int CircleProbeRings = 2;
+        private const int CircleProbeDirections = 8;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
         [Tooltip("공용 바닥 표시 스타일 (06.ScriptableObjects/Indicator/IndicatorStyle_Enemy). 넣으면 아래 예전 방식 값은 쓰지 않는다")]
@@ -45,6 +53,10 @@ namespace BoneBreaker.Enemy
         [SerializeField] private Vector2 _arrowAlpha = new Vector2(0.5f, 0.9f);
         [Tooltip("앞으로 흐르는 속도 m/s (x = 조준 중, y = 방향 고정 뒤)")]
         [SerializeField] private Vector2 _arrowFlowSpeed = new Vector2(0.8f, 4f);
+
+        [Header("경사")]
+        [Tooltip("경로·원 안 바닥 높이를 재는 레이어 (Ground). 비우면 기준점 높이 하나로 그린다 → 경사에서는 스타일의 투영 높이를 넘는 곳이 잘린다")]
+        [SerializeField] private LayerMask _groundMask;
 
         [Header("예전 방식 (스타일이 비었을 때만)")]
         [Tooltip("반투명 Unlit 머티리얼 (M_Enemy_Telegraph). 색은 아래 값으로 덮어쓴다")]
@@ -92,7 +104,7 @@ namespace BoneBreaker.Enemy
                 if (_arrowMaterial != null)
                 {
                     _arrows = new TelegraphArrows(transform, _arrowMaterial, _arrowColor, _arrowSpacing, _arrowWidthRatio,
-                                                  _arrowAlpha, _arrowFlowSpeed);
+                                                  _arrowAlpha, _arrowFlowSpeed, _groundMask);
                 }
                 else
                 {
@@ -132,8 +144,10 @@ namespace BoneBreaker.Enemy
         {
             if (UsesSharedIndicator)
             {
-                // 크기가 0이거나 방향이 없으면 GroundIndicator가 알아서 숨긴다
-                Borrow(fill).Rect(origin, direction, width, length).SetFill(fill).SetLocked(locked);
+                // 크기가 0이거나 방향이 없으면 GroundIndicator가 알아서 숨긴다.
+                // 바닥 데칼은 기준점 위아래 '투영 높이'의 절반 안만 칠한다 → 경사로는 경로 바닥 높이의 가운데에 기준점을 두고 높이 차만큼 늘린다
+                Vector3 pivot = AtPathMidHeight(origin, direction, length, out float spread);
+                FitProjection(Borrow(fill).Rect(pivot, direction, width, length).SetFill(fill).SetLocked(locked), spread);
                 if (_arrows != null)
                     _arrows.Show(origin, direction, width, length, fill, locked);
                 return;
@@ -163,6 +177,87 @@ namespace BoneBreaker.Enemy
             ApplyAlpha(locked);
         }
 
+        // 경로를 따라 바닥 높이를 재어 가장 낮은 곳과 높은 곳의 가운데 높이로 origin을 옮긴다 (경사로 돌진 경고가 중간에 잘리지 않게).
+        // spread = 가장 높은 곳 - 가장 낮은 곳 (FitProjection이 투영 높이를 이만큼 늘린다)
+        private Vector3 AtPathMidHeight(Vector3 origin, Vector3 direction, float length, out float spread)
+        {
+            spread = 0f;
+            direction.y = 0f;
+            if (_groundMask == 0 || direction.sqrMagnitude < 0.0001f || length <= 0f)
+                return origin;
+
+            direction.Normalize();
+            float min = origin.y;
+            float max = origin.y;
+            int steps = Mathf.CeilToInt(length / SlopeProbeStep);
+            for (int i = 1; i <= steps; i++)
+            {
+                Vector3 point = origin + direction * Mathf.Min(length, i * SlopeProbeStep);
+                if (!Physics.Raycast(point + Vector3.up * SlopeProbeUp, Vector3.down, out RaycastHit hit,
+                                     SlopeProbeUp + SlopeProbeDown, _groundMask, QueryTriggerInteraction.Ignore))
+                {
+                    continue;
+                }
+
+                min = Mathf.Min(min, hit.point.y);
+                max = Mathf.Max(max, hit.point.y);
+            }
+
+            origin.y = (min + max) * 0.5f;
+            spread = max - min;
+            return origin;
+        }
+
+        // 원 안 바닥 높이를 재어 가장 낮은 곳과 높은 곳의 가운데 높이로 center를 옮긴다 (경사에 걸친 폭탄병 원이 반쪽만 보이지 않게).
+        // 가운데에서 NavMesh 직선으로 갈 수 있는 바닥만 센다: 턱 위 폭탄이 턱 아래 바닥(폭발이 닿지 않는 곳)까지 칠하지 않게
+        private Vector3 AtCircleMidHeight(Vector3 center, float radius, out float spread)
+        {
+            spread = 0f;
+            if (_groundMask == 0 || radius <= 0f)
+                return center;
+
+            float min = center.y;
+            float max = center.y;
+            for (int ring = 1; ring <= CircleProbeRings; ring++)
+            {
+                float distance = radius * ring / CircleProbeRings;
+                for (int i = 0; i < CircleProbeDirections; i++)
+                {
+                    float angle = i * Mathf.PI * 2f / CircleProbeDirections;
+                    Vector3 point = center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * distance;
+                    if (EnemyMotor.RaycastWall(center, point, NavMesh.AllAreas, out _))
+                        continue;
+                    if (!Physics.Raycast(point + Vector3.up * SlopeProbeUp, Vector3.down, out RaycastHit hit,
+                                         SlopeProbeUp + SlopeProbeDown, _groundMask, QueryTriggerInteraction.Ignore))
+                    {
+                        continue;
+                    }
+
+                    min = Mathf.Min(min, hit.point.y);
+                    max = Mathf.Max(max, hit.point.y);
+                }
+            }
+
+            center.y = (min + max) * 0.5f;
+            spread = max - min;
+            return center;
+        }
+
+        // 공용 표시의 투영 높이(스타일 값, 위아래 절반씩)를 바닥 높이 차만큼 늘린다. 평지(spread 0)는 스타일 값 그대로다.
+        // 스타일 값을 크게 잡으면 평지에서도 턱 아래·위 다른 층 바닥까지 칠하므로, 필요한 만큼만 이 표시 하나에서 늘린다.
+        // GroundIndicator는 Rect·Circle을 부를 때마다 크기를 스타일 값으로 다시 놓으므로 매 프레임 그 뒤에 덮어쓴다
+        // TODO(JU): GroundIndicator에 투영 높이를 직접 정하는 API가 생기면 그걸로 바꾼다 (지금은 빌린 동안 transform 크기만 바꾼다)
+        private void FitProjection(GroundIndicator indicator, float spread)
+        {
+            if (indicator == null || spread <= 0.01f)
+                return;
+
+            Transform box = indicator.transform;
+            Vector3 scale = box.localScale;
+            scale.y = _style.ProjectionHeight + spread;
+            box.localScale = scale;
+        }
+
         /// <summary>
         /// 원을 그린다 (경고 동안 매 프레임 부른다).
         /// center = 원 가운데(바닥), fill = 0~1 (가운데서부터 차오른 반지름 비율), locked = 지점 고정 뒤(진하게 깜빡임).
@@ -171,7 +266,9 @@ namespace BoneBreaker.Enemy
         {
             if (UsesSharedIndicator)
             {
-                Borrow(fill).Circle(center, radius).SetFill(fill).SetLocked(locked);
+                // 바닥 데칼은 기준점 위아래 '투영 높이'의 절반 안만 칠한다 → 경사에 걸치면 원 안 바닥 높이의 가운데에 기준점을 두고 높이 차만큼 늘린다
+                Vector3 pivot = AtCircleMidHeight(center, radius, out float spread);
+                FitProjection(Borrow(fill).Circle(pivot, radius).SetFill(fill).SetLocked(locked), spread);
                 return;
             }
 

@@ -14,6 +14,9 @@ namespace BoneBreaker.Enemy
         // 시작·앞머리에서 서서히 나타나고 사라지는 거리(m)
         private const float FadeDistance = 0.5f;
         private const int MaxArrows = 16;
+        // 화살표 자리 바닥을 찾을 때 위·아래로 쏘는 범위(m). 기술 여유값
+        private const float ProbeUp = 4f;
+        private const float ProbeDown = 8f;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
         // 크기 1 기준 '>' 모양 (앞 = +Z, 폭 1, 깊이 0.8, 두께 0.25). 모든 화살표가 함께 쓴다
@@ -27,11 +30,13 @@ namespace BoneBreaker.Enemy
         private readonly float _widthRatio;
         private readonly Vector2 _alpha;
         private readonly Vector2 _flowSpeed;
+        private readonly LayerMask _groundMask;
         private float _phase;
 
         public TelegraphArrows(Transform parent, Material material, Color color, float spacing, float widthRatio,
-                               Vector2 alpha, Vector2 flowSpeed)
+                               Vector2 alpha, Vector2 flowSpeed, LayerMask groundMask)
         {
+            _groundMask = groundMask;
             _color = color;
             _spacing = Mathf.Max(0.2f, spacing);
             _widthRatio = Mathf.Clamp01(widthRatio);
@@ -97,7 +102,18 @@ namespace BoneBreaker.Enemy
                 if (!arrow.gameObject.activeSelf)
                     arrow.gameObject.SetActive(true);
 
-                arrow.transform.SetPositionAndRotation(start + direction * along, rotation);
+                // 경사에서는 화살표마다 아래 바닥에 붙이고 바닥 기울기에 맞춰 눕힌다 (평평하게 두면 오르막에서 땅에 묻힌다)
+                Vector3 position = start + direction * along;
+                Quaternion arrowRotation = rotation;
+                if (_groundMask != 0
+                    && Physics.Raycast(position + Vector3.up * ProbeUp, Vector3.down, out RaycastHit hit, ProbeUp + ProbeDown,
+                                       _groundMask, QueryTriggerInteraction.Ignore))
+                {
+                    position = hit.point + hit.normal * HeightOffset;
+                    arrowRotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(direction, hit.normal), hit.normal);
+                }
+
+                arrow.transform.SetPositionAndRotation(position, arrowRotation);
                 arrow.transform.localScale = new Vector3(size, 1f, size);
 
                 float fade = Mathf.Clamp01(along / FadeDistance) * Mathf.Clamp01((visibleLength - along) / FadeDistance);

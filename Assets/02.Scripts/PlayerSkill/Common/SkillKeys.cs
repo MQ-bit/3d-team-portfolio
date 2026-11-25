@@ -13,6 +13,10 @@ public static class SkillKeys
     public const string Duration = "Duration";
     public const string StaggerTime = "StaggerTime";
     public const string MoveSpeedMul = "MoveSpeedMul";
+    // 넘어뜨린 적이 누워 있는 시간 (광전사 Q 도약 강타, 메이지 E 마력 폭풍. 기획서에 없는 가안)
+    public const string KnockdownTime = "KnockdownTime";
+    // 밀어내는 파장의 반경 = 피해 반경(Radius) × 이 배율 (메이지 E 마력 폭풍, 2배)
+    public const string WaveRadiusMul = "WaveRadiusMul";
 
     // 채널 (소용돌이, 난사, 관통 광선, 마력 폭풍)
     public const string TickDamage = "TickDamage";
@@ -81,4 +85,12 @@ public static class SkillKeys
     // 특성이 더하는 수치 (SkillData에는 없고 TraitData의 수정으로만 생긴다. 없으면 0)
     public const string CraterDuration = "CraterDuration";
     public const string CraterSlow = "CraterSlow";
+
+    // 마법사 Q 중독의 구슬 (마법 중독)
+    public const string AuraRadius = "AuraRadius";             // 구슬 기운이 닿는 반경(m): 이 안에 들어온 적에게 조각이 날아간다
+    public const string MaxTargets = "MaxTargets";             // 한 번에 조각을 날리는 적 수
+    public const string ShardDamage = "ShardDamage";           // 조각 하나의 피해
+    public const string PoisonDuration = "PoisonDuration";     // 마법 중독 지속 시간(초)
+    public const string BurstDamage = "BurstDamage";           // 중독된 적을 다른 마법이 맞혔을 때 터지는 추가 피해
+    public const string ZoneAmplify = "ZoneAmplify";           // 구슬의 마나 증폭 공간 안에서 터진 마력 폭풍(E)의 피해·폭발 범위 배율
 }

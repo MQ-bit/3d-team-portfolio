@@ -255,10 +255,24 @@ public class PlayerBodySweep
     /// </summary>
     public bool TryFindGroundHeight(Vector3 position, out float y, float probeUp = TeleportProbeUp)
     {
+        return TryFindGroundHeight(position, out y, probeUp, TeleportProbeDown, GameLayers.TerrainMask);
+    }
+
+    /// <summary>
+    /// 포물선 도약의 착지 높이. TryFindGroundHeight와 같지만 Ground 레이어(바닥·계단·받침)에만 내린다:
+    /// 벽·기둥·소품 위(Environment)는 이동 경로가 아니므로 착지하지 않는다.
+    /// </summary>
+    public bool TryFindLandingHeight(Vector3 position, float probeUp, float probeDown, out float y)
+    {
+        return TryFindGroundHeight(position, out y, probeUp, probeDown, GameLayers.GroundMask);
+    }
+
+    private bool TryFindGroundHeight(Vector3 position, out float y, float probeUp, float probeDown, int mask)
+    {
         y = position.y;
         float startY = _body.position.y;
         var origin = new Vector3(position.x, startY + probeUp, position.z);
-        int count = Physics.RaycastNonAlloc(origin, Vector3.down, GroundHits, probeUp + TeleportProbeDown, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
+        int count = Physics.RaycastNonAlloc(origin, Vector3.down, GroundHits, probeUp + probeDown, mask, QueryTriggerInteraction.Ignore);
         float bestGap = float.MaxValue;
         bool found = false;
         for (int i = 0; i < count; i++)
@@ -294,6 +308,58 @@ public class PlayerBodySweep
         }
 
         return true;
+    }
+
+    // ---------------------------------------------------------------- 벽 넘기 판정 (포물선 도약)
+
+    // Environment 장애물이 서 있는 바닥에서 이 높이(m) 넘게 솟았으면 넘을 수 없는 벽이다.
+    // 계단 난간(1.2m)·높이 차 울타리(1.4m 이하)는 넘고, 던전 벽·기둥(4m)은 넘지 않는다
+    private const float WallMinHeight = 1.8f;
+    // 지나가는 장애물을 찾는 선의 높이(발 위, m). 바닥에 서 있는 장애물은 모두 이 높이를 지난다
+    private const float WallLineHeight = 1f;
+    // 장애물 꼭대기를 잴 때 위에서 쏘는 거리(m)
+    private const float ObstacleTopProbe = 20f;
+    // 장애물 면에서 안쪽으로 들어가 꼭대기·바닥을 재는 거리(m). 난간 두께(0.3m)보다 얇게
+    private const float ObstacleInset = 0.1f;
+    private static readonly int EnvironmentMask = 1 << GameLayers.Environment;
+    // shortcut: 한 번에 16개까지만 본다. 도약 한 번(수 m)에 장애물 16개를 지나는 일은 없다고 본다
+    private static readonly RaycastHit[] LineHits = new RaycastHit[16];
+
+    /// <summary>
+    /// from에서 to(발 위치)로 갈 때 넘을 수 없는 벽을 지나는가. 발 위 WallLineHeight 높이로 선을 그어 걸리는 Environment 장애물마다
+    /// 자기 바닥에서 얼마나 솟았는지 잰다. 바닥·계단·받침(Ground)은 높이가 다른 땅이라 벽으로 보지 않는다.
+    /// </summary>
+    public static bool HasWallBetween(Vector3 from, Vector3 to)
+    {
+        Vector3 origin = from + Vector3.up * WallLineHeight;
+        Vector3 line = to - from;
+        float length = line.magnitude;
+        if (length < 0.001f)
+            return false;
+
+        int count = Physics.RaycastNonAlloc(origin, line / length, LineHits, length, EnvironmentMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            if (IsWall(LineHits[i]))
+                return true;
+        }
+
+        return false;
+    }
+
+    // 맞은 면에서 장애물 안쪽으로 조금 들어간 자리의 꼭대기 높이와 그 밑 바닥 높이를 비교한다. 잴 수 없으면 벽으로 본다
+    private static bool IsWall(RaycastHit hit)
+    {
+        Vector3 inward = -new Vector3(hit.normal.x, 0f, hit.normal.z).normalized;
+        Vector3 inside = hit.point + inward * ObstacleInset;
+        var down = new Ray(new Vector3(inside.x, hit.point.y + ObstacleTopProbe, inside.z), Vector3.down);
+        if (!hit.collider.Raycast(down, out RaycastHit top, ObstacleTopProbe * 2f))
+            return true;
+
+        if (!Physics.Raycast(top.point, Vector3.down, out RaycastHit ground, ObstacleTopProbe, GameLayers.GroundMask, QueryTriggerInteraction.Ignore))
+            return true;
+
+        return top.point.y - ground.point.y > WallMinHeight;
     }
 
     // ---------------------------------------------------------------- 적 통과

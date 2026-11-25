@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: TraitFx_MG_Binding
   m_EditorClassIdentifier: Assembly-CSharp::SlowOnHitTrait
   _slot: 3
-  _seconds: 0.5
+  _seconds: 0.8
   _slowRatio: 0.25

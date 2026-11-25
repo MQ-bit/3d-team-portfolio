@@ -8,11 +8,12 @@ using UnityEngine;
 /// 강화: 준 피해의 DamageBonus만큼 추가 피해, 최대 체력 × MaxHpMul, 이동 속도 × MoveSpeedMul. 대신 피격 몸체도 × HitboxMul.
 /// 변신 중에는 Q·E·R을 잠그고 평타 콤보와 우클릭 강공격만 쓴다.
 /// 광폭화 중에는 모든 상태 이상(Brute 돌진 넘어짐, Rogue 붙잡힘, 둔화, 경직, 표식)을 받지 않는다 (IStatusFilter). 변신하는 순간 걸려 있던 상태 이상도 푼다.
-/// 돌진은 넘어짐이 걸려야 밀어내므로 밀려나지도 않는다. 변신을 마치면 몸 둘레로 붉은 불꽃이 솟는 오라(_auraPrefab)와 몸 윤곽이 붉게 일렁이는 껍질(_bodyAura)을 두르고, 광폭화가 끝나면 사그라든다.
+/// 돌진은 넘어짐이 걸려야 밀어내므로 밀려나지도 않는다. 변신을 마치면 오라(_auraPrefab: BerserkMeshAura면 몸 표면에서 붉은 기운을 뿜는다)와
+/// 몸 윤곽 껍질(_bodyAura)을 두르고, 발밑에 피의 문양(_sigilPrefab)이 디졸브로 나타나 빛이 일렁인다. 광폭화가 끝나면 사그라든다.
 /// 끝나면 단계적으로 줄어 원래 모델로 돌아오고 StunTime 동안 탈진(이동·공격·스킬·회피 불가)한다. 사망하면 탈진 없이 바로 풀린다.
 /// 시전(IsCasting)은 커지는 동안만이다: 시전 중에는 평타가 막히므로 지속·축소·탈진은 별도 코루틴으로 돈다.
 /// 큰 모델은 같은 Animator 아래에 붙여 두고 컨트롤러만 바꿔 끼운다 (PlayerAnimator가 Animator 하나만 알기 때문).
-/// TODO: 평타 범위·공격 속도 강화는 BerserkerAttack(다른 파트)에 배율을 받는 곳이 생기면 연결한다.
+/// 광폭화 동안 평타·우클릭은 기본 공격(BerserkerAttack) 대신 광폭화 전용 공격(_berserkAttack: 커진 팔 길이에 맞춘 넓은 범위 공격)이 맡는다.
 /// </summary>
 public class BerserkSkill : SkillBehaviour, IStatusFilter
 {
@@ -25,6 +26,8 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
     private static readonly float[] ShrinkSteps = { 0.9f, 0.8f, 0.7f };
 
     private const float AfterimageSeconds = 0.45f;
+    // 돌 부스러기·흔들림을 다시 낼 수 있는 최소 간격(초). 여럿을 한꺼번에 베도 한두 번만 튀게 한다 (연출 파라미터)
+    private const float ImpactInterval = 0.06f;
 
     [Header("모델")]
     [Tooltip("Animator가 붙은 모델 루트 (비우면 Animator가 붙은 자식)")]
@@ -47,6 +50,14 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
     [SerializeField] private float _auraFadeSeconds = 0.8f;
     [Tooltip("광폭화 동안 몸 윤곽이 붉게 일렁이는 껍질 (붉은 오라 머티리얼을 쓴 MageAuraVfx, 비우면 쓰지 않는다)")]
     [SerializeField] private MageAuraVfx _bodyAura;
+    [Tooltip("광폭화 동안 발밑에 디졸브로 나타나 빛이 일렁이는 피의 문양 (끝나면 디졸브로 사라진다. 비우면 쓰지 않는다)")]
+    [SerializeField] private BloodSigilVfx _sigilPrefab;
+    [Tooltip("광폭화 동안 맨몸 곳곳에 디졸브로 새겨지는 문신 (끝나면 디졸브로 사라진다. 비우면 쓰지 않는다)")]
+    [SerializeField] private BerserkTattooVfx _tattooPrefab;
+    [Tooltip("광폭화 동안 기본 평타·우클릭 대신 쓰는 공격 (꺼 둔 채로 붙여 둔다. 비우면 기본 공격을 그대로 쓴다)")]
+    [SerializeField] private BerserkAttack _berserkAttack;
+    [Tooltip("광폭화 중 맞은 자리·내려앉은 자리에서 튀는 돌 부스러기 (재생이 끝나면 스스로 사라진다. 비우면 흔들림만)")]
+    [SerializeField] private GameObject _impactDebrisPrefab;
 
     private readonly List<GameObject> _normalParts = new();
     private readonly List<GameObject> _largeParts = new();
@@ -58,6 +69,10 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
     private Coroutine _state;
     private GameObject _stunEffect;
     private ParticleSystem _aura;
+    private BloodSigilVfx _sigil;
+    private BerserkTattooVfx _tattoo;
+    private BerserkerAttack _baseAttack;
+    private float _nextImpactTime;
     private IStatusReceiver _status;
 
     private bool _isLarge;
@@ -67,12 +82,17 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
     private float _buffEndTime;
     private float _extended;
     private float _baseMaxHp;
+    // 광폭화로 올려 둔 최대 체력. 끝날 때 그대로면 _baseMaxHp로 되돌리고, 그사이 다른 쪽(레벨업)이 바꿨으면 그 값을 둔다
+    private float _buffedMaxHp;
     private float _capsuleRadius;
     private float _capsuleHeight;
     private Vector3 _capsuleCenter;
 
     /// <summary>변신 중이거나(지속·축소) 탈진 중이면 다시 쓸 수 없다.</summary>
     public override bool CanExecute => base.CanExecute && _state == null;
+
+    // 탈진 중에도 회피를 막는다. PlayerAnimator를 끄는 것만으로는 Tab 전환이 다시 켜면 풀리므로 회피 코드가 묻는 이 값으로도 막는다
+    public override bool BlocksDodge => base.BlocksDodge || _exhausted;
 
     protected override void Awake()
     {
@@ -81,6 +101,12 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
         _playerAnimator = GetComponent<PlayerAnimator>();
         _capsule = GetComponent<CapsuleCollider>();
         _status = GetComponent<IStatusReceiver>();
+        // 광폭화 전용 공격은 광폭화 동안에만 켠다
+        if (_berserkAttack != null)
+        {
+            _berserkAttack.enabled = false;
+        }
+
         _animator = _model != null ? _model.GetComponent<Animator>() : GetComponentInChildren<Animator>();
         if (_animator == null)
         {
@@ -108,6 +134,11 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
         {
             Health.Died += OnDied;
         }
+
+        if (Movement != null)
+        {
+            Movement.LeapFinished += OnLeapFinished;
+        }
     }
 
     protected override void OnDisable()
@@ -121,6 +152,11 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
         if (Health != null)
         {
             Health.Died -= OnDied;
+        }
+
+        if (Movement != null)
+        {
+            Movement.LeapFinished -= OnLeapFinished;
         }
 
         EndImmediately();
@@ -225,6 +261,11 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
 
         _extended += amount;
         _buffEndTime += amount;
+        if (_sigil != null)
+        {
+            _sigil.SetEndTime(_buffEndTime);
+        }
+
         return amount;
     }
 
@@ -303,7 +344,8 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
         _buffed = true;
         _damageBonus = context.Value(SkillKeys.DamageBonus);
         ClearStatuses();
-        StartAura();
+        StartAura(Time.time + context.Value(SkillKeys.Duration));
+        SwapAttacks(true);
 
         if (Movement != null && _capsule != null)
         {
@@ -315,6 +357,7 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
         {
             _baseMaxHp = Health.Max;
             Health.SetMaxHp(_baseMaxHp * context.Value(SkillKeys.MaxHpMul, 1f));
+            _buffedMaxHp = Health.Max;
         }
 
         if (_capsule != null)
@@ -329,6 +372,28 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
         }
     }
 
+    // 광폭화 동안은 기본 평타·우클릭(BerserkerAttack, 플레이어 파트)을 끄고 광폭화 전용 공격(BerserkAttack)을 켠다.
+    // 둘은 서로 모르고 따로 돈다: 기본 공격은 꺼질 때 예약된 타격·감속을 스스로 정리한다
+    private void SwapAttacks(bool berserk)
+    {
+        if (_berserkAttack == null)
+        {
+            return;
+        }
+
+        if (_baseAttack == null)
+        {
+            TryGetComponent(out _baseAttack);
+        }
+
+        if (_baseAttack != null)
+        {
+            _baseAttack.enabled = !berserk;
+        }
+
+        _berserkAttack.enabled = berserk;
+    }
+
     private void RemoveBuffs()
     {
         if (!_buffed)
@@ -339,11 +404,16 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
         _buffed = false;
         _damageBonus = 0f;
         StopAura();
+        SwapAttacks(false);
 
-        if (Health != null && _baseMaxHp > 0f)
+        // 광폭화 중에 레벨업이 최대 체력을 새로 정했으면(광폭화 배율이 빠진 새 기본값) 옛 값으로 덮어쓰지 않는다
+        if (Health != null && _baseMaxHp > 0f && Mathf.Approximately(Health.Max, _buffedMaxHp))
         {
             Health.SetMaxHp(_baseMaxHp);
         }
+
+        _baseMaxHp = 0f;
+        _buffedMaxHp = 0f;
 
         if (_capsule != null)
         {
@@ -372,7 +442,8 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
     }
 
     // 붉은 오라를 캐릭터 루트 아래에 붙여 함께 움직이게 한다 (크기는 프리팹이 큰 모델에 맞춰 둔다)
-    private void StartAura()
+    // endTime: 광폭화가 끝날 것으로 보이는 시각 (피의 문양이 그때까지 서서히 타들어간다)
+    private void StartAura(float endTime)
     {
         StopAura();
         if (_bodyAura != null)
@@ -385,12 +456,67 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
             return;
         }
 
+        if (_sigilPrefab != null)
+        {
+            _sigil = Instantiate(_sigilPrefab, transform);
+            _sigil.transform.localPosition = Vector3.zero;
+            // 등 문양이면 지금 보이는(큰) 몸의 가슴 뼈에 붙인다
+            SkinnedMeshRenderer back = _sigil.OnBack ? FindVisibleBody() : null;
+            if (back != null)
+            {
+                _sigil.AttachToBack(back, transform);
+            }
+
+            _sigil.Play(endTime);
+        }
+
+        // 맨몸 문신: 지금 보이는(큰) 몸의 뼈마다 붙여 디졸브로 나타나게 한다
+        if (_tattooPrefab != null)
+        {
+            SkinnedMeshRenderer body = FindVisibleBody();
+            if (body != null)
+            {
+                _tattoo = Instantiate(_tattooPrefab, transform);
+                _tattoo.Attach(body, transform);
+                _tattoo.Play();
+            }
+        }
+
+        if (_auraPrefab == null)
+        {
+            return;
+        }
+
         _aura = Instantiate(_auraPrefab, transform);
         _aura.transform.localPosition = Vector3.zero;
         _aura.transform.localRotation = Quaternion.identity;
+        // 몸 윤곽 오라는 지금 보이는(큰) 몸 메시 표면에서 입자를 뿜는다
+        if (_aura.TryGetComponent(out BerserkMeshAura meshAura))
+        {
+            SkinnedMeshRenderer body = FindVisibleBody();
+            if (body != null)
+            {
+                meshAura.Bind(body);
+            }
+        }
     }
 
-    // 방출을 멈추고, 남은 불꽃이 사그라든 뒤 지운다
+    // 모델 아래에서 지금 켜져 있는 가장 큰(정점이 많은) 몸 메시
+    private SkinnedMeshRenderer FindVisibleBody()
+    {
+        SkinnedMeshRenderer best = null;
+        foreach (SkinnedMeshRenderer renderer in _model.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+        {
+            if (renderer.sharedMesh != null && (best == null || renderer.sharedMesh.vertexCount > best.sharedMesh.vertexCount))
+            {
+                best = renderer;
+            }
+        }
+
+        return best;
+    }
+
+    // 방출을 멈추고, 남은 불꽃이 사그라든 뒤 지운다. 피의 문양은 디졸브되며 사라진다
     private void StopAura()
     {
         if (_bodyAura != null)
@@ -398,19 +524,45 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
             _bodyAura.Hide(false);
         }
 
+        if (_sigil != null)
+        {
+            _sigil.Hide();
+            _sigil = null;
+        }
+
+        if (_tattoo != null)
+        {
+            _tattoo.Hide();
+            _tattoo = null;
+        }
+
         if (_aura == null)
         {
             return;
         }
 
-        _aura.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-        Destroy(_aura.gameObject, _auraFadeSeconds);
+        if (_aura.TryGetComponent(out BerserkMeshAura meshAura))
+        {
+            meshAura.Stop();
+        }
+        else
+        {
+            _aura.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            Destroy(_aura.gameObject, _auraFadeSeconds);
+        }
+
         _aura = null;
     }
 
     // 준 피해의 일부를 추가 타격으로 한 번 더 준다 (평타·강공격·스킬 모두). 추가 타격이 다시 추가 타격을 부르지 않게 막는다.
     private void OnHitLanded(HitReport report)
     {
+        // 광폭화 중 내 공격이 맞은 자리마다 돌 부스러기가 튀고 카메라가 아주 약하게 흔들린다 (추가 타격은 같은 자리라 빼고)
+        if (_buffed && !SkillDamage.IsDealingBonus && report.Result.FinalAmount > 0f)
+        {
+            Impact(report.Info.HitPoint);
+        }
+
         if (_damageBonus <= 0f || SkillDamage.IsDealingBonus || report.Result.IsKilled || report.Result.FinalAmount <= 0f)
         {
             return;
@@ -423,6 +575,35 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
             Vector3 strike = report.Info.HitPoint - transform.position;
             strike.y = 0f;
             CameraShake.Play(ShakeKind.BerserkBonusHit, gameObject, report.Info.HitPoint, strike);
+        }
+    }
+
+    // 돌 부스러기 + 아주 약한 흔들림. 한꺼번에 여럿 맞아도 너무 많이 쌓이지 않게 간격을 둔다
+    private void Impact(Vector3 point)
+    {
+        if (Time.time < _nextImpactTime)
+        {
+            return;
+        }
+
+        _nextImpactTime = Time.time + ImpactInterval;
+        if (_impactDebrisPrefab != null)
+        {
+            var ground = new Vector3(point.x, transform.position.y, point.z);
+            Instantiate(_impactDebrisPrefab, ground, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+        }
+
+        Vector3 push = point - transform.position;
+        push.y = 0f;
+        CameraShake.Play(ShakeKind.BerserkAction, gameObject, point, push);
+    }
+
+    // 광폭화 중 회피(도약)로 땅에 내려앉을 때도 발밑에서 부스러기가 튄다
+    private void OnLeapFinished()
+    {
+        if (_buffed)
+        {
+            Impact(transform.position);
         }
     }
 

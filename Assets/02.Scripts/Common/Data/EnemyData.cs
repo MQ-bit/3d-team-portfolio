@@ -85,6 +85,46 @@ namespace BoneBreaker
         [Tooltip("Rogue 붙잡은 동안 초당 피해를 이 간격(초)마다 한 번씩 나눠 준다. 찌르기 모션도 이 간격으로 나온다 (가안)")]
         [SerializeField] private float _grabTickSeconds = 1f;
 
+        [Header("Brute 갑옷 단계 (11/24, 가안)")]
+        [Tooltip("체력 비율이 이 값 이하가 되면 2단계(망토 찢김·2연타). 0이면 단계 변화 없음. 가안 0.6")]
+        [SerializeField, Range(0f, 1f)] private float _armorStage2HpRatio;
+        [Tooltip("체력 비율이 이 값 이하가 되면 3단계(격노: 붉은 눈·커짐·연속 돌진). 가안 0.3")]
+        [SerializeField, Range(0f, 1f)] private float _armorStage3HpRatio;
+        [Tooltip("단계가 바뀔 때 비틀거리고 포효하는 시간(초). 이 동안 멈춰 있어 반격 타이밍이 된다. 가안 2")]
+        [SerializeField, Min(0f)] private float _armorBreakSeconds;
+        [Tooltip("2단계 이동 속도 배율. 가안 1.3")]
+        [SerializeField, Min(0f)] private float _stage2MoveMultiplier = 1f;
+        [Tooltip("2단계 공격 속도 배율 (판정 뒤 시간만 줄인다. 예비 동작은 그대로라 피할 수 있다). 가안 1.4")]
+        [SerializeField, Min(0.01f)] private float _stage2AttackSpeedMultiplier = 1f;
+        [Tooltip("3단계 이동 속도 배율. 가안 1.6")]
+        [SerializeField, Min(0f)] private float _stage3MoveMultiplier = 1f;
+        [Tooltip("3단계 공격 속도 배율. 가안 1.8")]
+        [SerializeField, Min(0.01f)] private float _stage3AttackSpeedMultiplier = 1f;
+        [Tooltip("3단계에서 돌진을 연달아 쓰는 횟수 (1이면 연달아 쓰지 않음). 가안 2")]
+        [SerializeField, Min(1)] private int _stage3ChargeChain = 1;
+        [Tooltip("연달아 돌진할 때 앞 돌진이 끝나고 다음 돌진을 시작할 수 있기까지(초). 가안 0.3")]
+        [SerializeField, Min(0f)] private float _chargeChainDelay;
+        [Tooltip("이어지는 돌진의 최소 거리(m). 빗나간 돌진은 대상 바로 앞에서 멈추므로 첫 돌진(ChargeMinRange)보다 짧게 둔다. 가안 1")]
+        [SerializeField, Min(0f)] private float _chainChargeMinRange;
+        [Tooltip("3단계 돌진 대기시간 배율 (0.5 = 절반). 가안 0.5")]
+        [SerializeField, Min(0f)] private float _stage3ChargeCooldownMultiplier = 1f;
+        [Tooltip("2단계부터 2연타: 첫 판정 뒤 둘째 예비 동작을 시작하기까지(초). 가안 0.2")]
+        [SerializeField, Min(0f)] private float _comboGapSeconds;
+        [Tooltip("2연타 둘째 휘두르기의 예비 동작 시간(초). 첫 휘두르기(AttackWindup)보다 짧다. 가안 0.35")]
+        [SerializeField, Min(0.01f)] private float _comboSecondWindup = 0.35f;
+
+        [Header("Rogue 치고 빠지기·등 뒤 공격 (11/24, 가안)")]
+        [Tooltip("한 번 파고들어 기본 공격을 몇 번 한 뒤 빠지는지 (최소, 최대, 무작위). 0이면 치고 빠지지 않는다. 가안 1~2")]
+        [SerializeField] private Vector2Int _skirmishStrikeRange;
+        [Tooltip("빠질 때 대상에게서 벗어나는 거리(m). 이 반지름으로 대상 둘레를 돈다. 가안 3.5")]
+        [SerializeField, Min(0f)] private float _skirmishRadius;
+        [Tooltip("둘레를 돌다가 등 쪽을 못 잡아도 파고드는 시간(초). 대상이 계속 돌아서는 경우. 가안 3")]
+        [SerializeField, Min(0f)] private float _skirmishTimeout;
+        [Tooltip("대상 정면 기준 이 각도(도) 밖이면 등 뒤로 본다. 둘레를 돌다 여기 들어서면 파고들고, 여기서 때리면 피해 배율. 가안 110")]
+        [SerializeField, Range(90f, 179f)] private float _backstabAngle = 110f;
+        [Tooltip("등 뒤에서 때린 기본 공격의 피해 배율 (1이면 보통). 가안 3 (기본 5 → 등 뒤 15, 11/24 사용자 결정)")]
+        [SerializeField, Min(1f)] private float _backstabMultiplier = 1f;
+
         [Header("원거리 공격·버프 (Wizard)")]
         [Tooltip("원거리 적이 대상과 두는 거리 (최소, 최대 m). 최소보다 가까우면 물러나고, 보통은 그 가운데쯤에 선다. 공격 사거리는 AttackRange. 가안 4~9 (11/18)")]
         [SerializeField] private Vector2 _rangedKeepDistance;
@@ -191,6 +231,24 @@ namespace BoneBreaker
         public float GrabReleaseStunSeconds => _grabReleaseStunSeconds;
         public float GrabRetreatDistance => _grabRetreatDistance;
         public float GrabTickSeconds => _grabTickSeconds;
+        public float ArmorStage2HpRatio => _armorStage2HpRatio;
+        public float ArmorStage3HpRatio => _armorStage3HpRatio;
+        public float ArmorBreakSeconds => _armorBreakSeconds;
+        public float Stage2MoveMultiplier => _stage2MoveMultiplier;
+        public float Stage2AttackSpeedMultiplier => _stage2AttackSpeedMultiplier;
+        public float Stage3MoveMultiplier => _stage3MoveMultiplier;
+        public float Stage3AttackSpeedMultiplier => _stage3AttackSpeedMultiplier;
+        public int Stage3ChargeChain => _stage3ChargeChain;
+        public float ChargeChainDelay => _chargeChainDelay;
+        public float ChainChargeMinRange => _chainChargeMinRange;
+        public float Stage3ChargeCooldownMultiplier => _stage3ChargeCooldownMultiplier;
+        public float ComboGapSeconds => _comboGapSeconds;
+        public float ComboSecondWindup => _comboSecondWindup;
+        public Vector2Int SkirmishStrikeRange => _skirmishStrikeRange;
+        public float SkirmishRadius => _skirmishRadius;
+        public float SkirmishTimeout => _skirmishTimeout;
+        public float BackstabAngle => _backstabAngle;
+        public float BackstabMultiplier => _backstabMultiplier;
         public Vector2 RangedKeepDistance => _rangedKeepDistance;
         public float ProjectileSpeed => _projectileSpeed;
         public float BuffAttackSpeedBonus => _buffAttackSpeedBonus;

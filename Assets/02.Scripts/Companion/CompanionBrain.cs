@@ -145,6 +145,9 @@ namespace BoneBreaker
             return _caster.CanCast(slot) && _caster.TryCast(slot, target.PingTransform.position);
         }
 
+        /// <summary>궁극기 지시를 받아 아직 쓰기 전인지 (CompanionSkillUser가 자리 잡는 중·예약 중). 같은 지시를 여러 번 눌렀는지 가릴 때 쓴다.</summary>
+        public bool IsUltimatePending => _skills != null && _skills.IsUltimatePending;
+
         [System.Obsolete("11/11 폐지. 핑을 쓴다")]
         public void SetTactic(Tactic tactic)
         {
@@ -230,6 +233,43 @@ namespace BoneBreaker
             name = "Companion_" + _profile.DisplayName;
         }
 
+        // ---------------------------------------------------------------- 구출 직후 감옥에서 나오기 (11/24)
+
+        private const float ExitArriveDistance = 0.8f;   // 이만큼 가까워지면 나온 것으로 본다 (판정 여유값)
+        private Vector3 _exitPoint;
+        private float _exitUntil = -1f;
+
+        /// <summary>
+        /// 구출 직후 감옥 밖 exitPoint까지 먼저 걸어 나온다 (Jail이 부른다). 주변에 적이 있어도 감옥 안에 머물지 않게 한다.
+        /// 나오는 동안에도 닿는 적은 때리고, 위험 경고는 피한다. seconds가 지나면 못 나왔어도 평소 판단으로 돌아간다.
+        /// </summary>
+        public void LeaveCell(Vector3 exitPoint, float seconds)
+        {
+            _exitPoint = exitPoint;
+            _exitUntil = Time.time + seconds;
+        }
+
+        private bool UpdateLeaveCell()
+        {
+            if (_exitUntil < 0f)
+                return false;
+
+            Vector3 me = transform.position;
+            if (Time.time > _exitUntil || CombatRegistry.FlatSqr(me - _exitPoint) <= ExitArriveDistance * ExitArriveDistance)
+            {
+                _exitUntil = -1f;
+                Think(true);
+                return false;
+            }
+
+            if (_dodgeZone != null)
+                return false;
+
+            MoveTo(_exitPoint, true);
+            TryAttack(NearestThreat(me, _motor.AttackRange));
+            return true;
+        }
+
         private void Update()
         {
             if (!UpdateState())
@@ -237,6 +277,9 @@ namespace BoneBreaker
 
             UpdateDanger();
             UpdateAlerts();
+
+            if (UpdateLeaveCell())
+                return;
 
             _thinkTimer -= Time.deltaTime;
             if (_thinkTimer <= 0f)

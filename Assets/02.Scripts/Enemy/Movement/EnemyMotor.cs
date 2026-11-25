@@ -43,6 +43,8 @@ namespace BoneBreaker.Enemy
         public float StateSpeedMultiplier { get; set; } = 1f;
         /// <summary>가속 버프 배율 (마법사 버프, EnemyHaste). EnemyController가 매 프레임 넣는다. 돌진(DashStep)에는 곱하지 않는다.</summary>
         public float HasteMultiplier { get; set; } = 1f;
+        /// <summary>스폰 직후 아직 대상을 알아채기 전 걷는 속도 배율 (EnemyController.BeginApproach). 알아채면 1.</summary>
+        public float ApproachMultiplier { get; set; } = 1f;
 
         /// <summary>마지막으로 경로를 계산한 목적지. 목적지가 없으면(Stop 뒤) null.</summary>
         public Vector3? Destination => _hasDestination ? _lastDestination : (Vector3?)null;
@@ -69,7 +71,7 @@ namespace BoneBreaker.Enemy
                 return;
 
             float slow = _status != null ? _status.MoveSpeedMultiplier : 1f;
-            _agent.speed = _baseSpeed * slow * StateSpeedMultiplier * HasteMultiplier;
+            _agent.speed = _baseSpeed * slow * StateSpeedMultiplier * HasteMultiplier * ApproachMultiplier;
 
             if (_displaceRemaining > 0f)
                 StepDisplace(Time.deltaTime);
@@ -87,6 +89,7 @@ namespace BoneBreaker.Enemy
             // 이전 생의 상태가 남긴 속도 배율을 지운다
             StateSpeedMultiplier = 1f;
             HasteMultiplier = 1f;
+            ApproachMultiplier = 1f;
             _displaceRemaining = 0f;
             // 사망 때 Disable로 꺼 둔 에이전트를 다시 켠다
             if (!_agent.enabled)

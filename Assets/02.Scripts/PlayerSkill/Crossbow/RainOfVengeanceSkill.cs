@@ -18,8 +18,6 @@ public class RainOfVengeanceSkill : SkillBehaviour
     // 발사 높이·판정 상자 높이 (연출·판정 여유값)
     private const float MuzzleHeight = 1.6f;
     private const float BoxHalfHeight = 2f;
-    // 쏜 뒤 팔을 든 채로 머무는 시간
-    private const float AfterShotSeconds = 0.2f;
     private const float ArmBlendSeconds = 0.12f;
 
     [Tooltip("화살비 연출 프리팹 (ArrowRainVfx)")]
@@ -64,7 +62,9 @@ public class RainOfVengeanceSkill : SkillBehaviour
         }
 
         float windup = context.Value(SkillKeys.Windup);
-        Face(forward, windup + AfterShotSeconds);
+        // 쏜 뒤 팔을 든 채로 제자리에 머무는 시간 (SkillData Recovery, 가안 0.2 — 기존 코드 값)
+        float recovery = context.Value(SkillKeys.Recovery);
+        Face(forward, windup + recovery);
         SetMoveSpeedScale(0f);
         _armsUp = true;
 
@@ -76,14 +76,15 @@ public class RainOfVengeanceSkill : SkillBehaviour
         if (_rainPrefab != null)
         {
             ArrowRainVfx rain = Instantiate(_rainPrefab, center, Quaternion.LookRotation(forward));
-            rain.Play(transform.position + Vector3.up * MuzzleHeight, center, forward, halfWidth, halfLength, rows, fallDelay,
+            // 연출이 실제로 착탄하는 시각에 피해도 맞춘다 (FallDelay가 낙하 시간보다 짧으면 연출이 늦게 닿는다)
+            fallDelay = rain.Play(transform.position + Vector3.up * MuzzleHeight, center, forward, halfWidth, halfLength, rows, fallDelay,
                       rowInterval);
         }
 
         // 판정은 시전(Run)과 따로 돈다: 쏜 뒤에는 회피·이동으로 시전이 끝나도 화살비는 떨어진다
         StartCoroutine(RainDamage(context, center, forward, halfWidth, halfLength, rows, fallDelay, rowInterval));
 
-        yield return new WaitForSeconds(AfterShotSeconds);
+        yield return new WaitForSeconds(recovery);
     }
 
     protected override void OnFinished()

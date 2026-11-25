@@ -13,9 +13,7 @@ MonoBehaviour:
   m_Name: SFX_Player_BasicHit_Mage
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
   _clips:
-  - {fileID: 8300000, guid: 24f7bfb13bcf36c48ae894e4e4a37976, type: 3}
-  - {fileID: 8300000, guid: 3d1a2c06eb721d2408c1c4e9958266c2, type: 3}
-  - {fileID: 8300000, guid: e009f9386a25bd74eb84646be3bad1af, type: 3}
+  - {fileID: 8300000, guid: cb74d81f4a18472480b1c21e8331c4c8, type: 3}
   _category: 1
   _priority: 2
   _volume: 0.8

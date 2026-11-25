@@ -103,7 +103,13 @@ public class StrafeArmAim : MonoBehaviour
         return transform.rotation * LocalDirection(_arms[side].TargetYaw, _arms[side].TargetPitch);
     }
 
-    /// <summary>side 팔의 석궁 끝 근처 월드 위치. 화살이 여기서 나간다.</summary>
+    /// <summary>side 팔의 위팔 본이 연결되어 있는지. 없으면 Muzzle을 쓸 수 없다.</summary>
+    public bool HasArm(int side)
+    {
+        return _arms[side].Upper != null;
+    }
+
+    /// <summary>side 팔의 석궁 끝 근처 월드 위치. 화살이 여기서 나간다. HasArm이 false면 부르지 않는다.</summary>
     public Vector3 Muzzle(int side)
     {
         Transform upper = _arms[side].Upper;

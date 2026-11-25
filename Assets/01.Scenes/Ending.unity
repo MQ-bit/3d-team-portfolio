@@ -167,6 +167,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
       propertyPath: m_Name
       value: floor_dirt_large
@@ -228,6 +232,10 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
       propertyPath: m_Name
@@ -932,6 +940,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
       propertyPath: m_Name
       value: floor_tile_large
@@ -1376,6 +1388,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
       propertyPath: m_Name
       value: floor_dirt_large
@@ -1537,6 +1553,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
       propertyPath: m_Name
       value: floor_tile_large
@@ -1598,6 +1618,10 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
       propertyPath: m_Name
@@ -2045,6 +2069,10 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
       propertyPath: m_Name
@@ -2643,6 +2671,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
       propertyPath: m_Name
       value: floor_dirt_large
@@ -2802,6 +2834,10 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
       propertyPath: m_Name
@@ -3881,6 +3917,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
       propertyPath: m_Name
       value: floor_dirt_large
@@ -4004,6 +4044,10 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
       propertyPath: m_Name
@@ -4500,6 +4544,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
       propertyPath: m_Name
       value: floor_tile_large
@@ -4812,6 +4860,10 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
       propertyPath: m_Name
@@ -5539,6 +5591,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 3e07f0ecac1a42b479339def6bc9e62d, type: 3}
       propertyPath: m_Name
       value: floor_dirt_large
@@ -6080,6 +6136,10 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 4a0a1b9067da5fc43a9377d5df505aa5, type: 3}
       propertyPath: m_Name

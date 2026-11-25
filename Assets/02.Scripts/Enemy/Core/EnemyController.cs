@@ -66,6 +66,13 @@ namespace BoneBreaker.Enemy
         public bool HasSlot => _slotIndex >= 0;
         /// <summary>화면 밖 정리용: 멀리 화면 밖에 있던 누적 시간(초). SpawnDirector가 쓰고, 스폰 때 0으로 돌린다.</summary>
         public float OffscreenSeconds { get; set; }
+
+        // 스폰 직후 아직 대상을 알아채기 전인지 (SpawnDirector가 BeginApproach로 켠다. 디버그 스포너 등으로 나온 적은 처음부터 알아챈 상태)
+        private bool _approaching;
+        private float _approachUntil;
+
+        /// <summary>스폰 직후 아직 대상을 알아채기 전이라 천천히 다가오는 중인지.</summary>
+        public bool IsApproaching => _approaching;
         /// <summary>가진 슬롯의 월드 위치. HasSlot일 때만 쓴다.</summary>
         public Vector3 SlotPosition => AttackSlotManager.GetSlotPosition(_slotTarget, _slotIndex);
         /// <summary>가속 버프(마법사). 걸려 있지 않으면 배율 1.</summary>
@@ -138,6 +145,7 @@ namespace BoneBreaker.Enemy
                     ReleaseSlot();
                 _haste.Tick(deltaTime);
                 _motor.HasteMultiplier = _haste.MoveSpeedMultiplier;
+                TickApproach();
             }
 
             _fsm.Tick(deltaTime);
@@ -163,6 +171,7 @@ namespace BoneBreaker.Enemy
             _haste.Clear();
             _targets.Clear();
             OffscreenSeconds = 0f;
+            _approaching = false;
             _fsm.Change(SpawnState);
         }
 
@@ -341,15 +350,21 @@ namespace BoneBreaker.Enemy
             _fsm.Change(stagger);
         }
 
-        /// <summary>
-        /// 끌어당김(심판의 폭풍)·밀어내기(충격파). 공통 Displace에 종류 정보가 없어 PullImmune·KnockbackImmune 중
-        /// 하나라도 true면 무시한다. 지금 상태가 CanDisplace가 아니면(등장·사망) 무시한다.
-        /// </summary>
+        /// <summary>종류를 모르는 끌림·밀림. 모션은 이동 방향으로 짐작하고, 면역은 둘 중 하나라도 true면 무시한다.</summary>
         public void Displace(Vector3 direction, float distance, float duration)
+        {
+            Displace(direction, distance, duration, DisplaceKind.Unknown);
+        }
+
+        /// <summary>
+        /// 끌어당김(심판의 폭풍·블랙홀)·밀어내기(충격파·돌진). Pull은 PullImmune, Push는 KnockbackImmune이면 무시하고,
+        /// Unknown은 둘 중 하나라도 true면 무시한다. 지금 상태가 CanDisplace가 아니면(등장·사망) 무시한다.
+        /// </summary>
+        public void Displace(Vector3 direction, float distance, float duration, DisplaceKind kind)
         {
             if (!_health.IsAlive || _fsm.Current == null || !_fsm.Current.CanDisplace)
                 return;
-            if (_data.PullImmune || _data.KnockbackImmune)
+            if (IsDisplaceImmune(kind))
                 return;
 
             // 끌려가면 자리가 바뀌므로 공격 슬롯을 내놓는다
@@ -362,22 +377,37 @@ namespace BoneBreaker.Enemy
             if (_fsm.Current != _behaviour.StaggerState)
                 return;
 
-            // 모션이 이동보다 길면(클립 0.4초 > 충격파 0.25초) 모션이 끝날 때까지 경직을 늘려 추스르는 동안 걷지 않게 한다
-            float motionSeconds = PlayDisplacedMotion(direction, duration);
+            // 자세가 풀리는 시간(이동 + 추스르기)까지 경직을 늘려 그동안 걷지 않게 한다
+            float motionSeconds = PlayDisplacedMotion(direction, duration, kind);
             if (motionSeconds > duration)
                 Stagger(motionSeconds);
         }
 
-        // 이동 방향이 몸 앞쪽이면 끌림(앞으로 휩쓸림), 뒤쪽이면 밀림(뒤로 튕김).
-        // 이동 방향과 일직선이 되게 ReactionTurnSeconds 동안 몸을 돌린다. 돌려주는 값 = 모션 시간
-        private float PlayDisplacedMotion(Vector3 direction, float duration)
+        private bool IsDisplaceImmune(DisplaceKind kind)
+        {
+            return kind switch
+            {
+                DisplaceKind.Pull => _data.PullImmune,
+                DisplaceKind.Push => _data.KnockbackImmune,
+                _ => _data.PullImmune || _data.KnockbackImmune,
+            };
+        }
+
+        // Pull이면 끌림(이동 방향으로 휩쓸림), Push면 밀림(뒤로 튕김). Unknown이면 이동 방향이 몸 앞쪽일 때 끌림으로 짐작한다.
+        // 끌림은 이동 방향을, 밀림은 그 반대를 보도록 ReactionTurnSeconds 동안 몸을 돌린다. 돌려주는 값 = 모션 시간
+        private float PlayDisplacedMotion(Vector3 direction, float duration, DisplaceKind kind)
         {
             direction.y = 0f;
             if (direction.sqrMagnitude < 0.0001f || duration <= 0f)
                 return 0f;
 
             direction.Normalize();
-            bool forward = Vector3.Dot(direction, transform.forward) >= 0f;
+            bool forward = kind switch
+            {
+                DisplaceKind.Pull => true,
+                DisplaceKind.Push => false,
+                _ => Vector3.Dot(direction, transform.forward) >= 0f,
+            };
             StartTurn(Quaternion.LookRotation(forward ? direction : -direction));
             return _anim.PlayDisplaced(forward, duration);
         }
@@ -421,9 +451,66 @@ namespace BoneBreaker.Enemy
             }
         }
 
-        // 사망 연출 방향용으로 마지막 피격 방향만 기억한다. Died보다 먼저 온다 (Health 규칙)
+        /// <summary>
+        /// 플레이어에게서 멀어진 적을 가까운 자리로 옮긴다 (SpawnDirector, 11/24). 체력·갑옷 단계·버프·대기시간은 그대로 두고
+        /// 위치만 바꾼 뒤 쫓기 상태로 돌린다. 공격 슬롯은 내놓는다. 알아채기 전 접근은 부르는 쪽이 BeginApproach로 다시 건다.
+        /// </summary>
+        public void Relocate(Vector3 position, Quaternion rotation)
+        {
+            ReleaseSlot();
+            _motor.Warp(position);
+            transform.rotation = rotation;
+            OffscreenSeconds = 0f;
+            _fsm.Change(_behaviour.ChaseState);
+        }
+
+        /// <summary>
+        /// 스폰 직후 부른다 (SpawnDirector). 대상을 알아채기 전까지 speedMultiplier로 천천히 다가온다.
+        /// 대상이 EnemyData.DetectRange 안에 들어오거나, 맞거나, maxSeconds(등장 시간 뒤부터)가 지나면 알아채고 평소 속도가 된다.
+        /// </summary>
+        public void BeginApproach(float speedMultiplier, float maxSeconds)
+        {
+            if (speedMultiplier >= 1f || maxSeconds <= 0f)
+                return;
+
+            _approaching = true;
+            _approachUntil = Time.time + _data.SpawnSeconds + maxSeconds;
+            _motor.ApproachMultiplier = Mathf.Clamp(speedMultiplier, 0.1f, 1f);
+        }
+
+        private void TickApproach()
+        {
+            if (!_approaching)
+                return;
+
+            if (Time.time >= _approachUntil)
+            {
+                EndApproach();
+                return;
+            }
+
+            if (!_targets.HasCurrent)
+                return;
+
+            Vector3 offset = _targets.Current.Object.transform.position - transform.position;
+            offset.y = 0f;
+            float range = _data.DetectRange;
+            if (offset.sqrMagnitude <= range * range)
+                EndApproach();
+        }
+
+        private void EndApproach()
+        {
+            _approaching = false;
+            _motor.ApproachMultiplier = 1f;
+        }
+
+        // 사망 연출 방향용으로 마지막 피격 방향만 기억한다. Died보다 먼저 온다 (Health 규칙). 맞으면 바로 알아챈다
         private void OnDamaged(DamageInfo info, DamageResult result)
         {
+            if (_approaching)
+                EndApproach();
+
             Vector3 from = info.Attacker != null ? info.Attacker.transform.position : info.HitPoint;
             Vector3 direction = transform.position - from;
             direction.y = 0f;

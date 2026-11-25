@@ -300,11 +300,12 @@ public class PlayerAim : MonoBehaviour, IInterruptible
     }
 
     // 레이가 처음 닿는 걷는 면(법선이 위쪽에 가까운 면)을 찾는다. 자기 자신, 움직이는 물체, 피해를 받는 대상(적)은 건너뛴다.
+    // 바닥(Ground)만 본다: 벽·기둥 윗면(Environment)도 위를 향해 있어 앞쪽 벽이 조준점을 뺏어 갔다 (11/24)
     private bool TryGroundHit(Ray ray, out Vector3 point, out Vector3 normal)
     {
         point = default;
         normal = Vector3.up;
-        int count = Physics.RaycastNonAlloc(ray, Hits, GroundRayLength, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
+        int count = Physics.RaycastNonAlloc(ray, Hits, GroundRayLength, GameLayers.GroundMask, QueryTriggerInteraction.Ignore);
         float nearest = float.MaxValue;
         bool found = false;
         for (int i = 0; i < count; i++)

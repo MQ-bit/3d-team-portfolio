@@ -79,6 +79,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerAnimator
   _animator: {fileID: 8476090645090716326}
   _trail: {fileID: 256395179040904647}
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
 --- !u!114 &4829105738291047301
 MonoBehaviour:
   m_ObjectHideFlags: 0

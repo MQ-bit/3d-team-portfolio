@@ -14,6 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.GameFeelData
   _normalStaggerSeconds: 0.2
   _comboStaggerSeconds: 0.4
+  _playerStaggerMoveMultiplier: 0.5
+  _playerStrongStaggerSeconds: 0.3
+  _playerStaggerImmunitySeconds: 1
   _hitFlashSeconds: 0.1
   _cameraShakeSeconds: 0.2
   _damageNumberSeconds: 0.8

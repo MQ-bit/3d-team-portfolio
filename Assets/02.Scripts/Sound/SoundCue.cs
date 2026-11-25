@@ -42,6 +42,16 @@ namespace BoneBreaker
         [Tooltip("켜면 동료가 낼 때는 재생하지 않는다 (걸음)")]
         [SerializeField] private bool _playerOnly;
 
+        [Header("연발 (여러 발이 한꺼번에 나가는 소리)")]
+        [Tooltip("한 번 부르면 이 개수만큼 겹쳐 낸다. 1이면 끔 (11/24 쌍석궁 우클릭용)")]
+        [SerializeField, Min(1)] private int _burstCount = 1;
+
+        [Tooltip("연발 사이 간격 (초)")]
+        [SerializeField, Min(0f)] private float _burstSpacing = 0.05f;
+
+        [Tooltip("뒤 발마다 곱하는 크기 (0.8이면 두 번째 0.8, 세 번째 0.64)")]
+        [SerializeField, Range(0f, 1f)] private float _burstVolume = 0.8f;
+
         [Header("연속 재생 음높이 상승 (경험치 줍기)")]
         [Tooltip("연속으로 날 때마다 올리는 음높이 (0.02 = +2%). 0이면 끔")]
         [SerializeField, Min(0f)] private float _rampStep;
@@ -64,6 +74,9 @@ namespace BoneBreaker
         public bool Loop => _loop;
         public DuckPreset Duck => _duck;
         public bool PlayerOnly => _playerOnly;
+        public int BurstCount => _burstCount;
+        public float BurstSpacing => _burstSpacing;
+        public float BurstVolume => _burstVolume;
         public float RampStep => _rampStep;
         public float RampMax => _rampMax;
         public float RampResetSeconds => _rampResetSeconds;

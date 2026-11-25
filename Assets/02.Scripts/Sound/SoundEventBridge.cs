@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using BoneBreaker.Enemy;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace BoneBreaker
 {
@@ -95,6 +98,42 @@ namespace BoneBreaker
             {
                 _nextCombatScan = now + CombatScanInterval;
                 UpdateMusic(now);
+            }
+
+            UpdateButtonClick();
+        }
+
+        // ── 버튼 클릭 (11/24) ──
+
+        private static readonly List<RaycastResult> UiHits = new List<RaycastResult>();
+        private PointerEventData _pointer;
+
+        // 마우스로 누른 곳에 누를 수 있는 UI(버튼·토글 등)가 있으면 클릭음을 낸다. 각 화면 코드를 고치지 않고 여기서 한 번에 처리한다.
+        // 누르자마자 씬이 바뀌어도 끝까지 들리게 씬과 상관없는 스피커로 낸다 (SoundManager.PlayPersistentUI)
+        private void UpdateButtonClick()
+        {
+            Mouse mouse = Mouse.current;
+            EventSystem events = EventSystem.current;
+            if (mouse == null || events == null || !mouse.leftButton.wasPressedThisFrame)
+            {
+                return;
+            }
+
+            _pointer ??= new PointerEventData(events);
+            _pointer.Reset();
+            _pointer.position = mouse.position.ReadValue();
+            UiHits.Clear();
+            events.RaycastAll(_pointer, UiHits);
+            if (UiHits.Count == 0)
+            {
+                return;
+            }
+
+            // 가장 위에 닿은 UI만 본다 (뒤에 가려진 버튼은 눌리지 않는다)
+            Selectable selectable = UiHits[0].gameObject.GetComponentInParent<Selectable>();
+            if (selectable != null && selectable.IsInteractable())
+            {
+                SoundManager.PlayPersistentUI(SoundId.UI_Click);
             }
         }
 
@@ -445,9 +484,19 @@ namespace BoneBreaker
             SoundManager.Play(SoundId.UI_Command);
         }
 
+        // 핑 종류마다 다른 소리 (11/24). 종류별 소리가 비어 있으면 기본 핑 소리를 낸다
         private static void OnPingIssued(Ping ping)
         {
-            SoundManager.Play(SoundId.UI_Ping);
+            string id = ping.Type switch
+            {
+                PingType.Attack => SoundId.UI_Ping_Attack,
+                PingType.Move => SoundId.UI_Ping_Move,
+                PingType.Defend => SoundId.UI_Ping_Defend,
+                PingType.Avoid => SoundId.UI_Ping_Avoid,
+                _ => SoundId.UI_Ping
+            };
+
+            SoundManager.Play(SoundManager.HasSound(id) ? id : SoundId.UI_Ping);
         }
 
         private void OnGimmickStarted(GimmickKind kind)
@@ -480,7 +529,9 @@ namespace BoneBreaker
 
         // ── 배경음악 ──
 
-        // 전투 = 살아 있는 적 하나라도 파티원을 노리는 중. 아무도 안 노린 채 CombatExitDelay가 지나면 탐색으로
+        // 탐색 곡 = 메뉴·연출 음악 (직업 선택·오프닝·엔딩처럼 적이 없는 씬).
+        // 살아 있는 적 하나라도 파티원을 노리면 그 씬은 끝까지 전투 곡을 튼다. 적이 계속 몰려오는 게임이라
+        // 잠깐 끊길 때마다 곡을 바꾸면 거슬리기 때문이다 (11/24 결정, CombatExitDelay는 쓰지 않음)
         private void UpdateMusic(float now)
         {
             SoundSettings settings = SoundManager.Settings;
@@ -505,7 +556,7 @@ namespace BoneBreaker
                 return;
             }
 
-            bool inCombat = now - _lastCombatTime < settings.CombatExitDelay;
+            bool inCombat = !float.IsNegativeInfinity(_lastCombatTime);
             if (inCombat && SoundManager.HasSound(SoundId.BGM_Combat))
             {
                 SoundManager.PlayMusic(SoundId.BGM_Combat, settings.CombatCrossfadeSeconds);

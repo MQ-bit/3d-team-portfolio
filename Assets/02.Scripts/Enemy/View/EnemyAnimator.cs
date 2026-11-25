@@ -30,10 +30,6 @@ namespace BoneBreaker.Enemy
         [SerializeField] private string _chargeWindupStateName = "ChargeWindup";
         [Tooltip("돌진 뒤 숨 고르기 상태 (Brute, 몸을 일으키며 복귀). 컨트롤러에 없으면 서 있는다")]
         [SerializeField] private string _chargeRecoverStateName = "ChargeRecover";
-        [Tooltip("끌려갈 때(몸 앞쪽으로 이동) 상태. 컨트롤러에 없으면 피격 모션을 쓴다")]
-        [SerializeField] private string _pulledStateName = "Pulled";
-        [Tooltip("밀려날 때(몸 뒤쪽으로 이동) 상태. 컨트롤러에 없으면 피격 모션을 쓴다")]
-        [SerializeField] private string _pushedStateName = "Pushed";
         [Tooltip("넘어짐 상태. 재생 위치를 아래 시간 파라미터로 코드가 정한다. 컨트롤러에 없으면 피격 모션을 쓴다")]
         [SerializeField] private string _knockStateName = "Knocked";
         [Tooltip("넘어짐 상태의 재생 위치(0~1)를 정하는 Float 파라미터 (상태의 Motion Time)")]
@@ -65,11 +61,9 @@ namespace BoneBreaker.Enemy
         [Tooltip("경직 모션 재생 속도. 경직(0.2~0.4초)이 끝나면 클립 중간이라도 이동 모션으로 섞어 돌아간다")]
         [SerializeField, Min(0.1f)] private float _hitPlaybackSpeed = 1.5f;
 
-        [Header("Displace Clips (끌림·밀림 시간에 맞춰 한 번 재생한다)")]
-        [SerializeField] private string _pulledClipName = "Dodge_Forward";
-        [SerializeField] private string _pushedClipName = "Dodge_Backward";
-        [SerializeField] private float _fallbackDisplaceClipLength = 0.4f;
-        [Tooltip("끌림·밀림 클립은 골반이 앞뒤로 움직이는 동작이 들어 있다(Dodge_Backward 0.82m). 실제 이동과 겹치지 않게 이 본의 수평 위치를 제자리에 고정한다")]
+        [Header("Displace Pose (끌림·밀림 자세를 서 있는 자세 위에 코드로 만든다)")]
+        [SerializeField] private DisplacePose _displacePose = new();
+        [Tooltip("넘어짐 클립은 골반이 최대 1m 움직인다. 실제 이동과 겹치지 않게 이 본의 수평 위치를 제자리에 고정한다")]
         [SerializeField] private string _hipsBoneName = "hips";
 
         [Header("Knockdown (Skeletons_Awaken_Floor를 구간별로 재생)")]
@@ -128,6 +122,14 @@ namespace BoneBreaker.Enemy
         [SerializeField] private string _chargeRecoverClipName = "Enemy_Headbutt_Hit";
         [SerializeField] private float _fallbackChargeRecoverClipLength = 0.6f;
 
+        [Header("Attack2 (Brute 2단계 2연타의 두 번째 휘두르기)")]
+        [Tooltip("두 번째 휘두르기 상태. 컨트롤러에 없으면 첫 공격 모션을 다시 쓴다")]
+        [SerializeField] private string _attack2StateName = "Attack2";
+        [SerializeField] private string _attack2ClipName = "Melee_2H_Attack_Slice";
+        [SerializeField] private float _fallbackAttack2ClipLength = 1.1f;
+        [Tooltip("두 번째 휘두르기 클립에서 도끼가 정면을 지나는 지점(0~1). Melee_2H_Attack_Slice는 0.38")]
+        [SerializeField, Range(0.05f, 0.95f)] private float _attack2ImpactNormalized = 0.38f;
+
         [Header("Cast (마법사 버프 시전)")]
         [Tooltip("버프 시전 클립 이름 (지팡이를 머리 위로 들었다 내림)")]
         [SerializeField] private string _castClipName = "Ranged_Magic_Raise";
@@ -168,14 +170,12 @@ namespace BoneBreaker.Enemy
         private int _stateChargeRecover;
         private bool _hasChargeRecoverState;
         private float _chargeRecoverClipLength;
+        private int _stateAttack2;
+        private bool _hasAttack2State;
+        private float _attack2ClipLength;
+        private float _attack2FollowSeconds;
 
-        private int _statePulled;
-        private int _statePushed;
-        private bool _hasPulledState;
-        private bool _hasPushedState;
-        private float _pulledClipLength;
-        private float _pushedClipLength;
-        // 끌림·밀림 모션이 끝나는 시각. 그 전에는 피격 모션이 덮어쓰지 않는다
+        // 끌림·밀림·넘어짐 모션이 끝나는 시각. 그 전에는 피격 모션이 덮어쓰지 않는다
         private float _displacedUntil;
 
         private int _stateKnock;
@@ -249,10 +249,8 @@ namespace BoneBreaker.Enemy
             _hasCastState = _animator != null && _animator.HasState(0, _stateCast);
             _stateChargeRecover = Animator.StringToHash(_chargeRecoverStateName);
             _hasChargeRecoverState = _animator != null && _animator.HasState(0, _stateChargeRecover);
-            _statePulled = Animator.StringToHash(_pulledStateName);
-            _statePushed = Animator.StringToHash(_pushedStateName);
-            _hasPulledState = _animator != null && _animator.HasState(0, _statePulled);
-            _hasPushedState = _animator != null && _animator.HasState(0, _statePushed);
+            _stateAttack2 = Animator.StringToHash(_attack2StateName);
+            _hasAttack2State = _animator != null && _animator.HasState(0, _stateAttack2);
             _stateKnock = Animator.StringToHash(_knockStateName);
             _paramKnockTime = Animator.StringToHash(_knockTimeParamName);
             _hasKnockState = _animator != null && _animator.HasState(0, _stateKnock);
@@ -267,6 +265,8 @@ namespace BoneBreaker.Enemy
             _hasPounceWindup = _animator != null && _animator.HasState(0, _statePounceWindup);
             _hasGrabPin = _animator != null && _animator.HasState(0, _stateGrabPin);
             FindKnockLimbs();
+            _displacePose ??= new DisplacePose();
+            _displacePose.Init(transform, FindChild);
             _hips = FindChild(_hipsBoneName);
             if (_hips != null)
             {
@@ -297,11 +297,8 @@ namespace BoneBreaker.Enemy
             _chargeRecoverClipLength = _hasChargeRecoverState
                 ? FindClipLength(clips, _chargeRecoverClipName, _fallbackChargeRecoverClipLength)
                 : 0f;
-            _pulledClipLength = _hasPulledState
-                ? FindClipLength(clips, _pulledClipName, _fallbackDisplaceClipLength)
-                : 0f;
-            _pushedClipLength = _hasPushedState
-                ? FindClipLength(clips, _pushedClipName, _fallbackDisplaceClipLength)
+            _attack2ClipLength = _hasAttack2State
+                ? FindClipLength(clips, _attack2ClipName, _fallbackAttack2ClipLength)
                 : 0f;
             _knockClipLength = _hasKnockState
                 ? FindClipLength(clips, _knockClipName, _fallbackKnockClipLength)
@@ -417,6 +414,51 @@ namespace BoneBreaker.Enemy
         {
             if (!PlayTimed(_hasChargeRecoverState, _stateChargeRecover, _chargeRecoverClipLength, seconds))
                 SetMoveSpeed(0f);
+        }
+
+        /// <summary>
+        /// 2연타의 두 번째 휘두르기: 도끼가 정면을 지나는 지점까지를 windupSeconds에, 나머지를 followSeconds에 맞춘다.
+        /// 판정 순간 PlayAttack2FollowThrough로 뒤쪽 속도로 바꾼다. 상태가 없으면 첫 공격 모션을 다시 쓴다.
+        /// </summary>
+        public void PlayAttack2(float windupSeconds, float followSeconds)
+        {
+            if (_isDead)
+            {
+                return;
+            }
+
+            if (!_hasAttack2State || _attack2ClipLength <= 0f)
+            {
+                PlayAttack(windupSeconds, followSeconds);
+                return;
+            }
+
+            float windup = Mathf.Max(windupSeconds, 0.01f);
+            _attack2FollowSeconds = Mathf.Max(followSeconds, 0.01f);
+            _animator.SetFloat(_paramSpeed, 0f);
+            _animator.speed = _attack2ClipLength * _attack2ImpactNormalized / windup;
+            Play(_stateAttack2);
+            _lockedUntil = Time.time + windup + _attack2FollowSeconds;
+        }
+
+        /// <summary>두 번째 휘두르기 판정 순간 부른다.</summary>
+        public void PlayAttack2FollowThrough()
+        {
+            if (_isDead)
+            {
+                return;
+            }
+
+            if (_currentState == _stateAttack)
+            {
+                PlayAttackFollowThrough();
+                return;
+            }
+
+            if (_currentState == _stateAttack2)
+            {
+                _animator.speed = _attack2ClipLength * (1f - _attack2ImpactNormalized) / _attack2FollowSeconds;
+            }
         }
 
         /// <summary>
@@ -597,10 +639,9 @@ namespace BoneBreaker.Enemy
         }
 
         /// <summary>
-        /// 끌림·밀림 모션을 원래 속도(1배)로 한 번 재생하고, 끝날 때까지 다른 모션(이동·피격)이 덮어쓰지 않게 잠근다.
-        /// 이동(seconds)이 클립보다 짧으면 남은 시간은 자세를 추스르는 시간이고, 길면 마지막 자세로 기다린다.
-        /// forward = 몸 앞쪽으로 끌려감(Dodge_Forward), false = 뒤로 밀려남(Dodge_Backward). 상태가 없으면 피격 모션.
-        /// 돌려주는 값 = 모션이 끝나기까지의 시간 (경직을 이만큼 유지해야 모션 도중 걷지 않는다).
+        /// 끌림·밀림 자세(DisplacePose)를 서 있는 자세 위에 보이고, 끝날 때까지 다른 모션(이동·피격)이 덮어쓰지 않게 잠근다.
+        /// forward = 몸 앞쪽으로 끌려감(빨려 듦), false = 뒤로 밀려남(날아감). 같은 쪽이 이어서 들어오면(블랙홀) 처음부터
+        /// 다시 하지 않고 늘린다. 돌려주는 값 = 자세가 풀리기까지의 시간 (경직을 이만큼 유지해야 도중에 걷지 않는다).
         /// </summary>
         public float PlayDisplaced(bool forward, float seconds)
         {
@@ -609,17 +650,15 @@ namespace BoneBreaker.Enemy
                 return 0f;
             }
 
-            bool hasState = forward ? _hasPulledState : _hasPushedState;
-            float clipLength = forward ? _pulledClipLength : _pushedClipLength;
-            if (!hasState || clipLength <= 0f)
+            // 밑바탕은 서 있는 자세 (이미 Locomotion이면 다시 틀지 않는다: 같은 상태로 크로스페이드하면 처음부터 다시 섞인다)
+            _animator.speed = 1f;
+            _animator.SetFloat(_paramSpeed, 0f);
+            if (_currentState != _stateLocomotion)
             {
-                PlayHit(seconds);
-                return seconds;
+                Play(_stateLocomotion);
             }
 
-            float total = Mathf.Max(seconds, clipLength);
-            _animator.speed = 1f;
-            Play(forward ? _statePulled : _statePushed);
+            float total = _displacePose.Begin(forward, seconds);
             _lockedUntil = Time.time + total;
             _displacedUntil = _lockedUntil;
             return total;
@@ -692,6 +731,12 @@ namespace BoneBreaker.Enemy
                 return;
             }
 
+            // 끌려가는 동안 걷는 다리가 섞이지 않게 서 있는 자세로 둔다
+            if (_displacePose.IsActive)
+            {
+                v = 0f;
+            }
+
             _animator.SetFloat(_paramSpeed, v);
 
             if (Time.time < _lockedUntil)
@@ -720,6 +765,7 @@ namespace BoneBreaker.Enemy
             _lockedUntil = 0f;
             _displacedUntil = 0f;
             _knockActive = false;
+            _displacePose.Stop();
             _currentState = _stateLocomotion;
             _isCharging = false;
             _isPinning = false;
@@ -755,6 +801,12 @@ namespace BoneBreaker.Enemy
             _isPinning = false;
             // 넘어짐 도중 사망 등 다른 동작이 오면 재생 위치 조종을 멈춘다
             _knockActive = stateHash == _stateKnock;
+            // 다른 동작(넘어짐·사망 등)이 오면 끌림·밀림 자세를 푼다
+            if (stateHash != _stateLocomotion)
+            {
+                _displacePose.Stop();
+            }
+
             _currentState = stateHash;
             _animator.CrossFadeInFixedTime(stateHash, _crossFadeSeconds);
         }
@@ -796,13 +848,14 @@ namespace BoneBreaker.Enemy
         {
             HoldHipsInPlace();
             HoldLimbsAttached();
+            _displacePose.Tick();
         }
 
-        // 끌림·밀림 모션(들어가고 나오는 섞임 포함) 동안 골반 수평 위치를 제자리에 둔다.
+        // 넘어짐 모션(들어가고 나오는 섞임 포함) 동안 골반 수평 위치를 제자리에 둔다.
         // 실제 이동은 EnemyMotor가 하므로, 클립 속 이동까지 더해지면 몸이 두 번 움직이고 끝날 때 툭 돌아온다
         private void HoldHipsInPlace()
         {
-            if (_hips == null || (!_hasPulledState && !_hasPushedState && !_hasKnockState))
+            if (_hips == null || !_hasKnockState)
             {
                 return;
             }
@@ -874,8 +927,7 @@ namespace BoneBreaker.Enemy
 
         private bool IsDisplacedState(int shortNameHash)
         {
-            // 넘어짐 클립도 골반이 최대 1m 움직이므로 같이 제자리에 둔다
-            return shortNameHash == _statePulled || shortNameHash == _statePushed || shortNameHash == _stateKnock;
+            return shortNameHash == _stateKnock;
         }
 
         private Transform FindChild(string childName)
