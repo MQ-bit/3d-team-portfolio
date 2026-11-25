@@ -109,6 +109,12 @@ public class StrafeArmAim : MonoBehaviour
         return _arms[side].Upper != null;
     }
 
+    /// <summary>가슴 중심의 월드 위치 (양쪽 위팔 본의 가운데). 양팔이 다 연결되어 있을 때만 부른다.</summary>
+    public Vector3 Chest()
+    {
+        return (_arms[Right].Upper.position + _arms[Left].Upper.position) * 0.5f;
+    }
+
     /// <summary>side 팔의 석궁 끝 근처 월드 위치. 화살이 여기서 나간다. HasArm이 false면 부르지 않는다.</summary>
     public Vector3 Muzzle(int side)
     {
