@@ -34,6 +34,7 @@ GameObject:
   - component: {fileID: 7100240007617011710}
   - component: {fileID: 7100138202058411739}
   - component: {fileID: 920060000000000101}
+  - component: {fileID: 920060000000000201}
   - component: {fileID: 5231051049916396189}
   - component: {fileID: 7410259836170492841}
   - component: {fileID: 3190482746051928374}
@@ -7268,3 +7269,16 @@ MonoBehaviour:
   _fadeInSeconds: 0.25
   _fadeOutSeconds: 0.5
   _scatterCount: 24
+--- !u!114 &920060000000000201
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98387e93ca5049bbabed756a403ed461, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ClassResource
+  _data: {fileID: 11400000, guid: 955ec4b7e38a4481bef46eb342ca72ae, type: 2}

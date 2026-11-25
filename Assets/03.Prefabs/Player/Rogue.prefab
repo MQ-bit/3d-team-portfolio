@@ -33,6 +33,7 @@ GameObject:
   - component: {fileID: 378988100771529521}
   - component: {fileID: 340144943660800788}
   - component: {fileID: 920060000000000102}
+  - component: {fileID: 920060000000000202}
   - component: {fileID: 4829105738291047302}
   - component: {fileID: 5231051049916396189}
   - component: {fileID: 3190482746051928374}
@@ -1286,3 +1287,16 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::SkillBook
   _rules: {fileID: 11400000, guid: 9c6fc2ca5447f5549bc7701ff82c9025, type: 2}
+--- !u!114 &920060000000000202
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98387e93ca5049bbabed756a403ed461, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ClassResource
+  _data: {fileID: 11400000, guid: b0237d2c821042d6b48c8402d14e17bc, type: 2}
