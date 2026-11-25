@@ -54,6 +54,10 @@ namespace BoneBreaker.Generation
         /// <summary>메인 길 순서 (0 = 입구). 잔가지는 -1.</summary>
         public int MainIndex = -1;
         public int BranchId = -1;
+        /// <summary>넓은 방(MapPlan.Halls) 번호. 같은 번호 구역끼리는 경계 전체가 열려 한 방처럼 보인다. 아니면 -1.</summary>
+        public int HallId = -1;
+        /// <summary>열린 면끼리 잇는 길만 남긴 좁은 통로 구역 (MapRules.CorridorChance).</summary>
+        public bool Corridor;
         public int Level;
         public readonly Opening[] Openings = new Opening[4];
 
@@ -89,6 +93,8 @@ namespace BoneBreaker.Generation
         public readonly Zone[,] Zones;
         public readonly List<Zone> MainPath = new List<Zone>();
         public readonly List<List<Zone>> Branches = new List<List<Zone>>();
+        /// <summary>넓은 방마다 묶인 구역들 (직사각형). 메인 길 구역과 메인 길 밖에서 끌어온 구역(Role Branch, BranchId -1)이 섞인다.</summary>
+        public readonly List<List<Zone>> Halls = new List<List<Zone>>();
         public Tile[,] Tiles;
 
         public MapPlan(int seed, int zonesX, int zonesY, int zoneTiles)
