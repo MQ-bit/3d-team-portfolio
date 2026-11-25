@@ -14,6 +14,8 @@ public class WhirlwindSkill : ChannelSkillBehaviour
 {
     // 끝난 회오리가 남은 입자를 흩뿌리며 사라질 시간
     private const float TornadoFadeSeconds = 1f;
+    // 다 돈 뒤 정면을 이만큼(도) 이내로 지나쳤으면 정면으로 다시 한 바퀴 돌지 않고 멈춘다 (연출 여유값)
+    private const float SettleOvershootDegrees = 45f;
     private const string BloodSwirlName = "BloodSwirl";
     private const string BloodSprayName = "BloodSpray";
     private const string BloodMistName = "BloodMist";
@@ -49,10 +51,12 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     [Header("회전·모션 (연출)")]
     [Tooltip("시전(Duration) 동안 몸이 도는 바퀴 수. 도는 속도는 Duration에 맞춰 정한다")]
     [SerializeField, Min(0f)] private float _spinTurns = 1.5f;
-    [Tooltip("마지막에 느려지기 시작하는 시점 (시전 시간 대비 비율)")]
-    [SerializeField, Range(0f, 1f)] private float _easeStart = 0.8f;
-    [Tooltip("끝날 때 도는 속도 (최고 속도 대비 비율). 1이면 느려지지 않는다")]
+    [Tooltip("다 돈 뒤 정면으로 돌아오는 마무리 속도 (최고 속도 대비 비율)")]
     [SerializeField, Range(0.1f, 1f)] private float _endSpeedRatio = 0.8f;
+    [Tooltip("베기 시작 순간의 폭발적인 가속 뒤 느려지는 세기. 3.5면 처음 속도가 평균의 약 3.6배, 5면 약 5배")]
+    [SerializeField, Range(0.5f, 8f)] private float _burstDecay = 3.5f;
+    [Tooltip("준비 동작 동안 반대쪽으로 비트는 각도(도). 비틀었다가 단숨에 풀며 베어 낸다")]
+    [SerializeField, Range(0f, 90f)] private float _windbackDegrees = 30f;
     [Tooltip("회전 모션 클립에서 준비 동작이 끝나 팔을 뻗고 도는 자세의 시각(초). 시전 중에는 이 자세로 멈춰 두고 몸 전체를 돌린다")]
     [SerializeField, Min(0f)] private float _spinPoseClipTime = 1.1f;
     [Tooltip("준비 동작(클립 처음 → 도는 자세)을 재생하는 시간(초)")]
@@ -97,6 +101,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     private ParticleSystem _bloodSpray;
     private ParticleSystem _bloodMist;
     private WhirlwindAxeTrail _axeTrail;
+    private CrescentSlashTrail _slashTrail;
     private Quaternion _modelRotation;
     private bool _spinning;
 
@@ -104,6 +109,9 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     {
         base.Awake();
         _axeTrail = GetComponent<WhirlwindAxeTrail>();
+        _slashTrail = GetComponent<CrescentSlashTrail>();
+        // 초승달 베기 궤적이 있으면 그것만 그린다 (회전 궤적은 쓰지 않는다)
+        if (_slashTrail != null) _axeTrail = null;
         _animator = GetComponentInChildren<UnityEngine.Animator>();
         if (_model == null)
         {
@@ -145,11 +153,19 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         }
 
         // 준비 동작이 끝난 뒤부터 돈다. 시전 시간을 넘긴 프레임(시전이 끝나기 직전)은 끝 속도로 이어 돌아 속도가 끊기지 않게 한다
+        // 준비 동작 동안은 반대쪽으로 비틀어 두고(_windbackDegrees), 베기 시작하면 그만큼 더 돌아 _spinTurns바퀴 지점에 닿는다
         float spinTime = SpinTime;
         float spun = _spinElapsed - _windupSeconds;
-        _spinAngle = spun <= spinTime
-            ? _spinSpeed * spinTime * SpinProgress(Mathf.Clamp01(spun / spinTime))
-            : _spinSpeed * (spinTime * SpinProgress(1f) + (spun - spinTime) * _endSpeedRatio);
+        if (spun < 0f)
+        {
+            _spinAngle = -_windbackDegrees * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_spinElapsed / _windupSeconds));
+        }
+        else
+        {
+            _spinAngle = (spun <= spinTime
+                ? _spinSpeed * spinTime * SpinProgress(Mathf.Clamp01(spun / spinTime))
+                : _spinSpeed * (spinTime * SpinProgress(1f) + (spun - spinTime) * SpeedAt(1f))) - _windbackDegrees;
+        }
         ApplySpin();
     }
 
@@ -157,8 +173,25 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     // (돌던 중에 이동·조준으로 정면이 바뀌어도 그 정면에서 멈춘다)
     private void UpdateSettle()
     {
+        // 한 바퀴를 다 돌지 않는 베기(_spinTurns < 1)는 가까운 쪽으로 되돌아와 정면에서 멈춘다 (되감기)
         float step = _settleSpeed * Time.deltaTime;
-        if (RemainingToFacing() <= step)
+        float remaining = RemainingToFacing();
+        if (remaining > 180f && _spinTurns < 1f)
+        {
+            float back = 360f - remaining;
+            if (back <= step)
+            {
+                EndSettle();
+                return;
+            }
+
+            _spinAngle -= step;
+            ApplySpin();
+            return;
+        }
+
+        // 정면을 막 지나쳤으면(남은 각도가 한 바퀴 가까이) 한 바퀴를 더 돌지 않고 그 자리에서 멈춘다
+        if (remaining <= step || remaining >= 360f - SettleOvershootDegrees)
         {
             EndSettle();
             return;
@@ -186,16 +219,26 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     private float SpinTime => Mathf.Max(0.01f, _spinDuration - _windupSeconds);
 
     // 도는 시간 대비 진행(0~1) → 최고 속도로 돈 시간으로 환산한 진행 (마지막 구간은 _endSpeedRatio까지 느려진다)
+    // 시간 비율 t(0~1)일 때의 도는 속도 (최고 속도 1 기준).
+    // 베기 시작하는 순간 단숨에 최고 속도로 터졌다가(평균의 약 3~5배, _burstDecay가 클수록 더 세게) 점점 느려지며 베어 낸다
+    private float SpeedAt(float t)
+    {
+        float burst = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.04f));
+        return burst * Mathf.Exp(-_burstDecay * t) + 0.03f;
+    }
+
+    // 0~t 동안 속도(SpeedAt)를 적분한 값. 최고 속도로 t만큼 돌았을 때를 t로 본다
     private float SpinProgress(float t)
     {
-        float ease = Mathf.Clamp01(_easeStart);
-        if (t <= ease || ease >= 1f)
+        const int steps = 48;
+        float dt = t / steps;
+        float sum = 0f;
+        for (int i = 0; i < steps; i++)
         {
-            return t;
+            sum += SpeedAt((i + 0.5f) * dt) * dt;
         }
 
-        float slow = (t - ease) / (1f - ease);
-        return ease + (t - ease) - (1f - _endSpeedRatio) * slow * (t - ease) * 0.5f;
+        return sum;
     }
 
     // 몸 회전은 월드 기준으로 준다: 캐릭터 정면(루트)이 이동·조준으로 돌아도 도는 속도가 흔들리지 않는다.
@@ -247,6 +290,11 @@ public class WhirlwindSkill : ChannelSkillBehaviour
             _axeTrail.End();
         }
 
+        if (_slashTrail != null)
+        {
+            _slashTrail.End();
+        }
+
         // 꺼진 채로 끝나면(사망 등) Update가 돌지 않으므로 무기 크기를 바로 되돌린다
         if (!isActiveAndEnabled)
         {
@@ -266,6 +314,11 @@ public class WhirlwindSkill : ChannelSkillBehaviour
             _axeTrail.Begin(IsCompanion() ? _companionTornadoOpacity : 1f);
         }
 
+        if (_slashTrail != null)
+        {
+            _slashTrail.Begin(IsCompanion() ? _companionTornadoOpacity : 1f);
+        }
+
         // 마무리 중에 다시 쓰면 마무리를 끝내고 정면에서 새로 시작한다
         if (_settling)
         {
@@ -275,7 +328,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
 
         _spinDuration = Mathf.Max(0.01f, context.Value(SkillKeys.Duration));
         // 최고 속도: 준비 동작 뒤 남은 시간 동안(느려지는 구간 포함) 정확히 _spinTurns바퀴를 돈다
-        _spinSpeed = _spinTurns * 360f / (SpinTime * SpinProgress(1f));
+        _spinSpeed = (_spinTurns * 360f + _windbackDegrees) / (SpinTime * SpinProgress(1f));
         _spinElapsed = 0f;
         _spinAngle = 0f;
         _windupDone = false;
@@ -325,6 +378,12 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     protected override void OnFinished()
     {
         StopTornado();
+        // 베기가 끝나면 초승달 궤적은 더 그리지 않는다 (정면으로 되감는 동작이 궤적을 한 번 더 남기지 않게)
+        if (_slashTrail != null)
+        {
+            _slashTrail.End();
+        }
+
         // 끝까지 돌았으면 남은 클립을 빠르게 재생하며 남은 바퀴를 마저 돌아 정면에서 멈춘다.
         // 중간에 끊겼으면(회피·피격·사망) 바로 원래대로 돌린다 (모션은 SkillBehaviour가 끊는다)
         bool completed = _spinning && _spinElapsed >= _spinDuration * 0.9f && isActiveAndEnabled;
@@ -337,7 +396,8 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         _spinning = false;
         _settling = true;
         // 끝 속도 그대로 이어 돈다 (정면이 바뀌어 남은 각도가 커져도 빨라지지 않게, 조금 더 돌고 멈춘다)
-        _settleSpeed = _spinSpeed * _endSpeedRatio;
+        // 정면으로 돌아오는 마무리는 늘어지지 않게 끝 속도(_endSpeedRatio)로 빠르게 돈다
+        _settleSpeed = _spinSpeed * Mathf.Max(SpeedAt(1f), _endSpeedRatio);
         float clipLength = GetSkillClipLength(SkillSlot.E);
         SetMotionSpeed(clipLength > _spinPoseClipTime ? (clipLength - _spinPoseClipTime) / _finishSeconds : 1f);
     }
@@ -489,6 +549,11 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         if (_axeTrail != null)
         {
             _axeTrail.AddBlood();
+        }
+
+        if (_slashTrail != null)
+        {
+            _slashTrail.AddBlood();
         }
 
         SprayBlood(SkillTargeting.GetCenter(target));
