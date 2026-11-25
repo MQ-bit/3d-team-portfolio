@@ -1,0 +1,524 @@
+using System.Collections.Generic;
+using BoneBreaker.Generation;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace BoneBreaker
+{
+    /// <summary>
+    /// 길잡이 빛. 플레이어가 오래 헤매면 작은 빛이 나타나 탈출구 쪽으로 날아가며 길을 알려 준다.
+    /// 끝까지 데려가지 않고, 진행률이 멈춘 곳(탈출구에 가장 가까이 갔던 만큼)을 조금 지난 데까지만 안내한다.
+    ///
+    /// 헤맴 판정: 탈출구까지 남은 길의 최단 기록(진행률)이 일정 시간 줄지 않으면 헤맨 것으로 본다.
+    /// 직선거리가 아니라 NavMesh 경로 길이로 재므로, 막다른 잔가지에서 직선으로만 가까워지는 것은 진행으로 치지 않는다.
+    /// 막힌 벽(철창)이 닫혀 있어 길이 끊기면 갈 수 있는 데까지의 경로(Partial)로 재고,
+    /// 안내는 걸어서 갈 수 있는 닫힌 벽 앞을 향한다 (끊긴 길의 끝은 출구에 직선으로 가까운 아무 곳이라서).
+    ///
+    /// 빛은 플레이어보다 너무 앞서면 멈춰서 기다리고, 끝 지점에 닿거나 따라오지 않으면 흩어진다.
+    /// ProceduralDungeon(DungeonLayout이 있는 오브젝트)에 붙인다. 다른 곳에 붙이면 씬의 DungeonLayout을 한 번 찾는다.
+    /// 수치는 WayfinderData(06.ScriptableObjects/Dungeon)에서 읽는다.
+    /// </summary>
+    public sealed class Wayfinder : MonoBehaviour
+    {
+        // 연출 파라미터
+        private const float HoverHeight = 1.3f;
+        private const float WobbleMeters = 0.25f;
+        private const float WobbleSpeed = 2.4f;
+        private const float FadeSeconds = 1f;
+        private const float LightRange = 5f;
+        private const float LightIntensity = 2.5f;
+        // 위치에서 NavMesh를 찾는 반경 (판정 여유값)
+        private const float NavSampleRadius = 3f;
+        // 막힌 벽 앞 자리를 벽에서 얼마나 떨어진 곳으로 잡을지 (판정 여유값. 창살 NavMesh 구멍 밖)
+        private const float GateFrontMeters = 3f;
+        // 경로 길이 오차로 빛 옆에 서 있기만 해도 앞지른 것으로 보지 않게 두는 여유 (판정 여유값)
+        private const float PassGuideMeters = 1f;
+
+        [SerializeField] private WayfinderData _data;
+
+        private readonly List<Vector3> _route = new List<Vector3>();
+        private readonly List<float> _routeDistances = new List<float>();
+        // 막힌 벽과 그 앞(진행 반대쪽) NavMesh 자리. 길이 끊겼을 때 안내 목표로 쓴다
+        private readonly List<IInteractable> _gates = new List<IInteractable>();
+        private readonly List<Vector3> _gateFronts = new List<Vector3>();
+        private NavMeshPath _gatePath;
+        private DungeonLayout _layout;
+        private DungeonGenerator _generator;
+        private NavMeshPath _path;
+        private Vector3[] _corners = new Vector3[32];
+        private int _cornerCount;
+        private Vector3 _goal;
+        private bool _hasGoal;
+
+        // 헤맴 판정
+        private float _best;
+        private float _lostTimer;
+        private float _checkTimer;
+
+        // 안내 중
+        private GameObject _guide;
+        private ParticleSystem _sparkles;
+        private TrailRenderer _trail;
+        private Light _light;
+        private bool _guiding;
+        // 안내를 시작할 때 플레이어가 출구까지 남았던 길. 여기서 빛이 날아간 거리를 빼면 빛 자리의 진행률이다
+        private float _guideStartRemaining;
+        private float _travelled;
+        private float _waitTimer;
+        private float _fadeTimer;
+
+        private void Start()
+        {
+            if (_data == null)
+            {
+                Debug.LogError($"[Wayfinder] {name}: WayfinderData가 연결되지 않았습니다.", this);
+                enabled = false;
+                return;
+            }
+
+            _path = new NavMeshPath();
+            _gatePath = new NavMeshPath();
+            _layout = GetComponentInParent<DungeonLayout>();
+            if (_layout == null)
+            {
+                // 씬에 하나뿐인 맵을 시작할 때 한 번만 찾는다
+                _layout = FindFirstObjectByType<DungeonLayout>();
+            }
+
+            _generator = _layout != null ? _layout.GetComponent<DungeonGenerator>() : null;
+            if (_generator != null)
+            {
+                _generator.Generated += OnGenerated;
+            }
+
+            ResetForMap();
+        }
+
+        private void OnDestroy()
+        {
+            if (_generator != null)
+            {
+                _generator.Generated -= OnGenerated;
+            }
+        }
+
+        private void OnGenerated(DungeonGenerator generator) => ResetForMap();
+
+        private void ResetForMap()
+        {
+            HideGuideNow();
+            _best = float.PositiveInfinity;
+            _lostTimer = 0f;
+            _checkTimer = 0f;
+            _hasGoal = false;
+
+            Transform escape = _layout != null ? _layout.EscapePoint : null;
+            if (escape != null && NavMesh.SamplePosition(escape.position, out NavMeshHit hit, NavSampleRadius, NavMesh.AllAreas))
+            {
+                _goal = hit.position;
+                _hasGoal = true;
+            }
+
+            CollectGates();
+        }
+
+        private void CollectGates()
+        {
+            _gates.Clear();
+            _gateFronts.Clear();
+            if (_layout == null)
+            {
+                return;
+            }
+
+            foreach (Transform point in _layout.BlockedWallPoints)
+            {
+                IInteractable gate = point != null ? point.GetComponentInChildren<IInteractable>() : null;
+                // 막힌 벽 자리는 +Z가 진행 방향이므로 -Z 쪽이 플레이어가 다가오는 앞이다
+                if (gate != null && NavMesh.SamplePosition(point.position - point.forward * GateFrontMeters, out NavMeshHit front, NavSampleRadius, NavMesh.AllAreas))
+                {
+                    _gates.Add(gate);
+                    _gateFronts.Add(front.position);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 출구 길이 닫힌 막힌 벽에 끊겼을 때, 지금 걸어서 갈 수 있는 닫힌 벽 앞 중 가장 가까운 곳으로 길을 다시 잡는다.
+        /// 잡았으면 _path·_corners를 그 길로 바꾸고 true.
+        /// </summary>
+        private bool RouteToBlockingGate(Vector3 player, out float pathLength)
+        {
+            pathLength = float.PositiveInfinity;
+            int best = -1;
+            if (!NavMesh.SamplePosition(player, out NavMeshHit from, NavSampleRadius, NavMesh.AllAreas))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < _gates.Count; i++)
+            {
+                if (_gates[i] is not Object alive || alive == null || !_gates[i].CanInteract(Party.Player.Object)
+                    || !NavMesh.CalculatePath(from.position, _gateFronts[i], NavMesh.AllAreas, _gatePath)
+                    || _gatePath.status != NavMeshPathStatus.PathComplete)
+                {
+                    continue;
+                }
+
+                ReadCorners(_gatePath);
+                float length = CornersLength();
+                if (length < pathLength)
+                {
+                    pathLength = length;
+                    best = i;
+                }
+            }
+
+            if (best < 0)
+            {
+                return false;
+            }
+
+            NavMesh.CalculatePath(from.position, _gateFronts[best], NavMesh.AllAreas, _path);
+            ReadCorners(_path);
+            return _cornerCount > 0;
+        }
+
+        private void ReadCorners(NavMeshPath path)
+        {
+            _cornerCount = path.GetCornersNonAlloc(_corners);
+            if (_cornerCount == _corners.Length)
+            {
+                // 모서리가 버퍼보다 많을 수 있다. 늘려서 다시 받는다 (맵마다 한두 번)
+                _corners = new Vector3[_corners.Length * 2];
+                _cornerCount = path.GetCornersNonAlloc(_corners);
+            }
+        }
+
+        private float CornersLength()
+        {
+            float length = 0f;
+            for (int i = 1; i < _cornerCount; i++)
+            {
+                length += Vector3.Distance(_corners[i - 1], _corners[i]);
+            }
+
+            return length;
+        }
+
+        private void Update()
+        {
+            if (!_hasGoal || !Party.HasPlayer || Party.Player.Object == null)
+            {
+                return;
+            }
+
+            if (Party.Player.Health != null && Party.Player.Health.Current <= 0f)
+            {
+                // 죽으면 (게임 오버 화면 뒤에 남지 않게) 바로 거둔다. 부활하면 판정을 다시 시작한다
+                if (_guiding || _fadeTimer > 0f)
+                {
+                    HideGuideNow();
+                }
+
+                _lostTimer = 0f;
+                return;
+            }
+
+            Vector3 player = Party.Player.Object.transform.position;
+            _checkTimer -= Time.deltaTime;
+            if (_checkTimer <= 0f)
+            {
+                _checkTimer = _data.CheckInterval;
+                Check(player);
+            }
+
+            if (_guiding)
+            {
+                MoveGuide(player);
+            }
+            else if (_fadeTimer > 0f)
+            {
+                Fade();
+            }
+        }
+
+        // ── 헤맴 판정 ──
+
+        private void Check(Vector3 player)
+        {
+            if (!Measure(player, out float remaining, out float pathLength))
+            {
+                return;
+            }
+
+            if (remaining <= _best - _data.ProgressStepMeters || float.IsPositiveInfinity(_best))
+            {
+                _best = remaining;
+                _lostTimer = 0f;
+            }
+
+            if (_guiding)
+            {
+                // 안내 중에는 헤맴 판정을 쉰다. 플레이어가 빛보다 출구에 더 가까워졌으면(빛을 앞질렀으면) 거둔다
+                if (remaining < _guideStartRemaining - _travelled - PassGuideMeters)
+                {
+                    Dismiss();
+                }
+
+                return;
+            }
+
+            // 진행률이 오르지 않은 시간을 센다 (위에서 기록을 줄이면 0으로 돌아간다)
+            _lostTimer += _data.CheckInterval;
+            if (_lostTimer >= _data.LostSeconds)
+            {
+                _lostTimer = 0f;
+                StartGuide(player, remaining, pathLength);
+            }
+        }
+
+        /// <summary>플레이어에서 탈출구까지 남은 길. 끊긴 길이면 갈 수 있는 끝에서 출구까지 직선거리를 더한다. 경로는 _corners에 남는다.</summary>
+        private bool Measure(Vector3 from, out float remaining, out float pathLength)
+        {
+            remaining = pathLength = 0f;
+            if (!NavMesh.SamplePosition(from, out NavMeshHit hit, NavSampleRadius, NavMesh.AllAreas)
+                || !NavMesh.CalculatePath(hit.position, _goal, NavMesh.AllAreas, _path)
+                || _path.status == NavMeshPathStatus.PathInvalid)
+            {
+                return false;
+            }
+
+            ReadCorners(_path);
+            if (_cornerCount == 0)
+            {
+                return false;
+            }
+
+            pathLength = CornersLength();
+            remaining = pathLength + Vector3.Distance(_corners[_cornerCount - 1], _goal);
+            return true;
+        }
+
+        // ── 안내 ──
+
+        private void StartGuide(Vector3 player, float remaining, float pathLength)
+        {
+            // 출구 길이 닫힌 막힌 벽에 끊겼으면, 끊긴 길의 끝은 출구에 직선으로 가까운 아무 곳이라 믿을 수 없다.
+            // 걸어서 갈 수 있는 닫힌 벽 앞으로 길을 다시 잡는다 (안내는 그 벽 앞을 넘지 않는다)
+            if (_path.status == NavMeshPathStatus.PathPartial && RouteToBlockingGate(player, out float gatePathLength))
+            {
+                pathLength = gatePathLength;
+            }
+
+            // 진행률이 멈춘 곳까지 되돌아갈 거리 + 조금 더
+            float guideLength = Mathf.Min(pathLength, remaining - _best + _data.GuideBeyondMeters);
+            if (guideLength < _data.MinGuideMeters)
+            {
+                return;
+            }
+
+            BuildRoute(guideLength);
+            if (_guide == null)
+            {
+                CreateGuide();
+            }
+
+            _guideStartRemaining = remaining;
+            _travelled = 0f;
+            _waitTimer = 0f;
+            _fadeTimer = 0f;
+            _guiding = true;
+            _guide.transform.position = _route[0];
+            _guide.SetActive(true);
+            if (_trail != null)
+            {
+                _trail.Clear();
+                _trail.emitting = true;
+            }
+
+            if (_sparkles != null)
+            {
+                _sparkles.Play();
+            }
+
+            if (_light != null)
+            {
+                _light.intensity = LightIntensity;
+            }
+        }
+
+        private void BuildRoute(float length)
+        {
+            _route.Clear();
+            _routeDistances.Clear();
+            Vector3 lift = Vector3.up * HoverHeight;
+            _route.Add(_corners[0] + lift);
+            _routeDistances.Add(0f);
+            float total = 0f;
+            for (int i = 1; i < _cornerCount; i++)
+            {
+                float segment = Vector3.Distance(_corners[i - 1], _corners[i]);
+                if (total + segment >= length)
+                {
+                    float t = segment > 0f ? (length - total) / segment : 0f;
+                    _route.Add(Vector3.Lerp(_corners[i - 1], _corners[i], t) + lift);
+                    _routeDistances.Add(length);
+                    return;
+                }
+
+                total += segment;
+                _route.Add(_corners[i] + lift);
+                _routeDistances.Add(total);
+            }
+        }
+
+        private void MoveGuide(Vector3 player)
+        {
+            float routeLength = _routeDistances[_routeDistances.Count - 1];
+            Vector3 onRoute = PointOnRoute(_travelled);
+            Vector3 toGuide = onRoute - player;
+            toGuide.y = 0f;
+            bool playerClose = toGuide.magnitude < _data.LeadMeters;
+
+            // 플레이어가 가까이 있을 때만 나아가고, 앞서 나가면 제자리에서 맴돌며 기다린다
+            if (playerClose)
+            {
+                _travelled = Mathf.Min(routeLength, _travelled + _data.Speed * Time.deltaTime);
+                _waitTimer = 0f;
+            }
+            else
+            {
+                _waitTimer += Time.deltaTime;
+            }
+
+            float time = Time.time * WobbleSpeed;
+            Vector3 wobble = new Vector3(Mathf.Sin(time * 1.3f), Mathf.Sin(time * 2.1f) * 0.6f, Mathf.Cos(time)) * WobbleMeters;
+            _guide.transform.position = Vector3.Lerp(_guide.transform.position, PointOnRoute(_travelled) + wobble, 1f - Mathf.Exp(-12f * Time.deltaTime));
+
+            Vector3 toEnd = _route[_route.Count - 1] - player;
+            toEnd.y = 0f;
+            bool arrived = _travelled >= routeLength && toEnd.magnitude <= _data.ArriveMeters;
+            if (arrived || _waitTimer >= _data.GiveUpSeconds)
+            {
+                Dismiss();
+            }
+        }
+
+        private Vector3 PointOnRoute(float distance)
+        {
+            for (int i = 1; i < _route.Count; i++)
+            {
+                if (distance <= _routeDistances[i])
+                {
+                    float span = _routeDistances[i] - _routeDistances[i - 1];
+                    float t = span > 0f ? (distance - _routeDistances[i - 1]) / span : 1f;
+                    return Vector3.Lerp(_route[i - 1], _route[i], t);
+                }
+            }
+
+            return _route[_route.Count - 1];
+        }
+
+        private void Dismiss()
+        {
+            _guiding = false;
+            _lostTimer = 0f;
+            _fadeTimer = FadeSeconds;
+            if (_trail != null)
+            {
+                _trail.emitting = false;
+            }
+
+            if (_sparkles != null)
+            {
+                _sparkles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            }
+        }
+
+        private void Fade()
+        {
+            _fadeTimer -= Time.deltaTime;
+            if (_light != null)
+            {
+                _light.intensity = LightIntensity * Mathf.Clamp01(_fadeTimer / FadeSeconds);
+            }
+
+            if (_fadeTimer <= 0f)
+            {
+                HideGuideNow();
+            }
+        }
+
+        private void HideGuideNow()
+        {
+            _guiding = false;
+            _fadeTimer = 0f;
+            if (_guide != null)
+            {
+                _guide.SetActive(false);
+            }
+        }
+
+        // ── 빛 모양 ──
+
+        private void CreateGuide()
+        {
+            if (_data.GuidePrefab != null)
+            {
+                _guide = Instantiate(_data.GuidePrefab, transform);
+                _trail = _guide.GetComponentInChildren<TrailRenderer>();
+                _sparkles = _guide.GetComponentInChildren<ParticleSystem>();
+                _light = _guide.GetComponentInChildren<Light>();
+                return;
+            }
+
+            Color color = _data.Color;
+            var clear = new Color(color.r, color.g, color.b, 0f);
+            _guide = new GameObject("WayfinderGuide");
+            _guide.transform.SetParent(transform, false);
+
+            _light = _guide.AddComponent<Light>();
+            _light.type = LightType.Point;
+            _light.color = color;
+            _light.range = LightRange;
+            _light.intensity = LightIntensity;
+            _light.shadows = LightShadows.None;
+
+            _trail = _guide.AddComponent<TrailRenderer>();
+            _trail.sharedMaterial = _data.Material;
+            _trail.time = 0.7f;
+            _trail.minVertexDistance = 0.05f;
+            _trail.widthMultiplier = 0.18f;
+            _trail.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
+            _trail.startColor = color;
+            _trail.endColor = clear;
+            _trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            _sparkles = _guide.AddComponent<ParticleSystem>();
+            _sparkles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ParticleSystem.MainModule main = _sparkles.main;
+            main.loop = true;
+            main.playOnAwake = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 1.1f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.5f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.14f);
+            main.startColor = color;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 120;
+            ParticleSystem.EmissionModule emission = _sparkles.emission;
+            emission.rateOverTime = 35f;
+            ParticleSystem.ShapeModule shape = _sparkles.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.15f;
+            ParticleSystem.ColorOverLifetimeModule fade = _sparkles.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+            fade.color = gradient;
+            _guide.GetComponent<ParticleSystemRenderer>().sharedMaterial = _data.Material;
+        }
+    }
+}
