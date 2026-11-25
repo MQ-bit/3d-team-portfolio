@@ -23,13 +23,96 @@ MonoBehaviour:
     MinionCount: 16
     Specials: 0100000002000000
   - StartProgress: 0.7
-    MinionCount: 20
+    MinionCount: 18
     Specials: 0100000002000000
   _escapeMinionCount: 25
   _maxSpecialAtOnce: 3
   _bruteRespawnSeconds: 20
   _rogueRespawnSeconds: 15
-  _specialMinGapSeconds: 8
+  _specialMinGapSeconds: 4
+  _specialRules:
+  - Type: 1
+    UnlockProgress: 0.2
+    MaxAtOnce: 1
+    RespawnSeconds: 6
+  - Type: 2
+    UnlockProgress: 0.4
+    MaxAtOnce: 1
+    RespawnSeconds: 6
+  - Type: 4
+    UnlockProgress: 0.6
+    MaxAtOnce: 1
+    RespawnSeconds: 6
+  _bomberUnlockProgress: 0.5
+  _bomberMaxAtOnce: 1
+  _bomberRespawnSeconds: 5
+  _tensionCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.35
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.13
+      value: 0.35
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.36
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.76
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.9
+      value: 0.35
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0.35
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  _tensionCycleSeconds: 75
+  _specialMinIntensity: 0.7
+  _bomberMinIntensity: 0.5
+  _peakEndPosition: 0.76
+  _peakHoldMaxSeconds: 30
+  _approachSpeedMultiplier: 0.65
+  _approachMaxSeconds: 4
   _buildUpSeconds: 20
   _buildUpStartRatio: 0.5
   _peakSeconds: 40
@@ -41,8 +124,8 @@ MonoBehaviour:
   _groupSizeRange: {x: 3, y: 5}
   _refillInterval: 0.5
   _groupScatterRadius: 1.5
-  _offscreenDespawnDistance: 30
-  _offscreenDespawnSeconds: 5
+  _offscreenDespawnDistance: 25
+  _offscreenDespawnSeconds: 3
   _offscreenViewportMargin: 0.1
   _attackSlotsPerTarget: 5
   _attackSlotRadius: 1.3

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BoneBreaker
@@ -10,8 +11,21 @@ namespace BoneBreaker
         public float StartProgress;
         /// <summary>잡몹 동시 등장 목표 수.</summary>
         public int MinionCount;
-        /// <summary>이 구간에서 등장하는 특수 몬스터.</summary>
+        /// <summary>사용 안 함 (11/24): 특수 몬스터 등장은 SpawnTableData._specialRules의 UnlockProgress로 정한다.</summary>
         public EnemyType[] Specials;
+    }
+
+    /// <summary>특수 몬스터 한 종류의 등장 규칙 (공식 HJ19, 11/24 뼈 진행률 기준).</summary>
+    [Serializable]
+    public struct SpecialSpawnRule
+    {
+        public EnemyType Type;
+        [Tooltip("진행률(이번 판에 모은 뼈 ÷ BoneEconomyData.FullDifficultyBones)이 이 이상이면 등장한다")]
+        [Range(0f, 1f)] public float UnlockProgress;
+        [Tooltip("이 종류의 동시 최대 수 (특수 전체 최대 MaxSpecialAtOnce와 둘 다 지킨다)")]
+        [Min(0)] public int MaxAtOnce;
+        [Tooltip("이 종류가 처치된 뒤 다시 나오기까지(초). 화면 밖 정리로 돌아간 것은 기다리지 않는다")]
+        [Min(0f)] public float RespawnSeconds;
     }
 
     /// <summary>스폰 구간과 규칙 (상세 기획 메모 9장, 적 상세 기획서 9장). 제안값은 베타 밸런스(HJ26)에서 조정한다.</summary>
@@ -24,20 +38,63 @@ namespace BoneBreaker
             new SpawnSegment { StartProgress = 0f, MinionCount = 10, Specials = new EnemyType[0] },
             new SpawnSegment { StartProgress = 0.2f, MinionCount = 13, Specials = new[] { EnemyType.Brute } },
             new SpawnSegment { StartProgress = 0.4f, MinionCount = 16, Specials = new[] { EnemyType.Brute, EnemyType.Rogue } },
-            new SpawnSegment { StartProgress = 0.7f, MinionCount = 20, Specials = new[] { EnemyType.Brute, EnemyType.Rogue } },
+            new SpawnSegment { StartProgress = 0.7f, MinionCount = 18, Specials = new[] { EnemyType.Brute, EnemyType.Rogue } },
         };
 
         [Tooltip("탈출 지점 버티기 동안의 잡몹 동시 수")]
         [SerializeField] private int _escapeMinionCount = 25;
-        [Tooltip("Brute·Rogue 합계 동시 최대")]
+        [Tooltip("특수 몬스터(_specialRules에 있는 종류) 합계 동시 최대")]
         [SerializeField] private int _maxSpecialAtOnce = 3;
-        [Tooltip("처치 후 재등장 대기 (제안값)")]
+        [Tooltip("사용 안 함 (11/24): 특수 몬스터 규칙(_specialRules)의 RespawnSeconds로 옮김")]
         [SerializeField] private float _bruteRespawnSeconds = 20f;
+        [Tooltip("사용 안 함 (11/24): 특수 몬스터 규칙(_specialRules)의 RespawnSeconds로 옮김")]
         [SerializeField] private float _rogueRespawnSeconds = 15f;
-        [Tooltip("특수 몬스터끼리 스폰 최소 간격 (제안값)")]
-        [SerializeField] private float _specialMinGapSeconds = 8f;
+        [Tooltip("특수 몬스터끼리 스폰 최소 간격(초). 여러 마리가 한꺼번에 쏟아지지 않게 한다 (가안 4, 기획서 9.4는 8)")]
+        [SerializeField] private float _specialMinGapSeconds = 4f;
 
-        [Header("스폰 리듬 (제안값)")]
+        [Header("특수 몬스터 등장 (공식 HJ19, 11/24 뼈 진행률 기준, 가안)")]
+        [Tooltip("종류마다 한 줄. 진행률이 UnlockProgress 이상이 되면 등장한다. 종류별 동시 최대·처치 후 재등장 대기를 지키고, " +
+                 "조건을 만족하는 종류가 여럿이면 무작위로 하나를 낸다. 폭탄병은 특수가 아니라 아래 일반 몹 규칙을 쓴다")]
+        [SerializeField]
+        private SpecialSpawnRule[] _specialRules =
+        {
+            new SpecialSpawnRule { Type = EnemyType.Brute, UnlockProgress = 0.2f, MaxAtOnce = 1, RespawnSeconds = 6f },
+            new SpecialSpawnRule { Type = EnemyType.Rogue, UnlockProgress = 0.4f, MaxAtOnce = 1, RespawnSeconds = 6f },
+            new SpecialSpawnRule { Type = EnemyType.Wizard, UnlockProgress = 0.6f, MaxAtOnce = 1, RespawnSeconds = 6f },
+        };
+
+        [Header("폭탄병 (11/24: 일반 몹 취급, 특수 몬스터 최대·간격에 세지 않음, 가안)")]
+        [Tooltip("진행률이 이 이상이면 등장한다")]
+        [SerializeField, Range(0f, 1f)] private float _bomberUnlockProgress = 0.5f;
+        [Tooltip("동시 최대 수")]
+        [SerializeField, Min(0)] private int _bomberMaxAtOnce = 1;
+        [Tooltip("폭탄병이 처치(자폭 포함)된 뒤 다시 나오기까지(초). 화면 밖 정리로 돌아간 것은 기다리지 않는다")]
+        [SerializeField, Min(0f)] private float _bomberRespawnSeconds = 5f;
+
+        [Header("스폰 템포 (공식 HJ23 리듬, 11/24, 가안)")]
+        [Tooltip("한 주기 동안의 강도 그래프 (x = 주기 안 위치 0~1, y = 강도 0~1). 쉬는 전투 → 몰려오는 전투 → 쉬는 전투로 오르내리고 주기마다 되풀이한다. " +
+                 "Minion 목표 수 = 진행률 구간 목표 × 강도. 판은 x = 0(쉬는 구간)부터 시작한다")]
+        [SerializeField] private AnimationCurve _tensionCurve = DefaultTensionCurve();
+        [Tooltip("강도 그래프 한 주기의 길이(초). 가안 75 (쉬기 약 10초 → 오르기 약 17초 → 몰려오기 약 30초 → 내려가기·쉬기)")]
+        [SerializeField, Min(1f)] private float _tensionCycleSeconds = 75f;
+        [Tooltip("강도가 이 이상일 때만 특수 몬스터를 새로 낸다 (이미 나온 것은 그대로). 가안 0.7 = 몰려오는 전투 때만")]
+        [SerializeField, Range(0f, 1f)] private float _specialMinIntensity = 0.7f;
+        [Tooltip("강도가 이 이상일 때만 폭탄병을 새로 낸다. 가안 0.5")]
+        [SerializeField, Range(0f, 1f)] private float _bomberMinIntensity = 0.5f;
+        [Tooltip("강도 그래프에서 몰려오기가 끝나는 위치(x, 0~1). 이번 몰려오기의 특수 몬스터를 다 잡기 전에는 여기서 더 내려가지 않고 버틴다. " +
+                 "다 잡으면 그 순간 여기로 건너뛰어 내려가기 → 쉬기가 온다. 기본 그래프 0.76")]
+        [SerializeField, Range(0f, 1f)] private float _peakEndPosition = 0.76f;
+        [Tooltip("특수 몬스터를 못 잡아도 몰려오기 끝에서 더 버티는 최대 시간(초). 지나면 쉬는 구간으로 넘어간다(남은 특수 몬스터는 계속 싸운다). " +
+                 "가안 30 = 몰려오기가 길어야 약 60초")]
+        [SerializeField, Min(0f)] private float _peakHoldMaxSeconds = 30f;
+
+        [Header("자연스러운 접근 (11/24, 가안)")]
+        [Tooltip("새로 나온 적이 아직 플레이어를 알아채기 전 걷는 속도 배율. 나오자마자 달려들지 않고 어슬렁 다가온다. 1이면 끔")]
+        [SerializeField, Range(0.1f, 1f)] private float _approachSpeedMultiplier = 0.65f;
+        [Tooltip("알아채기 전 상태의 최대 시간(초). 대상이 EnemyData.DetectRange 안에 들어오거나 맞으면 그 전에 바로 알아챈다")]
+        [SerializeField, Min(0f)] private float _approachMaxSeconds = 4f;
+
+        [Header("스폰 리듬 (사용 안 함, 11/24: 위 강도 그래프로 대체)")]
         [SerializeField] private float _buildUpSeconds = 20f;
         [SerializeField, Range(0f, 1f)] private float _buildUpStartRatio = 0.5f;
         [SerializeField] private float _peakSeconds = 40f;
@@ -60,10 +117,10 @@ namespace BoneBreaker
         [Tooltip("묶음 기준점에서 Minion을 흩뿌리는 반경(m) (가안)")]
         [SerializeField] private float _groupScatterRadius = 1.5f;
 
-        [Header("화면 밖 정리 (가안, 적 상세 기획서 5.5)")]
+        [Header("멀어진 적 재배치 (가안, 적 상세 기획서 5.5, 11/24 풀 반환 → 가까운 자리로 옮기기)")]
         [Tooltip("플레이어에게서 이 거리(m)보다 멀고")]
         [SerializeField] private float _offscreenDespawnDistance = 30f;
-        [Tooltip("화면 밖에 이 시간(초) 넘게 있으면 풀로 돌려보낸다 (처치로 세지 않음)")]
+        [Tooltip("화면 밖에 이 시간(초) 넘게 있으면 플레이어 가까운 화면 밖 자리로 옮긴다 (체력·상태 그대로, 처치로 세지 않음)")]
         [SerializeField] private float _offscreenDespawnSeconds = 5f;
         [Tooltip("화면 가장자리 여유 (뷰포트 비율). 이만큼 바깥까지는 보이는 것으로 친다")]
         [SerializeField, Range(0f, 0.5f)] private float _offscreenViewportMargin = 0.1f;
@@ -97,6 +154,18 @@ namespace BoneBreaker
         public Vector2Int GroupSizeRange => _groupSizeRange;
         public float RefillInterval => _refillInterval;
         public float GroupScatterRadius => _groupScatterRadius;
+        public IReadOnlyList<SpecialSpawnRule> SpecialRules => _specialRules;
+        public AnimationCurve TensionCurve => _tensionCurve;
+        public float TensionCycleSeconds => _tensionCycleSeconds;
+        public float SpecialMinIntensity => _specialMinIntensity;
+        public float BomberMinIntensity => _bomberMinIntensity;
+        public float PeakEndPosition => _peakEndPosition;
+        public float PeakHoldMaxSeconds => _peakHoldMaxSeconds;
+        public float ApproachSpeedMultiplier => _approachSpeedMultiplier;
+        public float ApproachMaxSeconds => _approachMaxSeconds;
+        public float BomberUnlockProgress => _bomberUnlockProgress;
+        public int BomberMaxAtOnce => _bomberMaxAtOnce;
+        public float BomberRespawnSeconds => _bomberRespawnSeconds;
         public float OffscreenDespawnDistance => _offscreenDespawnDistance;
         public float OffscreenDespawnSeconds => _offscreenDespawnSeconds;
         public float OffscreenViewportMargin => _offscreenViewportMargin;
@@ -119,6 +188,18 @@ namespace BoneBreaker
             }
 
             return index;
+        }
+
+        // 기본 강도 그래프: 쉬기(0.35) → S자로 오르기 → 몰려오기(1) → S자로 내려가기 → 쉬기. 키의 기울기를 0으로 둬 부드럽게 꺾인다
+        private static AnimationCurve DefaultTensionCurve()
+        {
+            return new AnimationCurve(
+                new Keyframe(0f, 0.35f, 0f, 0f),
+                new Keyframe(0.13f, 0.35f, 0f, 0f),
+                new Keyframe(0.36f, 1f, 0f, 0f),
+                new Keyframe(0.76f, 1f, 0f, 0f),
+                new Keyframe(0.9f, 0.35f, 0f, 0f),
+                new Keyframe(1f, 0.35f, 0f, 0f));
         }
 
         /// <summary>진행률에 따른 적 체력 배율. 사용하지 않으면 1.</summary>
