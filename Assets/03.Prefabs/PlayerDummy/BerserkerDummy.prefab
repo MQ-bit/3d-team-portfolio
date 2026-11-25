@@ -30,6 +30,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2731619382034262831, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
       insertIndex: 31
       addedObject: {fileID: 8473419658916624132}
+    - targetCorrespondingSourceObject: {fileID: 2731619382034262831, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1402299853615001091}
   m_SourcePrefab: {fileID: 100100000, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
 --- !u!1 &2946238575553243951 stripped
 GameObject:
@@ -50,6 +53,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TestLeveling
   _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
   _level: 6
+--- !u!114 &1402299853615001091
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2946238575553243951}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e576e60cc22298c409c7b21759e1d950, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ShadowEyeEmbers
+  _prefab: {fileID: 6854613451805747657, guid: eb48c3f87afbb4e49b102e1e804264f6, type: 3}
+  _light: {fileID: 0}
+  _headBone: head
+  _eyeLeftInHead: {x: -0.2, y: 0.4, z: 0.4}
+  _eyeRightInHead: {x: 0.2, y: 0.4, z: 0.4}
+  _groundMask:
+    serializedVersion: 2
+    m_Bits: 40960
 --- !u!4 &4648629541773137936 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5586912104584599568, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
