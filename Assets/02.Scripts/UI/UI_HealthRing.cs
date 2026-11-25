@@ -1,0 +1,304 @@
+using BoneBreaker;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// 체력 구슬을 두른 링의 붉은 띠: 구슬 액체 높이에 맞춰, 체력 비율만큼 올라온 수평선 아래의 링 구간이 차 있다.
+/// 아래(6시)를 중심으로 좌우 대칭이고, 체력이 줄면 위쪽(12시)부터 빈 틈이 양쪽으로 벌어진다. 줄어든 만큼 옅은 층이 잠깐 남았다가 따라 줄고,
+/// 채움 양 끝에서 빛 마커가 숨 쉬고, 맞으면 번쩍이며, 체력이 낮으면 박동한다.
+/// BoneCounter가 만드는 오버레이 캔버스 위에 Build로 붙는다. 채움과 잔상은 구슬(UI_PlayerHealth)이 그리는 값을 그대로 읽어
+/// 구슬과 시차 없이 움직이고, 체력은 낮은 체력 박동 판정에만 쓴다(조종 캐릭터를 주기적으로 다시 읽는다).
+/// 방사형 채움은 한쪽으로만 차므로, 같은 띠를 시계/반시계 두 장으로 겹쳐 각각 절반씩 채운다.
+/// </summary>
+[DefaultExecutionOrder(100)]   // 구슬(UI_PlayerHealth)이 채움·잔상을 갱신한 뒤에 읽는다
+public class UI_HealthRing : MonoBehaviour
+{
+    private const float RefreshInterval = 0.25f;
+
+    // ---- 연출 파라미터 (게임플레이 수치 아님)
+    private const float OrbHalfHeightRatio = 0.8967f;   // 구슬 반높이(82) / 링 띠 반지름(91.45), HUD_Canvas의 PlayerHealth 164
+    private const float HitFlashSeconds = 0.25f;    // UI_PlayerHealth의 테두리 번쩍임과 같은 길이
+    private const float LowHealthRatio = 0.3f;
+    private const float LowPulseSpeed = 5f;
+    private const float BandRadiusRatio = 0.9145f;  // 띠 가운데 반지름 / 링 반지름 (BoneCounter.RingInlayPixel의 0.864~0.965)
+    private const float GlowScale = 1.16f;           // 후광 이미지 / 링 크기
+    private const float HealGlowSeconds = 0.7f;
+    private const float IdleBreathSpeed = 1.6f;      // 풀피에서도 채움이 아주 조금 숨 쉰다
+    private const float MarkerEdgeFade = 0.012f;    // 거의 비었거나 가득 찼을 땐 마커를 숨긴다
+
+    private static readonly Color TrackColor = new(0.11f, 0.05f, 0.055f);
+    private static readonly Vector2 MarkerSize = new(30f, 15f);   // 액체 수평선을 따르는 가로 광택
+    private static readonly Color GhostColor = new(1f, 0.40f, 0.26f, 0.8f);
+    private static readonly Color FillColor = new(0.80f, 0.10f, 0.10f);   // 구슬 액체의 붉은색에 맞춘다
+    private static readonly Color FlashColor = new(1f, 0.52f, 0.42f);
+    private static readonly Color MarkerColor = new(1f, 0.42f, 0.30f);
+    private static readonly Color DangerGlowColor = new(0.95f, 0.08f, 0.06f);
+    private static readonly Color HealGlowColor = new(1f, 0.84f, 0.45f);
+    private static Sprite _glintSprite;
+    private static Sprite _haloSprite;
+
+    // 한 겹 = 시계 방향 절반 + 반시계 방향 절반
+    private Image[] _fill;
+    private Image[] _ghost;
+    private Image[] _marker;
+    private Image _halo;
+    private Vector2 _center;
+    private float _radius;
+    private Image _track;
+    private Image _orbFill;
+    private Image _orbGhost;
+    private bool _resourceMode;          // true면 체력 대신 오른쪽 자원 구슬(UI_ResourceOrb)을 따른다
+    private UI_ResourceOrb _resource;
+    private Color _tint;
+    private Color _fillColor = FillColor;
+    private Color _flashColor = FlashColor;
+    private Color _markerColor = MarkerColor;
+    private Color _dangerColor = DangerGlowColor;
+    private IHealth _health;
+    private GameObject _current;
+    private float _nextRefreshTime;
+    private float _lastFill = -1f;
+    private float _flashUntil;
+    private float _healUntil;
+
+    /// <param name="resource">false면 체력 구슬(UI_PlayerHealth)을, true면 자원 구슬(UI_ResourceOrb)을 따른다.</param>
+    public static void Build(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, Sprite band, bool resource)
+    {
+        if (_haloSprite == null)
+        {
+            _haloSprite = UI_StarShine.DrawSprite(128, HaloPixel);
+            _glintSprite = UI_StarShine.DrawSprite(64, GlintPixel);
+        }
+
+        // 링 바깥으로 번지는 후광: 체력이 낮거나 맞았을 때 붉게, 회복하면 금빛으로
+        Image halo = UIKit.CreateImage("RingHalo", parent, _haloSprite, Color.clear);
+        UIKit.Place(halo.rectTransform, anchor, position, size * GlowScale);
+        Image track = UIKit.CreateImage("RingTrack", parent, band, TrackColor);
+        UIKit.Place(track.rectTransform, anchor, position, size);
+        Image[] ghost = CreateHalves("RingGhost", parent, band, GhostColor, anchor, position, size);
+        Image[] fill = CreateHalves("RingFill", parent, band, FillColor, anchor, position, size);
+
+        var marker = new Image[2];
+        for (int i = 0; i < 2; i++)
+        {
+            marker[i] = UIKit.CreateImage("RingMarker", parent, _glintSprite, MarkerColor);
+            UIKit.Place(marker[i].rectTransform, anchor, position, MarkerSize);
+        }
+
+        UI_HealthRing ring = track.gameObject.AddComponent<UI_HealthRing>();
+        ring._resourceMode = resource;
+        ring._track = track;
+        ring._fill = fill;
+        ring._ghost = ghost;
+        ring._marker = marker;
+        ring._halo = halo;
+        ring._center = position;
+        ring._radius = size.x * 0.5f * BandRadiusRatio;
+    }
+
+    private static Image[] CreateHalves(string objectName, Transform parent, Sprite band, Color color,
+        Vector2 anchor, Vector2 position, Vector2 size)
+    {
+        var halves = new Image[2];
+        for (int i = 0; i < 2; i++)
+        {
+            Image image = UIKit.CreateImage(objectName, parent, band, color);
+            UIKit.Place(image.rectTransform, anchor, position, size);
+            image.type = Image.Type.Filled;
+            image.fillMethod = Image.FillMethod.Radial360;
+            image.fillOrigin = (int)Image.Origin360.Bottom;
+            image.fillClockwise = i == 0;
+            image.fillAmount = 1f;
+            halves[i] = image;
+        }
+
+        return halves;
+    }
+
+    // 가로로 긴 광택: 가운데 얇은 밝은 선과 둘레로 퍼지는 빛
+    private static Color GlintPixel(float x, float y)
+    {
+        float core = Mathf.Clamp01(1f - Mathf.Abs(y) * 4.5f) * Mathf.Clamp01(1f - x * x);
+        float haze = Mathf.Clamp01(1f - Mathf.Sqrt(x * x * 0.55f + y * y * 1.6f));
+        return new Color(1f, 1f, 1f, Mathf.Clamp01(core + haze * haze * 0.5f));
+    }
+
+    // 링 띠 둘레에 번지는 고리 모양 빛 (이미지 반지름 1 = 링의 GlowScale배)
+    private static Color HaloPixel(float x, float y)
+    {
+        float offset = (Mathf.Sqrt(x * x + y * y) - 0.80f) / 0.085f;
+        return new Color(1f, 1f, 1f, Mathf.Exp(-offset * offset));
+    }
+
+    private void Update()
+    {
+        if (Time.unscaledTime < _nextRefreshTime)
+        {
+            return;
+        }
+
+        _nextRefreshTime = Time.unscaledTime + RefreshInterval;
+        if (_resourceMode)
+        {
+            if (_resource == null || _orbFill == null || _orbGhost == null)
+            {
+                FindResourceOrb();
+            }
+
+            return;
+        }
+
+        if (_orbFill == null)
+        {
+            FindOrb();
+        }
+
+        var movement = PlayerMovement.FindControlled();
+        GameObject controlled = movement != null ? movement.gameObject : null;
+        if (controlled != _current)
+        {
+            _current = controlled;
+            _health = controlled != null ? controlled.GetComponent<IHealth>() : null;
+            if (_health != null)
+            {
+                _lastFill = -1f;   // 캐릭터가 바뀌면 연출 없이 새 체력으로 맞춘다
+            }
+        }
+    }
+
+    // 구슬이 그리는 채움과 잔상(UI_PlayerHealth)을 그대로 읽어서, 링이 구슬과 시차 없이 같은 값을 쓰게 한다
+    private void FindOrb()
+    {
+        UI_PlayerHealth orb = FindFirstObjectByType<UI_PlayerHealth>();
+        Transform area = orb != null ? orb.transform.Find("FillArea") : null;
+        if (area == null)
+        {
+            return;
+        }
+
+        Transform fill = area.Find("Fill");
+        Transform ghost = area.Find("Ghost");
+        _orbFill = fill != null ? fill.GetComponent<Image>() : null;
+        _orbGhost = ghost != null ? ghost.GetComponent<Image>() : null;
+    }
+
+    private void FindResourceOrb()
+    {
+        _resource = FindFirstObjectByType<UI_ResourceOrb>();
+        _orbFill = _resource != null ? _resource.Fill : null;
+        _orbGhost = _resource != null ? _resource.Ghost : null;
+    }
+
+    // 자원 모드: 직업이 바뀌면 링의 색도 그 직업의 자원 색으로 바꾼다
+    private void ApplyTint(Color tint)
+    {
+        if (tint == _tint)
+        {
+            return;
+        }
+
+        _tint = tint;
+        _fillColor = tint;
+        _flashColor = Color.Lerp(tint, Color.white, 0.45f);
+        _markerColor = Color.Lerp(tint, Color.white, 0.3f);
+        _dangerColor = tint;
+        var ghost = Color.Lerp(tint, Color.white, 0.5f);
+        ghost.a = 0.8f;
+        _ghost[0].color = _ghost[1].color = ghost;
+        _track.color = new Color(tint.r * 0.14f, tint.g * 0.14f, tint.b * 0.14f);
+    }
+
+    private void LateUpdate()
+    {
+        if (_resourceMode)
+        {
+            if (_resource == null || _orbFill == null)
+            {
+                return;
+            }
+
+            ApplyTint(_resource.RingColor);
+        }
+        else if (_health == null || (_health is Object unityObject && unityObject == null))
+        {
+            return;
+        }
+
+        float now = Time.unscaledTime;
+        float ratio = _resourceMode ? 1f : Ratio(_health);
+        float fill = _orbFill != null ? _orbFill.fillAmount : ratio;
+        float ghost = _orbGhost != null ? _orbGhost.fillAmount : fill;
+        if (_lastFill >= 0f && fill < _lastFill - 0.002f)
+        {
+            _flashUntil = now + HitFlashSeconds;
+        }
+
+        if (_lastFill >= 0f && fill > _lastFill + 0.002f)
+        {
+            _healUntil = now + HealGlowSeconds;
+        }
+
+        _lastFill = fill;
+        Apply(_fill, fill);
+        Apply(_ghost, ghost);
+
+        float flash = Mathf.Clamp01((_flashUntil - now) / HitFlashSeconds);
+        float low = ratio > 0f && ratio < LowHealthRatio ? 0.5f + 0.5f * Mathf.Sin(now * LowPulseSpeed) : 0f;
+        float breath = 0.5f + 0.5f * Mathf.Sin(now * IdleBreathSpeed);
+        var fillColor = Color.Lerp(_fillColor, _flashColor, Mathf.Max(flash, low * 0.6f, breath * 0.12f));
+        _fill[0].color = _fill[1].color = fillColor;
+        UpdateMarkers(fill, now, flash, low);
+
+        float heal = Mathf.Clamp01((_healUntil - now) / HealGlowSeconds);
+        Color halo = heal > 0f ? HealGlowColor : _dangerColor;
+        halo.a = heal > 0f ? heal * 0.4f : Mathf.Max(flash * 0.6f, low * 0.5f);
+        _halo.color = halo;
+    }
+
+    // 구슬 액체 높이와 정확히 같게: 구슬 액체 수평선(구슬 중심 기준 높이 (2f-1) × 구슬 반높이)과 같은 높이 아래의 링 구간이 차 있다.
+    // 아래(6시)에서 한쪽으로 acos(-높이)만큼 벌어진 호다. 구슬(반높이 82)이 링 띠(반지름 약 91)보다 작아서
+    // 체력이 조금이라도 있으면 링 아래 26도쯤은 이미 차 있고, 위쪽 52도는 가득 찬 순간(f=1)에만 마저 찬다.
+    private static float HalfAngle(float ratio)
+    {
+        float f = Mathf.Clamp01(ratio);
+        if (f <= 0f)
+        {
+            return 0f;
+        }
+
+        if (f >= 1f)
+        {
+            return Mathf.PI;
+        }
+
+        return Mathf.Acos(-(2f * f - 1f) * OrbHalfHeightRatio);
+    }
+
+    private static void Apply(Image[] halves, float ratio)
+    {
+        halves[0].fillAmount = halves[1].fillAmount = HalfAngle(ratio) / (2f * Mathf.PI);
+    }
+
+    // 채움의 양 끝: 액체 수평선이 링과 만나는 두 자리
+    private void UpdateMarkers(float fill, float now, float flash, float low)
+    {
+        float visible = Mathf.Clamp01(Mathf.Min(fill - 0.002f, 0.998f - fill) / MarkerEdgeFade);
+        float breath = 0.7f + 0.3f * Mathf.Sin(now * (low > 0f ? LowPulseSpeed * 1.6f : 3f));
+        float angle = HalfAngle(fill);
+        var color = Color.Lerp(_markerColor, _flashColor, flash * 0.6f);
+        color.a = visible * Mathf.Clamp01(breath + flash);
+        for (int i = 0; i < 2; i++)
+        {
+            float side = i == 0 ? -1f : 1f;
+            _marker[i].rectTransform.anchoredPosition =
+                _center + new Vector2(side * Mathf.Sin(angle), -Mathf.Cos(angle)) * _radius;
+            _marker[i].rectTransform.localScale = Vector3.one * (1f + flash * 0.35f + low * 0.15f);
+            _marker[i].color = color;
+        }
+    }
+
+    private static float Ratio(IHealth health)
+    {
+        return health.Max > 0f ? Mathf.Clamp01(health.Current / health.Max) : 0f;
+    }
+}
