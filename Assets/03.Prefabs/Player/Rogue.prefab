@@ -388,6 +388,11 @@ MonoBehaviour:
   _data: {fileID: 11400000, guid: ab3116db68f771146a021816f20697b2, type: 2}
   _arrowPrefab: {fileID: 5697197492386996177, guid: aa2e23c54e55c94448ca7f701f7f280a, type: 3}
   _splitScale: 0.6
+  _chargePrefab: {fileID: 0}
+  _chargeSide: 0
+  _crossbowNames:
+  - Crossbow_R
+  - Crossbow_L
 --- !u!114 &378988100771529521
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -436,6 +441,7 @@ MonoBehaviour:
   _crossYaw: {x: 25, y: 50}
   _restYaw: {x: 15, y: 50}
   _arrowsPerShot: 4
+  _spawnJitter: 0.6
   _basicBoltPrefab: {fileID: 5026150180478751092, guid: ed2384452cd6e2448a0ea7dc9ce3f296, type: 3}
   _flashMaterial: {fileID: 2100000, guid: c31c7fe3020620a4484325713cd96d27, type: 2}
 --- !u!114 &920060000000000102
@@ -489,6 +495,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerGrabEscape
   _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+  _data: {fileID: 11400000, guid: a64f7a512a7a1664687e32bada465419, type: 2}
 --- !u!114 &2415413848371798745
 MonoBehaviour:
   m_ObjectHideFlags: 0

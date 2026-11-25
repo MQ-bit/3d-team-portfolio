@@ -22,6 +22,7 @@ namespace BoneBreaker
         private IHealth _health;
         private IStatusReceiver _status;
         private Enemy.RescueKickPose _kick;
+        private PlayerGrabEscape _grabEscape;   // 붙잡힘에서 풀려난 뒤 탈출 모션 중에는 행동을 막는다 (11/25)
         private PlayerAnimator _animator;   // 없으면(테스트 더미 등) 일어나는 모션·경직 검사를 건너뛴다
 
         // 경직 중에 누른 행동 하나를 기억했다가 경직이 끝나는 프레임에 내보낸다(눌렀는데 씹힌 느낌이 없게). 여러 개를 눌렀으면 마지막 것만 남긴다
@@ -121,7 +122,7 @@ namespace BoneBreaker
                 intent.Move = default;
         }
 
-        // 넘어짐·붙잡힘·구출 발차기 중에는 행동 입력을 비운다. 조준(AimPoint·AimRay)은 그대로 둔다.
+        // 넘어짐·붙잡힘·구출 발차기·붙잡힘 탈출 모션 중에는 행동 입력을 비운다. 조준(AimPoint·AimRay)은 그대로 둔다.
         // 넘어짐 상태가 풀린 뒤에도 일어나는 모션이 끝날 때까지는 비운다(모션 중에 움직이거나 공격이 나가지 않게).
         // 붙잡힘일 때만 DodgePressed(Space)를 남긴다: PlayerGrabEscape가 연타 횟수를 센다. 회피 코드는 붙잡힘을 스스로 막는다.
         private void Restrain(ref ControlIntent intent)
@@ -131,6 +132,9 @@ namespace BoneBreaker
             if (_kick == null)
                 TryGetComponent(out _kick);
             bool kicking = _kick != null && _kick.IsPlaying;
+            if (_grabEscape == null)
+                TryGetComponent(out _grabEscape);
+            kicking |= _grabEscape != null && _grabEscape.IsRecovering;
             bool gettingUp = _animator != null && _animator.IsGettingUp;
             if (!grabbed && !kicking && !gettingUp && !(_status != null && _status.Has(StatusType.Knockdown)))
             {

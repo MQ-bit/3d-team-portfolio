@@ -16001,6 +16001,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerGrabEscape
   _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+  _data: {fileID: 11400000, guid: a64f7a512a7a1664687e32bada465419, type: 2}
 --- !u!114 &7953277309970034486
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -189,7 +189,7 @@ MonoBehaviour:
   _distancePerCompanion: 2
   _spreadFreeRadius: 6
   _distancePerSpread: 1.2
-  _maxDistance: 12
+  _maxDistance: 6
   _smoothTime: 0.8
 --- !u!1001 &1083001689
 PrefabInstance:
