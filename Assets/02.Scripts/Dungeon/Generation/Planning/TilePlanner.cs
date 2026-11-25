@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BoneBreaker.Generation
 {
     /// <summary>
-    /// 생성 6~8단계: 구역마다 템플릿을 고르고 덩어리를 채운 뒤, 열린 면·표시·단상 계단을 정리해 타일 격자를 만든다.
+    /// 생성 6~8단계: 구역마다 템플릿을 고르고 덩어리를 채운 뒤, 열린 면·표시를 정리해 타일 격자를 만든다.
     /// </summary>
     public static class TilePlanner
     {
@@ -40,11 +40,15 @@ namespace BoneBreaker.Generation
                 CharGrid grid = template.Grid.Transformed(rng.Next(4), rng.Next(2) == 0);
                 FillChunks(grid, zone.Role, set, rng);
                 WriteTiles(plan, zone, grid, rules, rng);
+                CutHallCorners(plan, zone, rules, rng);
                 ClearOpenings(plan, zone, rules.OpeningClearDepth);
                 PlaceMarker(plan, zone);
-                BuildPlatformStairs(plan, zone, rules, rng);
+                if (zone.Corridor)
+                {
+                    NarrowToCorridor(plan, zone, rules, rng);
+                }
 
-                if (CheckZone(plan, zone, rules))
+                if (CheckZone(plan, zone, zone.Corridor ? 0f : rules.MinOpenRatio))
                 {
                     return true;
                 }
@@ -97,7 +101,6 @@ namespace BoneBreaker.Generation
         private static void WriteTiles(MapPlan plan, Zone zone, CharGrid grid, MapRules rules, System.Random rng)
         {
             Vector2Int origin = zone.Cell * plan.ZoneTiles;
-            int platformLevel = Mathf.Min(zone.Level + 1, rules.MaxLevel);
 
             for (int x = 0; x < plan.ZoneTiles; x++)
             {
@@ -113,7 +116,8 @@ namespace BoneBreaker.Generation
                             tile.Kind = rng.Next(2) == 0 ? TileKind.Solid : TileKind.Floor;
                             break;
                         case '^':
-                            tile.Level = platformLevel;
+                            // 11/25: 구역 안 단상은 두지 않는다. 대부분 올라가 봐야 다른 데로 이어지지 않는 막다른 곳이었다.
+                            // 높이는 메인 길의 구역 경계 계단에서만 바뀐다. 템플릿의 '^'는 바닥으로 읽는다
                             break;
                         case 'c':
                             tile.Prop = Prop.Pillar;
@@ -161,6 +165,171 @@ namespace BoneBreaker.Generation
             float p = edgeX && edgeY ? Mathf.Min(1f, chance * cornerMultiplier) : chance;
             return rng.NextDouble() < p;
         }
+
+        // 넓은 방의 바깥 모서리(양옆 모두 방 밖인 구역 모서리)를 비스듬히 깎는다. 열린 면은 다음 단계(ClearOpenings)에서 다시 비운다
+        private static void CutHallCorners(MapPlan plan, Zone zone, MapRules rules, System.Random rng)
+        {
+            if (zone.HallId < 0)
+            {
+                return;
+            }
+
+            Vector2Int origin = zone.Cell * plan.ZoneTiles;
+            int last = plan.ZoneTiles - 1;
+            foreach (Dir vertical in new[] { Dir.S, Dir.N })
+            {
+                foreach (Dir horizontal in new[] { Dir.W, Dir.E })
+                {
+                    if (InSameHall(plan, zone, vertical) || InSameHall(plan, zone, horizontal))
+                    {
+                        continue;
+                    }
+
+                    int cut = rng.Next(rules.HallCornerCut.x, rules.HallCornerCut.y + 1);
+                    for (int i = 0; i < cut; i++)
+                    {
+                        for (int j = 0; i + j < cut; j++)
+                        {
+                            int x = horizontal == Dir.W ? i : last - i;
+                            int y = vertical == Dir.S ? j : last - j;
+                            plan.Tiles[origin.x + x, origin.y + y] = new Tile { Kind = TileKind.Solid, Level = zone.Level };
+                        }
+                    }
+                }
+            }
+        }
+
+        private static bool InSameHall(MapPlan plan, Zone zone, Dir dir)
+        {
+            Zone next = plan.ZoneAt(zone.Cell + dir.Offset());
+            return next != null && next.HallId >= 0 && next.HallId == zone.HallId;
+        }
+
+        // 통로: 열린 면 가운데끼리 잇는 최단 길(같은 길이면 무작위)을 CorridorRadius만큼 넓혀 남기고 나머지는 막는다.
+        // 열린 면 안쪽(OpeningClearDepth)은 그대로 둔다. 넓힐 때는 같은 높이의 빈 바닥만 더한다 (단상·계단 조각이 남지 않게)
+        private static void NarrowToCorridor(MapPlan plan, Zone zone, MapRules rules, System.Random rng)
+        {
+            var ends = new List<Vector2Int>();
+            var keep = new HashSet<Vector2Int>();
+            foreach (Dir dir in Dirs.All)
+            {
+                Opening opening = zone.Openings[(int)dir];
+                if (opening == null)
+                {
+                    continue;
+                }
+
+                ends.Add(EdgeTile(plan, zone, dir, opening.Start + opening.Width / 2, 0));
+                for (int along = opening.Start; along < opening.Start + opening.Width; along++)
+                {
+                    for (int depth = 0; depth < rules.OpeningClearDepth; depth++)
+                    {
+                        keep.Add(EdgeTile(plan, zone, dir, along, depth));
+                    }
+                }
+            }
+
+            if (ends.Count < 2)
+            {
+                return;
+            }
+
+            var path = new HashSet<Vector2Int>();
+            for (int i = 1; i < ends.Count; i++)
+            {
+                List<Vector2Int> route = Route(plan, zone, ends[0], ends[i], rng);
+                if (route == null)
+                {
+                    return;   // 이어지지 않으면 좁히지 않는다 (CheckZone이 다시 뽑게 한다)
+                }
+
+                path.UnionWith(route);
+            }
+
+            keep.UnionWith(path);
+            var frontier = new List<Vector2Int>(path);
+            for (int step = 0; step < rules.CorridorRadius; step++)
+            {
+                var next = new List<Vector2Int>();
+                foreach (Vector2Int tile in frontier)
+                {
+                    foreach (Dir dir in Dirs.All)
+                    {
+                        Vector2Int n = tile + dir.Offset();
+                        if (!keep.Contains(n) && IsWideningFloor(plan, zone, n))
+                        {
+                            keep.Add(n);
+                            next.Add(n);
+                        }
+                    }
+                }
+
+                frontier = next;
+            }
+
+            Vector2Int origin = zone.Cell * plan.ZoneTiles;
+            for (int x = 0; x < plan.ZoneTiles; x++)
+            {
+                for (int y = 0; y < plan.ZoneTiles; y++)
+                {
+                    Vector2Int tile = origin + new Vector2Int(x, y);
+                    if (!keep.Contains(tile))
+                    {
+                        plan.Tiles[tile.x, tile.y] = new Tile { Kind = TileKind.Solid, Level = zone.Level };
+                    }
+                }
+            }
+        }
+
+        private static bool IsWideningFloor(MapPlan plan, Zone zone, Vector2Int tile)
+        {
+            if (!plan.InTiles(tile) || plan.ZoneOfTile(tile) != zone)
+            {
+                return false;
+            }
+
+            Tile t = plan.Tiles[tile.x, tile.y];
+            return t.Kind == TileKind.Floor && t.Level == zone.Level && !t.Blocked;
+        }
+
+        // 구역 안에서 걸어서 from → to 최단 길. 이웃을 무작위 순서로 넓혀 같은 길이 길 중 하나를 고른다
+        private static List<Vector2Int> Route(MapPlan plan, Zone zone, Vector2Int from, Vector2Int to, System.Random rng)
+        {
+            var parent = new Dictionary<Vector2Int, Vector2Int> { [from] = from };
+            var queue = new Queue<Vector2Int>();
+            queue.Enqueue(from);
+            var dirs = new List<Dir>(Dirs.All);
+            while (queue.Count > 0)
+            {
+                Vector2Int tile = queue.Dequeue();
+                if (tile == to)
+                {
+                    var route = new List<Vector2Int>();
+                    for (Vector2Int t = to; t != from; t = parent[t])
+                    {
+                        route.Add(t);
+                    }
+
+                    route.Add(from);
+                    return route;
+                }
+
+                Shuffle(dirs, rng);
+                foreach (Dir dir in dirs)
+                {
+                    Vector2Int next = tile + dir.Offset();
+                    if (plan.InTiles(next) && plan.ZoneOfTile(next) == zone && !parent.ContainsKey(next) && plan.CanWalk(tile, dir))
+                    {
+                        parent[next] = tile;
+                        queue.Enqueue(next);
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static void Shuffle<T>(IList<T> list, System.Random rng) => LayoutPlanner.Shuffle(list, rng);
 
         // 열린 면 안쪽 clearDepth줄(MapRules.OpeningClearDepth)은 구역 높이의 빈 바닥으로 만든다. 이웃이 한 단 높으면 경계 줄을 그쪽으로 오르는 계단으로 바꾼다.
         private static void ClearOpenings(MapPlan plan, Zone zone, int clearDepth)
@@ -237,155 +406,8 @@ namespace BoneBreaker.Generation
             plan.Tiles[origin.x + center, origin.y + center] = new Tile { Kind = TileKind.Floor, Level = zone.Level, Prop = marker };
         }
 
-        // 단상(구역 높이 +1인 칸 덩어리)마다 아래 바닥에서 오르는 계단을 서로 멀리 떨어지게 놓는다. 모자라면 단상을 낮춘다.
-        private static void BuildPlatformStairs(MapPlan plan, Zone zone, MapRules rules, System.Random rng)
-        {
-            Vector2Int origin = zone.Cell * plan.ZoneTiles;
-            var visited = new HashSet<Vector2Int>();
-
-            for (int x = 0; x < plan.ZoneTiles; x++)
-            {
-                for (int y = 0; y < plan.ZoneTiles; y++)
-                {
-                    var start = new Vector2Int(origin.x + x, origin.y + y);
-                    if (visited.Contains(start) || !IsPlatform(plan, zone, start))
-                    {
-                        continue;
-                    }
-
-                    List<Vector2Int> platform = Flood(plan, zone, start, visited);
-                    List<(Vector2Int tile, Dir dir)> candidates = StairsCandidates(plan, zone, platform);
-                    List<(Vector2Int tile, Dir dir)> chosen = PickSpread(candidates, rules.PlatformStairs, rng);
-
-                    if (chosen.Count < rules.PlatformStairs)
-                    {
-                        foreach (Vector2Int tile in platform)
-                        {
-                            plan.Tiles[tile.x, tile.y].Level = zone.Level;
-                        }
-
-                        continue;
-                    }
-
-                    foreach ((Vector2Int tile, Dir dir) in chosen)
-                    {
-                        plan.Tiles[tile.x, tile.y] = new Tile { Kind = TileKind.Stairs, Level = zone.Level, StairsDir = dir };
-                    }
-                }
-            }
-        }
-
-        private static bool IsPlatform(MapPlan plan, Zone zone, Vector2Int tile)
-        {
-            Tile t = plan.Tiles[tile.x, tile.y];
-            return t.Kind == TileKind.Floor && t.Level > zone.Level;
-        }
-
-        private static List<Vector2Int> Flood(MapPlan plan, Zone zone, Vector2Int start, HashSet<Vector2Int> visited)
-        {
-            var result = new List<Vector2Int>();
-            var queue = new Queue<Vector2Int>();
-            queue.Enqueue(start);
-            visited.Add(start);
-            while (queue.Count > 0)
-            {
-                Vector2Int tile = queue.Dequeue();
-                result.Add(tile);
-                foreach (Dir dir in Dirs.All)
-                {
-                    Vector2Int next = tile + dir.Offset();
-                    if (plan.InTiles(next) && plan.ZoneOfTile(next) == zone && !visited.Contains(next) && IsPlatform(plan, zone, next))
-                    {
-                        visited.Add(next);
-                        queue.Enqueue(next);
-                    }
-                }
-            }
-
-            return result;
-        }
-
-        // 계단 자리: 단상 바로 옆의 빈 바닥이고, 그 뒤(올라오기 시작하는 쪽)에도 빈 바닥이 있으며 구역 가장자리가 아닌 칸
-        private static List<(Vector2Int, Dir)> StairsCandidates(MapPlan plan, Zone zone, List<Vector2Int> platform)
-        {
-            var result = new List<(Vector2Int, Dir)>();
-            foreach (Vector2Int top in platform)
-            {
-                foreach (Dir dir in Dirs.All)
-                {
-                    Vector2Int foot = top - dir.Offset();
-                    Vector2Int approach = foot - dir.Offset();
-                    if (IsPlainFloor(plan, zone, foot) && IsPlainFloor(plan, zone, approach) && !IsZoneBorder(plan, foot))
-                    {
-                        result.Add((foot, dir));
-                    }
-                }
-            }
-
-            return result;
-        }
-
-        private static bool IsPlainFloor(MapPlan plan, Zone zone, Vector2Int tile)
-        {
-            if (!plan.InTiles(tile) || plan.ZoneOfTile(tile) != zone)
-            {
-                return false;
-            }
-
-            Tile t = plan.Tiles[tile.x, tile.y];
-            return t.Kind == TileKind.Floor && t.Level == zone.Level && t.Prop == Prop.None;
-        }
-
-        private static bool IsZoneBorder(MapPlan plan, Vector2Int tile)
-        {
-            int lx = tile.x % plan.ZoneTiles;
-            int ly = tile.y % plan.ZoneTiles;
-            int last = plan.ZoneTiles - 1;
-            return lx == 0 || ly == 0 || lx == last || ly == last;
-        }
-
-        private static List<(Vector2Int tile, Dir dir)> PickSpread(List<(Vector2Int tile, Dir dir)> candidates, int count, System.Random rng)
-        {
-            var chosen = new List<(Vector2Int tile, Dir dir)>();
-            if (candidates.Count == 0)
-            {
-                return chosen;
-            }
-
-            chosen.Add(candidates[rng.Next(candidates.Count)]);
-            while (chosen.Count < count)
-            {
-                (Vector2Int, Dir) best = default;
-                float bestDistance = 0f;
-                foreach ((Vector2Int tile, Dir dir) candidate in candidates)
-                {
-                    float nearest = float.MaxValue;
-                    foreach ((Vector2Int tile, Dir dir) picked in chosen)
-                    {
-                        nearest = Mathf.Min(nearest, Vector2Int.Distance(candidate.tile, picked.tile));
-                    }
-
-                    if (nearest > bestDistance)
-                    {
-                        bestDistance = nearest;
-                        best = candidate;
-                    }
-                }
-
-                // 이미 고른 칸과 겹치는 후보뿐이면 더 못 놓는다
-                if (bestDistance < 1f)
-                {
-                    break;
-                }
-
-                chosen.Add(best);
-            }
-
-            return chosen;
-        }
-
         // 구역 안에서 열린 면·표시 칸이 모두 이어지는지, 걸을 수 있는 칸이 충분한지 본다. 못 가는 구석은 막힘으로 바꾼다.
-        private static bool CheckZone(MapPlan plan, Zone zone, MapRules rules)
+        private static bool CheckZone(MapPlan plan, Zone zone, float minOpenRatio)
         {
             var targets = new List<Vector2Int>();
             foreach (Dir dir in Dirs.All)
@@ -441,7 +463,7 @@ namespace BoneBreaker.Generation
                 }
             }
 
-            return open >= rules.MinOpenRatio * plan.ZoneTiles * plan.ZoneTiles;
+            return open >= minOpenRatio * plan.ZoneTiles * plan.ZoneTiles;
         }
 
         private static HashSet<Vector2Int> Reach(MapPlan plan, Zone zone, Vector2Int start)

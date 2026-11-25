@@ -14815,6 +14815,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 2670817972376295167}
     m_Modifications:
+    - target: {fileID: -8753333483642116288, guid: 53e6970f839c88a4581c6d3c0b444ffd, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 53e6970f839c88a4581c6d3c0b444ffd, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -14855,14 +14859,46 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -4219506802544589539, guid: 53e6970f839c88a4581c6d3c0b444ffd, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -2591594810243057547, guid: 53e6970f839c88a4581c6d3c0b444ffd, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -1296569131805605410, guid: 53e6970f839c88a4581c6d3c0b444ffd, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 53e6970f839c88a4581c6d3c0b444ffd, type: 3}
       propertyPath: m_Name
       value: Skeleton_Mage
+      objectReference: {fileID: 0}
+    - target: {fileID: 1766107317688927939, guid: 53e6970f839c88a4581c6d3c0b444ffd, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2131620637271574675, guid: 53e6970f839c88a4581c6d3c0b444ffd, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4728413743036674231, guid: 53e6970f839c88a4581c6d3c0b444ffd, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5548941160330545907, guid: 53e6970f839c88a4581c6d3c0b444ffd, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: 53e6970f839c88a4581c6d3c0b444ffd, type: 3}
       propertyPath: m_Controller
       value: 
       objectReference: {fileID: 22100000, guid: 783b9ebbdab989a459067046c73329d6, type: 2}
+    - target: {fileID: 6800260847235997587, guid: 53e6970f839c88a4581c6d3c0b444ffd, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
@@ -14911,8 +14947,6 @@ MonoBehaviour:
   _castStateName: Cast
   _chargeWindupStateName: ChargeWindup
   _chargeRecoverStateName: ChargeRecover
-  _pulledStateName: Pulled
-  _pushedStateName: Pushed
   _knockStateName: Knocked
   _knockTimeParamName: KnockTime
   _leapStateName: Leap
@@ -14927,9 +14961,26 @@ MonoBehaviour:
   _hitClipName: Hit_B
   _fallbackHitClipLength: 0.9
   _hitPlaybackSpeed: 1.5
-  _pulledClipName: Dodge_Forward
-  _pushedClipName: Dodge_Backward
-  _fallbackDisplaceClipLength: 0.4
+  _displacePose:
+    _pullBlendIn: 0.12
+    _pushBlendIn: 0.05
+    _recoverSeconds: 0.3
+    _pullLift: 0.25
+    _pullLean: 55
+    _pullArmTrail: 70
+    _pullFlailDegrees: 28
+    _pullFlailHz: 6.5
+    _pullKickDegrees: 22
+    _pullKickHz: 5
+    _pullShakeDegrees: 6
+    _pushLift: 0.3
+    _pushFold: 38
+    _pushArmFling: 90
+    _pushArmSpread: 65
+    _pushHeadSnap: 30
+    _pushSnapSeconds: 0.12
+    _pushLegTrail: 30
+    _pushKneeBend: 35
   _hipsBoneName: hips
   _knockClipName: Skeletons_Awaken_Floor
   _fallbackKnockClipLength: 2.3
@@ -14964,6 +15015,10 @@ MonoBehaviour:
   _fallbackChargeWindupClipLength: 1.07
   _chargeRecoverClipName: Enemy_Headbutt_Hit
   _fallbackChargeRecoverClipLength: 0.6
+  _attack2StateName: Attack2
+  _attack2ClipName: Melee_2H_Attack_Slice
+  _fallbackAttack2ClipLength: 1.1
+  _attack2ImpactNormalized: 0.38
   _castClipName: Ranged_Magic_Raise
   _fallbackCastClipLength: 2.1
   _castReleaseNormalized: 0.67
@@ -15044,6 +15099,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: de618a95d698c3244ab64d7b2e0a6464, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: de618a95d698c3244ab64d7b2e0a6464, type: 3}
+      propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: de618a95d698c3244ab64d7b2e0a6464, type: 3}

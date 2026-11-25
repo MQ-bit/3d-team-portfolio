@@ -68,6 +68,8 @@ namespace BoneBreaker
         [SerializeField] private float _pounceBackoffDistance;
         [Tooltip("Rogue가 덮치기 전에 걸어서 물러나는 속도(m/s). 가안 2.5")]
         [SerializeField] private float _pounceBackoffSpeed;
+        [Tooltip("Rogue가 덮치기 전에 물러날 자리로 고르지 않는 대상 정면 범위(정면에서 좌우 각도, 도). 0이면 정면도 고른다. 가안 45")]
+        [SerializeField] private float _pounceBackoffFrontAngle;
         [Tooltip("Rogue 덮치기: 경고 시작 후 착지 지점을 고정하는 시점(초). 경고 시간은 SpecialWarning. 가안 0.5")]
         [SerializeField] private float _pounceAimLockSeconds;
         [Tooltip("Rogue 덮치기 도약 시간(초). 가장 멀리(SpecialRange) 뛸 때 기준이고 가까우면 짧아진다. 가안 0.55")]
@@ -223,6 +225,7 @@ namespace BoneBreaker
         public float PounceMinRange => _pounceMinRange;
         public float PounceBackoffDistance => _pounceBackoffDistance;
         public float PounceBackoffSpeed => _pounceBackoffSpeed;
+        public float PounceBackoffFrontAngle => _pounceBackoffFrontAngle;
         public float PounceAimLockSeconds => _pounceAimLockSeconds;
         public float PounceLeapSeconds => _pounceLeapSeconds;
         public float PounceCatchRadius => _pounceCatchRadius;
