@@ -2250,6 +2250,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 7070656467683918935, guid: 59b41419990b4dc43a1d5df8bf658d82, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8010647671318529109, guid: 59b41419990b4dc43a1d5df8bf658d82, type: 3}
       propertyPath: m_Name
       value: Mage
@@ -7579,7 +7583,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2946238575553243950, guid: c2dc4f818d8d83840bca460f8045e44a, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 5586912104584599568, guid: c2dc4f818d8d83840bca460f8045e44a, type: 3}
       propertyPath: m_LocalPosition.x
