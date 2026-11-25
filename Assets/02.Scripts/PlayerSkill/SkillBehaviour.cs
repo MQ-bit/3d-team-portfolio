@@ -72,7 +72,8 @@ public abstract class SkillBehaviour : MonoBehaviour
     // 회피는 PlayerAnimator가 모션만 끊으므로, 판정·이동처럼 스킬이 맡은 나머지는 여기서 멈춘다
     protected virtual void Update()
     {
-        if (IsCasting && Animator != null && Animator.IsDodging)
+        // 회피에서 빠져나오는 전환 중에 시작한 스킬(회피 → 스킬 연계)은 끊지 않는다
+        if (IsCasting && Animator != null && Animator.BlocksSkillForDodge)
         {
             Cancel();
         }

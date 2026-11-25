@@ -15,6 +15,9 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     private static readonly int SkillQHash = Animator.StringToHash("SkillQ");
     private static readonly int SkillEHash = Animator.StringToHash("SkillE");
     private static readonly int SkillRHash = Animator.StringToHash("SkillR");
+    private static readonly int SkillQStateHash = Animator.StringToHash("Skill.SkillQ");
+    private static readonly int SkillEStateHash = Animator.StringToHash("Skill.SkillE");
+    private static readonly int SkillRStateHash = Animator.StringToHash("Skill.SkillR");
     private static readonly int SkillCancelHash = Animator.StringToHash("SkillCancel");
     private static readonly int SkillSpeedHash = Animator.StringToHash("SkillSpeed");
     private static readonly int AttackSpeedHash = Animator.StringToHash("AttackSpeed");
@@ -26,6 +29,8 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     [SerializeField] private TrailRenderer _trail;   // 임시 회피 트레일. 회피 중에만 켠다
     [Tooltip("피격 경직 수치(GameFeelData)를 읽는다. 비우면 피격 모션만 나오고 경직은 걸지 않는다")]
     [SerializeField] private BoneBreaker.GameConfig _config;
+    [Tooltip("회피에서 빠져나오며 바로 쓴 Q·E·R 모션이 섞여 드는 시간(초). 평소 스킬 전환(0.05초)보다 길게 두어 회피 자세에서 스킬로 이어지게 한다. 0이면 평소대로")]
+    [SerializeField, Min(0f)] private float _afterDodgeSkillBlend = 0.15f;
 
     private Rigidbody _body;
     private int _fullBodyLayer;
@@ -69,6 +74,17 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
 
     /// <summary>맞은 뒤의 짧은 경직(이동 감속·완전 정지). CharacterControl이 이 동안 행동 입력을 보류한다.</summary>
     public PlayerReaction.StaggerKind Stagger => _reaction.Stagger;
+
+    /// <summary>
+    /// 회피 모션이 끝나 빠져나오는 전환 중인가 (아직 IsDodging은 true). 이때는 Q·E·R을 받아, 회피 자세가 걷히는 동안
+    /// 아래 Skill 레이어에서 스킬 모션이 미리 섞여 들게 한다 (회피 → 스킬 연계).
+    /// </summary>
+    public bool IsDodgeEnding => _fullBodyLayer >= 0 && _animator.IsInTransition(_fullBodyLayer) &&
+        _animator.GetCurrentAnimatorStateInfo(_fullBodyLayer).tagHash == DodgeTagHash &&
+        _animator.GetNextAnimatorStateInfo(_fullBodyLayer).tagHash != DodgeTagHash;
+
+    /// <summary>스킬을 시작할 수 없는 회피 중인가. 회피에서 빠져나오는 전환(IsDodgeEnding)은 스킬을 받는다.</summary>
+    public bool BlocksSkillForDodge => IsDodging && !IsDodgeEnding;
 
     public bool IsDodging => (_dodgeRule != null && _dodgeRule.TeleportedThisFrame) || _fullBodyLayer >= 0 &&
         (_animator.GetCurrentAnimatorStateInfo(_fullBodyLayer).tagHash == DodgeTagHash ||
@@ -220,21 +236,33 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     /// </summary>
     public void PlaySkill(BoneBreaker.SkillSlot slot, float speed = 1f)
     {
-        if (IsDodging) return;
+        bool afterDodge = IsDodgeEnding;
+        if (IsDodging && !afterDodge) return;
 
         int trigger;
+        int state;
         switch (slot)
         {
-            case BoneBreaker.SkillSlot.Q: trigger = SkillQHash; break;
-            case BoneBreaker.SkillSlot.E: trigger = SkillEHash; break;
-            case BoneBreaker.SkillSlot.R: trigger = SkillRHash; break;
+            case BoneBreaker.SkillSlot.Q: trigger = SkillQHash; state = SkillQStateHash; break;
+            case BoneBreaker.SkillSlot.E: trigger = SkillEHash; state = SkillEStateHash; break;
+            case BoneBreaker.SkillSlot.R: trigger = SkillRHash; state = SkillRStateHash; break;
             default: return;
         }
 
         CancelHitReaction();
         _animator.ResetTrigger(SkillCancelHash);   // 남은 캔슬 요청이 새 스킬을 끊지 않게
         _animator.SetFloat(SkillSpeedHash, speed);
-        _animator.SetTrigger(trigger);
+        // 회피에서 빠져나오는 중이면 트리거 대신 직접 길게 섞어, 걷히는 회피 자세 아래에서 스킬 자세가 미리 올라오게 한다
+        if (afterDodge && _afterDodgeSkillBlend > 0f && _skillLayer >= 0 && _animator.HasState(_skillLayer, state))
+        {
+            _animator.ResetTrigger(trigger);
+            _animator.CrossFadeInFixedTime(state, _afterDodgeSkillBlend, _skillLayer, 0f);
+        }
+        else
+        {
+            _animator.SetTrigger(trigger);
+        }
+
         _skillRequestFrame = Time.frameCount;
     }
 
