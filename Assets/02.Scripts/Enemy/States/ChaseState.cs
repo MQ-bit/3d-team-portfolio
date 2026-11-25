@@ -7,6 +7,7 @@ namespace BoneBreaker.Enemy
     /// 대상에게 걸어가다가 공격 거리(EnemyData.AttackRange) 안에 들어오면 공격 상태로 넘어간다.
     /// 공격 슬롯을 쓰는 종류(Minion)는 대상 가까이(EngageDistance) 오면 슬롯을 받아 그 자리로 가서 공격하고 (슬롯이 돌아가 있으면 그 거리부터 둘레를 돌며 퍼진다),
     /// 슬롯이 다 찼으면 SlotWaitState로 넘어간다. 대상이 없으면 제자리에서 기다린다.
+    /// 슬롯은 서는 자리일 뿐이고, 때리는 것은 공격 토큰이 정한다: 슬롯이 없어도 공격 거리 안이면 토큰을 받아 때린다 (11/25).
     /// </summary>
     public sealed class ChaseState : IEnemyState
     {
@@ -128,6 +129,10 @@ namespace BoneBreaker.Enemy
             Vector3 targetPosition = _controller.Target.Object.transform.position;
             Vector3 self = _controller.transform.position;
             float distance = HorizontalDistance(targetPosition, self);
+
+            // 슬롯이 없어도 공격 거리 안이고 토큰이 남았으면 바로 때린다 (자리와 공격 권한은 따로, 11/25)
+            if (!_controller.HasSlot && distance <= _controller.Data.AttackRange && TryEnterAttack())
+                return true;
 
             if (!_controller.HasSlot && distance <= EngageDistance && !_controller.TryAcquireSlot())
             {
@@ -273,16 +278,10 @@ namespace BoneBreaker.Enemy
             _bestSlotDistance = float.MaxValue;
         }
 
+        // 방향은 AttackState의 예비 동작 동안 맞춘다. 공격 상태가 없거나 공격 토큰이 없으면 false (계속 쫓는다)
         private bool TryEnterAttack()
         {
-            // 방향은 AttackState의 예비 동작 동안 맞춘다. 어떤 공격 상태로 갈지는 종류별 Behaviour가 정한다
-            // null이면 상태 머신이 비어 멈춰 버리므로, 그때는 전환하지 않고 계속 쫓는다
-            IEnemyState attack = _controller.Behaviour.PickAttackState();
-            if (attack == null)
-                return false;
-
-            _controller.ChangeState(attack);
-            return true;
+            return _controller.TryStartAttack();
         }
 
         private void Hold(EnemyMotor motor)

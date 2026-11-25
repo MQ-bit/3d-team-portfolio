@@ -7,7 +7,7 @@ namespace BoneBreaker.Enemy
     /// <summary>
     /// 공격 슬롯이 다 찼을 때(Minion) 대상 둘레 원(EnemyData.SlotWaitRadiusRange) 위를 천천히 서성이며 기다린다 (HJ07).
     /// EnemyData.SlotRetryInterval마다 슬롯을 다시 요청하고, 받으면 Chase로 돌아가 슬롯 자리로 간다.
-    /// 대상이 바뀌거나 멀리 가면 Chase로 돌아간다.
+    /// 대상이 바뀌거나 멀리 가면 Chase로 돌아간다. 대상이 공격 거리 안으로 들어오면 공격 토큰을 받아 때리고 다시 물러난다 (11/25).
     /// 대기 자리 나누기(11/25): 같은 대상을 기다리는 적끼리 서로의 자리를 알고, 새 자리를 고를 때 후보 중
     /// 다른 대기자와 각도가 가장 많이 벌어진 곳을 고른다 (다가온 쪽에 2~3마리씩 뭉치지 않게).
     /// 멀리 건너가며 대상을 가로지르지 않게 이동 각도에 벌점을 주고, 대상과 사이에 벽이 있는 자리는 뺀다.
@@ -93,6 +93,12 @@ namespace BoneBreaker.Enemy
                 _controller.ChangeState(_controller.ChaseState);
                 return;
             }
+
+            // 대상이 공격 거리 안으로 들어오면(포위를 뚫고 옆을 지나가는 등) 토큰이 남은 한 슬롯 없이도 때린다.
+            // 다 때리면 쫓기 → 대기로 돌아와 대기 자리로 물러난다 (치고 빠지기, 11/25)
+            float attackRange = _controller.Data.AttackRange;
+            if (toTarget.sqrMagnitude <= attackRange * attackRange && _controller.TryStartAttack())
+                return;
 
             EnemyMotor motor = _controller.Motor;
             motor.MoveTo(targetPosition + _offset, WaitPointStoppingDistance);

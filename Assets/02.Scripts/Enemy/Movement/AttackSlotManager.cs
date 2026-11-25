@@ -10,6 +10,9 @@ namespace BoneBreaker.Enemy
     /// 다른 사람 프리팹을 고치지 않도록 대상에 컴포넌트를 붙이지 않고 여기서 Dictionary로 관리한다.
     /// 슬롯 위치는 대상 둘레 반지름 SpawnTableData.AttackSlotRadius 원 위, 월드 기준 같은 간격(5개면 72°). 대상이 돌아도 슬롯은 돌지 않는다.
     /// 슬롯 수·반지름은 SpawnDirector가 시작할 때 SpawnTableData에서 넣는다(Configure). 넣기 전에는 슬롯을 나눠 주지 않는다.
+    /// 11/25 자리와 공격 권한 나누기: 슬롯은 '서는 자리'만 정하고, 때릴 권한은 공격 토큰으로 따로 센다.
+    /// 대상마다 동시에 기본 공격 중인 적은 슬롯 수(AttackSlotsPerTarget)까지. 공격 거리 안이면 슬롯이 없는 적(대기자)도 토큰을 받아 때린다.
+    /// 토큰은 공격을 시작할 때 받고 AttackState가 끝날 때(Exit) 돌려준다. 그래서 포위를 뚫고 대기자 옆을 지나가면 그 대기자가 때린다.
     /// </summary>
     public static class AttackSlotManager
     {
@@ -18,6 +21,8 @@ namespace BoneBreaker.Enemy
 
         // 대상 → 슬롯별 주인 (null = 빈 슬롯). 대상이 처음 노려질 때 만든다
         private static readonly Dictionary<GameObject, EnemyController[]> Rings = new Dictionary<GameObject, EnemyController[]>();
+        // 대상 → 지금 기본 공격 중(토큰을 가진) 적 수
+        private static readonly Dictionary<GameObject, int> AttackTokens = new Dictionary<GameObject, int>();
         // 0 = 아직 SpawnTableData에서 받지 않음
         private static int _slotsPerTarget;
         private static float _slotRadius;
@@ -31,6 +36,7 @@ namespace BoneBreaker.Enemy
         private static void ResetStatics()
         {
             Rings.Clear();
+            AttackTokens.Clear();
             _slotsPerTarget = 0;
             _slotRadius = 0f;
             _warnedNotConfigured = false;
@@ -123,6 +129,40 @@ namespace BoneBreaker.Enemy
 
             ring[slotIndex] = enemy;
             return true;
+        }
+
+        /// <summary>
+        /// target을 지금 때리는 적이 슬롯 수보다 적으면 토큰 하나를 준다. counted가 true면 돌려줄 때 ReturnAttackToken을 불러야 한다.
+        /// 슬롯 수가 정해지지 않았으면(SpawnTable 없음) 막지 않고 세지도 않는다 (counted false).
+        /// </summary>
+        public static bool TryTakeAttackToken(GameObject target, out bool counted)
+        {
+            counted = false;
+            if (target == null)
+                return false;
+            if (_slotsPerTarget < 1)
+                return true;
+
+            AttackTokens.TryGetValue(target, out int used);
+            if (used >= _slotsPerTarget)
+                return false;
+
+            AttackTokens[target] = used + 1;
+            counted = true;
+            return true;
+        }
+
+        /// <summary>TryTakeAttackToken으로 받은(counted) 토큰을 돌려준다.</summary>
+        public static void ReturnAttackToken(GameObject target)
+        {
+            // target이 파괴됐어도 키는 남아 있을 수 있어 ReferenceEquals로 본다
+            if (ReferenceEquals(target, null) || !AttackTokens.TryGetValue(target, out int used))
+                return;
+
+            if (used <= 1)
+                AttackTokens.Remove(target);
+            else
+                AttackTokens[target] = used - 1;
         }
 
         /// <summary>enemy가 가진 슬롯이 맞을 때만 비운다. 이미 비었거나 다른 적의 것이면 아무것도 안 한다.</summary>

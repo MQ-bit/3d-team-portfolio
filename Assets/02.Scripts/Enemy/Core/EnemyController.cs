@@ -29,6 +29,8 @@ namespace BoneBreaker.Enemy
         private readonly List<Collider> _colliders = new List<Collider>();
         private GameObject _slotTarget;
         private int _slotIndex = -1;
+        // 공격 토큰을 받은 대상 (기본 공격 중일 때만, 슬롯 쓰는 종류만). null이면 없음
+        private GameObject _tokenTarget;
         private Vector3 _deathPushDirection;
         // 끌림·밀림·넘어짐 때 몸을 돌리는 시간(연출). 한 프레임에 돌리면 순간 회전이 보인다
         private const float ReactionTurnSeconds = 0.1f;
@@ -188,6 +190,7 @@ namespace BoneBreaker.Enemy
 
             _fsm.Clear();
             ReleaseSlot();
+            ReturnAttackToken();
             _targets.Clear();
             _behaviour.ResetForReuse();
             if (_scatter != null)
@@ -230,6 +233,50 @@ namespace BoneBreaker.Enemy
 
             _slotTarget = target;
             _slotIndex = index;
+            return true;
+        }
+
+        /// <summary>
+        /// 기본 공격을 시작한다 (ChaseState·SlotWaitState). 어떤 공격 상태로 갈지는 종류별 Behaviour가 정한다.
+        /// 슬롯 쓰는 종류의 기본 공격(AttackState)은 공격 토큰이 있어야 시작한다 (대상마다 동시 공격 수 제한, 11/25).
+        /// 토큰은 AttackState.Exit에서 돌려준다. 공격 상태가 없거나 토큰이 없으면 false (상태를 바꾸지 않는다).
+        /// </summary>
+        public bool TryStartAttack()
+        {
+            // null이면 상태 머신이 비어 멈춰 버리므로, 그때는 전환하지 않는다
+            IEnemyState attack = _behaviour.PickAttackState();
+            if (attack == null)
+                return false;
+            if (_data.UsesAttackSlot && attack == _behaviour.AttackState && !TryTakeAttackToken())
+                return false;
+
+            _fsm.Change(attack);
+            return true;
+        }
+
+        /// <summary>AttackState가 끝날 때 부른다. 받은 공격 토큰이 없으면 아무것도 안 한다.</summary>
+        public void ReturnAttackToken()
+        {
+            if (_tokenTarget == null)
+                return;
+
+            AttackSlotManager.ReturnAttackToken(_tokenTarget);
+            _tokenTarget = null;
+        }
+
+        private bool TryTakeAttackToken()
+        {
+            if (_tokenTarget != null)
+                return true;
+            if (!_targets.HasCurrent)
+                return false;
+
+            GameObject target = _targets.Current.Object;
+            if (!AttackSlotManager.TryTakeAttackToken(target, out bool counted))
+                return false;
+
+            if (counted)
+                _tokenTarget = target;
             return true;
         }
 
