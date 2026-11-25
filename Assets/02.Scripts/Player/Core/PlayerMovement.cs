@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using BoneBreaker;
 using UnityEngine;
 
-/// 플레이어 몸의 이동 전부: 입력 이동, 속도 배율, 도약이동(Leap), 순간이동(Teleport).
+/// 플레이어 몸의 이동 전부: 입력 이동, 속도 배율, 도약이동(Leap), 포물선 도약(ArcLeap), 순간이동(Teleport).
 /// 입력은 Update에서 읽고 속도는 FixedUpdate에서 Rigidbody에 적용한다. 거리·시간 같은 수치는 부르는 쪽(스킬 데이터)이 정한다.
 [DefaultExecutionOrder(ControlOrder.Movement)]
 [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider), typeof(CharacterControl))]
@@ -39,6 +39,12 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
     // 묻혔을 때 올라갈 지면을 찾는 위쪽 탐색 거리(m)
     private const float BuriedRecoverProbeUp = 7f;
 
+    // 포물선 도약 착지 지점 찾기 (판정 여유값): 못 찾으면 이 간격(m)으로 시작 쪽으로 당겨 오며 다시 찾고,
+    // 시작 높이 아래로는 던전 두 단(4m)보다 깊게, 위로는 정점 높이까지(정점이 낮아도 LandingProbeUpMin까지) 찾는다
+    private const float LandingSearchStep = 0.5f;
+    private const float LandingProbeDown = 6f;
+    private const float LandingProbeUpMin = 1f;
+
     // 발소리 한 번이 나는 이동 거리(m). 연출 파라미터라 코드에 둔다
     private const float FootstepStride = 1.4f;
     private float _strideTravelled;
@@ -67,6 +73,12 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
     private CharacterControl _control;
     private Vector3 _leapVelocity;
     private float _leapRemaining;
+    private Vector3 _arcStart;
+    private Vector3 _arcEnd;
+    private float _arcHeight;
+    private float _arcApex;
+    private float _arcDuration;
+    private float _arcElapsed;
 
     // ---------------------------------------------------------------- 상태와 이벤트
 
@@ -103,6 +115,12 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
 
     private void FixedUpdate()
     {
+        if (IsArcLeaping)
+        {
+            StepArcLeap();
+            return;
+        }
+
         if (IsLeaping)
         {
             _body.useGravity = true;
@@ -249,11 +267,13 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
         return clear;
     }
 
-    /// <summary>붙잡힘·사망처럼 밖에서 도약을 끊어야 할 때 부른다.</summary>
+    /// <summary>붙잡힘·사망·밀림처럼 밖에서 도약을 끊어야 할 때 부른다. 포물선 도약도 같이 끊는다.</summary>
     public void CancelLeap()
     {
         if (IsLeaping)
             EndLeap(completed: false);
+
+        CancelArcLeap();
     }
 
     /// <summary>
@@ -263,6 +283,116 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
     public void Displace(Vector3 direction, float distance, float duration)
     {
         AllyDisplacement.Displace(direction, distance, duration);
+    }
+
+    // ---------------------------------------------------------------- 공개 API: 포물선 도약
+
+    /// <summary>
+    /// 포물선 도약 중인가. 회피용 도약이동(IsLeaping)과 따로 둔다: 회피 잔상·회피 종료 처리가 붙지 않게.
+    /// </summary>
+    public bool IsArcLeaping { get; private set; }
+
+    /// <summary>
+    /// 포물선 도약(도약 강타): target 쪽으로 수평 maxDistance 안에서 duration초 동안 최고 height(m)까지 뛰어 착지한다.
+    /// apexRatio(0~1) 시점에 정점에 닿는다 (0.5보다 크면 천천히 올라 빠르게 내리꽂는다).
+    /// 착지 지점은 Ground 레이어의 걸을 수 있는 땅이고, 가는 길에 넘을 수 없는 벽이 없어야 한다 (PlayerBodySweep.HasWallBetween).
+    /// 그런 곳이 없으면 target에서 시작 쪽으로 당겨 오며 찾고, 끝내 없으면 제자리에서 뛰었다 내린다.
+    /// 착지 지점을 돌려준다. 이미 도약 중이면 시작하지 않고 지금 위치를 돌려준다.
+    /// </summary>
+    public Vector3 ArcLeap(Vector3 target, float maxDistance, float duration, float height, float apexRatio)
+    {
+        if (IsLeaping || IsArcLeaping || duration <= 0f)
+            return _body.position;
+
+        _arcStart = _body.position;
+        _arcEnd = FindArcLanding(target, maxDistance, height);
+        _arcHeight = height;
+        _arcApex = Mathf.Clamp(apexRatio, 0.05f, 0.95f);
+        _arcDuration = duration;
+        _arcElapsed = 0f;
+        IsArcLeaping = true;
+        return _arcEnd;
+    }
+
+    /// <summary>사망·붙잡힘처럼 밖에서 포물선 도약을 끊을 때 부른다. 끊긴 자리에서 중력으로 떨어진다.</summary>
+    public void CancelArcLeap()
+    {
+        if (IsArcLeaping)
+            EndArcLeap();
+    }
+
+    // 조준 지점을 사거리로 자르고, 그 자리부터 시작 쪽으로 당겨 오며 "Ground 땅이 있고 가는 길에 벽이 없는" 첫 자리를 고른다
+    private Vector3 FindArcLanding(Vector3 target, float maxDistance, float height)
+    {
+        Vector3 start = _body.position;
+        Vector3 offset = target - start;
+        offset.y = 0f;
+        offset = Vector3.ClampMagnitude(offset, maxDistance);
+        float probeUp = Mathf.Max(height, LandingProbeUpMin);
+
+        // 발밑에도 Ground가 없으면(바닥 레이어를 배정하지 않은 테스트 씬) 땅·벽 검사 없이 시작 높이로 수평 이동한다
+        if (!_sweep.TryFindLandingHeight(start, probeUp, LandingProbeDown, out float startGround))
+            return start + offset;
+
+        float distance = offset.magnitude;
+        Vector3 direction = distance > 0f ? offset / distance : Vector3.zero;
+        for (float d = distance; d > 0f; d -= LandingSearchStep)
+        {
+            Vector3 candidate = start + direction * d;
+            if (_sweep.TryFindLandingHeight(candidate, probeUp, LandingProbeDown, out float groundY))
+            {
+                candidate.y = groundY;
+                if (!PlayerBodySweep.HasWallBetween(start, candidate))
+                    return candidate;
+            }
+        }
+
+        return new Vector3(start.x, startGround, start.z);
+    }
+
+    // 시작·착지 지점을 잇는 직선에 포물선 높이를 더한 자리로 옮긴다. 직선이 볼록한 지형(내리막 모서리) 속을 지나면 그 땅 위로 올린다:
+    // 얇은 경사 판 속으로 들어가면 물리가 판 아래로 밀어내 바닥 밑으로 떨어진다
+    private void StepArcLeap()
+    {
+        _arcElapsed += Time.fixedDeltaTime;
+        float t = Mathf.Clamp01(_arcElapsed / _arcDuration);
+        Vector3 next = Vector3.Lerp(_arcStart, _arcEnd, t) + Vector3.up * (_arcHeight * ArcHeight(t, _arcApex));
+        if (PlayerBodySweep.TrySweepGroundHeight(next, next.y, _capsule.height, out float groundY))
+            next.y = Mathf.Max(next.y, groundY);
+
+        _sweep.IgnoreEnemiesAhead(Vector3.Distance(_body.position, next));
+        _body.linearVelocity = Vector3.zero;   // 중력 속도가 쌓여 경로를 끌어내리거나 착지 후 튀지 않게
+        if (t < 1f)
+        {
+            _body.MovePosition(next);
+            return;
+        }
+
+        // 착지: 바로 옮기고, 경사에 내려 둥근 발이 묻혔으면 물리가 밀어내기 전에 지면 위로 올린다
+        _body.position = next;
+        transform.position = next;
+        EndArcLeap();
+        RecoverFromBuried();
+    }
+
+    private void EndArcLeap()
+    {
+        IsArcLeaping = false;
+        _sweep.RestoreEnemyCollisions();
+        _body.linearVelocity = Vector3.zero;
+    }
+
+    // 0~1 높이 비율. apex 시점에 정점에 닿는 두 포물선을 잇는다: 오를 때는 점점 느려지고, 떨어질 때는 정점에서부터 가속한다
+    private static float ArcHeight(float t, float apex)
+    {
+        if (t < apex)
+        {
+            float rise = 1f - t / apex;
+            return 1f - rise * rise;
+        }
+
+        float fall = (t - apex) / (1f - apex);
+        return 1f - fall * fall;
     }
 
     // ---------------------------------------------------------------- 공개 API: 순간이동

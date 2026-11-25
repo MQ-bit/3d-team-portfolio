@@ -4,13 +4,11 @@ using BoneBreaker;
 using UnityEngine;
 
 /// <summary>
-/// 쌍석궁 R 난사: 시전하면 게임 전체가 TimeScale 배율로 느려지고, 캐릭터만 원래 속도로 움직이며 MaxTicks발을 사방으로 쏜다.
+/// 쌍석궁 R 난사: 시전하면 게임 전체가 TimeScale 배율로 느려지고, 캐릭터만 원래 속도로 움직이며 MaxTicks번 사방으로 쏜다 (한 번에 화살 _arrowsPerShot발).
 /// 한 발의 흐름(실제 시간 TickInterval): 지금 자세를 잔상으로 남기고 → 무작위 방향으로 즉시 돌아서 → 평타 모션을 빠르게 재생하고
 /// → 쏘는 순간 화살이 생기고 몸이 하얗게 번쩍이며 FreezeTime 동안 모션이 멈춘다 → 남은 모션을 재생한다.
-/// 화살은 판정 없는 연출이다: 오브젝트가 아니라 파티클 한 시스템의 메시 입자라서 물리 쿼리도 화살별 갱신도 없다.
-/// 슬로우 동안에는 ProjectileSpeed로 천천히 떠 있다가, 시전이 끝나(또는 끊겨) 슬로우가 풀리는 순간 ReleaseSpeed로 날아간다.
-/// 피해는 슬로우가 풀리는 순간 한 번: 캐릭터 둘레 Range 안의 적 모두에게 Damage를 준다.
-/// 시전이 끝까지 가지 못하고 끊기면(사망·붙잡힘·비활성화) 화살만 날려 보내고 피해는 주지 않는다.
+/// 한 모션마다 화살 _arrowsPerShot발이 팔·석궁 끝이 닿는 원(몸 중심 기준) 위의 무작위 자리에서 같은 간격의 방향으로 바로 ReleaseSpeed로 날아간다. 화살은 기본 공격과 같은 볼트(_basicBoltPrefab, 판정 없는 연출)다.
+/// 피해는 쏠 때마다 캐릭터 둘레 Range 안의 적 모두에게 Damage / MaxTicks씩 나눠 준다. 시전이 끊기면 그때까지 쏜 만큼만 준다.
 /// 시전 중에는 무적이다: 받는 피해를 0으로 만들고(IDamageModifier·시간 무적) 상태 이상도 받지 않는다(IStatusFilter).
 /// 슬로우는 조작 중인 캐릭터가 쓸 때만 건다. 동료가 쓰면 게임 시간 그대로 같은 흐름을 진행한다.
 /// 시전 중에는 PlayerAim을 멈춰 이동 방향 회전과 평타 입력을 막는다.
@@ -32,9 +30,8 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
     // 새 방향은 지금 방향에서 최소 이만큼 돌린다 (연달아 비슷한 방향을 보면 회전이 보이지 않는다)
     private const float MinTurnDegrees = 60f;
 
-    // 화살 입자 연출: 떠 있는 동안의 수명(게임 시간 초, 풀릴 때 다시 정한다), 화살 크기, 화살 중심에서 촉까지의 거리, 촉의 빛 크기,
-    // 풀린 뒤 화살 연출을 남겨 두는 시간
-    private const float HoverLifetime = 10f;
+    // 파티클 화살 연출(기본 공격 볼트가 없을 때): 화살 크기, 화살 중심에서 촉까지의 거리, 촉의 빛 크기,
+    // 시전이 끝난 뒤 화살 연출을 남겨 두는 시간
     private const float ArrowSize = 0.8f;
     private const float ArrowTipOffset = 0.43f;
     private const float GlowSize = 0.35f;
@@ -81,6 +78,12 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
     [Tooltip("쏘지 않는 팔이 벌어져 있는 각도 범위(도)")]
     [SerializeField] private Vector2 _restYaw = new(15f, 50f);
 
+    [Header("한 번 쏠 때 나가는 화살 (연출, 피해는 쏠 때마다 범위로 준다)")]
+    [Tooltip("모션 한 번에 몸 둘레로 같은 간격으로 날아가는 화살 수")]
+    [SerializeField, Min(1)] private int _arrowsPerShot = 4;
+    [Tooltip("기본 공격과 같은 볼트 프리팹(판정 없는 연출용으로 쓴다). 비우면 파티클 화살을 쓴다")]
+    [SerializeField] private CrossbowBolt _basicBoltPrefab;
+
     [Header("발사 순간 번쩍임")]
     [Tooltip("쏘는 순간 몸에 덮어씌울 머티리얼 (피격 번쩍임과 같은 흰색 Unlit)")]
     [SerializeField] private Material _flashMaterial;
@@ -88,7 +91,6 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
     private readonly List<IDamageable> _targets = new();
     private readonly List<Renderer> _bodyRenderers = new();
     private Material[][] _originalMaterials;
-    private ParticleSystem.Particle[] _particles;
 
     private PlayerAim _aim;
     private RogueMotionBake _arms;
@@ -101,15 +103,12 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
     private ParticleSystem _glows;
     private SkillCastContext _cast;
     private int _shots;
-    private int _fired;
     private bool _stoppedAim;
     private bool _modelTaken;
     private bool _flashing;
     private bool _modelFrozen;
     // 조작 중인 캐릭터가 써서 게임 전체를 느리게 했는지 (동료는 슬로우 없이 게임 시간으로 진행한다)
     private bool _slowed;
-    // 마지막 발까지 쏘고 정상으로 끝났는지. 끊기면 피해를 주지 않는다
-    private bool _completed;
     private Health _health;
 
     public override bool IsChanneling => IsCasting;
@@ -171,12 +170,9 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
     protected override IEnumerator Run(SkillCastContext context)
     {
         _cast = context;
-        _completed = false;
         _shots = Mathf.Max(1, Mathf.RoundToInt(context.Value(SkillKeys.MaxTicks, 1f)));
-        _fired = 0;
         float freeze = Mathf.Max(0f, context.Value(SkillKeys.FreezeTime));
         float motionSeconds = Mathf.Max(MinMotionSeconds, context.Value(SkillKeys.TickInterval) - freeze);
-        float slowSpeed = context.Value(SkillKeys.ProjectileSpeed);
 
         // 모션 한 주기를 정지 시간을 뺀 나머지에 맞춘다
         float motionSpeed = ClipCycleSeconds / motionSeconds;
@@ -205,13 +201,8 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
 
             yield return WaitRealtime(fireDelay);
 
-            // 피해는 쏜 발 수(_fired)의 비율로 정하므로 양팔로 쏴도 한 발로 센다
-            _fired++;
-            Fire(side, slowSpeed);
-            if (both)
-            {
-                Fire(1 - side, slowSpeed);
-            }
+            // 한 모션: 화살 _arrowsPerShot발을 몸 둘레로 고르게 쏘고, 그 순간 범위 안의 적에게 나눠 준 피해를 준다
+            Volley(side);
 
             SetFrozen(true);
             yield return WaitRealtime(freeze);
@@ -236,7 +227,6 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
         }
 
         LeaveAfterimage();
-        _completed = true;
     }
 
     protected override void OnFinished()
@@ -276,8 +266,7 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
             _strafeEffect = null;
         }
 
-        Release(_completed);
-        _completed = false;
+        ReleaseArrows();
     }
 
     // 조작 중인 캐릭터면 슬로우를 걸고 캐릭터만 실제 시간으로 움직이게 한다. 되돌리는 것은 OnFinished가 맡는다 (정상 종료와 중단 모두).
@@ -296,7 +285,14 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
             TimeControl.Set(this, context.Value(SkillKeys.TimeScale, 1f));
         }
 
-        SetMoveSpeedScale(context.Value(SkillKeys.MoveSpeedMul, 1f));
+        // MoveSpeedMul은 실제 시간 기준 배율이다: 슬로우 중에는 이동도 게임 시간으로 느려지므로 슬로우 배율만큼 나눠 되돌린다
+        float moveScale = context.Value(SkillKeys.MoveSpeedMul, 1f);
+        if (_slowed && Time.timeScale > 0f)
+        {
+            moveScale /= Time.timeScale;
+        }
+
+        SetMoveSpeedScale(moveScale);
 
         if (_model != null && _slowed)
         {
@@ -354,7 +350,7 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
         ParticleSystem.MainModule main = system.main;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.loop = false;
-        main.maxParticles = Mathf.Max(main.maxParticles, _shots);
+        main.maxParticles = Mathf.Max(main.maxParticles, _shots * _arrowsPerShot);
         ParticleSystem.EmissionModule emission = system.emission;
         emission.enabled = false;
         ParticleSystem.CollisionModule collision = system.collision;
@@ -399,66 +395,23 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
         return false;
     }
 
-    // 화살 한 발(메시 입자)과 촉의 빛을 팔이 겨눈 방향(팔 보정이 없으면 몸 정면)으로 띄운다. 판정은 없다.
-    private void Fire(int side, float speed)
-    {
-        Vector3 direction = _armAim != null ? _armAim.AimDirection(side) : transform.forward;
-        // 팔 본이 비어 있으면 몸 기준 발사 위치를 쓴다
-        Vector3 muzzle = _armAim != null && _armAim.HasArm(side)
-            ? _armAim.Muzzle(side)
-            : transform.TransformPoint(side == Right ? _rightMuzzle : _leftMuzzle);
-        if (_muzzleFlashPrefab != null)
-        {
-            Instantiate(_muzzleFlashPrefab, muzzle, Quaternion.LookRotation(direction));
-        }
-
-        var emit = new ParticleSystem.EmitParams
-        {
-            position = muzzle,
-            velocity = direction * speed,
-            rotation3D = Quaternion.LookRotation(direction).eulerAngles,
-            startLifetime = HoverLifetime,
-            startSize = ArrowSize,
-        };
-
-        if (_arrows != null)
-        {
-            _arrows.Emit(emit, 1);
-        }
-
-        if (_glows != null)
-        {
-            emit.position = muzzle + direction * ArrowTipOffset;
-            emit.rotation3D = Vector3.zero;
-            emit.startSize = GlowSize;
-            _glows.Emit(emit, 1);
-        }
-    }
-
-    // 슬로우가 풀리는 순간: 떠 있던 화살을 날려 보내고, 끝까지 쏘았으면 범위 안의 적에게 피해를 한 번 준다
-    private void Release(bool dealDamage)
+    // 한 모션의 일제 사격: 화살 _arrowsPerShot발을 팔·석궁 끝이 닿는 원 위의 무작위 자리에서, 방향은 같은 간격(360/발 수)으로 바로 날려 보낸다.
+    // 방향 하나는 쏜 팔이 겨눈 쪽에 맞춘다. 화살은 기본 공격과 같은 볼트(_basicBoltPrefab, 판정 없는 연출용)이고 쏠 때마다 총구 섬광이 터진다.
+    // 피해는 같은 순간 캐릭터 둘레 Range 안의 적에게 Damage / MaxTicks씩 준다.
+    private void Volley(int side)
     {
         float range = _cast.Value(SkillKeys.Range);
         float speed = _cast.Value(SkillKeys.ReleaseSpeed);
-        Launch(_arrows, range, speed);
-        Launch(_glows, range, speed);
-        if (_arrows != null)
+        Vector3 aim = _armAim != null ? _armAim.AimDirection(side) : transform.forward;
+        aim.y = 0f;
+        float step = 360f / _arrowsPerShot;
+        for (int i = 0; i < _arrowsPerShot; i++)
         {
-            Destroy(_arrows.gameObject, VfxLingerSeconds);
+            Vector3 direction = Quaternion.AngleAxis(step * i, Vector3.up) * aim.normalized;
+            FireOne(RandomSpawnPoint(side), direction, speed, range);
         }
 
-        _arrows = null;
-        _glows = null;
-
-        // 끊긴 시전(사망·붙잡힘·비활성화)은 피해를 주지 않는다. 비활성화 중에 Instantiate하지 않는 것도 여기서 막는다
-        int fired = _fired;
-        _fired = 0;
-        if (!dealDamage || fired <= 0)
-        {
-            return;
-        }
-
-        float damage = _cast.Value(SkillKeys.Damage) * fired / _shots;
+        float damage = _cast.Value(SkillKeys.Damage) / _shots;
         SkillTargeting.FindEnemies(gameObject, transform.position, range, _targets);
         foreach (IDamageable target in _targets)
         {
@@ -470,29 +423,72 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
         }
     }
 
-    // 떠 있는 입자를 지금 방향 그대로 speed로 날리고, range만큼 날아간 뒤 사라지게 한다
-    private void Launch(ParticleSystem system, float range, float speed)
+    // 팔과 석궁 끝이 닿는 원 위의 무작위 자리: 쏜 팔의 석궁 끝이 몸 중심에서 떨어진 수평 거리를 반지름으로, 그 높이에서 각도만 무작위로 정한다
+    private Vector3 RandomSpawnPoint(int side)
     {
-        if (system == null || speed <= 0f)
+        Vector3 muzzle = _armAim != null && _armAim.HasArm(side)
+            ? _armAim.Muzzle(side)
+            : transform.TransformPoint(side == Right ? _rightMuzzle : _leftMuzzle);
+        Vector3 offset = muzzle - transform.position;
+        float height = offset.y;
+        offset.y = 0f;
+        float angle = Random.Range(0f, 360f);
+        return transform.position + Quaternion.AngleAxis(angle, Vector3.up) * Vector3.forward * offset.magnitude + Vector3.up * height;
+    }
+
+    // 화살 한 발을 바로 speed로 날려, range만큼 날아간 뒤 사라지게 한다 (기본 공격 볼트가 있으면 그것을, 없으면 파티클 화살을). 피해는 주지 않는다.
+    private void FireOne(Vector3 position, Vector3 direction, float speed, float range)
+    {
+        if (speed <= 0f)
         {
             return;
         }
 
-        if (_particles == null || _particles.Length < system.main.maxParticles)
+        if (_muzzleFlashPrefab != null)
         {
-            _particles = new ParticleSystem.Particle[system.main.maxParticles];
+            Instantiate(_muzzleFlashPrefab, position, Quaternion.LookRotation(direction));
         }
 
-        int count = system.GetParticles(_particles);
-        float lifetime = range / speed;
-        for (int i = 0; i < count; i++)
+        if (_basicBoltPrefab != null)
         {
-            _particles[i].velocity = _particles[i].velocity.normalized * speed;
-            _particles[i].startLifetime = lifetime;
-            _particles[i].remainingLifetime = lifetime;
+            CrossbowBolt bolt = Instantiate(_basicBoltPrefab, position, Quaternion.LookRotation(direction));
+            bolt.Launch(CombatEvents, gameObject, direction, speed, range, 0f, 0, 0, false);
+            return;
         }
 
-        system.SetParticles(_particles, count);
+        var emit = new ParticleSystem.EmitParams
+        {
+            position = position,
+            velocity = direction * speed,
+            rotation3D = Quaternion.LookRotation(direction).eulerAngles,
+            startLifetime = range / speed,
+            startSize = ArrowSize,
+        };
+
+        if (_arrows != null)
+        {
+            _arrows.Emit(emit, 1);
+        }
+
+        if (_glows != null)
+        {
+            emit.position = position + direction * ArrowTipOffset;
+            emit.rotation3D = Vector3.zero;
+            emit.startSize = GlowSize;
+            _glows.Emit(emit, 1);
+        }
+    }
+
+    // 시전이 끝나면(끊겨도) 날아가던 화살이 다 사라질 시간을 둔 뒤 화살 연출을 지운다. 피해는 쏠 때마다 이미 줬다
+    private void ReleaseArrows()
+    {
+        if (_arrows != null)
+        {
+            Destroy(_arrows.gameObject, VfxLingerSeconds);
+        }
+
+        _arrows = null;
+        _glows = null;
     }
 
     // 모델(무기 포함)의 지금 자세를 그 자리에 남긴다. 루트가 아니라 모델을 넘겨서 캐릭터에 붙은 이펙트 메시는 복사하지 않는다.
