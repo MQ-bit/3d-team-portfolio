@@ -17,16 +17,8 @@ namespace BoneBreaker.Enemy
         private const float SlotStoppingDistance = 0.1f;
         // 슬롯 자리에서 이 거리 안이면 도착으로 본다 (막힘 판정·다시 고르기 기준)
         private const float SlotArriveDistance = 0.25f;
-        // 공격 거리 안이고 슬롯에서 이 거리 안이면 때린다. 대상이 걸으면 슬롯도 움직여 0.25m 안에 들기 어렵기 때문.
-        // 슬롯 원 바깥에서 다가오므로 대상에게 붙지 않는다 (공격 거리 1.5와 겹치는 띠: 대상에서 1.3~1.5m)
-        private const float SlotAttackDistance = 0.8f;
-        // 슬롯이 지금 자리에서 이 각도보다 많이 돌아가 있으면 대상을 가로지르지 않고 둘레를 돌아서 간다
-        private const float OrbitStepDegrees = 45f;
-        // 둘레를 돌 때 대상과 두는 최소 거리 (슬롯 반지름 + 여유)
-        private static float OrbitRadius => AttackSlotManager.SlotRadius + 0.4f;
-        // 둘레를 돌아 퍼지며 다가올 때 한 걸음(45°)마다 대상 쪽으로 좁히는 거리. 슬롯을 받은 거리(EngageDistance)부터
-        // 나선처럼 돌면서 들어와, 대상 바로 앞에 모였다가 흩어지지 않고 멀리서부터 제 자리 쪽으로 벌어진다 (11/25)
-        private const float SpiralInStep = 1f;
+        // 공격 거리·둘레 도는 각도·최소 거리·좁히는 거리는 EnemyData(SlotAttackDistance·SlotOrbitStepDegrees·SlotOrbitMargin·SlotSpiralInStep).
+        // 슬롯 원 바깥에서 다가오므로 대상에게 붙지 않는다
         // 슬롯을 가진 채 대상과 이만큼 멀어지면(대상이 달아남·순간이동) 슬롯을 돌려준다. 가까이 있는 다른 적이 쓰게. 값은 EnemyData
         private float SlotReleaseDistance => EngageDistance + _controller.Data.SlotReleaseMargin;
         private const float NavMeshCheckRadius = 0.3f;
@@ -154,7 +146,7 @@ namespace BoneBreaker.Enemy
             Vector3 slotPosition = _controller.SlotPosition;
             float slotDistance = HorizontalDistance(slotPosition, self);
             bool nearSlot = slotDistance <= SlotArriveDistance;
-            bool closeToSlot = slotDistance <= SlotAttackDistance;
+            bool closeToSlot = slotDistance <= _controller.Data.SlotAttackDistance;
             bool inRange = distance <= _controller.Data.AttackRange;
             TrackProgress(slotDistance, nearSlot, deltaTime);
 
@@ -212,9 +204,10 @@ namespace BoneBreaker.Enemy
 
         // 대상은 NavMesh 장애물이 아니라서 반대편 슬롯으로 곧장 가면 대상을 밀며 지나간다.
         // 슬롯이 45°보다 많이 돌아가 있으면 대상 둘레를 45°씩 돌아가는 중간 지점을 준다.
-        // 11/25: 슬롯을 받은 거리(orbitStartDistance)부터 돌기 시작하고, 한 걸음마다 SpiralInStep씩 좁힌다
-        private static Vector3 GetPathToSlot(Vector3 target, Vector3 self, Vector3 slot, float orbitStartDistance)
+        // 11/25: 슬롯을 받은 거리(orbitStartDistance)부터 돌기 시작하고, 한 걸음마다 EnemyData.SlotSpiralInStep씩 좁힌다
+        private Vector3 GetPathToSlot(Vector3 target, Vector3 self, Vector3 slot, float orbitStartDistance)
         {
+            EnemyData data = _controller.Data;
             Vector3 fromTarget = self - target;
             fromTarget.y = 0f;
             Vector3 slotFromTarget = slot - target;
@@ -226,11 +219,11 @@ namespace BoneBreaker.Enemy
             float selfAngle = Mathf.Atan2(fromTarget.z, fromTarget.x) * Mathf.Rad2Deg;
             float slotAngle = Mathf.Atan2(slotFromTarget.z, slotFromTarget.x) * Mathf.Rad2Deg;
             float delta = Mathf.DeltaAngle(selfAngle, slotAngle);
-            if (Mathf.Abs(delta) <= OrbitStepDegrees)
+            if (Mathf.Abs(delta) <= data.SlotOrbitStepDegrees)
                 return slot;
 
-            float stepAngle = (selfAngle + Mathf.Sign(delta) * OrbitStepDegrees) * Mathf.Deg2Rad;
-            float radius = Mathf.Max(selfDistance - SpiralInStep, OrbitRadius);
+            float stepAngle = (selfAngle + Mathf.Sign(delta) * data.SlotOrbitStepDegrees) * Mathf.Deg2Rad;
+            float radius = Mathf.Max(selfDistance - data.SlotSpiralInStep, AttackSlotManager.SlotRadius + data.SlotOrbitMargin);
             var waypoint = new Vector3(target.x + Mathf.Cos(stepAngle) * radius, slot.y, target.z + Mathf.Sin(stepAngle) * radius);
             // 돌아갈 지점이 벽·바닥 밖이면 돌지 않고 슬롯으로 곧장 간다 (막히면 막힘 처리가 슬롯을 내놓는다)
             return NavMesh.SamplePosition(waypoint, out _, NavMeshCheckRadius, NavMesh.AllAreas) ? waypoint : slot;

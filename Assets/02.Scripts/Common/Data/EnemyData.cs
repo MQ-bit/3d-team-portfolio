@@ -204,6 +204,18 @@ namespace BoneBreaker
         [SerializeField, Range(1, 30)] private int _waitSpotCandidates = 10;
         [Tooltip("후보를 고를 때 옮기는 각도 1°당 빼는 점수 (다른 대기자와 벌어진 각도° 단위). 클수록 제자리 근처를, 작을수록 멀리 벌어진 자리를 고른다")]
         [SerializeField, Min(0f)] private float _waitSpotMovePenalty = 0.25f;
+        [Tooltip("서 있는 대기자가 새 대기 자리로 옮기기까지 걸리는 시간 (최소, 최대 초). 가끔 자리를 옮겨 살아 있는 느낌을 준다 (가안)")]
+        [SerializeField] private Vector2 _waitSpotRepickSeconds = new Vector2(1.5f, 3f);
+
+        [Header("슬롯 접근 (가안, 11/25 코드 상수에서 이전)")]
+        [Tooltip("공격 거리 안이고 슬롯 자리에서 이 거리(m) 안이면 때린다. 대상이 걸으면 슬롯도 움직여 0.25m 안에 들기 어렵기 때문 (가안)")]
+        [SerializeField, Min(0f)] private float _slotAttackDistance = 0.8f;
+        [Tooltip("슬롯이 지금 자리에서 이 각도(°)보다 많이 돌아가 있으면 대상을 가로지르지 않고 둘레를 이 각도씩 돌아서 간다 (가안)")]
+        [SerializeField, Range(10f, 90f)] private float _slotOrbitStepDegrees = 45f;
+        [Tooltip("둘레를 돌 때 대상과 두는 최소 거리 = 슬롯 반지름 + 이 값(m) (가안)")]
+        [SerializeField, Min(0f)] private float _slotOrbitMargin = 0.4f;
+        [Tooltip("슬롯을 받은 거리부터 둘레를 돌며 다가올 때 한 걸음(돌리는 각도)마다 대상 쪽으로 좁히는 거리(m). 클수록 빨리 파고든다 (가안)")]
+        [SerializeField, Min(0f)] private float _slotSpiralInStep = 1f;
 
         public EnemyType EnemyType => _enemyType;
         public float MaxHp => _maxHp;
@@ -301,6 +313,11 @@ namespace BoneBreaker
         public float WaitSpotSpreadDegrees => _waitSpotSpreadDegrees;
         public int WaitSpotCandidates => _waitSpotCandidates;
         public float WaitSpotMovePenalty => _waitSpotMovePenalty;
+        public Vector2 WaitSpotRepickSeconds => _waitSpotRepickSeconds;
+        public float SlotAttackDistance => _slotAttackDistance;
+        public float SlotOrbitStepDegrees => _slotOrbitStepDegrees;
+        public float SlotOrbitMargin => _slotOrbitMargin;
+        public float SlotSpiralInStep => _slotSpiralInStep;
 
         /// <summary>공격 종류에 따른 경직 내성. SkillTick은 경직 자체를 만들지 않으므로 1을 돌려준다.</summary>
         public float GetStaggerResistance(DamageKind kind)

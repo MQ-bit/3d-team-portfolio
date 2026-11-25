@@ -79,3 +79,8 @@ MonoBehaviour:
   _waitSpotSpreadDegrees: 100
   _waitSpotCandidates: 10
   _waitSpotMovePenalty: 0.25
+  _waitSpotRepickSeconds: {x: 1.5, y: 3}
+  _slotAttackDistance: 0.8
+  _slotOrbitStepDegrees: 45
+  _slotOrbitMargin: 0.4
+  _slotSpiralInStep: 1

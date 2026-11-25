@@ -23,8 +23,6 @@ namespace BoneBreaker.Enemy
         private const float WaitPointStoppingDistance = 0.2f;
         // 대상이 이만큼 멀어지면 기다리지 않고 다시 쫓는다
         private float LeaveDistance => WaitRadiusMax + _controller.Data.SlotWaitLeaveMargin;
-        private const float RepickSecondsMin = 1.5f;
-        private const float RepickSecondsMax = 3f;
         private const float TurnSpeed = 360f;
         private const float NavMeshCheckRadius = 0.3f;
 
@@ -189,7 +187,7 @@ namespace BoneBreaker.Enemy
                 bestOffset = new Vector3(Mathf.Cos(baseAngle * Mathf.Deg2Rad), 0f, Mathf.Sin(baseAngle * Mathf.Deg2Rad)) * WaitRadiusMin;
 
             _offset = bestOffset;
-            _repickTimer = Random.Range(RepickSecondsMin, RepickSecondsMax);
+            _repickTimer = Random.Range(data.WaitSpotRepickSeconds.x, data.WaitSpotRepickSeconds.y);
         }
 
         // 같은 대상을 기다리는 다른 적의 대기 자리와 가장 가까운 각도 차(0~180°). 혼자면 180
