@@ -8,10 +8,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 340144943660800788, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
-      propertyPath: _basicBoltPrefab
-      value: 
-      objectReference: {fileID: 5026150180478751092, guid: ed2384452cd6e2448a0ea7dc9ce3f296, type: 3}
     - target: {fileID: 2731619382034262831, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
       propertyPath: m_Name
       value: RogueDummy
