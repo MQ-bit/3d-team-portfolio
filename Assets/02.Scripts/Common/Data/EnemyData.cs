@@ -197,6 +197,14 @@ namespace BoneBreaker
         [Tooltip("비틀 때 노리는 지점의 대상 거리 = 지금 거리 × 이 값 (한 번에 이만큼 안쪽으로 파고들며 옆으로 돈다). 작을수록 가파르게 휜다 (가안)")]
         [SerializeField, Range(0.3f, 1f)] private float _approachLeadRatio = 0.6f;
 
+        [Header("대기 자리 나누기 (가안, 11/25)")]
+        [Tooltip("슬롯을 기다리는 적이 새 대기 자리를 고를 때, 지금 서 있는 쪽에서 좌우로 이 각도(°) 안을 후보로 삼는다 (대상을 가로질러 반대편으로 가지 않게)")]
+        [SerializeField, Range(10f, 180f)] private float _waitSpotSpreadDegrees = 100f;
+        [Tooltip("대기 자리를 고를 때 비교하는 후보 수. 많을수록 다른 대기자와 더 벌어진 자리를 찾는다")]
+        [SerializeField, Range(1, 30)] private int _waitSpotCandidates = 10;
+        [Tooltip("후보를 고를 때 옮기는 각도 1°당 빼는 점수 (다른 대기자와 벌어진 각도° 단위). 클수록 제자리 근처를, 작을수록 멀리 벌어진 자리를 고른다")]
+        [SerializeField, Min(0f)] private float _waitSpotMovePenalty = 0.25f;
+
         public EnemyType EnemyType => _enemyType;
         public float MaxHp => _maxHp;
         public float MoveSpeed => _moveSpeed;
@@ -290,6 +298,9 @@ namespace BoneBreaker
         public float ApproachSpreadAngle => _approachSpreadAngle;
         public Vector2 ApproachSpreadFadeRange => _approachSpreadFadeRange;
         public float ApproachLeadRatio => _approachLeadRatio;
+        public float WaitSpotSpreadDegrees => _waitSpotSpreadDegrees;
+        public int WaitSpotCandidates => _waitSpotCandidates;
+        public float WaitSpotMovePenalty => _waitSpotMovePenalty;
 
         /// <summary>공격 종류에 따른 경직 내성. SkillTick은 경직 자체를 만들지 않으므로 1을 돌려준다.</summary>
         public float GetStaggerResistance(DamageKind kind)

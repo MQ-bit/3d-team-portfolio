@@ -76,3 +76,6 @@ MonoBehaviour:
   _approachSpreadAngle: 35
   _approachSpreadFadeRange: {x: 6, y: 14}
   _approachLeadRatio: 0.6
+  _waitSpotSpreadDegrees: 100
+  _waitSpotCandidates: 10
+  _waitSpotMovePenalty: 0.25
