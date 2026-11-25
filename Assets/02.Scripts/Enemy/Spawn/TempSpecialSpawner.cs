@@ -11,9 +11,14 @@ namespace BoneBreaker.Enemy
     ///   이 값을 GameEvents.ProgressChanged로 알려 SpawnDirector가 SpawnTable 구간대로 Minion 목표 수(10 → 20)와 체력 배율을 올리고,
     ///   특수 몬스터 동시 최대도 1 → MaxSpecialAtOnce로 늘리며 체력 배율을 같이 받는다.
     /// 수치는 모두 SpawnTableData·BoneEconomyData에서 읽는다. HJ19·HJ21이 들어오면 이 컴포넌트를 Run 프리팹에서 빼고 지운다.
+    /// 11/24: 정식 스폰(SpawnDirector의 특수 몬스터·폭탄병 규칙, 진행률 알림)으로 대체됐다. Run 프리팹(재현님)은 건드리지 않고
+    /// 시작할 때 스스로 꺼진다. Run 프리팹에서 컴포넌트를 빼면 이 파일도 지운다.
     /// </summary>
     public class TempSpecialSpawner : MonoBehaviour
     {
+        // 정식 스폰과 겹쳐 특수 몬스터가 두 배로 나오지 않게 항상 끈다
+        private static readonly bool Replaced = true;
+
         private static readonly EnemyType[] Order = { EnemyType.Brute, EnemyType.Rogue, EnemyType.Bomber, EnemyType.Wizard };
 
         [SerializeField] private GameConfig _config;
@@ -34,6 +39,12 @@ namespace BoneBreaker.Enemy
 
         private void Awake()
         {
+            if (Replaced)
+            {
+                enabled = false;
+                return;
+            }
+
             if (_pool == null || _config == null || _config.SpawnTable == null)
             {
                 Debug.LogError($"[TempSpecialSpawner] {name}: EnemyPool 또는 GameConfig(SpawnTable)가 비어 있습니다.", this);

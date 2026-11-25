@@ -233,8 +233,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.BoneCounter
   _showHud: 1
   _theme: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
-  _fontSize: 34
-  _offset: {x: 0, y: -76}
+  _fontSize: 24
+  _offset: {x: -145, y: -207}
+  _boneIconMaterial: {fileID: 2100000, guid: 3bdef2ba14fe4e43acda714c5b9013ae, type: 2}
   _sortingOrder: 20
   _punchScale: 1.25
   _punchSeconds: 0.15
