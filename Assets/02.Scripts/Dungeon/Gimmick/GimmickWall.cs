@@ -6,7 +6,7 @@ using UnityEngine.AI;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 막힌 벽 기믹 (JH27). 플레이어가 F를 CombatRulesData.WallHoldSeconds 동안 누르면 창살이 바닥으로 내려가 길이 열린다 (감옥 문과 같은 연출, GateBars).
+    /// 막힌 벽 기믹 (JH27). 플레이어가 F를 CombatRulesData.WallHoldSeconds 동안 누르면 창살이 위로 올라가 길이 열린다 (감옥 문과 같은 연출, GateBars).
     /// F 입력·홀드 판정은 PlayerInteraction이 한다. 이 컴포넌트는 IInteractable과 열림 연출만 갖는다.
     /// 상호작용 트리거는 Interactable 레이어, 길을 막는 충돌체는 Environment 레이어 자식으로 둔다.
     /// DungeonKit.GimmickWall에 넣으면 생성기가 BlockedWallSlot 자리에 놓는다.
@@ -17,15 +17,15 @@ namespace BoneBreaker
 
         [Tooltip("홀드 시간을 읽는다 (06.ScriptableObjects/Rules/CombatRules)")]
         [SerializeField] private CombatRulesData _rules;
-        [Tooltip("창살이 내려가는 시간·덜컹거림을 읽는다 (06.ScriptableObjects/Dungeon/GimmickData)")]
+        [Tooltip("창살이 올라가는 시간·덜컹거림을 읽는다 (06.ScriptableObjects/Dungeon/GimmickData)")]
         [SerializeField] private GimmickData _data;
-        [Tooltip("바닥으로 내려갈 창살 (Gate_Bars 메시). 벽틀은 그대로 남는다")]
+        [Tooltip("위로 올라갈 창살 (Gate_DoorBars 메시, 문틀의 자식). 문틀(wall_doorway)은 그대로 남는다")]
         [SerializeField] private Transform _bars;
         [Tooltip("F 상호작용 탐지용 트리거 (Interactable 레이어). 열기 시작하면 끈다")]
         [SerializeField] private Collider _interactTrigger;
-        [Tooltip("길을 막는 충돌체 (Environment 레이어). 창살이 지나갈 만큼 내려가면 끈다")]
+        [Tooltip("길을 막는 충돌체 (Environment 레이어). 창살이 지나갈 만큼 올라가면 끈다")]
         [SerializeField] private Collider[] _blockers;
-        [Tooltip("길을 막는 NavMeshObstacle(carve). 창살이 지나갈 만큼 내려가면 끈다")]
+        [Tooltip("길을 막는 NavMeshObstacle(carve). 창살이 지나갈 만큼 올라가면 끈다")]
         [SerializeField] private NavMeshObstacle _obstacle;
         [Tooltip("다 열린 뒤 문 위쪽 벽(창살 꼭대기보다 위)만 덮도록 줄여서 다시 켤 상자 충돌체. 카메라가 가리는 벽틀을 반투명하게 할 때 쓴다")]
         [SerializeField] private Collider[] _overheadColliders = System.Array.Empty<Collider>();
@@ -138,11 +138,11 @@ namespace BoneBreaker
             }
         }
 
-        // 창살을 바닥으로 내린다 (감옥 문과 같은 연출·수치, GateBars). 지나갈 만큼 내려가면 길을 연다
+        // 창살을 위로 올린다 (감옥 문과 같은 연출·수치, GateBars). 지나갈 만큼 올라가면 길을 연다
         private IEnumerator Lift()
         {
             float openingTop = OpeningTopWorld();
-            yield return GateBars.Lower(_bars, _data, SoundId.Gimmick_JailBars, OpenPath, false);
+            yield return GateBars.Raise(_bars, _data, SoundId.Gimmick_JailBars, OpenPath, false);
 
             // 벽틀은 그대로 남으니, 문 위쪽 벽만 덮도록 상자를 줄여 다시 켠다:
             // 지나가는 데는 걸리지 않고, 카메라(OcclusionFader)가 이 충돌체로 가리는 벽틀을 찾아 반투명하게 만든다
@@ -155,7 +155,7 @@ namespace BoneBreaker
             }
         }
 
-        // 창살 꼭대기 높이 (월드). 창살이 내려가기 전에 잰다
+        // 창살 꼭대기 높이 (월드). 창살이 올라가기 전에 잰다
         private float OpeningTopWorld()
         {
             return _bars != null && _bars.TryGetComponent(out Renderer renderer) ? renderer.bounds.max.y : float.NaN;

@@ -16,13 +16,13 @@ namespace BoneBreaker
         [SerializeField] private float _escapeLeverHoldSeconds;
 
         [Header("막힌 벽")]
-        [Tooltip("가안. F 홀드가 끝난 뒤 창살이 바닥으로 다 내려가는 시간 (초). 감옥 문도 같이 쓴다")]
+        [Tooltip("가안. F 홀드가 끝난 뒤 창살이 다 올라가는 시간 (초). 감옥 문도 같이 쓴다")]
         [SerializeField] private float _wallOpenSeconds = 1.2f;
 
-        [Header("창살이 바닥으로 내려가는 연출 (막힌 벽·감옥 문 공용, 연출 값)")]
-        [Tooltip("창살이 이 비율(0~1)만큼 내려가면 지나갈 수 있게 길을 연다. 내려갈 깊이는 창살 모델 높이로 정한다")]
+        [Header("창살이 위로 올라가는 연출 (막힌 벽·감옥 문 공용, 연출 값)")]
+        [Tooltip("창살이 이 비율(0~1)만큼 올라가면 지나갈 수 있게 길을 연다. 올라갈 높이는 창살 모델 높이로 정한다")]
         [SerializeField, Range(0f, 1f)] private float _gatePassRatio = 0.8f;
-        [Tooltip("내려가기 전 덜컹거리는 시간 (초)")]
+        [Tooltip("올라가기 전 덜컹거리는 시간 (초)")]
         [SerializeField] private float _gateRattleSeconds = 0.25f;
         [Tooltip("덜컹거리는 폭 (m)")]
         [SerializeField] private float _gateRattle = 0.05f;
