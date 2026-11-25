@@ -11,6 +11,8 @@ namespace BoneBreaker
         [SerializeField] private ClassStatsData _classStats;
         [SerializeField] private CrossbowBolt _projectilePrefab;
         [SerializeField] private Material _shockwaveEffectMaterial;
+        [SerializeField] private MageGravityFieldVfx _gravityFieldVfx;
+        [SerializeField] private ElectricShockBuff _gravityShockBuff;
         [SerializeField] private Transform _muzzle; // 지팡이 끝. 비우면 몸 앞 고정 위치에서 발사한다.
 
         private PlayerMovement _movement;
@@ -71,8 +73,9 @@ namespace BoneBreaker
                 {
                     _heavyPending = false;
                     StrikeShockwave();
-                    if (_shockwaveEffect != null) _shockwaveEffect.Burst();
-                    _shockwaveEffect = null; // 발동한 연출은 회피나 조작 전환 뒤에도 끝까지 재생한다.
+                    SpawnGravityField();
+                    // 밀어내는 파동 대신 중력장이 펼쳐지므로 응축광은 여기서 거둔다
+                    ClearShockwaveVisual();
                 }
                 else
                 {

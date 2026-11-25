@@ -1,106 +1,53 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace BoneBreaker
 {
-    internal interface ICounterShotMarks
-    {
-        int ActiveTargetCount { get; }
-    }
-
+    /// <summary>
+    /// 우클릭 추가 특성 "과부하": 마력탄이 내 중력장에 감전된(둔화된) 적을 맞힐 때마다 우클릭 쿨타임이 줄어든다. 중력장 하나(시전 한 번)당 줄일 수 있는 양에는 상한이 있다.
+    /// 감전 여부는 대상의 둔화 상태가 내 우클릭에서 왔는지로 본다 (중력장이 둔화를 계속 다시 거므로 범위를 나가면 곧 풀린다).
+    /// </summary>
     public sealed class CounterShotTrait : TraitBehaviour
     {
-        [SerializeField, Min(0f)] private float _markDuration;
-        [SerializeField, Min(0f)] private float _cooldownReduction;
+        private const string CapKey = "Overload";
+
+        [SerializeField, Min(0f)] private float _reductionPerHit;
+        [SerializeField, Min(0f)] private float _maxPerField;
 
         public override IDisposable Bind(TraitHost host)
         {
-            return host.Combat != null && host.Cooldowns != null && host.Owner.TryGetComponent(out MageAttack attack)
-                ? new Binding(host, attack, this)
-                : null;
+            return host.Combat != null && host.Cooldowns != null ? new Binding(host, this) : null;
         }
 
-        private sealed class Binding : IDisposable, ICounterShotMarks
+        private sealed class Binding : IDisposable
         {
-            private sealed class MarkGroup
-            {
-                public float ExpiresAt;
-                public readonly HashSet<IDamageable> Targets = new();
-            }
-
             private readonly TraitHost _host;
             private readonly CounterShotTrait _trait;
-            private readonly MageAttack _attack;
-            private readonly Dictionary<int, MarkGroup> _marks = new();
-            private readonly List<int> _expired = new();
 
-            public int ActiveTargetCount
-            {
-                get
-                {
-                    int count = 0;
-                    foreach (MarkGroup group in _marks.Values)
-                    {
-                        if (Time.time < group.ExpiresAt)
-                            count += group.Targets.Count;
-                    }
-                    return count;
-                }
-            }
-
-            public Binding(TraitHost host, MageAttack attack, CounterShotTrait trait)
+            public Binding(TraitHost host, CounterShotTrait trait)
             {
                 _host = host;
                 _trait = trait;
-                _attack = attack;
-                _attack.CounterShotMarks = this;
                 _host.Combat.HitLanded += OnHit;
             }
 
             private void OnHit(HitReport report)
             {
-                if (report.Info.Attacker != _host.Owner || SkillDamage.IsDealingBonus ||
-                    (report.Info.Slot != SkillSlot.Heavy && report.Info.Slot != SkillSlot.Basic))
+                if (report.Info.Attacker != _host.Owner || SkillDamage.IsDealingBonus || report.Info.Slot != SkillSlot.Basic ||
+                    report.Target is not Component target || !target.TryGetComponent(out IStatusReceiver receiver) ||
+                    !receiver.TryGet(StatusType.Slow, out StatusEffect slow) || slow.Source != _host.Owner ||
+                    slow.SourceSkill == null || slow.SourceSkill.Slot != SkillSlot.Heavy)
                 {
                     return;
                 }
 
-                int? consumed = null;
-                foreach (KeyValuePair<int, MarkGroup> entry in _marks)
-                {
-                    if (Time.time >= entry.Value.ExpiresAt)
-                        _expired.Add(entry.Key);
-                    else if (report.Info.Slot == SkillSlot.Basic && entry.Value.Targets.Contains(report.Target))
-                        consumed ??= entry.Key;
-                }
-
-                foreach (int castId in _expired)
-                    _marks.Remove(castId);
-                _expired.Clear();
-
-                if (report.Info.Slot == SkillSlot.Heavy && !report.Result.IsKilled)
-                {
-                    if (!_marks.TryGetValue(report.Info.CastId, out MarkGroup group))
-                    {
-                        group = new MarkGroup { ExpiresAt = Time.time + _trait._markDuration };
-                        _marks.Add(report.Info.CastId, group);
-                    }
-                    group.Targets.Add(report.Target);
-                }
-                else if (consumed.HasValue)
-                {
-                    _marks.Remove(consumed.Value);
-                    if (_host.Cooldowns.Reduce(SkillSlot.Heavy, _trait._cooldownReduction) > 0f)
-                        _host.Timers.TryProc(_host.Trait, 0f);
-                }
+                if (_host.Cooldowns.Reduce(SkillSlot.Heavy, _trait._reductionPerHit, CapKey, _trait._maxPerField) > 0f)
+                    _host.Timers.TryProc(_host.Trait, 0f);
             }
 
             public void Dispose()
             {
                 _host.Combat.HitLanded -= OnHit;
-                if (_attack != null && _attack.CounterShotMarks == this)
-                    _attack.CounterShotMarks = null;
             }
         }
     }

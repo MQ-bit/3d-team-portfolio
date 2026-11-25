@@ -3,6 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// 플레이어 캐릭터의 그림자 속 눈 자리에서 아주 약하게 피어오르는 불씨. 그림자 안에 눈이 빛나는 것처럼 보이게 한다.
+/// 이스터 에그라 늘 켜 두지 않는다: 한참에 한 번(_intervalSeconds) 잠깐(_burstSeconds)만 피어오르고 다시 꺼진다.
 /// 매 프레임 두 눈 위치에서 그림자를 만드는 빛의 방향으로 레이를 쏴, 머리 그림자가 바닥에 떨어진 자리에 불씨를 하나씩 놓는다.
 /// 빛은 PointLightBudget이 그림자를 켠 가장 가까운 횃불, 없으면 Sun(방향광)을 쓴다.
 /// 바닥을 못 찾으면(빛 방향으로 벽·허공) 불씨를 멈춘다. 주인이 죽으면 멈추고, 되살아나면 다시 피운다.
@@ -20,6 +21,10 @@ public class ShadowEyeEmbers : MonoBehaviour
     [SerializeField] private Vector3 _eyeRightInHead = new Vector3(0.2f, 0.4f, 0.4f);
     [Tooltip("그림자가 떨어지는 바닥 마스크 (Ground·Environment). 레이어 배정 전에는 Everything으로 두고, 자기 콜라이더는 코드에서 거른다")]
     [SerializeField] private LayerMask _groundMask = ~0;
+    [Tooltip("불씨가 다시 피어오르기까지 기다리는 시간 범위(초). 이 사이에서 매번 무작위로 고른다")]
+    [SerializeField] private Vector2 _intervalSeconds = new Vector2(30f, 75f);
+    [Tooltip("한 번 피어오를 때 켜져 있는 시간 범위(초)")]
+    [SerializeField] private Vector2 _burstSeconds = new Vector2(2f, 3.5f);
 
     // 빛 방향으로 바닥을 찾는 최대 거리(m), 바닥 위로 띄우는 높이(m), 바닥으로 보는 면의 기울기 (판정 여유값)
     private const float MaxDistance = 20f;
@@ -35,6 +40,8 @@ public class ShadowEyeEmbers : MonoBehaviour
     private Transform _left;
     private Transform _right;
     private bool _emitting;
+    private float _burstEnd;
+    private float _nextBurst;
 
     private void Awake()
     {
@@ -57,16 +64,49 @@ public class ShadowEyeEmbers : MonoBehaviour
         }
     }
 
+    private void OnEnable()
+    {
+        _burstEnd = 0f;
+        _nextBurst = Time.time + Random.Range(_intervalSeconds.x, _intervalSeconds.y);
+    }
+
     private void OnDisable()
     {
         SetEmitting(false, true);
+    }
+
+    /// <summary>지금 바로 한 번 피어오르게 한다 (연출 확인용). 다음 차례는 이번이 끝난 뒤부터 다시 센다.</summary>
+    public void Flare()
+    {
+        _nextBurst = Time.time;
+        _burstEnd = 0f;
+    }
+
+    // 피어오르는 중이면 true. 차례가 되면 새로 피우고 다음 차례를 정한다
+    private bool InBurst()
+    {
+        float now = Time.time;
+        if (now < _burstEnd)
+        {
+            return true;
+        }
+
+        if (now < _nextBurst)
+        {
+            return false;
+        }
+
+        _burstEnd = now + Random.Range(_burstSeconds.x, _burstSeconds.y);
+        _nextBurst = _burstEnd + Random.Range(_intervalSeconds.x, _intervalSeconds.y);
+        return true;
     }
 
     private void LateUpdate()
     {
         // 살아 있는지는 매 프레임 체력을 직접 본다. 켜지는 순간에는 체력이 아직 초기화 전(0)일 수 있어 기억해 두지 않는다
         bool alive = _health == null || _health.IsAlive;
-        if (_fire == null || _head == null || _left == null || _right == null || !alive)
+        // 피어오를 차례가 아니면 그림자 위치도 찾지 않는다
+        if (_fire == null || _head == null || _left == null || _right == null || !alive || !InBurst())
         {
             SetEmitting(false, false);
             return;
