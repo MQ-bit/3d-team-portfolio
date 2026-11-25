@@ -16,8 +16,16 @@ namespace BoneBreaker
         [SerializeField] private float _escapeLeverHoldSeconds;
 
         [Header("막힌 벽")]
-        [Tooltip("가안. F 홀드가 끝난 뒤 철창이 끝까지 올라가는 시간 (초). 지나갈 높이를 넘으면 길이 열린다")]
+        [Tooltip("가안. F 홀드가 끝난 뒤 창살이 다 올라가는 시간 (초). 감옥 문도 같이 쓴다")]
         [SerializeField] private float _wallOpenSeconds = 1.2f;
+
+        [Header("창살이 위로 올라가는 연출 (막힌 벽·감옥 문 공용, 연출 값)")]
+        [Tooltip("창살이 이 비율(0~1)만큼 올라가면 지나갈 수 있게 길을 연다. 올라갈 높이는 창살 모델 높이로 정한다")]
+        [SerializeField, Range(0f, 1f)] private float _gatePassRatio = 0.8f;
+        [Tooltip("올라가기 전 덜컹거리는 시간 (초)")]
+        [SerializeField] private float _gateRattleSeconds = 0.25f;
+        [Tooltip("덜컹거리는 폭 (m)")]
+        [SerializeField] private float _gateRattle = 0.05f;
 
         [Header("가시 함정 (가안)")]
         [SerializeField] private TrapTiming _spike = new TrapTiming(0.8f, 0.5f, 2.5f, 25f);
@@ -31,6 +39,9 @@ namespace BoneBreaker
         public float EscapeDoorOpenSeconds => _escapeDoorOpenSeconds;
         public float EscapeLeverHoldSeconds => _escapeLeverHoldSeconds;
         public float WallOpenSeconds => _wallOpenSeconds;
+        public float GatePassRatio => _gatePassRatio;
+        public float GateRattleSeconds => _gateRattleSeconds;
+        public float GateRattle => _gateRattle;
         public TrapTiming Spike => _spike;
 
         public float GetPropHp(PropSize size) => size == PropSize.Large ? _largePropHp : _smallPropHp;

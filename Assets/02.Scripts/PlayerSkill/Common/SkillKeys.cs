@@ -13,6 +13,10 @@ public static class SkillKeys
     public const string Duration = "Duration";
     public const string StaggerTime = "StaggerTime";
     public const string MoveSpeedMul = "MoveSpeedMul";
+    // 넘어뜨린 적이 누워 있는 시간 (광전사 Q 도약 강타, 메이지 E 마력 폭풍. 기획서에 없는 가안)
+    public const string KnockdownTime = "KnockdownTime";
+    // 밀어내는 파장의 반경 = 피해 반경(Radius) × 이 배율 (메이지 E 마력 폭풍, 2배)
+    public const string WaveRadiusMul = "WaveRadiusMul";
 
     // 채널 (소용돌이, 난사, 관통 광선, 마력 폭풍)
     public const string TickDamage = "TickDamage";

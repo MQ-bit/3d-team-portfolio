@@ -46,4 +46,7 @@ MonoBehaviour:
   - Key: RowInterval
     Values:
     - 0.08
+  - Key: Recovery
+    Values:
+    - 0.2
   _effectPrefab: {fileID: 0}

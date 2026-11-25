@@ -112,6 +112,15 @@ namespace BoneBreaker.Generation
                         collider.gameObject.layer = layer;
                     }
                 }
+
+                // 보이는 바닥 메시는 콜라이더와 따로라 렌더링 레이어를 따로 붙인다 (바닥 데칼은 이 표면에만 그려진다)
+                if (walkable)
+                {
+                    foreach (Renderer meshRenderer in group.Value.GetComponentsInChildren<Renderer>(true))
+                    {
+                        meshRenderer.renderingLayerMask |= GameLayers.GroundRenderingLayerMask;
+                    }
+                }
             }
         }
 

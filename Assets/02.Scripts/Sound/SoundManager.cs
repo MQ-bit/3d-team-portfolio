@@ -84,6 +84,7 @@ namespace BoneBreaker
         private static AudioSource _sharedMusicA;
         private static AudioSource _sharedMusicB;
         private static AudioSource _sharedMusicCurrent;
+        private static AudioSource _sharedUi;   // 씬이 바뀌어도 끝까지 나는 UI 소리 (버튼 클릭으로 씬이 바로 넘어갈 때)
         private static string _sharedMusicId;
         private static float _sharedMusicBoost = 1f;
 
@@ -200,6 +201,27 @@ namespace BoneBreaker
             }
         }
 
+        /// <summary>
+        /// 씬이 바뀌어도 끊기지 않는 UI 소리 (버튼을 누르자마자 다음 씬으로 넘어가는 클릭음). 위치·겹침 검사 없이 한 번 낸다.
+        /// </summary>
+        public static void PlayPersistentUI(string id)
+        {
+            if (_instance == null || _instance._library == null || _instance._settings == null || _sharedUi == null)
+            {
+                return;
+            }
+
+            SoundCue cue = _instance._library.Find(id, null);
+            if (cue == null || !cue.HasClip)
+            {
+                return;
+            }
+
+            float volume = cue.Volume * _instance._settings.GetCategoryVolume(cue.Category);
+            _sharedUi.pitch = 1f + Random.Range(-cue.PitchVariation, cue.PitchVariation);
+            _sharedUi.PlayOneShot(_instance.PickClip(cue), volume);
+        }
+
         /// <summary>이 이름표의 큐에 소리가 들어 있는가 (BGM 전투 곡이 비었는지 확인 등).</summary>
         public static bool HasSound(string id)
         {
@@ -304,6 +326,8 @@ namespace BoneBreaker
                 DontDestroyOnLoad(_sharedMusicHost);
                 _sharedMusicA = CreateMusicSource("Music A");
                 _sharedMusicB = CreateMusicSource("Music B");
+                _sharedUi = CreateMusicSource("UI (persistent)");
+                _sharedUi.loop = false;
                 _sharedMusicCurrent = _sharedMusicA;
                 _sharedMusicId = null;
                 _sharedMusicBoost = 1f;

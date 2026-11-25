@@ -34,6 +34,9 @@ public static class OpeningSceneBuilder
     private const string ClassPrefabsPath = "Assets/06.ScriptableObjects/Flow/ClassPrefabs.asset";
     private const string SoundManagerPath = "Assets/03.Prefabs/Sound/SoundManager.prefab";
     private const string NextScene = "Dungeon";
+    private const string BarsMeshPath = "Assets/04.Art/Meshes/Gate_DoorBars.asset";
+    private const string JailPrefabPath = "Assets/03.Prefabs/Flow/Jail.prefab";   // 창살 재질을 게임 속 감옥과 맞춘다
+    private const string GimmickDataPath = "Assets/06.ScriptableObjects/Dungeon/GimmickData.asset";
     private const string VolumeProfilePath = "Assets/03.Prefabs/SkillTestMap/VP_DarkDungeon.asset";
 
     private const float T = 4f;                   // 타일 크기
@@ -48,7 +51,7 @@ public static class OpeningSceneBuilder
     private const float KeyLandTime = 7.7f;
     private const float AftershockTime = 8.3f;
     private const float UnlockTime = 9.1f;
-    private const float DoorOpenTime = 9.4f;
+    private const float GateOpenTime = 9.4f;
 
     [MenuItem("BoneBreaker/Cutscene/Build Opening Scene")]
     public static void Build()
@@ -60,9 +63,7 @@ public static class OpeningSceneBuilder
         DungeonKit kit = AssetDatabase.LoadAssetAtPath<DungeonKit>(KitPath);
         var lights = new List<Light>();
         Transform set = BuildRoom(kit, lights);
-        Material iron = SaveMaterial(Folder, "M_Opening_Iron", new Color(0.16f, 0.15f, 0.15f), 0.75f, 0.35f);
-        Material brass = SaveMaterial(Folder, "M_Opening_Brass", new Color(0.45f, 0.33f, 0.14f), 0.85f, 0.5f);
-        Transform doorway = BuildDoor(set, iron, brass, out Transform lockBody, out Vector3 lockPoint);
+        Transform bars = BuildGate(set, out Vector3 lockPoint);
 
         GameObject guardMover = BuildGuard(out GameObject guardModel, out GameObject beltKey);
         // 움직이는 것은 모두 원점에 둔 리그(Animator)의 자식으로 둔다. Animator 자신의 위치 곡선은 루트 모션(상대 이동)이 되기 때문이다
@@ -96,13 +97,15 @@ public static class OpeningSceneBuilder
         serialized.FindProperty("_player").objectReferenceValue = player;
         serialized.FindProperty("_classPrefabs").objectReferenceValue = AssetDatabase.LoadAssetAtPath<ClassPrefabs>(ClassPrefabsPath);
         serialized.FindProperty("_heroPoint").objectReferenceValue = heroPoint;
+        serialized.FindProperty("_bars").objectReferenceValue = bars;
+        serialized.FindProperty("_gimmickData").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GimmickData>(GimmickDataPath);
         SetArray(serialized.FindProperty("_dustPoints"), dustPoints);
         serialized.FindProperty("_outsideFlash").objectReferenceValue = flash;
         SetArray(serialized.FindProperty("_torchLights"), lights.ToArray());
         serialized.ApplyModifiedPropertiesWithoutUndo();
 
         TimelineAsset timeline = BuildTimeline(director, receiver, cutscene, fade, cameraRig, guardMover, guardModel, beltKey,
-                                               droppedKey, lockBody, lockPoint, doorway);
+                                               droppedKey, lockPoint);
         director.playableAsset = timeline;
 
         EditorSceneManager.SaveScene(scene, ScenePath);
@@ -206,28 +209,39 @@ public static class OpeningSceneBuilder
         return set;
     }
 
-    // ── 감방 문: 문틀 모델의 나무문(wall_doorway_door)을 경첩 축으로 연다 + 그 위에 자물쇠를 단다 ──
+    // ── 감방 문: 게임 속 감옥과 같은 창살 문 (11/25 통일) ──
+    // 문틀 모델의 나무문은 끄고, 문 구멍에 맞춘 창살(Gate_DoorBars)을 단다. 창살은 바닥 고리와 사슬로 묶여 자물쇠가 채우고 있고,
+    // 자물쇠가 터지면 창살이 위로 올라간다 (사슬·자물쇠는 실행할 때 OpeningCutscene이 JailPadlock으로 단다)
 
     private const string DoorChild = "wall_doorway_door";
 
-    private static Transform BuildDoor(Transform set, Material iron, Material brass, out Transform lockBody, out Vector3 lockPoint)
+    private static Transform BuildGate(Transform set, out Vector3 lockPoint)
     {
         Transform doorway = set.Find("Doorway");
-        doorway.gameObject.AddComponent<Animator>();
         Transform door = doorway.Find(DoorChild);
+        if (door != null)
+        {
+            door.gameObject.SetActive(false);
+        }
 
-        // 문짝은 경첩(축)에서 문틀 기준 -x로 2m 남짓 뻗는다. 자물쇠는 복도 쪽 면, 경첩 반대편 끝 가까이
-        Vector3 freeEdge = door != null ? door.TransformPoint(new Vector3(-1.64f, 0f, 0f)) : new Vector3(0.8f, 0f, DoorZ);
-        lockPoint = new Vector3(freeEdge.x, 1.15f, DoorZ - 0.46f);
-        var lockRig = new GameObject("CellLockRig");
-        lockRig.AddComponent<Animator>();
-        lockBody = new GameObject("CellLock").transform;
-        lockBody.SetParent(lockRig.transform, false);
-        lockBody.position = lockPoint;
-        Bar(lockBody, brass, Vector3.zero, new Vector3(0.24f, 0.28f, 0.1f), PrimitiveType.Cube, 0f);
-        Bar(lockBody, iron, new Vector3(0f, 0.2f, 0f), new Vector3(0.14f, 0.025f, 0.14f), PrimitiveType.Cylinder, 90f);
-        Bar(lockBody, iron, new Vector3(0f, -0.02f, -0.055f), new Vector3(0.045f, 0.08f, 0.01f), PrimitiveType.Cube, 0f);
-        return doorway;
+        var bars = new GameObject("Bars");
+        bars.transform.SetParent(doorway, false);
+        bars.AddComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(BarsMeshPath);
+        MeshRenderer renderer = bars.AddComponent<MeshRenderer>();
+        GameObject jail = AssetDatabase.LoadAssetAtPath<GameObject>(JailPrefabPath);
+        Transform jailBars = jail != null ? jail.transform.Find("Gate/Bars") : null;
+        if (jailBars != null && jailBars.TryGetComponent(out MeshRenderer jailRenderer))
+        {
+            renderer.sharedMaterials = jailRenderer.sharedMaterials;
+        }
+
+        // 열쇠가 날아와 부딪힐 곳 = 실행할 때 자물쇠가 달릴 곳
+        if (!JailPadlock.TryGetLockPoint(bars.transform, OpeningCutscene.PadlockScale, out lockPoint))
+        {
+            lockPoint = new Vector3(0f, 1.15f, DoorZ - 0.46f);
+        }
+
+        return bars.transform;
     }
 
     // ── 경비병 ──
@@ -279,8 +293,7 @@ public static class OpeningSceneBuilder
 
     private static TimelineAsset BuildTimeline(PlayableDirector director, SignalReceiver receiver, OpeningCutscene cutscene,
                                                CanvasGroup fade, Transform cameraRig, GameObject guardMover, GameObject guardModel,
-                                               GameObject beltKey, GameObject droppedKey, Transform lockBody, Vector3 lockPoint,
-                                               Transform doorway)
+                                               GameObject beltKey, GameObject droppedKey, Vector3 lockPoint)
     {
         string path = Folder + "/Opening.playable";
         AssetDatabase.DeleteAsset(path);
@@ -355,31 +368,6 @@ public static class OpeningSceneBuilder
         SetLastClip(keyActive, KeyDropTime, Duration - KeyDropTime);
         AddAnimation(timeline, director, "Dropped Key Path", droppedKey.transform.parent.GetComponent<Animator>(), SaveClip(Folder, keyClip), 0f, Duration);
 
-        // 자물쇠: 열쇠에 맞으면 튀어 오르며 떨어진다
-        Vector3 lockDrop = new(lockPoint.x + 0.25f, 0.12f, DoorZ - 1.3f);
-        var lockClip = new AnimationClip { name = "Opening_LockPop" };
-        var lockKeys = new List<(float, Vector3, Quaternion)> { (0f, lockPoint, Quaternion.identity), (UnlockTime + 0.05f, lockPoint, Quaternion.identity) };
-        AddArc(lockKeys, UnlockTime + 0.05f, UnlockTime + 0.5f, lockPoint, lockDrop, 0.3f, 0f, new Vector3(70f, 0f, 160f));
-        lockKeys.Add((Duration, lockDrop, lockKeys[^1].Item3));
-        SetTransformCurves(lockClip, "CellLock", lockKeys.ToArray(), linear: true);
-        AddAnimation(timeline, director, "Lock", lockBody.parent.GetComponent<Animator>(), SaveClip(Folder, lockClip), 0f, Duration);
-
-        // 문: 끼익 열렸다가 살짝 되튕긴다 (문틀 모델의 나무문을 경첩 축으로 돌린다. +가 복도 쪽)
-        Transform door = doorway.Find(DoorChild);
-        Vector3 hinge = door != null ? door.localPosition : Vector3.zero;
-        var doorClip = new AnimationClip { name = "Opening_DoorOpen" };
-        SetTransformCurves(doorClip, DoorChild, new[]
-        {
-            (0f, hinge, Quaternion.identity),
-            (DoorOpenTime, hinge, Quaternion.identity),
-            (DoorOpenTime + 0.15f, hinge, Quaternion.Euler(0f, 6f, 0f)),
-            (DoorOpenTime + 1.1f, hinge, Quaternion.Euler(0f, 108f, 0f)),
-            (DoorOpenTime + 1.5f, hinge, Quaternion.Euler(0f, 98f, 0f)),
-            (DoorOpenTime + 1.8f, hinge, Quaternion.Euler(0f, 101f, 0f)),
-            (Duration, hinge, Quaternion.Euler(0f, 101f, 0f)),
-        });
-        AddAnimation(timeline, director, "Door", doorway.GetComponent<Animator>(), SaveClip(Folder, doorClip), 0f, Duration);
-
         // 사건 신호
         SignalTrack signals = timeline.CreateTrack<SignalTrack>(null, "Events");
         director.SetGenericBinding(signals, receiver);
@@ -387,7 +375,7 @@ public static class OpeningSceneBuilder
         AddSignal(Folder, signals, receiver, "Opening_KeyDrop", KeyLandTime, cutscene.OnKeyDrop);
         AddSignal(Folder, signals, receiver, "Opening_Aftershock", AftershockTime, cutscene.OnAftershock);
         AddSignal(Folder, signals, receiver, "Opening_Unlock", UnlockTime, cutscene.OnUnlock);
-        AddSignal(Folder, signals, receiver, "Opening_DoorOpen", DoorOpenTime, cutscene.OnDoorOpen);
+        AddSignal(Folder, signals, receiver, "Opening_GateOpen", GateOpenTime, cutscene.OnGateOpen);
 
         EditorUtility.SetDirty(timeline);
         return timeline;

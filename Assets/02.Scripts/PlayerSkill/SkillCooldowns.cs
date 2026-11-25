@@ -19,6 +19,8 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
         public SkillData Data;
         public float Remaining;
         public int Charges;
+        // 지난 프레임에 충전이 가득 차 회복이 멈춰 있었는지 (최대 충전이 늘었을 때 즉시 충전되지 않게)
+        public bool WasFull;
         public float ReducedThisCast;
         public readonly Dictionary<string, float> ReducedByKey = new();
         public readonly Dictionary<object, float> RateMultipliers = new();
@@ -70,10 +72,20 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
             int maxCharges = GetMaxCharges(pair.Key, state);
             if (state.Charges >= maxCharges)
             {
+                // 특성을 바꿔 최대 충전이 줄면 넘치는 충전을 버린다 (켜고 끄며 충전을 쌓지 못하게)
+                state.Charges = maxCharges;
                 state.Remaining = 0f;
+                state.WasFull = true;
                 continue;
             }
 
+            // 가득 차 회복이 멈춰 있던 슬롯의 최대 충전이 늘면, 새 충전은 즉시가 아니라 회복 시간을 처음부터 채워 얻는다
+            if (state.Remaining <= 0f && state.WasFull)
+            {
+                state.Remaining = GetDuration(pair.Key, state);
+            }
+
+            state.WasFull = false;
             state.Remaining -= Time.deltaTime * GetRate(state);
             if (state.Remaining <= 0f)
             {

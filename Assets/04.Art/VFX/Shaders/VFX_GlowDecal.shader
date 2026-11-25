@@ -31,6 +31,10 @@ Shader "BoneBreaker/VFX/GlowDecal"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareRenderingLayerTexture.hlsl"
+
+            // 바닥 렌더링 레이어 마스크 (GameLayers가 전역으로 넘긴다). 0이면(플레이 전 등) 거르지 않는다
+            int _GroundRenderingLayerMask;
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
@@ -73,9 +77,20 @@ Shader "BoneBreaker/VFX/GlowDecal"
                 float3 positionOS = TransformWorldToObject(positionWS);
                 clip(0.5 - abs(positionOS));
 
+                // 바닥 렌더링 레이어가 붙은 표면에만 (벽·소품·캐릭터 제외)
+                uint groundMask = (uint)_GroundRenderingLayerMask;
+                if (groundMask != 0)
+                {
+                    clip((LoadSceneRenderingLayer((uint2)input.positionCS.xy) & groundMask) != 0 ? 1 : -1);
+                }
+
+                // 위를 보는 면에만 (계단 옆면·턱 제외). 화면 미분으로 표면 법선을 구한다. Indicator_Ground와 같은 범위
+                float3 normalWS = normalize(cross(ddy(positionWS), ddx(positionWS)));
+                float facingUp = saturate((abs(normalWS.y) - 0.55) / 0.25);
+
                 half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, positionOS.xz + 0.5);
                 float flicker = 1.0 - _Flicker + _Flicker * (0.5 + 0.5 * sin(_Time.y * 23.0 + positionWS.x * 3.1 + positionWS.z * 2.3));
-                return half4(tex.rgb * tex.a * _Color.rgb * _Opacity * flicker, 1.0);
+                return half4(tex.rgb * tex.a * _Color.rgb * _Opacity * flicker * facingUp, 1.0);
             }
             ENDHLSL
         }

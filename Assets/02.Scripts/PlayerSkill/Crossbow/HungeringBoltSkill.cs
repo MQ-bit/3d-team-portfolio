@@ -113,8 +113,11 @@ public class HungeringBoltSkill : SkillBehaviour
             Vector3 outward = SkillTargeting.GetCenter(target) - point;
             outward.y = 0f;
             Vector3 direction = outward.normalized + Vector3.up * SplitLaunchUp;
+            // 노린 적이 날아가는 중에 죽어 직진하게 되면, 이미 다른 분열 화살이 노렸거나 맞힌 적은 통과한다 (같은 적을 다시 때리고 또 갈라지지 않게)
+            IDamageable aimed = target;
             ArrowProjectile.Fire(_arrowPrefab, origin, direction, MakeDamage(context, splitDamage, origin), target, speed,
-                                 maxDistance, scale, (next, nextPoint) => Split(context, next, nextPoint, wave + 1, scale * _splitScale, claimed));
+                                 maxDistance, scale, (next, nextPoint) => Split(context, next, nextPoint, wave + 1, scale * _splitScale, claimed),
+                                 candidate => candidate == aimed || !claimed.Contains(candidate));
         }
     }
 
