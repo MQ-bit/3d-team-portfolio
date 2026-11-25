@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 36fde78f45f643a4802081aaaa8098fb, type: 3}
   m_Name: Mage_Shockwave
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillData
-  _displayName: "\uCDA9\uACA9\uD30C"
+  _displayName: "\uC911\uB825\uC7A5"
   _icon: {fileID: 21300000, guid: 260f227729b4e0346bef94a0d5ebbda1, type: 3}
   _classType: 2
   _slot: 1
@@ -21,7 +21,7 @@ MonoBehaviour:
   _stats:
   - Key: Damage
     Values:
-    - 20
+    - 32
   - Key: Range
     Values:
     - 6
@@ -30,14 +30,14 @@ MonoBehaviour:
     - 0.2
   - Key: Radius
     Values:
-    - 3
-  - Key: PushDistance
-    Values:
-    - 1.2
-  - Key: PushDuration
-    Values:
-    - 0.25
+    - 2.25
   - Key: Cooldown
     Values:
     - 7
+  - Key: Duration
+    Values:
+    - 3
+  - Key: MoveSpeedMul
+    Values:
+    - 0.6
   _effectPrefab: {fileID: 0}

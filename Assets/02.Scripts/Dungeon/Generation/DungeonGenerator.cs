@@ -90,7 +90,7 @@ namespace BoneBreaker.Generation
 
                 Layout.Set(builder.StartPoint, builder.Jails, builder.Escape, builder.BlockedWalls.ConvertAll(slot => slot.transform));
                 string navMesh = CheckNavMesh(out bool navMeshOk);
-                string summary = $"[DungeonGenerator] 시드 {usedSeed} (요청 {seed}): 메인 길 {plan.MainPath.Count}구역, 잔가지 {plan.Branches.Count}개, " +
+                string summary = $"[DungeonGenerator] 시드 {usedSeed} (요청 {seed}): 메인 길 {plan.MainPath.Count}구역, 잔가지 {plan.Branches.Count}개, 넓은 방 {plan.Halls.Count}개, " +
                                  $"높이 변화 {report.LevelChanges}번, 걸을 수 있는 칸 {report.Walkable}, NavMesh {navMesh}";
                 if (!navMeshOk)
                 {

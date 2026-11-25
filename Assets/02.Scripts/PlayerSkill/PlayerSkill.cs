@@ -20,6 +20,11 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
     [SerializeField] private SkillBehaviour _skillQ;
     [SerializeField] private SkillBehaviour _skillE;
     [SerializeField] private SkillBehaviour _skillR;
+    [Tooltip("회피 중에 누른 Q·E·R을 기억해 두는 시간(초). 회피에서 빠져나오는 순간 시전한다. 0이면 기억하지 않는다 (입력 감도 값)")]
+    [SerializeField, Min(0f)] private float _dodgeBufferSeconds = 0.4f;
+
+    private SkillSlot _bufferedSlot;
+    private float _bufferedUntil;
 
     private SkillCooldowns _cooldowns;
     private PlayerAim _aim;
@@ -128,20 +133,45 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
             return;
 
         Vector3 aimPoint = intent.HasAim ? intent.AimPoint : _aim.AimPoint;
+        if (intent.DodgePressed)
+        {
+            _bufferedUntil = 0f;   // 회피를 다시 누르면 기억한 스킬은 버린다
+        }
+
         if (intent.SkillQPressed)
         {
-            TryCast(SkillSlot.Q, aimPoint);
+            Press(SkillSlot.Q, aimPoint);
         }
 
         if (intent.SkillEPressed)
         {
-            TryCast(SkillSlot.E, aimPoint);
+            Press(SkillSlot.E, aimPoint);
         }
 
         if (intent.SkillRPressed)
         {
-            TryCast(SkillSlot.R, aimPoint);
+            Press(SkillSlot.R, aimPoint);
         }
+
+        // 회피 중에 눌러 둔 스킬은 회피에서 빠져나오는 순간 조준점을 새로 읽어 쓴다
+        if (_bufferedUntil > 0f && Time.time <= _bufferedUntil && (_animator == null || !_animator.BlocksSkillForDodge))
+        {
+            _bufferedUntil = 0f;
+            TryCast(_bufferedSlot, aimPoint);
+        }
+    }
+
+    // 회피 중에 누른 Q·E·R은 버리지 않고 마지막 하나를 잠깐 기억한다 (회피 → 스킬 연계). 그 밖에는 바로 시전한다
+    private void Press(SkillSlot slot, Vector3 aimPoint)
+    {
+        if (_dodgeBufferSeconds > 0f && _animator != null && _animator.BlocksSkillForDodge)
+        {
+            _bufferedSlot = slot;
+            _bufferedUntil = Time.time + _dodgeBufferSeconds;
+            return;
+        }
+
+        TryCast(slot, aimPoint);
     }
 
     public bool CanCast(SkillSlot slot)
@@ -164,8 +194,9 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
             return false;
         }
 
-        // 회피 중에는 PlaySkill이 모션을 무시하므로 시전 자체를 막는다 (쿨타임도 쓰지 않는다)
-        if (IsAnySkillCasting() || (_animator != null && _animator.IsDodging))
+        // 회피 중에는 PlaySkill이 모션을 무시하므로 시전 자체를 막는다 (쿨타임도 쓰지 않는다).
+        // 회피에서 빠져나오는 전환 중에는 받는다: 스킬 모션이 걷히는 회피 자세 아래에서 이어 올라온다
+        if (IsAnySkillCasting() || (_animator != null && _animator.BlocksSkillForDodge))
         {
             return false;
         }

@@ -17,8 +17,9 @@ MonoBehaviour:
   _tier: 0
   _cost: 1
   _choiceIndex: -1
-  _displayName: "\uB113\uC740 \uCDA9\uACA9\uD30C"
-  _description: "\uCDA9\uACA9\uD30C\uC758 \uD53C\uD574\u00B7\uBC00\uC5B4\uB0B4\uAE30 \uBC18\uACBD\uC774 15% \uB113\uC5B4\uC9C4\uB2E4."
+  _displayName: "\uB113\uC740 \uC911\uB825\uC7A5"
+  _description: "\uC911\uB825\uC7A5\uC758 \uD53C\uD574\xB7\uB454\uD654 \uBC18\uACBD\uC774
+    15% \uB113\uC5B4\uC9C4\uB2E4."
   _modifiers:
   - Slot: 1
     Key: Radius

@@ -9,7 +9,9 @@ public enum ShakeKind
     BerserkBonusHit = 3,
     ArcaneOrb = 4,
     BruteCharge = 5,
-    RoguePounce = 6
+    RoguePounce = 6,
+    // 광폭화 중 모든 공격·행동에 들어가는 아주 약한 흔들림
+    BerserkAction = 7
 }
 
 /// <summary>

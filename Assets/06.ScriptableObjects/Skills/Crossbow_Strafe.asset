@@ -24,28 +24,28 @@ MonoBehaviour:
     - 240
   - Key: MaxTicks
     Values:
-    - 20
+    - 9
   - Key: TickInterval
     Values:
-    - 0.2
+    - 0.16
   - Key: FreezeTime
     Values:
-    - 0.1
+    - 0.08
   - Key: TimeScale
     Values:
-    - 0.2
+    - 0.8
   - Key: ProjectileSpeed
     Values:
-    - 4
+    - 1
   - Key: ReleaseSpeed
     Values:
-    - 80
+    - 40
   - Key: Range
     Values:
     - 7
   - Key: MoveSpeedMul
     Values:
-    - 0
+    - 0.8
   - Key: Cooldown
     Values:
     - 45

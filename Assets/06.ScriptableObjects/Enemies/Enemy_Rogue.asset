@@ -23,7 +23,7 @@ MonoBehaviour:
   _attackWindup: 0.25
   _attackRecovery: 0.45
   _attackAngle: 90
-  _specialWarning: 0.7
+  _specialWarning: 0.45
   _specialRange: 10
   _specialDamage: 0
   _specialDamagePerSecond: 8
@@ -47,8 +47,9 @@ MonoBehaviour:
   _pounceMinRange: 3
   _pounceBackoffDistance: 6
   _pounceBackoffSpeed: 2.5
-  _pounceAimLockSeconds: 0.5
-  _pounceLeapSeconds: 0.55
+  _pounceBackoffFrontAngle: 45
+  _pounceAimLockSeconds: 0.35
+  _pounceLeapSeconds: 0.35
   _pounceCatchRadius: 1.2
   _pounceMissStumbleSeconds: 1
   _grabReleaseKnockback: 2
@@ -84,7 +85,7 @@ MonoBehaviour:
   _rangedArriveDistance: 0.75
   _rangedStuckSeconds: 0.5
   _rangedStuckSpeed: 0.3
-  _staggerResistanceBasic: 0
+  _staggerResistanceBasic: 1
   _staggerResistanceSkill: 0
   _pullImmune: 0
   _knockbackImmune: 0

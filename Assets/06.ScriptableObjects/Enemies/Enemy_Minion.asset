@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.EnemyData
   _enemyType: 0
   _maxHp: 40
-  _moveSpeed: 3.5
+  _moveSpeed: 4.2
   _detectRange: 10
   _spawnSeconds: 0.8
   _attackDamage: 6

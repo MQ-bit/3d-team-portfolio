@@ -26,11 +26,16 @@ namespace BoneBreaker
             if (companion == null)
                 return false;
 
+            // 이미 지시를 받아 쓰러 가는 중에 다시 누른 것이면 지시 알림(지시음 등)은 처음 한 번만 낸다.
+            // 다시 누르기 자체는 동료에게 전한다 (자리 잡는 중이면 그 자리에서 바로 쓴다)
+            bool alreadyOrdered = companion is CompanionBrain brain && brain.IsUltimatePending;
+
             SayOrder(companion);
             if (!companion.TryUseCompanionSkill())
                 return false;
 
-            GameEvents.RaiseCommandIssued(classType);
+            if (!alreadyOrdered)
+                GameEvents.RaiseCommandIssued(classType);
             return true;
         }
 

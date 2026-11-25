@@ -8,6 +8,7 @@ namespace BoneBreaker.Enemy
     /// 빗나감(PrepareStumble): 제자리에서 비틀거린 뒤 추격.
     /// 붙잡기 풀림(PrepareReleased): 대상 반대쪽으로 튕겨 나가 기절 → 물러남 → 추격.
     /// 덮치기 준비(PrepareBackoff, 11/16): 대기시간이 끝났는데 너무 가까우면 기절 없이 걸어서 물러난 뒤 바로 덮친다.
+    /// 물러날 자리는 RogueBehaviour가 찾아서 넘긴다 (11/25: 좁은 곳에서 일직선으로만 물러나면 벽에 막혀 덮치기가 취소됐다).
     /// 돌아서는 동작은 따로 없다. 덮치기 조준(경고) 동안 대상 쪽으로 돈다.
     /// 비틀거림·기절 중에는 경직·밀림으로 끊기지 않는다 (끊기면 바로 추격으로 돌아가 틈이 짧아진다). 물러나는 중에는 끊긴다.
     /// </summary>
@@ -30,6 +31,9 @@ namespace BoneBreaker.Enemy
         private Vector3 _awayFrom;
         // 물러난 뒤 추격 대신 덮치기를 시도하는지 (PrepareBackoff)
         private bool _pounceAfter;
+        // 덮치기 준비: 물러날 지점과 그곳까지 걸을 길이 (RogueBehaviour가 찾은 자리)
+        private Vector3 _backoffPoint;
+        private float _backoffPathLength;
         // 걸어서 물러나는 중인지 (Exit에서 속도 배율을 되돌린다)
         private bool _isWalkingAway;
 
@@ -66,13 +70,14 @@ namespace BoneBreaker.Enemy
             _pounceAfter = false;
         }
 
-        /// <summary>덮치기 준비: 대상 반대쪽으로 retreatDistance만큼 물러난 뒤, 조건이 맞으면 바로 덮친다.</summary>
-        public void PrepareBackoff(float retreatDistance)
+        /// <summary>덮치기 준비: point(덮칠 수 있는 자리)까지 걸어서 물러난 뒤, 조건이 맞으면 바로 덮친다. pathLength = 그곳까지 걸을 길이.</summary>
+        public void PrepareBackoff(Vector3 point, float pathLength)
         {
             _stunSeconds = 0f;
             _knockback = 0f;
-            _retreatDistance = Mathf.Max(0f, retreatDistance);
-            _awayFrom = _controller.HasTarget ? _controller.Target.Object.transform.position : _controller.transform.position;
+            _retreatDistance = 0f;
+            _backoffPoint = point;
+            _backoffPathLength = Mathf.Max(0f, pathLength);
             _pounceAfter = true;
         }
 
@@ -144,24 +149,36 @@ namespace BoneBreaker.Enemy
         }
 
 
-        // 지금 대상(없으면 붙잡았던 자리) 반대쪽으로 물러날 지점을 정한다. 물러날 필요가 없거나 자리가 없으면 false
+        // 물러날 지점을 정한다. 덮치기 준비는 받은 자리, 붙잡기 풀림은 대상(없으면 붙잡았던 자리) 반대쪽 일직선.
+        // 물러날 필요가 없거나 자리가 없으면 false
         private bool TryBeginRetreat()
         {
-            if (_retreatDistance <= 0f)
-                return false;
-
-            Vector3 self = _controller.transform.position;
-            Vector3 from = _controller.HasTarget ? _controller.Target.Object.transform.position : _awayFrom;
-            Vector3 point = self + AwayDirection(from) * _retreatDistance;
-            // 벽이 있으면 벽 앞까지만 물러난다
-            if (EnemyMotor.RaycastWall(self, point, NavMesh.AllAreas, out NavMeshHit wall))
-                point = wall.position;
-            else if (NavMesh.SamplePosition(point, out NavMeshHit ground, NavMeshSampleRadius, NavMesh.AllAreas))
-                point = ground.position;
+            float walkDistance;
+            if (_pounceAfter)
+            {
+                _retreatPoint = _backoffPoint;
+                walkDistance = _backoffPathLength;
+            }
             else
-                return false;
+            {
+                if (_retreatDistance <= 0f)
+                    return false;
 
-            _retreatPoint = point;
+                Vector3 self = _controller.transform.position;
+                Vector3 from = _controller.HasTarget ? _controller.Target.Object.transform.position : _awayFrom;
+                Vector3 point = self + AwayDirection(from) * _retreatDistance;
+                // 벽이 있으면 벽 앞까지만 물러난다
+                if (EnemyMotor.RaycastWall(self, point, NavMesh.AllAreas, out NavMeshHit wall))
+                    point = wall.position;
+                else if (NavMesh.SamplePosition(point, out NavMeshHit ground, NavMeshSampleRadius, NavMesh.AllAreas))
+                    point = ground.position;
+                else
+                    return false;
+
+                _retreatPoint = point;
+                walkDistance = _retreatDistance;
+            }
+
             _phase = Phase.Retreat;
             _elapsed = 0f;
 
@@ -177,7 +194,7 @@ namespace BoneBreaker.Enemy
                 _controller.Anim.ReleaseLock();
             }
 
-            _retreatTimeout = _retreatDistance / Mathf.Max(0.1f, speed) + RetreatTimeoutMargin;
+            _retreatTimeout = walkDistance / Mathf.Max(0.1f, speed) + RetreatTimeoutMargin;
             _controller.Motor.Resume();
             return true;
         }

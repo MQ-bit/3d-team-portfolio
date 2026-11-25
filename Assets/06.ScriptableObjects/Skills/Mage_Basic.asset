@@ -21,11 +21,14 @@ MonoBehaviour:
   _stats:
   - Key: Damage
     Values:
-    - 7
+    - 8
   - Key: Interval
     Values:
     - 0.55
   - Key: Projectiles
+    Values:
+    - 3
+  - Key: MaxTargets
     Values:
     - 3
   - Key: Range

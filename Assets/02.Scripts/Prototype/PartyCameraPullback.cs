@@ -3,21 +3,47 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 임시(프로토타입 발표용): 합류한 동료 수만큼 카메라를 바라보는 방향의 뒤로 조금씩 뺀다.
+    /// 임시(프로토타입 발표용): 카메라를 바라보는 방향의 뒤로 빼서 더 넓게 보이게 한다.
+    /// 기본으로 조금 빼 두고(넓게 보기), 합류한 동료 수만큼 더 빼고, 동료가 멀리 흩어져 있으면 화면에 담기도록 더 뺀다.
+    /// 조종 캐릭터가 적에게 붙잡히면 반대로 앞으로 다가가 긴박하게 보여 주고, 풀리면 원래 거리로 돌아온다 (JU42, 11/25).
     /// 정식 카메라 연출은 카메라 담당 작업에서 대체하므로 모듈화하지 않았다. CameraMove는 고치지 않는다.
-    /// CameraMove가 LateUpdate에서 위치를 잡은 뒤에 뒤로 빼고, 다음 프레임 Update에서 되돌려 둔다.
+    /// CameraMove가 LateUpdate에서 위치를 잡은 뒤에 조종 캐릭터에서 카메라 쪽으로 빼고, 다음 프레임 Update에서 되돌려 둔다.
     /// 그래서 CameraMove의 따라가기 보간은 빼기 전 위치를 기준으로 계산된다 (빼는 거리가 프레임마다 쌓이지 않는다).
     /// </summary>
     [DefaultExecutionOrder(100)]
     public class PartyCameraPullback : MonoBehaviour
     {
-        [Tooltip("연출 값. 동료 한 명당 뒤로 빼는 거리 (m)")]
-        [SerializeField] private float _distancePerCompanion = 1.5f;
-        [Tooltip("연출 값. 목표 거리까지 따라가는 속도 (m/초)")]
-        [SerializeField] private float _speed = 2f;
+        [Tooltip("연출 값. 동료가 없어도 항상 뒤로 빼는 거리 (m). 기본 시야를 넓힌다")]
+        [SerializeField] private float _baseDistance = 0f;
+        [Tooltip("연출 값. 첫 동료가 합류하면 더 뒤로 빼는 거리 (m)")]
+        [SerializeField] private float _distancePerCompanion = 2f;
+        [Tooltip("연출 값. 두 번째 동료부터 한 명당 더 빼는 거리 (m). 동료 2명일 때 너무 넓어지지 않게 작게 둔다")]
+        [SerializeField] private float _distancePerExtraCompanion = 0.75f;
+        [Tooltip("연출 값. 조종 캐릭터에서 가장 먼 동료까지 거리가 이보다 멀면 더 뺀다 (m)")]
+        [SerializeField] private float _spreadFreeRadius = 6f;
+        [Tooltip("연출 값. 위 거리를 넘은 1m마다 뒤로 빼는 거리 (m)")]
+        [SerializeField] private float _distancePerSpread = 1.2f;
+        [Tooltip("연출 값. 뒤로 빼는 거리 최대 (m)")]
+        [SerializeField] private float _maxDistance = 6f;
+        [Tooltip("연출 값. 목표 거리까지 따라가는 데 걸리는 시간 (초). 작을수록 빠르다")]
+        [SerializeField] private float _smoothTime = 0.8f;
+
+        [Header("붙잡힘 (JU42)")]
+        [Tooltip("연출 값. 조종 캐릭터가 붙잡히면 원래 거리보다 이만큼 앞으로 다가간다 (m). 풀리면 원래대로 돌아온다")]
+        [SerializeField] private float _grabbedCloser = 5f;
+        [Tooltip("연출 값. 붙잡혔을 때 다가가는 데 걸리는 시간 (초). 풀릴 때는 _smoothTime으로 돌아온다")]
+        [SerializeField] private float _grabbedSmoothTime = 0.25f;
 
         private float _current;
+        private GameObject _statusOwner;
+        private IStatusReceiver _status;
+        private float _velocity;
         private Vector3 _applied;
+
+        private void Start()
+        {
+            _current = _baseDistance;
+        }
 
         private void Update()
         {
@@ -28,9 +54,10 @@ namespace BoneBreaker
 
         private void LateUpdate()
         {
-            float target = CompanionCount() * _distancePerCompanion;
-            _current = Mathf.MoveTowards(_current, target, _speed * Time.deltaTime);
-            _applied = -transform.forward * _current;
+            bool grabbed = ControlledGrabbed();
+            float target = grabbed ? -_grabbedCloser : TargetDistance();
+            _current = Mathf.SmoothDamp(_current, target, ref _velocity, grabbed ? _grabbedSmoothTime : _smoothTime);
+            _applied = AwayFromFocus() * _current;
             transform.position += _applied;
         }
 
@@ -40,16 +67,59 @@ namespace BoneBreaker
             _applied = Vector3.zero;
         }
 
-        private static int CompanionCount()
+        // 조종 캐릭터에서 카메라 쪽 방향. 이 선을 따라 움직이면 캐릭터가 화면에서 같은 자리에 머문다
+        // (카메라가 보는 방향은 캐릭터를 정확히 지나지 않아서, 보는 방향으로 다가가면 캐릭터가 화면 아래로 밀린다)
+        private Vector3 AwayFromFocus()
         {
-            int count = 0;
-            foreach (PartyMember member in Party.Members)
+            GameObject controlled = PartyControl.Controlled;
+            if (controlled == null)
+                return -transform.forward;
+
+            Vector3 away = transform.position - controlled.transform.position;
+            return away.sqrMagnitude > 0.01f ? away.normalized : -transform.forward;
+        }
+
+        // 조종 중인 캐릭터가 적에게 붙잡혀 있는가 (조종 캐릭터가 바뀔 때만 상태 수신기를 다시 찾는다)
+        private bool ControlledGrabbed()
+        {
+            GameObject controlled = PartyControl.Controlled;
+            if (controlled != _statusOwner)
             {
-                if (!member.IsPlayer && member.Object != null)
-                    count++;
+                _statusOwner = controlled;
+                _status = controlled != null ? controlled.GetComponent<IStatusReceiver>() : null;
             }
 
-            return count;
+            return _status != null && _status.Has(StatusType.Grabbed);
+        }
+
+        private float TargetDistance()
+        {
+            GameObject controlled = PartyControl.Controlled;
+            Vector3 center = controlled != null ? controlled.transform.position : Vector3.zero;
+            int count = 0;
+            float farthest = 0f;
+
+            foreach (PartyMember member in Party.Members)
+            {
+                if (member.Object == null)
+                    continue;
+
+                if (!member.IsPlayer)
+                    count++;
+
+                // 퍼진 정도는 조종 중인 캐릭터 기준으로 나머지 파티원(플레이어 몸 포함)까지 잰다
+                if (controlled == null || member.Object == controlled)
+                    continue;
+
+                Vector3 offset = member.Object.transform.position - center;
+                offset.y = 0f;
+                farthest = Mathf.Max(farthest, offset.magnitude);
+            }
+
+            float spread = Mathf.Max(0f, farthest - _spreadFreeRadius) * _distancePerSpread;
+            float companions = count > 0 ? _distancePerCompanion + (count - 1) * _distancePerExtraCompanion : 0f;
+            float target = _baseDistance + companions + spread;
+            return Mathf.Min(target, _maxDistance);
         }
     }
 }
