@@ -145,6 +145,9 @@ namespace BoneBreaker
             return _caster.CanCast(slot) && _caster.TryCast(slot, target.PingTransform.position);
         }
 
+        /// <summary>궁극기 지시를 받아 아직 쓰기 전인지 (CompanionSkillUser가 자리 잡는 중·예약 중). 같은 지시를 여러 번 눌렀는지 가릴 때 쓴다.</summary>
+        public bool IsUltimatePending => _skills != null && _skills.IsUltimatePending;
+
         [System.Obsolete("11/11 폐지. 핑을 쓴다")]
         public void SetTactic(Tactic tactic)
         {

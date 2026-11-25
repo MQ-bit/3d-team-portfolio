@@ -79,6 +79,9 @@ namespace BoneBreaker
         /// <summary>
         /// 숫자 키 궁극기 지시. 받아들였으면 true. 쿨타임·해금 전·넘어짐·붙잡힘이면 회색 말풍선으로 거절하고 쿨타임을 쓰지 않는다.
         /// </summary>
+        /// <summary>궁극기 지시를 받아 아직 쓰기 전 (자리 잡는 중이거나 하던 행동 뒤로 예약됨).</summary>
+        public bool IsUltimatePending => _settingUp || _reserved;
+
         public bool TryCommandUltimate()
         {
             // 플레이어가 조종 중인 몸(뇌가 꺼져 있다)이나 쓰러진 동료는 대답하지 않는다
