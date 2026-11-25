@@ -8,29 +8,17 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 3280762179995262422, guid: 78699664bdf2590418b7a98e8a531213, type: 3}
-      propertyPath: _amplifiedWrapPrefab
-      value: 
-      objectReference: {fileID: 7821129936552417787, guid: 92a564d36397be5409ab184ece66ced7, type: 3}
-    - target: {fileID: 3280762179995262422, guid: 78699664bdf2590418b7a98e8a531213, type: 3}
-      propertyPath: _amplifiedBurstPrefab
-      value: 
-      objectReference: {fileID: 8654587353612295626, guid: 9b98323357bed6e44bd446f823afa574, type: 3}
     - target: {fileID: 8010647671318529109, guid: 78699664bdf2590418b7a98e8a531213, type: 3}
       propertyPath: m_Name
       value: MageDummy
       objectReference: {fileID: 0}
-    m_RemovedComponents:
-    - {fileID: 1925372463584043677, guid: 78699664bdf2590418b7a98e8a531213, type: 3}
+    m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 8010647671318529109, guid: 78699664bdf2590418b7a98e8a531213, type: 3}
-      insertIndex: -1
+      insertIndex: 33
       addedObject: {fileID: 1710476184505170635}
-    - targetCorrespondingSourceObject: {fileID: 8010647671318529109, guid: 78699664bdf2590418b7a98e8a531213, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1016219511110388825}
   m_SourcePrefab: {fileID: 100100000, guid: 78699664bdf2590418b7a98e8a531213, type: 3}
 --- !u!1 &7070656467683918935 stripped
 GameObject:
@@ -51,25 +39,3 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TestLeveling
   _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
   _level: 20
---- !u!114 &1016219511110388825
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7070656467683918935}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 40b45ccc2eb35444289f313371536957, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::VenomOrbSkill
-  _data: {fileID: 11400000, guid: 0f3f7bb8ca2246a418a39d63eda72c7f, type: 2}
-  _arrivePrefab: {fileID: 8150008709403642819, guid: 26a83b1bc65a56b46bf20c49ce8cc795, type: 3}
-  _auraPrefab: {fileID: 7021401832647163223, guid: 4f0498125a53c564cbecb40bb16c491c, type: 3}
-  _auraFadeSeconds: 1
-  _shardPrefab: {fileID: 8108974738744685613, guid: 7612c912f0069924a8e11aebc8f9c061, type: 3}
-  _markPrefab: {fileID: 7922358990657685682, guid: 1915dcf2a8f095f40ab1be6c03ccd994, type: 3}
-  _detonatePrefab: {fileID: 8150008709403642819, guid: 26a83b1bc65a56b46bf20c49ce8cc795, type: 3}
-  _detonateVfx: {fileID: 5556173334313604257, guid: adb40f2c684713c47ad5040df313b7d4, type: 3}
-  _hubDiameter: 0.8
-  _detonateSlots: 0400000005000000
