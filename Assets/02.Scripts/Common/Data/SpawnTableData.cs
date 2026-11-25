@@ -102,28 +102,35 @@ namespace BoneBreaker
         [SerializeField, Range(0f, 1f)] private float _relaxRatio = 0.3f;
 
         [Header("스폰 위치 (가안, 적 상세 기획서 9.1)")]
-        [Tooltip("플레이어에게서 떨어진 스폰 거리 범위 (최소, 최대 m)")]
-        [SerializeField] private Vector2 _spawnDistanceRange = new Vector2(12f, 20f);
-        [Tooltip("화면 밖 판정 여유 (뷰포트 비율). 0.1 = 화면보다 10% 더 바깥이어야 스폰")]
-        [SerializeField, Range(0f, 0.5f)] private float _spawnViewportMargin = 0.1f;
-        [Tooltip("앞 / 옆 / 뒤 방향 비중 (11/11 기획: 40 / 30 / 30). 합이 1이 아니어도 비율로 계산")]
+        [Tooltip("플레이어에게서 떨어진 스폰 거리 범위 (최소, 최대 m). 11/25부터 방향마다 화면 가장자리 바로 바깥에 내고, 그 거리를 이 범위로 자른다 " +
+                 "(쿼터뷰라 화면 위쪽은 30m대, 아래쪽은 10m 안팎). 최소는 화면 안 대비책(막다른 방)의 최소 거리로도 쓴다")]
+        [SerializeField] private Vector2 _spawnDistanceRange = new Vector2(12f, 40f);
+        [Tooltip("화면 밖 판정 여유 (뷰포트 비율). 0.03 = 화면보다 3% 더 바깥이어야 스폰 (발·머리 둘 다). " +
+                 "쿼터뷰 위쪽은 비율이 거리로 크게 늘어나므로 작게 둔다 (11/25: 0.1이면 위쪽 가장자리가 29m → 47m라 위쪽에 못 냈음)")]
+        [SerializeField, Range(0f, 0.5f)] private float _spawnViewportMargin = 0.03f;
+        [Tooltip("화면 가장자리(여유 포함)에서 더 바깥으로 떨어뜨리는 거리 (최소, 최대 m) (가안, 11/25)")]
+        [SerializeField] private Vector2 _spawnBeyondEdgeRange = new Vector2(1f, 4f);
+        [Tooltip("앞 / 옆 / 뒤 방향 비중 (11/11 기획: 40 / 30 / 30). 합이 1이 아니어도 비율로 계산. '앞' = 진행 방향(주 경로 다음 구역 쪽). " +
+                 "이 비중대로 돌아가며 고르고(사방에서 고르게), 막힌 방향은 다음 방향으로 넘긴다")]
         [SerializeField] private Vector3 _spawnDirectionWeights = new Vector3(0.4f, 0.3f, 0.3f);
 
-        [Header("묶음 스폰 (가안, 적 상세 기획서 6.2·9.3)")]
-        [Tooltip("한 번에 나오는 Minion 수 (최소, 최대)")]
+        [Header("보충 (가안, 적 상세 기획서 6.2·9.3)")]
+        [Tooltip("보충 한 번에 낼 Minion 최대 수 (최소, 최대). 11/25부터 한 마리씩 따로 자리를 찾아 한 프레임에 한 마리씩 낸다 (줄줄이 따라오지 않게)")]
         [SerializeField] private Vector2Int _groupSizeRange = new Vector2Int(3, 5);
-        [Tooltip("목표 수보다 적을 때 묶음을 보충하는 간격(초)")]
+        [Tooltip("목표 수보다 적을 때 보충하는 간격(초)")]
         [SerializeField, Min(0.05f)] private float _refillInterval = 0.5f;
-        [Tooltip("묶음 기준점에서 Minion을 흩뿌리는 반경(m) (가안)")]
+        [Tooltip("사용 안 함 (11/25 한 마리씩 스폰으로 바뀜). 묶음 기준점에서 Minion을 흩뿌리던 반경(m)")]
         [SerializeField] private float _groupScatterRadius = 1.5f;
 
-        [Header("멀어진 적 재배치 (가안, 적 상세 기획서 5.5, 11/24 풀 반환 → 가까운 자리로 옮기기)")]
-        [Tooltip("플레이어에게서 이 거리(m)보다 멀고")]
+        [Header("멀어진 적 재배치 (가안, 적 상세 기획서 5.5, 11/25 진행 방향 앞에 새 적으로 다시 냄)")]
+        [Tooltip("플레이어에게서 이 거리(m)보다 멀고 진행 방향 앞쪽이 아니며")]
         [SerializeField] private float _offscreenDespawnDistance = 30f;
-        [Tooltip("화면 밖에 이 시간(초) 넘게 있으면 플레이어 가까운 화면 밖 자리로 옮긴다 (체력·상태 그대로, 처치로 세지 않음)")]
+        [Tooltip("화면 밖에 이 시간(초) 넘게 있으면 풀에 돌려보내고 같은 종류를 진행 방향 앞 화면 밖에 새로 낸다 (체력·상태 처음부터, 처치로 세지 않음)")]
         [SerializeField] private float _offscreenDespawnSeconds = 5f;
         [Tooltip("화면 가장자리 여유 (뷰포트 비율). 이만큼 바깥까지는 보이는 것으로 친다")]
         [SerializeField, Range(0f, 0.5f)] private float _offscreenViewportMargin = 0.1f;
+        [Tooltip("다시 낼 때 앞 / 옆 / 뒤 방향 비중 (가안, 11/25). 뒤처진 적이 다시 뒤에서 오지 않게 뒤는 0")]
+        [SerializeField] private Vector3 _relocateDirectionWeights = new Vector3(0.5f, 0.5f, 0f);
 
         [Header("공격 슬롯")]
         [Tooltip("대상 하나당 동시 공격 Minion 수")]
@@ -151,6 +158,8 @@ namespace BoneBreaker
         public Vector2 SpawnDistanceRange => _spawnDistanceRange;
         public float SpawnViewportMargin => _spawnViewportMargin;
         public Vector3 SpawnDirectionWeights => _spawnDirectionWeights;
+        public Vector2 SpawnBeyondEdgeRange => _spawnBeyondEdgeRange;
+        public Vector3 RelocateDirectionWeights => _relocateDirectionWeights;
         public Vector2Int GroupSizeRange => _groupSizeRange;
         public float RefillInterval => _refillInterval;
         public float GroupScatterRadius => _groupScatterRadius;

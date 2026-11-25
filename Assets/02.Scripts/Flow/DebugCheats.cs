@@ -8,7 +8,7 @@ namespace BoneBreaker
 {
     /// <summary>
     /// 테스트용 단축키. 에디터와 개발 빌드에서만 동작하고 정식 빌드에서는 스스로 지운다.
-    /// 실제 조작 키와 겹치지 않게 F1~F5, F7, F8만 쓴다 (F6은 특성 디버그 패널).
+    /// 실제 조작 키와 겹치지 않게 F1~F5, F7~F9만 쓴다 (F6은 특성 디버그 패널).
     ///   F1 플레이어 주변 9~13m에 잡몹 5마리 (적 풀)
     ///   F2 파티 전원 회복 (쓰러졌으면 되살림)
     ///   F3 플레이어 무적 켜기·끄기
@@ -16,6 +16,7 @@ namespace BoneBreaker
     ///   F5 플레이어 주변 3~6m에 잡몹 5마리 몫의 경험치 뼛조각 (적 사망 연결 전 줍기 확인용)
     ///   F7 뼈 100개를 바로 준다 (11/23 성장 개편 전에는 다음 레벨까지 경험치)
     ///   F8 다음 목표 앞으로 파티 전원 순간이동 (갇힌 동료 → 닫힌 막힌 벽 → 탈출구 순서. 맵이 넓어 확인할 때 쓴다)
+    ///   F9 가장 가까운 회복 제단(HealingAltar) 원 안으로 파티 전원 순간이동 (11/25)
     ///   Shift+F1 / F2 / F3 광전사 / 쌍석궁 / 메이지로 이 씬을 처음부터 다시 시작 (직업 선택 화면을 거치지 않고 던전을 바로 확인할 때)
     /// 판 끝내기(탈출·사망)는 GameFlow 컴포넌트 우클릭 메뉴를 쓴다.
     /// </summary>
@@ -112,6 +113,11 @@ namespace BoneBreaker
                 WarpToNextObjective();
             }
 
+            if (keyboard.f9Key.wasPressedThisFrame)
+            {
+                WarpToNearestAltar();
+            }
+
             // 무적은 매 프레임 짧게 다시 건다 (끄면 바로 풀린다)
             if (_playerInvulnerable && Party.HasPlayer && Party.Player.Object.TryGetComponent(out Health health))
             {
@@ -161,6 +167,12 @@ namespace BoneBreaker
                 return;
             }
 
+            WarpParty(target, label);
+        }
+
+        // 파티 전원을 target 근처 NavMesh 위로 옮긴다 (동료는 둘레에 흩어 세운다)
+        private static void WarpParty(Vector3 target, string label)
+        {
             if (!NavMesh.SamplePosition(target, out NavMeshHit hit, WarpSampleRadius, NavMesh.AllAreas))
             {
                 Debug.LogWarning($"[DebugCheats] {label} 앞에 설 자리를 찾지 못했습니다.");
@@ -175,6 +187,40 @@ namespace BoneBreaker
             }
 
             Debug.Log($"[DebugCheats] {label} 앞으로 순간이동");
+        }
+
+        // ── F9 가장 가까운 회복 제단 ──
+
+        // 제단 가운데(탁자)에서 이만큼 떨어진 원 안쪽에 선다
+        private const float AltarStandOff = 2f;
+
+        private static void WarpToNearestAltar()
+        {
+            if (!Party.HasPlayer)
+            {
+                return;
+            }
+
+            Vector3 player = Party.Player.Object.transform.position;
+            HealingAltar nearest = null;
+            float best = float.MaxValue;
+            foreach (HealingAltar altar in FindObjectsByType<HealingAltar>(FindObjectsSortMode.None))   // 키를 누를 때만
+            {
+                float sqr = (altar.transform.position - player).sqrMagnitude;
+                if (sqr < best)
+                {
+                    best = sqr;
+                    nearest = altar;
+                }
+            }
+
+            if (nearest == null)
+            {
+                Debug.LogWarning("[DebugCheats] 맵에 회복 제단이 없습니다.");
+                return;
+            }
+
+            WarpParty(nearest.transform.position + Vector3.back * AltarStandOff, "회복 제단");
         }
 
         private static bool TryFindObjective(DungeonLayout layout, out Vector3 target, out string label)

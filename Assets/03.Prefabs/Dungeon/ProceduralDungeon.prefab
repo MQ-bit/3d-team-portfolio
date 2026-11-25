@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 3913660176567074510}
   - component: {fileID: 4142720547061716593}
   - component: {fileID: 5034026848489397188}
+  - component: {fileID: 577421215652034177}
   m_Layer: 0
   m_Name: ProceduralDungeon
   m_TagString: Untagged
@@ -98,6 +99,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.DungeonLayout
   _startPoint: {fileID: 0}
+  _jails: []
   _jailPoints: []
   _escapePoint: {fileID: 0}
   _blockedWallPoints: []
+--- !u!114 &577421215652034177
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5890170200220168074}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9112d49630170124cb8c4d974db16b6e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Wayfinder
+  _data: {fileID: 11400000, guid: 980d12e4e90feb14fa12167d8d9f1dda, type: 2}

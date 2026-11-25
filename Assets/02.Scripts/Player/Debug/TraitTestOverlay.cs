@@ -462,9 +462,9 @@ public partial class TraitTestOverlay : MonoBehaviour
 
         if (_classType == ClassType.Mage && controlled != null && controlled.TryGetComponent(out MageAttack mage))
         {
-            _text.AppendLine($"마력탄 {mage.BasicProjectileSpeed:F1}m/s  ·  충격파 반경 {mage.ShockwaveRadius:F2}m  ·  활성 표식 {mage.CounterShotMarks?.ActiveTargetCount ?? 0}");
+            _text.AppendLine($"마력탄 {mage.BasicProjectileSpeed:F1}m/s  ·  중력장 반경 {mage.ShockwaveRadius:F2}m");
             if (controlled.TryGetComponent(out MageMomentum momentum) && controlled.GetComponent<ISkillCooldowns>() is { } manaCooldowns)
-                _text.AppendLine($"쿨타임 적용 {(DebugManager.ApplyCooldown ? "켜짐" : "꺼짐")}  ·  충격파 {manaCooldowns.GetRemaining(SkillSlot.Heavy):F2}초  ·  R {manaCooldowns.GetRemaining(SkillSlot.R):F2}초  ·  여세 최대 {momentum.MaxReduction:F1}초");
+                _text.AppendLine($"쿨타임 적용 {(DebugManager.ApplyCooldown ? "켜짐" : "꺼짐")}  ·  중력장 {manaCooldowns.GetRemaining(SkillSlot.Heavy):F2}초  ·  R {manaCooldowns.GetRemaining(SkillSlot.R):F2}초  ·  여세 최대 {momentum.MaxReduction:F1}초");
         }
 
         if (_movement != null && _body != null)

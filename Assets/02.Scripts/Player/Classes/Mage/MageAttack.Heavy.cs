@@ -4,7 +4,9 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 마법사 우클릭 충격파(MG15): 조준 지면 점 구 판정·밀어내기, 쿨타임 감소(여세), 경사면에 붙는 이펙트. 동료도 TryShockwave로 같은 충격파를 쓴다. 공통 상태·입력·취소는 MageAttack.cs.
+    /// 마법사 우클릭 충격파(MG15): 조준 지면 점 구 판정 피해, 쿨타임 감소(여세), 경사면에 붙는 응축 이펙트.
+    /// 밀어내지 않고 그 자리에 중력장(MageGravityField)을 남겨 안에 있는 적을 둔화시키고 감전 표시를 붙인다. 바닥 연출은 MageGravityFieldVfx.
+    /// 동료도 TryShockwave로 같은 충격파를 쓴다. 공통 상태·입력·취소는 MageAttack.cs.
     /// </summary>
     public partial class MageAttack
     {
@@ -20,11 +22,12 @@ namespace BoneBreaker
         private bool _heavyPending;
         private float _heavyTime;
         private Vector3 _heavyTarget;
+        private Vector3 _heavyGround;
+        private Vector3 _heavyNormal = Vector3.up;
         private readonly HashSet<IDamageable> _heavyHits = new();
         private readonly Collider[] _heavyOverlaps = new Collider[MaxOverlapCount];
         private MageShockwaveEffect _shockwaveEffect;
         private float _heavyRadius;
-        internal ICounterShotMarks CounterShotMarks { get; set; }
 
         public float ShockwaveRadius => TraitValue(SkillSlot.Heavy, Stat.Radius, _heavy.Get(Stat.Radius, 1));
 
@@ -76,21 +79,18 @@ namespace BoneBreaker
                     continue;
                 var info = new DamageInfo(_heavy.Get(Stat.Damage, 1), gameObject, Team.Player,
                     overlap.ClosestPoint(_heavyTarget), DamageKind.Heavy, SkillSlot.Heavy, attackId, castId);
-                DamageResult result = _combat != null ? _combat.Deal(target, info) : target.TakeDamage(info);
-                if (!result.Accepted || result.IsKilled)
-                    continue;
-                var victim = target as Component;
-                if (victim == null) continue;
-                var direction = Vector3.ProjectOnPlane(victim.transform.position - _heavyTarget, Vector3.up);
-                if (direction.sqrMagnitude < 0.0001f) direction = _aim.AttackDirection;
-                direction.Normalize();
-                float distance = _heavy.Get(Stat.PushDistance, 1);
-                IDisplaceable receiver = victim.GetComponentInParent<IDisplaceable>();
-                if (receiver != null)
-                    receiver.Displace(direction, distance, _heavy.Get("PushDuration", 1, 0.25f), DisplaceKind.Push);
-                else
-                    MageShockwavePush.Begin(victim, direction, distance, _heavy.Get("PushDuration", 1, 0.25f));
+                if (_combat != null) _combat.Deal(target, info);
+                else target.TakeDamage(info);
             }
+        }
+
+        // 피해 직후 그 자리에 중력장을 깐다: 판정은 충격파와 같은 구, 연출은 지면 법선에 맞춰 눕힌다
+        private void SpawnGravityField()
+        {
+            float seconds = TraitValue(SkillSlot.Heavy, Stat.Duration, _heavy.Get(Stat.Duration, 1));
+            float speed = TraitValue(SkillSlot.Heavy, Stat.MoveSpeedMul, _heavy.Get(Stat.MoveSpeedMul, 1));
+            MageGravityField.Spawn(gameObject, _heavy, _heavyTarget, _heavyRadius, seconds, speed, _gravityShockBuff);
+            MageGravityFieldVfx.Play(_gravityFieldVfx, _heavyGround, _heavyNormal, _heavyRadius, seconds);
         }
 
         // 충격파는 조준 지면 점을 중심으로 한 구로 판정하므로 경사면에서는 경사면 위의 원이다. 이펙트도 지면 법선에 맞춰 기울여 판정과 같은 모양으로 보이게 한다.
@@ -105,6 +105,9 @@ namespace BoneBreaker
                 point = hit.point;
                 normal = hit.normal;
             }
+
+            _heavyGround = point;
+            _heavyNormal = normal;
 
             _shockwaveEffect = MageShockwaveEffect.Create(point, _heavyRadius,
                 _heavy.Get(Stat.Windup, 1), _shockwaveEffectMaterial, normal);

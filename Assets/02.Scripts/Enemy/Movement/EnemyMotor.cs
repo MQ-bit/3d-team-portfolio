@@ -57,6 +57,14 @@ namespace BoneBreaker.Enemy
             _hasDestination && _agent.enabled && _agent.isOnNavMesh && !_agent.pathPending
             && _agent.remainingDistance <= _agent.stoppingDistance + ArriveTolerance;
 
+        /// <summary>
+        /// 지금 경로가 목적지까지 이어지지 않는지 (벽·닫힌 문 너머라 갈 수 있는 끝까지만 감). 경로가 없거나 계산 중이면 false.
+        /// SpawnDirector가 갇힌 적을 다시 낼 때 본다 (11/25).
+        /// </summary>
+        public bool HasPartialPath =>
+            _agent.enabled && _agent.isOnNavMesh && _agent.hasPath && !_agent.pathPending
+            && _agent.pathStatus == NavMeshPathStatus.PathPartial;
+
         private void Awake()
         {
             _agent = GetComponent<NavMeshAgent>();

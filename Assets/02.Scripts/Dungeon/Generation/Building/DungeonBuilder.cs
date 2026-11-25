@@ -13,6 +13,8 @@ namespace BoneBreaker.Generation
         private const float WallHalfThickness = 0.5f;
         // 화로를 벽면에서 띄우는 거리 (화로 받침이 벽에 묻히지 않을 만큼)
         private const float BrazierWallGap = 0.5f;
+        // 회복 제단 둘레로 비워 둘 칸 수 (2 = 5×5칸, 가로세로 20m). 회복 원(반지름 약 7m)이 들어가는 크기
+        private const int AltarClearReach = 2;
         // 탈출문 자리를 고를 때 북쪽 벽(카메라를 마주 봄)에 더하고 남쪽 벽에서 빼는 점수 (m 단위)
         private const float EscapeNorthBonus = 8f;
         // 통·상자 배치 여유값 (m): 벽·모서리 기둥과의 틈, 무더기 안 소품 사이 틈
@@ -90,6 +92,8 @@ namespace BoneBreaker.Generation
             BuildCornerPillars();
             PlaceGimmicks();
             PlaceBraziers();
+            // 통·상자·함정보다 먼저 놓는다: 제단 둘레(3×3칸)는 그쪽에서 비운다. 난수를 따로 써서 기존 시드의 배치를 바꾸지 않는다
+            PlaceAltars();
             // 화로 다음에 놓는다: 화로가 놓인 칸은 피한다. 난수를 따로 써서 기존 시드의 함정 배치는 바꾸지 않는다
             PlaceBreakables();
             // 화로·통·상자 다음에 놓는다: 그 칸은 피하고, 기존 시드의 화로 배치도 그대로 둔다
@@ -888,6 +892,132 @@ namespace BoneBreaker.Generation
         /// 횃불이 닿지 않는 어두운 곳을 화로로 채운다. 벽에 붙은 빈 바닥 칸을 무작위 순서로 보면서,
         /// 이미 놓인 불빛과 LightSpacing 이상 떨어진 칸에만 벽 쪽으로 붙여 세운다. 길 가운데는 막지 않는다.
         /// </summary>
+        /// <summary>
+        /// 회복 제단을 넓은 방에 놓는다 (11/25). 넓은 방을 메인 길 순서로 줄 세워 MapRules.AltarCount개를 고르게 고르고,
+        /// 방마다 가운데에 가까우면서 둘레가 모두 같은 높이의 빈 바닥인 칸에 놓는다 (회복 원이 벽·계단에 걸리지 않게).
+        /// 둘레는 5×5칸을 먼저 찾고, 없으면 3×3칸으로 줄인다. 그 둘레는 통·상자·함정이 들어오지 않게 비워 둔다.
+        /// </summary>
+        private void PlaceAltars()
+        {
+            if (_kit.HealingAltar == null || _rules.AltarCount <= 0 || _plan.Halls.Count == 0)
+            {
+                return;
+            }
+
+            var halls = new List<List<Zone>>(_plan.Halls);
+            halls.Sort((a, b) => FirstMainIndex(a).CompareTo(FirstMainIndex(b)));
+            int count = Mathf.Min(_rules.AltarCount, halls.Count);
+            for (int i = 0; i < count; i++)
+            {
+                // 길 앞뒤 끝에 몰리지 않게 (i + 1) / (count + 1) 지점의 방을 고른다
+                List<Zone> hall = halls[Mathf.Clamp(Mathf.RoundToInt((i + 1f) * halls.Count / (count + 1f) - 0.5f), 0, halls.Count - 1)];
+                int reach = AltarClearReach;
+                bool found = TryFindAltarTile(hall, reach, out Vector2Int tile);
+                if (!found)
+                {
+                    reach = 1;
+                    found = TryFindAltarTile(hall, reach, out tile);
+                }
+
+                if (found)
+                {
+                    Place(_kit.HealingAltar, "Altars", TileCenter(tile, _plan.Tiles[tile.x, tile.y].Level), 0f, collider: false);
+                    for (int dx = -reach; dx <= reach; dx++)
+                    {
+                        for (int dy = -reach; dy <= reach; dy++)
+                        {
+                            _propTiles.Add(tile + new Vector2Int(dx, dy));
+                        }
+                    }
+                }
+            }
+        }
+
+        private static int FirstMainIndex(List<Zone> hall)
+        {
+            int first = int.MaxValue;
+            foreach (Zone zone in hall)
+            {
+                if (zone.IsMain)
+                {
+                    first = Mathf.Min(first, zone.MainIndex);
+                }
+            }
+
+            return first;
+        }
+
+        private bool TryFindAltarTile(List<Zone> hall, int reach, out Vector2Int best)
+        {
+            best = default;
+            Vector2 center = Vector2.zero;
+            foreach (Zone zone in hall)
+            {
+                center += (Vector2)zone.Cell * _plan.ZoneTiles + Vector2.one * (_plan.ZoneTiles * 0.5f);
+            }
+
+            center /= hall.Count;
+            float bestSqr = float.MaxValue;
+            foreach (Zone zone in hall)
+            {
+                Vector2Int origin = zone.Cell * _plan.ZoneTiles;
+                for (int x = 0; x < _plan.ZoneTiles; x++)
+                {
+                    for (int y = 0; y < _plan.ZoneTiles; y++)
+                    {
+                        Vector2Int tile = origin + new Vector2Int(x, y);
+                        float sqr = (tile + Vector2.one * 0.5f - center).sqrMagnitude;
+                        if (sqr < bestSqr && IsOpenAltarSpot(tile, reach))
+                        {
+                            bestSqr = sqr;
+                            best = tile;
+                        }
+                    }
+                }
+            }
+
+            return bestSqr < float.MaxValue;
+        }
+
+        // 칸과 둘레(reach칸)가 모두 같은 높이의 빈 바닥이고, 가운데가 사방으로 이어져 있고, 화로가 서 있지 않은가
+        private bool IsOpenAltarSpot(Vector2Int tile, int reach)
+        {
+            if (!_plan.InTiles(tile))
+            {
+                return false;
+            }
+
+            int level = _plan.Tiles[tile.x, tile.y].Level;
+            for (int dx = -reach; dx <= reach; dx++)
+            {
+                for (int dy = -reach; dy <= reach; dy++)
+                {
+                    Vector2Int next = tile + new Vector2Int(dx, dy);
+                    if (!_plan.InTiles(next) || _propTiles.Contains(next))
+                    {
+                        return false;
+                    }
+
+                    Tile t = _plan.Tiles[next.x, next.y];
+                    if (t.Kind != TileKind.Floor || t.Prop != Prop.None || t.Level != level
+                        || IsNear(_braziers, TileCenter(next, level), T * T * 0.5625f))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            foreach (Dir dir in Dirs.All)
+            {
+                if (!_plan.CanWalk(tile, dir))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         private void PlaceBraziers()
         {
             if (_kit.Brazier == null)

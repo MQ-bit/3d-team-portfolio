@@ -104,6 +104,8 @@ namespace BoneBreaker.Enemy
 
         public void Exit()
         {
+            // 끝나든 경직·넘어짐·사망·반환으로 끊기든 여기서 공격 토큰을 돌려준다 (11/25)
+            _controller.ReturnAttackToken();
         }
 
         private void Strike()
