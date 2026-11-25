@@ -9,7 +9,7 @@ using UnityEngine;
 /// AuraRadius 반경에 은은한 보라 막(ManaFieldVfx)으로 마나 증폭 공간을 만든다. 이 마법사의 마력 폭풍(E)이 이 공간 안에서 터지면 피해·폭발 범위가 ZoneAmplify배가 된다 (AmplifyAt).
 /// TickInterval마다 AuraRadius 안의 적 모두(최대 MaxTargets명)에게 검보라 조각(_shardPrefab)을 사방으로 동시에 뿌린다 (이미 중독된 적도 다시 맞는다).
 /// 조각이 닿으면 약한 피해 ShardDamage를 주고 PoisonDuration 동안 중독시킨다 (걸려 있으면 시간을 새로 고친다). 중독된 적 몸에는 보라 기운(MagicPoisonMark)이 붙는다.
-/// 이 마법사의 다른 스킬(_detonateSlots, 기본 E·R)이 중독된 적을 맞히면 중독을 풀고 보라 폭발(_detonatePrefab)과 함께 BurstDamage를 더 준다.
+/// 이 마법사의 다른 스킬(_detonateSlots, 기본 E·R)이 중독된 적을 맞히면 중독을 풀고, 몸의 보라 가스가 머리 위로 빨려 들어간 뒤 터지며(_detonateVfx) 그 순간 BurstDamage를 더 준다.
 /// 시전(캐스팅)은 준비가 끝나면 끝난다: 그 뒤 구슬 비행·기운은 따로 돌고, 마법사는 바로 움직이거나 다음 마법을 쓸 수 있다.
 /// 준비 중에만 제자리에 선다.
 /// </summary>
@@ -34,6 +34,8 @@ public class VenomOrbSkill : SkillBehaviour
     [SerializeField] private MagicPoisonMark _markPrefab;
     [Tooltip("중독된 적을 다른 마법이 맞혔을 때 터지는 보라 폭발")]
     [SerializeField] private GameObject _detonatePrefab;
+    [Tooltip("중독이 터질 때: 몸에서 흘러나온 보라 가스가 머리 위로 빨려 들어간 뒤 터지는 연출. 있으면 _detonatePrefab 대신 쓰고, 추가 피해도 터지는 순간에 준다")]
+    [SerializeField] private PoisonDetonateVfx _detonateVfx;
     [Tooltip("구슬이 기운을 뿜는 동안의 크기(지름, m)")]
     [SerializeField] private float _hubDiameter = 0.8f;
     [Tooltip("중독된 적을 맞히면 폭발시키는 이 마법사의 스킬 슬롯")]
@@ -297,12 +299,37 @@ public class VenomOrbSkill : SkillBehaviour
             return;
         }
 
-        if (target is Component component && component != null && _detonatePrefab != null)
+        if (target is not Component component || component == null)
         {
-            Instantiate(_detonatePrefab, SkillTargeting.GetCenter(target), Quaternion.identity);
+            return;
         }
 
-        if (!report.Result.IsKilled && target.IsAlive)
+        Vector3 center = SkillTargeting.GetCenter(target);
+        // 가스가 머리 위로 빨려 들어간 뒤 터지는 연출이 있으면, 추가 피해도 터지는 순간에 맞춰 준다
+        var detonate = PoisonDetonateVfx.Play(_detonateVfx, center, component.transform);
+        if (detonate != null && isActiveAndEnabled)
+        {
+            StartCoroutine(BurstAfter(target, detonate.SuctionSeconds));
+            return;
+        }
+
+        if (_detonatePrefab != null)
+        {
+            Instantiate(_detonatePrefab, center, Quaternion.identity);
+        }
+
+        DealBurst(target);
+    }
+
+    private IEnumerator BurstAfter(IDamageable target, float seconds)
+    {
+        yield return new WaitForSeconds(seconds);
+        DealBurst(target);
+    }
+
+    private void DealBurst(IDamageable target)
+    {
+        if (target is Component component && component != null && target.IsAlive)
         {
             SkillDamage.Deal(_lastCast, target, _lastCast.Value(SkillKeys.BurstDamage), DamageKind.Skill);
         }
