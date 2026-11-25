@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using BoneBreaker.Enemy;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace BoneBreaker
 {
@@ -95,6 +98,42 @@ namespace BoneBreaker
             {
                 _nextCombatScan = now + CombatScanInterval;
                 UpdateMusic(now);
+            }
+
+            UpdateButtonClick();
+        }
+
+        // ── 버튼 클릭 (11/24) ──
+
+        private static readonly List<RaycastResult> UiHits = new List<RaycastResult>();
+        private PointerEventData _pointer;
+
+        // 마우스로 누른 곳에 누를 수 있는 UI(버튼·토글 등)가 있으면 클릭음을 낸다. 각 화면 코드를 고치지 않고 여기서 한 번에 처리한다.
+        // 누르자마자 씬이 바뀌어도 끝까지 들리게 씬과 상관없는 스피커로 낸다 (SoundManager.PlayPersistentUI)
+        private void UpdateButtonClick()
+        {
+            Mouse mouse = Mouse.current;
+            EventSystem events = EventSystem.current;
+            if (mouse == null || events == null || !mouse.leftButton.wasPressedThisFrame)
+            {
+                return;
+            }
+
+            _pointer ??= new PointerEventData(events);
+            _pointer.Reset();
+            _pointer.position = mouse.position.ReadValue();
+            UiHits.Clear();
+            events.RaycastAll(_pointer, UiHits);
+            if (UiHits.Count == 0)
+            {
+                return;
+            }
+
+            // 가장 위에 닿은 UI만 본다 (뒤에 가려진 버튼은 눌리지 않는다)
+            Selectable selectable = UiHits[0].gameObject.GetComponentInParent<Selectable>();
+            if (selectable != null && selectable.IsInteractable())
+            {
+                SoundManager.PlayPersistentUI(SoundId.UI_Click);
             }
         }
 
