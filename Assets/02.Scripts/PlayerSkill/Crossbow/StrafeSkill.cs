@@ -7,7 +7,7 @@ using UnityEngine;
 /// 쌍석궁 R 난사: 시전하면 게임 전체가 TimeScale 배율로 느려지고, 캐릭터만 원래 속도로 움직이며 MaxTicks번 사방으로 쏜다 (한 번에 화살 _arrowsPerShot발).
 /// 한 발의 흐름(실제 시간 TickInterval): 지금 자세를 잔상으로 남기고 → 무작위 방향으로 즉시 돌아서 → 평타 모션을 빠르게 재생하고
 /// → 쏘는 순간 화살이 생기고 몸이 하얗게 번쩍이며 FreezeTime 동안 모션이 멈춘다 → 남은 모션을 재생한다.
-/// 한 모션마다 화살 _arrowsPerShot발이 팔·석궁 끝이 닿는 원(몸 중심 기준) 위의 무작위 자리에서 같은 간격의 방향으로 바로 ReleaseSpeed로 날아간다. 화살은 기본 공격과 같은 볼트(_basicBoltPrefab, 판정 없는 연출)다.
+/// 한 모션마다 화살 _arrowsPerShot발이 가슴 중심에서 석궁 끝까지를 반지름으로 하는 원 위의 무작위 자리(서로 붙지 않게)에서 같은 간격의 방향으로 바로 ReleaseSpeed로 날아간다. 화살은 기본 공격과 같은 볼트(_basicBoltPrefab, 판정 없는 연출)다.
 /// 피해는 쏠 때마다 캐릭터 둘레 Range 안의 적 모두에게 Damage / MaxTicks씩 나눠 준다. 시전이 끊기면 그때까지 쏜 만큼만 준다.
 /// 시전 중에는 무적이다: 받는 피해를 0으로 만들고(IDamageModifier·시간 무적) 상태 이상도 받지 않는다(IStatusFilter).
 /// 슬로우는 조작 중인 캐릭터가 쓸 때만 건다. 동료가 쓰면 게임 시간 그대로 같은 흐름을 진행한다.
@@ -81,6 +81,8 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
     [Header("한 번 쏠 때 나가는 화살 (연출, 피해는 쏠 때마다 범위로 준다)")]
     [Tooltip("모션 한 번에 몸 둘레로 같은 간격으로 날아가는 화살 수")]
     [SerializeField, Min(1)] private int _arrowsPerShot = 4;
+    [Tooltip("화살 생성 자리가 원 위의 제 칸(360/발 수) 안에서 흔들리는 정도. 0이면 같은 간격, 1이면 이웃 화살과 맞닿을 수 있다")]
+    [SerializeField, Range(0f, 1f)] private float _spawnJitter = 0.6f;
     [Tooltip("기본 공격과 같은 볼트 프리팹(판정 없는 연출용으로 쓴다). 비우면 파티클 화살을 쓴다")]
     [SerializeField] private CrossbowBolt _basicBoltPrefab;
 
@@ -395,7 +397,7 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
         return false;
     }
 
-    // 한 모션의 일제 사격: 화살 _arrowsPerShot발을 팔·석궁 끝이 닿는 원 위의 무작위 자리에서, 방향은 같은 간격(360/발 수)으로 바로 날려 보낸다.
+    // 한 모션의 일제 사격: 화살 _arrowsPerShot발을 가슴 중심~석궁 끝을 반지름으로 하는 원 위의 무작위 자리(서로 붙지 않게)에서, 방향은 같은 간격(360/발 수)으로 바로 날려 보낸다.
     // 방향 하나는 쏜 팔이 겨눈 쪽에 맞춘다. 화살은 기본 공격과 같은 볼트(_basicBoltPrefab, 판정 없는 연출용)이고 쏠 때마다 총구 섬광이 터진다.
     // 피해는 같은 순간 캐릭터 둘레 Range 안의 적에게 Damage / MaxTicks씩 준다.
     private void Volley(int side)
@@ -405,10 +407,16 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
         Vector3 aim = _armAim != null ? _armAim.AimDirection(side) : transform.forward;
         aim.y = 0f;
         float step = 360f / _arrowsPerShot;
+        Vector3 chest = ChestCenter(side, out float radius);
+        // 생성 자리: 원을 발 수만큼 같은 칸으로 나누고 칸마다 한 발씩, 칸 안에서만 흔들어 서로 붙지 않게 한다
+        float startAngle = Random.Range(0f, 360f);
+        float jitter = step * _spawnJitter * 0.5f;
         for (int i = 0; i < _arrowsPerShot; i++)
         {
             Vector3 direction = Quaternion.AngleAxis(step * i, Vector3.up) * aim.normalized;
-            FireOne(RandomSpawnPoint(side), direction, speed, range);
+            float angle = startAngle + step * i + Random.Range(-jitter, jitter);
+            Vector3 spawn = chest + Quaternion.AngleAxis(angle, Vector3.up) * Vector3.forward * radius;
+            FireOne(spawn, direction, speed, range);
         }
 
         float damage = _cast.Value(SkillKeys.Damage) / _shots;
@@ -423,17 +431,21 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
         }
     }
 
-    // 팔과 석궁 끝이 닿는 원 위의 무작위 자리: 쏜 팔의 석궁 끝이 몸 중심에서 떨어진 수평 거리를 반지름으로, 그 높이에서 각도만 무작위로 정한다
-    private Vector3 RandomSpawnPoint(int side)
+    // 화살이 생기는 원: 가슴 중심(양쪽 위팔 본의 가운데)을 중심으로, 쏜 팔의 석궁 끝까지 거리를 반지름으로 하는 수평 원.
+    // 팔 본이 없으면 몸 기준 총구 자리를 쓰고, 가슴 높이는 총구 높이로 대신한다.
+    private Vector3 ChestCenter(int side, out float radius)
     {
-        Vector3 muzzle = _armAim != null && _armAim.HasArm(side)
-            ? _armAim.Muzzle(side)
-            : transform.TransformPoint(side == Right ? _rightMuzzle : _leftMuzzle);
-        Vector3 offset = muzzle - transform.position;
-        float height = offset.y;
-        offset.y = 0f;
-        float angle = Random.Range(0f, 360f);
-        return transform.position + Quaternion.AngleAxis(angle, Vector3.up) * Vector3.forward * offset.magnitude + Vector3.up * height;
+        if (_armAim != null && _armAim.HasArm(StrafeArmAim.Right) && _armAim.HasArm(StrafeArmAim.Left))
+        {
+            Vector3 chest = _armAim.Chest();
+            radius = Vector3.Distance(chest, _armAim.Muzzle(side));
+            return chest;
+        }
+
+        Vector3 muzzle = transform.TransformPoint(side == Right ? _rightMuzzle : _leftMuzzle);
+        Vector3 center = transform.position + Vector3.up * (muzzle.y - transform.position.y);
+        radius = Vector3.Distance(center, muzzle);
+        return center;
     }
 
     // 화살 한 발을 바로 speed로 날려, range만큼 날아간 뒤 사라지게 한다 (기본 공격 볼트가 있으면 그것을, 없으면 파티클 화살을). 피해는 주지 않는다.
