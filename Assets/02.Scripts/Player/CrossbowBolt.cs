@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BoneBreaker;
 using UnityEngine;
 
@@ -8,7 +9,7 @@ public interface IBoltHitModifier
 }
 
 /// <summary>
-/// 쌍석궁 볼트(MG10): 직선으로 날아가 처음 맞힌 적에게 피해를 주고 사라진다. 사거리를 다 날았거나 벽에 닿아도 사라진다.
+/// 쌍석궁과 마법사의 평타 투사체. 허용된 수만큼 대상을 맞히거나 벽 또는 사거리 끝에 닿으면 사라진다.
 /// 같은 편(플레이어 팀)과 이미 죽은 대상은 통과한다. 피해는 발사한 캐릭터의 ICombatEvents.Deal로 준다.
 /// shortcut: 풀링 없이 만들고 지운다. 연사가 초당 2.5발이라 잡몹 20마리 규모에서는 충분하다.
 /// </summary>
@@ -36,16 +37,21 @@ public class CrossbowBolt : MonoBehaviour
     private bool _active;
     private bool _dealsDamage;
     private IBoltHitModifier _hitModifier;
+    private int _maxTargets;
+    private HashSet<IDamageable> _hitTargets;
 
     /// <summary>
     /// 발사한다. direction은 3D 방향(경사를 따라 위아래로 기울 수 있다), range는 이 지점에서 날아갈 최대 거리다(경로를 따라 잰다).
     /// dealsDamage가 false면 피해를 주지 않는 연출용 볼트다 (다발 사격: 여러 발은 연출이고 판정은 부채꼴 한 번). 벽에는 똑같이 막히고 충돌 이펙트도 나온다.
     /// </summary>
     public void Launch(ICombatEvents combat, GameObject attacker, Vector3 direction, float speed, float range, float damage, int attackId, int castId,
-                       bool dealsDamage = true, IBoltHitModifier hitModifier = null)
+                       bool dealsDamage = true, IBoltHitModifier hitModifier = null,
+                       int maxTargets = 1)
     {
         _dealsDamage = dealsDamage;
         _hitModifier = hitModifier;
+        _maxTargets = Mathf.Max(1, maxTargets);
+        _hitTargets = dealsDamage && _maxTargets > 1 ? new HashSet<IDamageable>() : null;
         _combat = combat;
         _attacker = attacker;
         _owner = attacker.transform;
@@ -70,9 +76,12 @@ public class CrossbowBolt : MonoBehaviour
             return;
 
         float step = Mathf.Min(_speed * deltaTime, _remaining);
-        if (TryFindHit(step, out RaycastHit hit, out IDamageable target))
+        while (TryFindHit(step, out RaycastHit hit, out IDamageable target))
         {
-            transform.position = hit.point;
+            bool stops = target == null || _hitTargets == null || _hitTargets.Count + 1 >= _maxTargets;
+            if (stops)
+                transform.position = hit.point;
+
             if (target != null && _dealsDamage)
             {
                 // 증오 중첩 배율은 적중 시점에 읽는다 (Deal이 이 적중으로 중첩을 올리기 전 값). 패시브가 없는 직업은 1배다.
@@ -81,6 +90,7 @@ public class CrossbowBolt : MonoBehaviour
                     damage *= hatred.DamageMultiplier;
 
                 damage += _hitModifier?.BonusDamage(target) ?? 0f;
+                _hitTargets?.Add(target);
                 var info = new DamageInfo(damage, _attacker, Team.Player, hit.point, DamageKind.Basic, SkillSlot.Basic, _attackId, _castId);
                 DamageResult result = _combat.Deal(target, in info);
                 _hitModifier?.RecordHit(target, result);
@@ -90,8 +100,11 @@ public class CrossbowBolt : MonoBehaviour
             if (_impactPrefab != null)
                 Instantiate(_impactPrefab, hit.point, Quaternion.LookRotation(-_direction));
 
-            Finish();
-            return;
+            if (stops)
+            {
+                Finish();
+                return;
+            }
         }
 
         transform.position += _direction * step;
@@ -115,7 +128,7 @@ public class CrossbowBolt : MonoBehaviour
                 continue;
 
             IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
-            if (target != null && (target.Team == Team.Player || !target.IsAlive))
+            if (target != null && (target.Team == Team.Player || !target.IsAlive || _hitTargets?.Contains(target) == true))
                 continue;
 
             nearest = hit.distance;
