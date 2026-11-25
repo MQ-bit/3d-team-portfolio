@@ -14,6 +14,13 @@ public class WhirlwindSkill : ChannelSkillBehaviour
 {
     // 끝난 회오리가 남은 입자를 흩뿌리며 사라질 시간
     private const float TornadoFadeSeconds = 1f;
+    // 베며 앞으로 디디는 거리 (SkillData 키. 없으면 0이라 디디지 않는다)
+    private const string StepDistanceKey = "StepDistance";
+    // 마무리 모션이 멈춘 자세에서 제 속도까지 오르는 시간, 정면으로 되감을 때 부드럽게 따라가는 시간 (연출 파라미터)
+    private const float FinishRampSeconds = 0.1f;
+    // 마무리에서 흡혈 줄기를 띄운 뒤 몸에서 흡혈 기운이 피어오르기까지 (줄기가 끌려오는 시간, 연출 파라미터)
+    private const float AbsorbDelaySeconds = 0.32f;
+    private const float SettleSmoothSeconds = 0.07f;
     // 다 돈 뒤 정면을 이만큼(도) 이내로 지나쳤으면 정면으로 다시 한 바퀴 돌지 않고 멈춘다 (연출 여유값)
     private const float SettleOvershootDegrees = 45f;
     private const string BloodSwirlName = "BloodSwirl";
@@ -36,6 +43,8 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     [SerializeField] private GameObject _tornadoPrefab;
     [Tooltip("피해를 준 적에게서 피가 캐릭터로 빨려 오는 이펙트 (BloodDrainVfx)")]
     [SerializeField] private GameObject _drainPrefab;
+    [Tooltip("흡혈 줄기가 다 빨려 들 즈음 시전자 몸에서 피어오르는 흡혈 기운 (비우면 없다)")]
+    [SerializeField] private GameObject _absorbPrefab;
     [Tooltip("시전 중 키우고 빛나게 할 무기 렌더러")]
     [SerializeField] private Renderer[] _weapons;
     [Tooltip("시전 중 무기 원래 머티리얼 위에 덧씌우는 발광 머티리얼 (가산: 원래 색에 붉은빛을 더한다. 비우면 빛나지 않는다)")]
@@ -53,8 +62,10 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     [SerializeField, Min(0f)] private float _spinTurns = 1.5f;
     [Tooltip("다 돈 뒤 정면으로 돌아오는 마무리 속도 (최고 속도 대비 비율)")]
     [SerializeField, Range(0.1f, 1f)] private float _endSpeedRatio = 0.8f;
-    [Tooltip("베기 시작 순간의 폭발적인 가속 뒤 느려지는 세기. 3.5면 처음 속도가 평균의 약 3.6배, 5면 약 5배")]
-    [SerializeField, Range(0.5f, 8f)] private float _burstDecay = 3.5f;
+    [Tooltip("베기(몸이 도는 구간)에 걸리는 시간(초). 이 짧은 시간 안에 단숨에 베고, 남은 시전 시간은 벤 자세로 버틴다")]
+    [SerializeField, Min(0.02f)] private float _slashSeconds = 0.08f;
+    [Tooltip("베기 끝에서 살짝 느려지는 속도 (최고 속도 대비). 그 직후 끊어지듯 멈춘다")]
+    [SerializeField, Range(0.1f, 1f)] private float _slashEndSpeed = 0.55f;
     [Tooltip("준비 동작 동안 반대쪽으로 비트는 각도(도). 비틀었다가 단숨에 풀며 베어 낸다")]
     [SerializeField, Range(0f, 90f)] private float _windbackDegrees = 30f;
     [Tooltip("회전 모션 클립에서 준비 동작이 끝나 팔을 뻗고 도는 자세의 시각(초). 시전 중에는 이 자세로 멈춰 두고 몸 전체를 돌린다")]
@@ -63,6 +74,12 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     [SerializeField, Min(0.01f)] private float _windupSeconds = 0.2f;
     [Tooltip("시전이 끝난 뒤 남은 클립(마무리 자세)을 재생하는 시간(초). 몸은 이 동안 남은 바퀴를 마저 돌아 정면에서 멈춘다")]
     [SerializeField, Min(0.01f)] private float _finishSeconds = 0.3f;
+    [Tooltip("켜면 클립을 멈추지 않고 _clipSpeed배로 끝까지 틀고, 몸 회전을 클립 시간에 묶는다 (준비→베기→버티기→되감기가 한 시간축으로 이어진다)")]
+    [SerializeField] private bool _clipDriven = true;
+    [Tooltip("클립 재생 배속 (시작부터 끝까지 일정)")]
+    [SerializeField, Min(0.1f)] private float _clipSpeed = 1.25f;
+    [Tooltip("클립 시각(초): x 베기 시작, y 베기 끝(이어서 감속하며 따라 휘둘림), z 따라 휘둘림이 멈추고 정면으로 되감기 시작, w 되감기 끝")]
+    [SerializeField] private Vector4 _clipMarks = new(0.38f, 0.48f, 0.53f, 1.0f);
     // 시전 시작 때 바퀴 수와 Duration으로 정한 최고 속도(도/초). 양수 = 위에서 볼 때 시계 방향
     private float _spinSpeed;
     private float _spinDuration;
@@ -86,6 +103,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     [SerializeField, Range(0f, 1f)] private float _companionTornadoOpacity = 0.35f;
 
     private readonly List<IDamageable> _targets = new();
+    private readonly HashSet<IDamageable> _drainTargets = new();   // 이번 시전에서 벤 적 (마무리 때 흡혈 줄기를 끌어온다)
     // 발광 머티리얼을 덧씌운 무기와 원래 머티리얼, 원래 크기
     private readonly List<Renderer> _glowingWeapons = new();
     private readonly List<Material[]> _weaponMaterials = new();
@@ -102,17 +120,27 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     private ParticleSystem _bloodMist;
     private WhirlwindAxeTrail _axeTrail;
     private CrescentSlashTrail _slashTrail;
+    private AxeBladeAfterimage _afterimage;
     private Quaternion _modelRotation;
     private bool _spinning;
+    private PlayerMovement _movement;
+    private bool _stepped;
+    private bool _clipSeen;
+    private float _stepDistance;   // 이번 시전에서 베며 앞으로 디디는 거리(m, SkillData StepDistance)
+    private float _finishMotionSpeed;
+    private float _finishMotionTarget;
+    private float _settleVelocity;
 
     protected override void Awake()
     {
         base.Awake();
         _axeTrail = GetComponent<WhirlwindAxeTrail>();
         _slashTrail = GetComponent<CrescentSlashTrail>();
+        _afterimage = GetComponent<AxeBladeAfterimage>();
         // 초승달 베기 궤적이 있으면 그것만 그린다 (회전 궤적은 쓰지 않는다)
         if (_slashTrail != null) _axeTrail = null;
         _animator = GetComponentInChildren<UnityEngine.Animator>();
+        _movement = GetComponent<PlayerMovement>();
         if (_model == null)
         {
             _model = _animator != null && _animator.transform != transform ? _animator.transform : null;
@@ -141,8 +169,86 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     }
 
     // 시전 중: 준비 동작을 빠르게 재생한 뒤 도는 자세로 멈춰 두고, 몸 전체를 속도 곡선대로 돌린다
+    // 클립 시간 하나에 묶인 몸 회전: 준비(비틀기) → 베기 → 버티기 → 정면으로 되감기. 클립을 멈추지 않고 일정한 배속으로 끝까지 틀어
+    // 팔 모션과 몸 회전이 같은 시간축을 따라가므로 중간에 멈칫하거나 튀지 않는다
+    private float ClipDrivenAngle(float t)
+    {
+        float s0 = _clipMarks.x, s1 = _clipMarks.y, r0 = _clipMarks.z, r1 = _clipMarks.w;
+        float total = _spinTurns * 360f + _windbackDegrees;
+        float end = total - _windbackDegrees;
+        float facing = Mathf.Round(end / 360f) * 360f;
+        if (t < s0)
+        {
+            return -_windbackDegrees * Mathf.SmoothStep(0f, 1f, t / s0);
+        }
+
+        if (t < s1)
+        {
+            float u = (t - s0) / (s1 - s0);
+            return total * SpinProgress(u) / SpinProgress(1f) - _windbackDegrees;
+        }
+
+        // 베기 끝 속도를 그대로 이어받아 r0까지 고르게 줄이며 조금 더 돌고(따라 휘둘림), 멈춘 그 자리에서 바로 정면으로 되감는다.
+        // 속도가 한 번도 뚝 끊기지 않아(멈춤 구간 없음) 베기→되감기가 한 동작으로 이어진다
+        float follow = Mathf.Max(0.001f, r0 - s1);
+        float v1 = total / SpinProgress(1f) * SpeedAt(1f) / (s1 - s0);
+        float peak = end + v1 * follow * 0.5f;
+        if (t < r0)
+        {
+            float f = (t - s1) / follow;
+            return end + v1 * follow * (f - f * f * 0.5f);
+        }
+
+        return t < r1 ? Mathf.Lerp(peak, facing, Mathf.SmoothStep(0f, 1f, (t - r0) / (r1 - r0))) : facing;
+    }
+
+    private void UpdateClipDriven()
+    {
+        _spinElapsed += Time.deltaTime;
+        float t = ClipTime();
+        if (t > 0f)
+        {
+            _clipSeen = true;
+        }
+
+        // 베기가 시작되는 클립 시각: 앞발을 디디며 나가고 도끼날 잔상을 켠다. 베기가 끝나면 잔상을 끈다
+        if (!_stepped && t >= _clipMarks.x)
+        {
+            _stepped = true;
+            if (_afterimage != null)
+            {
+                _afterimage.SetEmitting(true);
+            }
+
+            if (_movement != null && _stepDistance > 0f)
+            {
+                _movement.Leap(transform.forward, _stepDistance, (_clipMarks.y - _clipMarks.x) / _clipSpeed);
+            }
+        }
+
+        if (_stepped && t >= _clipMarks.y + 0.04f && _afterimage != null)
+        {
+            _afterimage.SetEmitting(false);
+        }
+
+        // 따라 휘둘림이 멈추고 되감기 시작하면 궤적을 끊는다 (되감는 동작이 궤적을 거꾸로 덧그리지 않게)
+        if (t >= _clipMarks.z && _slashTrail != null)
+        {
+            _slashTrail.End();
+        }
+
+        _spinAngle = ClipDrivenAngle(t);
+        ApplySpin();
+    }
+
     private void UpdateSpin()
     {
+        if (_clipDriven)
+        {
+            UpdateClipDriven();
+            return;
+        }
+
         _spinElapsed += Time.deltaTime;
         // 클립이 실제로 도는 자세에 닿으면 멈춰 둔다 (전이가 늦게 시작해도 자세가 맞게).
         // 끝내 닿지 못하면(모션이 끊김 등) 준비 시간의 두 배가 지난 뒤 그 자리에서 멈춘다
@@ -162,9 +268,22 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         }
         else
         {
-            _spinAngle = (spun <= spinTime
-                ? _spinSpeed * spinTime * SpinProgress(Mathf.Clamp01(spun / spinTime))
-                : _spinSpeed * (spinTime * SpinProgress(1f) + (spun - spinTime) * SpeedAt(1f))) - _windbackDegrees;
+            // 베기 첫 프레임: 앞발을 디디며 앞으로 살짝 미끄러져 나간다
+            if (!_stepped)
+            {
+                _stepped = true;
+                if (_afterimage != null)
+                {
+                    _afterimage.SetEmitting(true);
+                }
+                if (_movement != null && _stepDistance > 0f)
+                {
+                    _movement.Leap(transform.forward, _stepDistance, Mathf.Max(0.02f, spinTime));
+                }
+            }
+
+            // 베고 난 뒤에는 그 자리에서 멈춰 버틴다 (끊어지는 느낌)
+            _spinAngle = _spinSpeed * spinTime * SpinProgress(Mathf.Clamp01(spun / spinTime)) - _windbackDegrees;
         }
         ApplySpin();
     }
@@ -173,19 +292,39 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     // (돌던 중에 이동·조준으로 정면이 바뀌어도 그 정면에서 멈춘다)
     private void UpdateSettle()
     {
-        // 한 바퀴를 다 돌지 않는 베기(_spinTurns < 1)는 가까운 쪽으로 되돌아와 정면에서 멈춘다 (되감기)
-        float step = _settleSpeed * Time.deltaTime;
-        float remaining = RemainingToFacing();
-        if (remaining > 180f && _spinTurns < 1f)
+        if (_clipDriven)
         {
-            float back = 360f - remaining;
-            if (back <= step)
+            // 클립이 끝나면(또는 E 모션을 벗어나면) 정면에 맞춰 마무리한다
+            float t = ClipTime();
+            if ((_clipSeen && t <= 0f) || t >= _clipLength - 0.02f || t >= _clipMarks.w + 0.05f)
             {
                 EndSettle();
                 return;
             }
 
-            _spinAngle -= step;
+            UpdateClipDriven();
+            return;
+        }
+
+        // 한 바퀴를 다 돌지 않는 베기(_spinTurns < 1)는 가까운 쪽으로 되돌아와 정면에서 멈춘다 (되감기)
+        // 마무리 모션은 멈춰 있던 클립을 갑자기 빠르게 틀지 않고 짧게 가속해 이어 재생한다
+        _finishMotionSpeed = Mathf.MoveTowards(_finishMotionSpeed, _finishMotionTarget, _finishMotionTarget * Time.deltaTime / FinishRampSeconds);
+        SetMotionSpeed(_finishMotionSpeed);
+
+        float step = _settleSpeed * Time.deltaTime;
+        float remaining = RemainingToFacing();
+        if (remaining > 180f && _spinTurns < 1f)
+        {
+            // 되감기는 일정한 속도로 돌다 뚝 멈추지 않고, 부드럽게 가속했다가 정면에 다가갈수록 감속해 멈춘다
+            float back = 360f - remaining;
+            if (back <= 0.5f)
+            {
+                EndSettle();
+                return;
+            }
+
+            float target = _spinAngle - back;
+            _spinAngle = Mathf.SmoothDamp(_spinAngle, target, ref _settleVelocity, SettleSmoothSeconds, _settleSpeed);
             ApplySpin();
             return;
         }
@@ -216,15 +355,16 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     }
 
     // 준비 동작을 뺀, 실제로 도는 시간(초)
-    private float SpinTime => Mathf.Max(0.01f, _spinDuration - _windupSeconds);
+    private float SpinTime => Mathf.Clamp(_slashSeconds, 0.01f, Mathf.Max(0.01f, _spinDuration - _windupSeconds));
 
     // 도는 시간 대비 진행(0~1) → 최고 속도로 돈 시간으로 환산한 진행 (마지막 구간은 _endSpeedRatio까지 느려진다)
     // 시간 비율 t(0~1)일 때의 도는 속도 (최고 속도 1 기준).
-    // 베기 시작하는 순간 단숨에 최고 속도로 터졌다가(평균의 약 3~5배, _burstDecay가 클수록 더 세게) 점점 느려지며 베어 낸다
+    // 거의 처음부터 최고 속도로 일정하게 베다가, 마지막 25%에서만 _slashEndSpeed까지 살짝 느려진다 (그 뒤 끊어지듯 멈춘다)
     private float SpeedAt(float t)
     {
-        float burst = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.04f));
-        return burst * Mathf.Exp(-_burstDecay * t) + 0.03f;
+        float start = Mathf.SmoothStep(0.3f, 1f, Mathf.Clamp01(t / 0.08f));
+        float end = t < 0.75f ? 1f : Mathf.Lerp(1f, _slashEndSpeed, (t - 0.75f) / 0.25f);
+        return start * end;
     }
 
     // 0~t 동안 속도(SpeedAt)를 적분한 값. 최고 속도로 t만큼 돌았을 때를 t로 본다
@@ -293,6 +433,10 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         if (_slashTrail != null)
         {
             _slashTrail.End();
+            if (_afterimage != null)
+            {
+                _afterimage.SetEmitting(false);
+            }
         }
 
         // 꺼진 채로 끝나면(사망 등) Update가 돌지 않으므로 무기 크기를 바로 되돌린다
@@ -307,6 +451,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     protected override void OnChannelStarted(in SkillCastContext context)
     {
         _healedThisCast = 0f;
+        _stepDistance = context.Value(StepDistanceKey);
         StartTornado();
         ApplyWeaponGlow();
         if (_axeTrail != null)
@@ -332,6 +477,8 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         _spinElapsed = 0f;
         _spinAngle = 0f;
         _windupDone = false;
+        _stepped = false;
+        _clipSeen = false;
         _clipLength = GetSkillClipLength(SkillSlot.E);
         _skillLayer = _animator != null ? _animator.GetLayerIndex(SkillLayerName) : -1;
         if (_model != null)
@@ -342,7 +489,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
 
         _spinning = true;
         // 준비 동작(클립 처음 → 도는 자세)을 _windupSeconds 안에 재생한다
-        SetMotionSpeed(_spinPoseClipTime / _windupSeconds);
+        SetMotionSpeed(_clipDriven ? _clipSpeed : _spinPoseClipTime / _windupSeconds);
     }
 
     private void ApplyEndRotation()
@@ -351,6 +498,12 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         {
             _model.localRotation = _modelRotation;
         }
+    }
+
+    // 발도 준비 동작(_windupSeconds) 동안은 베지 않는다. 베기가 시작되는 순간부터 틱 피해가 들어간다
+    protected override float FirstTickDelay(in SkillCastContext context)
+    {
+        return _clipDriven ? _clipMarks.x / _clipSpeed : _windupSeconds;
     }
 
     protected override void OnTick(in SkillCastContext context, int tickIndex)
@@ -364,11 +517,12 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         {
             DamageResult result = SkillDamage.Deal(context, target, tickDamage, DamageKind.SkillTick);
             appliedTotal += result.AppliedAmount;
-            // 적이 몰려 있어도 흡혈 이펙트는 한 틱에 MaxDrainsPerTick개까지만 만든다 (피해·흡혈은 모두에게 들어간다)
+            // 벨 때는 피만 튀기고, 흡혈 줄기는 마무리 때 벤 적들에게서 한꺼번에 끌어온다 (적이 몰려 있어도 한 틱에 MaxDrainsPerTick명까지 표시)
             if (result.AppliedAmount > 0f && drains < MaxDrainsPerTick)
             {
                 drains++;
-                PlayDrain(target);
+                PlaySlashHit(target);
+                _drainTargets.Add(target);
             }
         }
 
@@ -377,11 +531,25 @@ public class WhirlwindSkill : ChannelSkillBehaviour
 
     protected override void OnFinished()
     {
+        // 다 베었으면(중간에 끊기지 않았으면) 벤 적들에게서 흡혈해 마무리한다
+        if (_spinning && isActiveAndEnabled)
+        {
+            PlayDrains();
+        }
+        else
+        {
+            _drainTargets.Clear();
+        }
+
         StopTornado();
         // 베기가 끝나면 초승달 궤적은 더 그리지 않는다 (정면으로 되감는 동작이 궤적을 한 번 더 남기지 않게)
         if (_slashTrail != null)
         {
             _slashTrail.End();
+            if (_afterimage != null)
+            {
+                _afterimage.SetEmitting(false);
+            }
         }
 
         // 끝까지 돌았으면 남은 클립을 빠르게 재생하며 남은 바퀴를 마저 돌아 정면에서 멈춘다.
@@ -395,11 +563,19 @@ public class WhirlwindSkill : ChannelSkillBehaviour
 
         _spinning = false;
         _settling = true;
+        if (_clipDriven)
+        {
+            return;   // 클립은 같은 배속 그대로 끝까지 흐르고, 몸 회전도 클립 시간을 따라 되감긴다
+        }
+
         // 끝 속도 그대로 이어 돈다 (정면이 바뀌어 남은 각도가 커져도 빨라지지 않게, 조금 더 돌고 멈춘다)
         // 정면으로 돌아오는 마무리는 늘어지지 않게 끝 속도(_endSpeedRatio)로 빠르게 돈다
         _settleSpeed = _spinSpeed * Mathf.Max(SpeedAt(1f), _endSpeedRatio);
         float clipLength = GetSkillClipLength(SkillSlot.E);
-        SetMotionSpeed(clipLength > _spinPoseClipTime ? (clipLength - _spinPoseClipTime) / _finishSeconds : 1f);
+        _finishMotionTarget = clipLength > _spinPoseClipTime ? (clipLength - _spinPoseClipTime) / _finishSeconds : 1f;
+        _finishMotionSpeed = 0f;
+        _settleVelocity = 0f;
+        SetMotionSpeed(0f);
     }
 
     private bool IsCompanion()
@@ -539,7 +715,8 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         _bloodMist = null;
     }
 
-    private void PlayDrain(IDamageable target)
+    // 베는 순간: 피를 튀기고 궤적을 번쩍인다
+    private void PlaySlashHit(IDamageable target)
     {
         if (_bloodSwirl != null)
         {
@@ -557,18 +734,44 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         }
 
         SprayBlood(SkillTargeting.GetCenter(target));
+    }
 
-        if (_drainPrefab == null)
+    // 마무리: 이번 시전에 벤 적들에게서 피 줄기를 시전자에게 끌어오고, 다 빨려 들 즈음 몸에서 흡혈 기운이 피어오른다
+    private void PlayDrains()
+    {
+        int played = 0;
+        foreach (IDamageable target in _drainTargets)
         {
-            return;
+            if (target is not Component component || component == null || played >= MaxDrainsPerTick * 2)
+            {
+                continue;
+            }
+
+            played++;
+            if (_drainPrefab == null)
+            {
+                continue;
+            }
+
+            // 몸통 중심은 SkillTargeting이 정한 기준을 쓴다 (자식의 무기 콜라이더를 집지 않게)
+            GameObject drain = Instantiate(_drainPrefab, SkillTargeting.GetCenter(target), Quaternion.identity);
+            if (drain.TryGetComponent(out BloodDrainVfx vfx))
+            {
+                vfx.Play(transform);
+            }
         }
 
-        // 몸통 중심은 SkillTargeting이 정한 기준을 쓴다 (자식의 무기 콜라이더를 집지 않게)
-        GameObject drain = Instantiate(_drainPrefab, SkillTargeting.GetCenter(target), Quaternion.identity);
-        if (drain.TryGetComponent(out BloodDrainVfx vfx))
+        _drainTargets.Clear();
+        if (played > 0 && _absorbPrefab != null)
         {
-            vfx.Play(transform);
+            StartCoroutine(PlayAbsorbAfter(AbsorbDelaySeconds));
         }
+    }
+
+    private System.Collections.IEnumerator PlayAbsorbAfter(float seconds)
+    {
+        yield return new WaitForSeconds(seconds);
+        Instantiate(_absorbPrefab, transform.position, Quaternion.identity, transform);
     }
 
     // 벤 자리에서 피가 도끼가 도는 방향으로 튀고, 핏빛 안개가 잠깐 핀다 (입자는 월드 공간이라 그 자리에 남는다)
