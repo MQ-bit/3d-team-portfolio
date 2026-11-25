@@ -12,6 +12,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: RogueDummy
       objectReference: {fileID: 0}
+    - target: {fileID: 3640143015019696804, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
+      propertyPath: _chargePrefab
+      value: 
+      objectReference: {fileID: 832693435337664954, guid: 748de241d455762449602e0a52bb00c6, type: 3}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
