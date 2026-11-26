@@ -674,6 +674,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1932105197812688007}
   - component: {fileID: 4439531067075691629}
+  - component: {fileID: 4984151498266881247}
   m_Layer: 0
   m_Name: Experience
   m_TagString: Untagged
@@ -710,12 +711,36 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ExperienceDrops
   _data: {fileID: 11400000, guid: 44bc9d8acac9905499ca89f11d653680, type: 2}
   _prefab: {fileID: 3320833268296759281, guid: 8f509c13ccc9c134783eb51608bdbab8, type: 3}
-  _hoverHeight: 0.15
+  _hoverHeight: 0.5
   _scatterArcHeight: 1.2
-  _bobAmplitude: 0.04
+  _bobAmplitude: 0.08
   _bobSpeed: 3
-  _spinSpeed: 180
   _targetHeight: 1
+  _swirl: 1.2
+  _pickupFlash: {fileID: 21300000, guid: 4f3b9846c2b566648aed4c957abf951d, type: 3}
+  _flashSeconds: 0.25
+  _flashSize: {x: 0.3, y: 1.1}
+--- !u!114 &4984151498266881247
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9165460297674383075}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59121b20469723c459dfcd9d6bf24950, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ExpBarOverlay
+  _offset: {x: 0, y: 128}
+  _size: {x: 560, y: 8}
+  _backColor: {r: 0, g: 0, b: 0, a: 0.55}
+  _fillColor: {r: 0.95, g: 0.88, b: 0.62, a: 1}
+  _textColor: {r: 0.95, g: 0.88, b: 0.62, a: 1}
+  _font: {fileID: 0}
+  _fontSize: 22
+  _sortingOrder: 15
+  _fillSpeed: 3
 --- !u!1001 &3869899416541792359
 PrefabInstance:
   m_ObjectHideFlags: 0

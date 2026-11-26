@@ -16,23 +16,28 @@ MonoBehaviour:
   _enemyExp:
   - _type: 0
     _exp: 4
+    _orbs: 1
   - _type: 2
     _exp: 25
+    _orbs: 4
   - _type: 1
     _exp: 40
+    _orbs: 5
   - _type: 3
     _exp: 15
+    _orbs: 1
   - _type: 4
     _exp: 20
+    _orbs: 3
   _maxShardsPerDrop: 3
   _minExpPerShard: 2
   _scatterRadius: 1.4
   _scatterSeconds: 0.35
   _restSeconds: 0.3
-  _magnetRadius: 0
+  _magnetRadius: 5
   _pickupRadius: 0.7
-  _magnetAcceleration: 40
-  _magnetMaxSpeed: 18
-  _autoCollectSeconds: 0
+  _magnetAcceleration: 28
+  _magnetMaxSpeed: 12.6
+  _autoCollectSeconds: 0.5
   _poolPrewarm: 60
   _maxActiveShards: 150

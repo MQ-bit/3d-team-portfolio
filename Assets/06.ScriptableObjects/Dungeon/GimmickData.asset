@@ -41,3 +41,5 @@ MonoBehaviour:
   _raidRewardBones: 40
   _smallPropHp: 1
   _largePropHp: 20
+  _propExpOrbs: {x: 0, y: 2}
+  _propExpPerOrb: 2
