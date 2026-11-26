@@ -1790,6 +1790,9 @@ MonoBehaviour:
   _drainPrefab: {fileID: 3230347469598753096, guid: 3fdfc7ba2af9a88438f568da95720af5, type: 3}
   _absorbPrefab: {fileID: 5089475087664277812, guid: cb3ddc7599800b8498a8dc64eb7726a9, type: 3}
   _pulsePrefab: {fileID: 6438971944119134891, guid: 361abfa7add075d41aadda7e9379b340, type: 3}
+  _speedAuraPrefab: {fileID: 4516886547669517431, guid: ef810a4bfef2a6c4982823e8c9b83dd5, type: 3}
+  _steelMaterial: {fileID: 2100000, guid: 4affea33799756744a48d21176afbc9f, type: 2}
+  _whirlPrefab: {fileID: 1311699447083160529, guid: 35cb56c8d31c1dc4bb9b6f6bafd3cadd, type: 3}
 --- !u!1 &2914743015663865193
 GameObject:
   m_ObjectHideFlags: 0
