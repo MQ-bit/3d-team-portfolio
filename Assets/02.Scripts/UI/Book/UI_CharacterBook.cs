@@ -409,7 +409,8 @@ public sealed class UI_CharacterBook : MonoBehaviour
             Anchor(preview.rectTransform, 8f, 112f, 284f, 355f);
         }
 
-        Label(root, page.Member.IsPlayer ? "플레이어" : "동료", 0f, 463f, portraitW, 36f, 18, Theme.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+        Label(root, page.Member.IsPlayer ? "플레이어" : "동료", 12f, 472f, portraitW - 24f, 24f, 17,
+            Theme.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
 
         GameObject hero = page.Member.Object;
         MageOrbMana mana = page.OrbMana;

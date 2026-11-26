@@ -4,13 +4,7 @@ using UnityEngine.UI;
 
 namespace BoneBreaker
 {
-    /// <summary>
-    /// 처치 수 카운터 (JH24)와 뼈 재화 표시. 적이 죽을 때마다(GameEvents.EnemyKilled) 처치 수(Count)를 1씩 센다 (결과 화면용).
-    /// 체력 링 장식을 그린다. 11/26: 뼈 재화를 경험치로 되돌려 보유 뼈 표시(미니맵 아래)는 뺐다.
-    /// 이 컴포넌트가 스스로 만든 오버레이 캔버스에 그린다. HUD 프리팹은 고치지 않는다.
-    /// 씬이나 Run 프리팹에 이 컴포넌트 하나만 붙이면 동작한다. 결과 화면(ResultScreen)은 연결돼 있으면 Count를 읽어 표시한다.
-    /// 씬을 다시 불러오면 새 인스턴스가 0부터 센다.
-    /// </summary>
+    /// <summary>적 처치 수를 집계하고 전투 HUD의 체력 및 자원 링을 그린다.</summary>
     public class BoneCounter : MonoBehaviour
     {
         private const float HudRingSize = 200f;
@@ -19,21 +13,12 @@ namespace BoneBreaker
         private static Sprite _ringInlaySprite;
         private static Sprite _ringCrestSprite;
 
-        // 아래 값은 모두 표시 연출 값이다 (게임플레이 수치 아님)
-        [Tooltip("끄면 화면에 숫자를 그리지 않고 세기만 한다 (결과 화면만 쓸 때)")]
         [SerializeField] private bool _showHud = true;
-        [Tooltip("화면 공통 스타일 (06.ScriptableObjects/UI/UITheme)")]
         [SerializeField] private UIThemeData _theme;
         [Tooltip("HUD(10) 위, 결과 화면(100) 아래")]
         [SerializeField] private int _sortingOrder = 20;
 
-        /// <summary>이번 판에 부순 뼈 수.</summary>
         public int Count { get; private set; }
-
-        /// <summary>예전 보유 뼈 표시 자리. 11/26부터 없어서 항상 null (튜토리얼 호환).</summary>
-        public RectTransform HudRect => null;
-
-        /// <summary>수가 바뀐 뒤 (새 수).</summary>
         public event Action<int> Changed;
 
         private void Awake()
@@ -41,9 +26,10 @@ namespace BoneBreaker
             UIKit.Use(_theme);
             if (_showHud)
             {
-                CreatePlate();
+                CreateRingOverlay();
             }
         }
+
 
         private void OnEnable()
         {
@@ -61,15 +47,14 @@ namespace BoneBreaker
             Changed?.Invoke(Count);
         }
 
-        // 클릭을 받지 않는 오버레이 캔버스에 링 장식을 배치한다
-        private void CreatePlate()
+        private void CreateRingOverlay()
         {
-            Canvas canvas = UIKit.CreateCanvas("BoneCounterCanvas", transform, _sortingOrder, out CanvasGroup group);
+            Canvas canvas = UIKit.CreateCanvas("CombatRingCanvas", transform, _sortingOrder, out CanvasGroup group);
             group.blocksRaycasts = false;
             group.interactable = false;
-
             BuildRingDetails(canvas.transform);
         }
+
 
         public static void BuildRingDetails(Transform parent)
         {

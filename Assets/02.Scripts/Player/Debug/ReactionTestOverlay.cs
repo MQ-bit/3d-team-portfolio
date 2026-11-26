@@ -57,6 +57,8 @@ public class ReactionTestOverlay : MonoBehaviour
     private float _pushCaptureAt = -1f;
     private bool _slow;
     private UI_CharacterBook _characterBook;
+    private UI_LevelUpReward _rewardPreview;
+    private readonly Dictionary<GameObject, int> _previewSkillRanks = new();
 
     private static Dictionary<int, string> BuildStateTable()
     {
@@ -81,12 +83,9 @@ public class ReactionTestOverlay : MonoBehaviour
     private void Start()
     {
         _characterBook = FindFirstObjectByType<UI_CharacterBook>();
-        if (_showHudRings)
+        if (_showHudRings && FindFirstObjectByType<BoneCounter>() == null)
         {
-            Canvas canvas = UIKit.CreateCanvas("ReactionHudRings", transform, 20, out CanvasGroup group);
-            group.blocksRaycasts = false;
-            group.interactable = false;
-            BoneCounter.BuildRingDetails(canvas.transform);
+            gameObject.AddComponent<BoneCounter>();
         }
     }
 
@@ -581,7 +580,7 @@ public class ReactionTestOverlay : MonoBehaviour
 
     private void OnGUI()
     {
-        if (_characterBook != null && _characterBook.IsOpen)
+        if ((_characterBook != null && _characterBook.IsOpen) || (_rewardPreview != null && _rewardPreview.IsOpen))
         {
             return;
         }
@@ -634,6 +633,74 @@ public class ReactionTestOverlay : MonoBehaviour
         {
             _characterBook.RequestOpen();
         }
+
+        if (controlled != null && GUI.Button(new Rect(500f, y + 164f, 120f, 26f), "레벨업"))
+        {
+            ShowRewardPreview(controlled);
+        }
+    }
+
+    private void ShowRewardPreview(GameObject controlled)
+    {
+        if (!controlled.TryGetComponent(out PlayerMovement movement) || movement.ClassStats == null)
+        {
+            return;
+        }
+
+        ClassStatsData stats = movement.ClassStats;
+        SkillData skill = stats.GetSkill(SkillSlot.Q);
+        int previewRank = _previewSkillRanks.TryGetValue(controlled, out int pickedRank) ? pickedRank : 1;
+        TraitData trait = null;
+        if (skill != null && previewRank > 1 && controlled.TryGetComponent(out TraitBook book))
+        {
+            foreach (TraitData candidate in book.Traits)
+            {
+                if (candidate != null && candidate.Slot == SkillSlot.Q)
+                {
+                    trait = candidate;
+                    break;
+                }
+            }
+        }
+
+        string heroName = stats.ClassType switch
+        {
+            ClassType.Berserker => "Berserker",
+            ClassType.Crossbow => "Rogue",
+            _ => "Mage",
+        };
+        Sprite icon = skill != null ? skill.Icon : null;
+        float health = Party.Player.Health?.Max ?? stats.MaxHp;
+        var options = new List<UI_LevelUpReward.Option>
+        {
+            new UI_LevelUpReward.Option(UI_LevelUpReward.RewardKind.Stat, null, "최대 체력",
+                $"{health:0} → {health + 15f:0}", "최대 체력이 증가합니다."),
+        };
+        if (skill != null)
+        {
+            options.Add(new UI_LevelUpReward.Option(UI_LevelUpReward.RewardKind.Skill, icon, $"Q · {skill.DisplayName}",
+                $"Lv. {previewRank} → Lv. {previewRank + 1}", "이 스킬을 한 단계 강화합니다."));
+            if (trait != null)
+            {
+                options.Add(new UI_LevelUpReward.Option(UI_LevelUpReward.RewardKind.Trait, icon, trait.DisplayName,
+                    $"Q · {skill.DisplayName}", trait.Description));
+            }
+        }
+
+        if (_rewardPreview == null)
+        {
+            _rewardPreview = gameObject.AddComponent<UI_LevelUpReward>();
+        }
+
+        _rewardPreview.Show(heroName, stats.ClassType, options, option =>
+        {
+            if (option.Kind == UI_LevelUpReward.RewardKind.Skill)
+            {
+                _previewSkillRanks[controlled] = previewRank + 1;
+            }
+
+            Debug.Log($"레벨업 보상 미리보기 선택 · {option.Title}", this);
+        });
     }
 
     private static void DrawSkillHudTest(GameObject controlled, float y)
