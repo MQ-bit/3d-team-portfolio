@@ -35,6 +35,7 @@ MonoBehaviour:
   HallMinGap: 3
   HallCornerDropChance: 0.5
   HallCornerCut: {x: 1, y: 3}
+  HallPillarChance: 0.6
   CorridorChance: 0.75
   CorridorRadius: 1
   LevelChanges: {x: 6, y: 11}

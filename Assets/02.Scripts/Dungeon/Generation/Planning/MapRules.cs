@@ -51,6 +51,8 @@ namespace BoneBreaker.Generation
         [Range(0f, 1f)] public float HallCornerDropChance = 0.5f;
         [Tooltip("가안. 넓은 방 바깥 모서리를 비스듬히 깎는 크기 (타일, 최소·최대). 방이 반듯한 네모로 보이지 않게 한다")]
         public Vector2Int HallCornerCut = new Vector2Int(1, 3);
+        [Tooltip("가안 (11/26). 넓은 방 하나에 기둥 하나를 방 안쪽 빈 바닥(둘레 5×5칸이 모두 빈 바닥)에 세울 확률. 넓은 방이 텅 비어 보이지 않게 한다")]
+        [Range(0f, 1f)] public float HallPillarChance = 0.6f;
 
         [Header("통로 (가안, 11/25)")]
         [Tooltip("가안. 넓은 방이 아닌 보통 메인 구역을 통로로 좁힐 확률. 통로는 열린 면끼리 잇는 길만 남긴다")]
