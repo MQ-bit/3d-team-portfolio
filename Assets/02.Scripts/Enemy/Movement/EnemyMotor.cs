@@ -27,6 +27,9 @@ namespace BoneBreaker.Enemy
         private float _displaceRemaining;
 
         public float CurrentSpeed => _agent.velocity.magnitude;
+
+        /// <summary>지금 걸을 수 있는 최고 속도 (둔화·상태·가속 배율을 모두 곱한 값, 경로 없이 직접 옮길 때 쓴다).</summary>
+        public float MaxSpeedNow => _agent.speed;
         /// <summary>지금 이동 속도 벡터 (수평). 멈추기 전에 읽어 두면 미끄러지며 멈추는 연출에 쓸 수 있다.</summary>
         public Vector3 HorizontalVelocity
         {
