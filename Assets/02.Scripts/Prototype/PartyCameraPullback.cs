@@ -6,6 +6,11 @@ namespace BoneBreaker
     /// 임시(프로토타입 발표용): 카메라를 바라보는 방향의 뒤로 빼서 더 넓게 보이게 한다.
     /// 기본으로 조금 빼 두고(넓게 보기), 합류한 동료 수만큼 더 빼고, 동료가 멀리 흩어져 있으면 화면에 담기도록 더 뺀다.
     /// 조종 캐릭터가 적에게 붙잡히면 반대로 앞으로 다가가 긴박하게 보여 주고, 풀리면 원래 거리로 돌아온다 (JU42, 11/25).
+    /// 11/26 적에 따라 확대·축소 (송재현): 동료는 최대한 화면에 담고(_companionMaxDistance까지), 적은 다 담으려 하지 않고
+    /// 둘레(_enemyRadius)에 많을수록 조금씩 뺀다. 가까운 적일수록, 특수 몬스터(브루트·로그·마법사)일수록 무게가 크다.
+    /// 둘레에 적이 없으면(조용할 때) 조금 다가간다. 최종 거리는 _minDistance ~ _overallMaxDistance로 자른다.
+    /// 어지럽지 않게 적 무게는 따로 천천히 따라가고(_enemySettleSeconds), 전체 거리도 천천히(_settleSeconds) 바뀐다.
+    /// 적은 EnemyPool의 활성 목록을 직접 돈다 (물리 쿼리를 쓰지 않는다).
     /// 정식 카메라 연출은 카메라 담당 작업에서 대체하므로 모듈화하지 않았다. CameraMove는 고치지 않는다.
     /// CameraMove가 LateUpdate에서 위치를 잡은 뒤에 조종 캐릭터에서 카메라 쪽으로 빼고, 다음 프레임 Update에서 되돌려 둔다.
     /// 그래서 CameraMove의 따라가기 보간은 빼기 전 위치를 기준으로 계산된다 (빼는 거리가 프레임마다 쌓이지 않는다).
@@ -23,15 +28,33 @@ namespace BoneBreaker
         [SerializeField] private float _spreadFreeRadius = 6f;
         [Tooltip("연출 값. 위 거리를 넘은 1m마다 뒤로 빼는 거리 (m)")]
         [SerializeField] private float _distancePerSpread = 1.2f;
-        [Tooltip("연출 값. 뒤로 빼는 거리 최대 (m)")]
-        [SerializeField] private float _maxDistance = 6f;
-        [Tooltip("연출 값. 목표 거리까지 따라가는 데 걸리는 시간 (초). 작을수록 빠르다")]
-        [SerializeField] private float _smoothTime = 0.8f;
+        [Tooltip("연출 값. 동료로 뒤로 빼는 거리 최대 (m). 동료는 최대한 담으므로 크게 둔다 (11/26)")]
+        [SerializeField] private float _companionMaxDistance = 8f;
+        [Tooltip("연출 값. 목표 거리까지 따라가는 데 걸리는 시간 (초). 클수록 천천히 바뀐다 (11/26: 어지럽지 않게 2초)")]
+        [SerializeField] private float _settleSeconds = 2f;
+
+        [Header("적에 따라 확대·축소 (11/26)")]
+        [Tooltip("연출 값. 조종 캐릭터에서 이 거리(m) 안의 살아 있는 적만 센다")]
+        [SerializeField] private float _enemyRadius = 12f;
+        [Tooltip("연출 값. 미니언·폭탄병 한 마리 무게 (m). 바로 곁이면 이만큼, 둘레 끝이면 절반만 뺀다")]
+        [SerializeField] private float _minionWeight = 0.2f;
+        [Tooltip("연출 값. 특수 몬스터(브루트·로그·마법사) 한 마리 무게 (m)")]
+        [SerializeField] private float _specialWeight = 0.8f;
+        [Tooltip("연출 값. 적으로 빼는 거리 최대 (m). 적은 다 담으려 하지 않는다")]
+        [SerializeField] private float _enemyMaxDistance = 3f;
+        [Tooltip("연출 값. 적 무게가 바뀐 값을 따라가는 시간 (초). 적이 들락날락해도 카메라가 출렁이지 않게")]
+        [SerializeField] private float _enemySettleSeconds = 1.5f;
+        [Tooltip("연출 값. 둘레에 적이 하나도 없으면 이만큼 다가간다 (m)")]
+        [SerializeField] private float _calmCloser = 1.5f;
+        [Tooltip("연출 값. 최종 거리 최소 (m, 음수면 기본 자리보다 가까이)")]
+        [SerializeField] private float _minDistance = -1.5f;
+        [Tooltip("연출 값. 최종 거리 최대 (m, 동료 + 적)")]
+        [SerializeField] private float _overallMaxDistance = 10f;
 
         [Header("붙잡힘 (JU42)")]
         [Tooltip("연출 값. 조종 캐릭터가 붙잡히면 원래 거리보다 이만큼 앞으로 다가간다 (m). 풀리면 원래대로 돌아온다")]
         [SerializeField] private float _grabbedCloser = 5f;
-        [Tooltip("연출 값. 붙잡혔을 때 다가가는 데 걸리는 시간 (초). 풀릴 때는 _smoothTime으로 돌아온다")]
+        [Tooltip("연출 값. 붙잡혔을 때 다가가는 데 걸리는 시간 (초). 풀릴 때는 _settleSeconds로 돌아온다")]
         [SerializeField] private float _grabbedSmoothTime = 0.25f;
 
         private float _current;
@@ -39,6 +62,8 @@ namespace BoneBreaker
         private IStatusReceiver _status;
         private float _velocity;
         private Vector3 _applied;
+        private BoneBreaker.Enemy.EnemyPool _pool;
+        private float _enemyTerm;
 
         private void Start()
         {
@@ -56,7 +81,7 @@ namespace BoneBreaker
         {
             bool grabbed = ControlledGrabbed();
             float target = grabbed ? -_grabbedCloser : TargetDistance();
-            _current = Mathf.SmoothDamp(_current, target, ref _velocity, grabbed ? _grabbedSmoothTime : _smoothTime);
+            _current = Mathf.SmoothDamp(_current, target, ref _velocity, grabbed ? _grabbedSmoothTime : _settleSeconds);
             _applied = AwayFromFocus() * _current;
             transform.position += _applied;
         }
@@ -118,8 +143,49 @@ namespace BoneBreaker
 
             float spread = Mathf.Max(0f, farthest - _spreadFreeRadius) * _distancePerSpread;
             float companions = count > 0 ? _distancePerCompanion + (count - 1) * _distancePerExtraCompanion : 0f;
-            float target = _baseDistance + companions + spread;
-            return Mathf.Min(target, _maxDistance);
+            float party = Mathf.Min(_baseDistance + companions + spread, _companionMaxDistance);
+            // 적 무게는 따로 천천히 따라간다 (한두 마리가 둘레를 들락날락해도 출렁이지 않게)
+            float enemy = EnemyDistance(center);
+            _enemyTerm = Mathf.Lerp(_enemyTerm, enemy, 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.01f, _enemySettleSeconds)));
+            return Mathf.Clamp(party + _enemyTerm, _minDistance, _overallMaxDistance);
+        }
+
+        // 둘레 적이 많을수록 더 뺀다 (가까울수록·특수 몬스터일수록 무겁게). 하나도 없으면 다가간다
+        private float EnemyDistance(Vector3 center)
+        {
+            if (_pool == null)
+            {
+                _pool = FindFirstObjectByType<BoneBreaker.Enemy.EnemyPool>();   // 없을 때만 찾는다 (판마다 한 번)
+                if (_pool == null)
+                    return 0f;
+            }
+
+            int count = 0;
+            float weight = 0f;
+            float radiusSqr = _enemyRadius * _enemyRadius;
+            System.Collections.Generic.IReadOnlyList<BoneBreaker.Enemy.EnemyController> active = _pool.Active;
+            for (int i = 0; i < active.Count; i++)
+            {
+                BoneBreaker.Enemy.EnemyController enemy = active[i];
+                if (enemy == null || !enemy.Health.IsAlive)
+                    continue;
+
+                Vector3 offset = enemy.transform.position - center;
+                offset.y = 0f;
+                float sqr = offset.sqrMagnitude;
+                if (sqr > radiusSqr)
+                    continue;
+
+                count++;
+                bool special = enemy.Type != EnemyType.Minion && enemy.Type != EnemyType.Bomber;
+                float near = 1f - 0.5f * Mathf.Sqrt(sqr) / Mathf.Max(0.01f, _enemyRadius);
+                weight += (special ? _specialWeight : _minionWeight) * near;
+            }
+
+            if (count == 0)
+                return -_calmCloser;
+
+            return Mathf.Min(weight, _enemyMaxDistance);
         }
     }
 }
