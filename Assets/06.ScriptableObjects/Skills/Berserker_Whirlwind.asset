@@ -21,7 +21,7 @@ MonoBehaviour:
   _stats:
   - Key: TickDamage
     Values:
-    - 23
+    - 27.6
   - Key: TickInterval
     Values:
     - 0.03

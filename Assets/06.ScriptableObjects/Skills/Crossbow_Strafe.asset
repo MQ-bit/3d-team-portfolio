@@ -21,7 +21,7 @@ MonoBehaviour:
   _stats:
   - Key: Damage
     Values:
-    - 240
+    - 288
   - Key: MaxTicks
     Values:
     - 9

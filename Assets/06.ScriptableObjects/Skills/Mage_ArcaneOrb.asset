@@ -21,10 +21,10 @@ MonoBehaviour:
   _stats:
   - Key: MinDamage
     Values:
-    - 230
+    - 276
   - Key: MaxDamage
     Values:
-    - 380
+    - 456
   - Key: MinRadius
     Values:
     - 1.3
@@ -57,7 +57,7 @@ MonoBehaviour:
     - 2.5
   - Key: TickDamage
     Values:
-    - 14
+    - 16.8
   - Key: TickInterval
     Values:
     - 0.5
