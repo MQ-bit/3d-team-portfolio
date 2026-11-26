@@ -334,6 +334,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PingSystem
   _rules: {fileID: 11400000, guid: 97540363dcf5a424a973e80883cabbce, type: 2}
+  _buffData: {fileID: 11400000, guid: c90a2dc8cda507e4a88f5cafeb7a25ae, type: 2}
 --- !u!114 &7079512479509919471
 MonoBehaviour:
   m_ObjectHideFlags: 0

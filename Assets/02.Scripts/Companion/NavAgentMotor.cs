@@ -41,6 +41,9 @@ namespace BoneBreaker
                 _tracer.enabled = false;
         }
 
+        /// <summary>핑 버프 이동속도 배율 (PingBuffs가 건다, 11/26). 다음 MoveTo부터 반영된다.</summary>
+        public float BuffMultiplier { get; set; } = 1f;
+
         public void Apply(CompanionProfile profile)
         {
             _profile = profile;
@@ -58,7 +61,7 @@ namespace BoneBreaker
                 return;
 
             agent.isStopped = false;
-            agent.speed = _profile.MoveSpeed * (urgent ? _profile.UrgentSpeedMultiplier : 1f) * (_status != null ? _status.MoveSpeedMultiplier : 1f);
+            agent.speed = _profile.MoveSpeed * (urgent ? _profile.UrgentSpeedMultiplier : 1f) * (_status != null ? _status.MoveSpeedMultiplier : 1f) * BuffMultiplier;
             if (!urgent && Time.time < _nextRepathTime && CombatRegistry.FlatSqr(destination - _lastDestination) < 0.25f)
                 return;
 
