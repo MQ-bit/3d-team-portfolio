@@ -143,31 +143,45 @@ namespace BoneBreaker.Enemy
         /// <summary>
         /// 진행 경로 위 자리: center에서 goal(앞 또는 뒤 구역)까지 NavMesh 경로를 따라가다 화면을 처음 벗어나는 지점 바로 너머(BeyondEdgeRange).
         /// 쿼터뷰에서 화면 위쪽 30m대는 벽·빈 곳일 때가 많아 방향으로는 앞에 내기 어렵다. 경로를 따르면 길이 꺾여 있어도 앞(뒤)에서 오고 걸어올 수 있다.
-        /// 경로가 MaxDistance 안에서 화면을 못 벗어나면 false.
+        /// 경로가 MaxDistance 안에서 화면을 못 벗어나면 false. 경로가 끊겼으면(PathPartial) 끊긴 곳까지만 본다.
         /// </summary>
+        /// camera가 null이면 화면은 보지 않고 경로 위 MinDistance~MaxDistance 지점에 낸다 (11/26 송재현: 등장 연출이 있어 화면 안 스폰 허용).
         public bool TryFindAlongRoute(Vector3 center, Vector3 goal, Camera camera, out Vector3 point)
         {
             point = default;
-            if (camera == null)
-                return false;
             if (!NavMesh.SamplePosition(center, out NavMeshHit centerHit, CenterSampleRadius, NavMesh.AllAreas))
                 return false;
             if (!NavMesh.SamplePosition(goal, out NavMeshHit goalHit, GoalSampleRadius, NavMesh.AllAreas))
                 return false;
-            if (!NavMesh.CalculatePath(centerHit.position, goalHit.position, NavMesh.AllAreas, _path) || _path.status != NavMeshPathStatus.PathComplete)
+            // 닫힌 막힌 벽·습격 방 철창에 끊긴 길(PathPartial)도 끊긴 곳까지는 걸어올 수 있으니 그 구간을 쓴다 (11/26 송재현).
+            // 예전에는 끊기면 앞쪽 스폰을 통째로 포기해서, 벽을 여느라 머무는 동안 적이 옆·뒤에서만 나왔다
+            if (!NavMesh.CalculatePath(centerHit.position, goalHit.position, NavMesh.AllAreas, _path) || _path.status == NavMeshPathStatus.PathInvalid)
                 return false;
 
             int count = _path.GetCornersNonAlloc(_corners);
-            if (!TryFindExitAlongPath(camera, count, out float exitDistance))
-                return false;
+            float distance;
+            if (camera != null)
+            {
+                if (!TryFindExitAlongPath(camera, count, out float exitDistance))
+                    return false;
 
-            float distance = exitDistance + UnityEngine.Random.Range(_settings.BeyondEdgeRange.x, _settings.BeyondEdgeRange.y);
+                distance = exitDistance + UnityEngine.Random.Range(_settings.BeyondEdgeRange.x, _settings.BeyondEdgeRange.y);
+            }
+            else
+            {
+                float length = PathLengthOf(count);
+                if (length < _settings.MinDistance)
+                    return false;
+
+                distance = UnityEngine.Random.Range(_settings.MinDistance, Mathf.Min(_settings.MaxDistance, length));
+            }
+
             Vector3 onPath = PointAlongPath(count, distance);
             Vector2 jitter = UnityEngine.Random.insideUnitCircle * PathLateralJitter;
             Vector3 candidate = onPath + new Vector3(jitter.x, 0f, jitter.y);
             if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, _settings.SampleRadius, NavMesh.AllAreas))
                 return false;
-            if (!IsInDistanceRange(hit.position, centerHit.position) || IsOnScreen(camera, hit.position))
+            if (!IsInDistanceRange(hit.position, centerHit.position) || (camera != null && IsOnScreen(camera, hit.position)))
                 return false;
             // 흔들면서 벽 너머로 넘어가지 않았는지 (경로 위 지점에서 곧장 이어져야 한다)
             if (NavMesh.Raycast(onPath, hit.position, out _, NavMesh.AllAreas))
@@ -202,6 +216,14 @@ namespace BoneBreaker.Enemy
             }
 
             return false;
+        }
+
+        private float PathLengthOf(int count)
+        {
+            float length = 0f;
+            for (int i = 1; i < count; i++)
+                length += Vector3.Distance(_corners[i - 1], _corners[i]);
+            return length;
         }
 
         // 경로 위에서 시작점부터 distance만큼 간 지점 (끝을 넘으면 끝)
