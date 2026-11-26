@@ -71,6 +71,42 @@ public static class TraitFeedback
         }
     }
 
+    /// <summary>B 상태 버프형 (이동 속도): 발밑 반딧불이 오라의 세기 0~1. 0이면 꺼진다. source는 특성마다 다른 키.</summary>
+    public static void SpeedAura(GameObject owner, object source, float intensity)
+    {
+        if (TryGet(owner, out TraitFeedbackPlayer player))
+        {
+            player.SetSpeedAura(source, intensity);
+        }
+    }
+
+    /// <summary>B 상태 버프형 (보호): 몸이 서서히 흑철로 변하기 시작한다 (회피 시작). 끝나는 시각은 Harden이 정한다.</summary>
+    public static void HardenBegin(in TraitHost host)
+    {
+        if (TryGet(host.Owner, out TraitFeedbackPlayer player))
+        {
+            player.BeginHarden();
+        }
+    }
+
+    /// <summary>B 상태 버프형 (보호): 지금부터 seconds 동안 흑철을 유지한 뒤 원래대로 돌아간다 (재질만 바꾼다).</summary>
+    public static void Harden(in TraitHost host, float seconds)
+    {
+        if (TryGet(host.Owner, out TraitFeedbackPlayer player))
+        {
+            player.PlayHarden(seconds);
+        }
+    }
+
+    /// <summary>B 상태 버프형 (해제): 둔화가 풀리는 순간 사방으로 퍼지는 공기 파동.</summary>
+    public static void Whirl(in TraitHost host)
+    {
+        if (TryGet(host.Owner, out TraitFeedbackPlayer player))
+        {
+            player.PlayWhirl();
+        }
+    }
+
     private static bool TryGet(GameObject owner, out TraitFeedbackPlayer player)
     {
         player = null;

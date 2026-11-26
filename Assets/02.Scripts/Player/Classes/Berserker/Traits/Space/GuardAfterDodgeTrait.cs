@@ -35,6 +35,7 @@ public class GuardAfterDodgeTrait : TraitBehaviour
         private readonly TraitHost _host;
         private readonly Health _health;
         private readonly DodgeEndWatcher _watcher;
+        private float _readyTime;   // 연출용: 이 시각부터 다시 막을 수 있다 (발동 간격은 host.Timers가 따로 센다)
 
         public Binding(GuardAfterDodgeTrait trait, TraitHost host, Health health, PlayerAnimator animator)
         {
@@ -43,11 +44,37 @@ public class GuardAfterDodgeTrait : TraitBehaviour
             _health = health;
             _watcher = host.Owner.AddComponent<DodgeEndWatcher>();
             _watcher.Watch(animator);
+            _watcher.Started += OnDodgeStarted;
+            _watcher.Ended += OnDodgeEnded;
             _health.AddModifier(this);
+        }
+
+        // 회피하는 동안 몸이 서서히 흑철로 변하고, 회피가 끝나면 보호 시간만큼 유지된다 (재질만, 회피 모션은 그대로).
+        // 발동 간격 중이라 막지 못할 때는 변하지 않는다
+        private void OnDodgeStarted()
+        {
+            if (Time.time >= _readyTime)
+            {
+                TraitFeedback.HardenBegin(_host);
+            }
+        }
+
+        private void OnDodgeEnded()
+        {
+            if (Time.time >= _readyTime)
+            {
+                TraitFeedback.Harden(_host, _trait._windowSeconds);
+            }
         }
 
         public void Dispose()
         {
+            if (_watcher != null)
+            {
+                _watcher.Started -= OnDodgeStarted;
+                _watcher.Ended -= OnDodgeEnded;
+            }
+
             if (_health != null)
             {
                 _health.RemoveModifier(this);
@@ -72,6 +99,7 @@ public class GuardAfterDodgeTrait : TraitBehaviour
                 return amount;
             }
 
+            _readyTime = Time.time + _trait._interval;
             return amount * _trait._damageMultiplier;
         }
     }
