@@ -19,8 +19,10 @@ namespace BoneBreaker
         [SerializeField] private ClassType _debugClass = ClassType.Mage;
         [Tooltip("동료 쓰러짐·부활 수치와 연출 (06.ScriptableObjects/Flow/CompanionReviveData). 비우면 쓰러진 채로 남는다")]
         [SerializeField] private CompanionReviveData _revive;
-        [Tooltip("궁극기 지시 타이밍을 말풍선으로 요청하는 대사·기준 (06.ScriptableObjects/Companion/UltimateHintData). 비우면 요청하지 않는다")]
-        [SerializeField] private UltimateHintData _ultimateHint;
+        [Tooltip("동료 몸 테두리 빛 재질 (04.Art/VFX/Materials/M_CompanionOutline, 11/26). 비우면 테두리 없음")]
+        [SerializeField] private Material _outlineMaterial;
+        [Tooltip("연출 값. 테두리 직업색 밝기 배율 (1보다 크면 블룸으로 빛난다)")]
+        [SerializeField, Min(0f)] private float _outlineIntensity = 2f;
 
         private readonly List<Companion> _spawned = new List<Companion>();
 
@@ -59,15 +61,30 @@ namespace BoneBreaker
                     body.AddComponent<CompanionRevival>().Init(_revive, companion);
                 }
 
-                if (_ultimateHint != null)
+                // 11/26 회의: 동료 궁극기 지시를 빼서 궁극기 요청 말풍선(CompanionUltimateHint)은 붙이지 않는다
+
+                if (_outlineMaterial != null)
                 {
-                    body.AddComponent<CompanionUltimateHint>().Init(_ultimateHint, companion);
+                    body.AddComponent<CompanionOutline>().Init(_outlineMaterial, OutlineColor(body, classType));
                 }
 
                 jail.Hold(companion);
                 _spawned.Add(companion);
                 Debug.Log($"[CompanionSpawner] {jail.name}에 {classType} 배치", jail);
             }
+        }
+
+        // 동료 설정(GameConfig)의 직업색 × 밝기. 못 찾으면 금색
+        private Color OutlineColor(GameObject body, ClassType classType)
+        {
+            var tint = new Color(1f, 0.8f, 0.4f, 1f);
+            if (body.TryGetComponent(out CompanionBrain brain) && brain.Config != null && brain.Config.Companion != null
+                && brain.Config.Companion.TryGetProfile(classType, out CompanionClassProfile profile))
+            {
+                tint = profile.Tint;
+            }
+
+            return new Color(tint.r * _outlineIntensity, tint.g * _outlineIntensity, tint.b * _outlineIntensity, 1f);
         }
 
         // 시작 직업을 뺀 나머지 직업을 섞는다

@@ -256,6 +256,13 @@ namespace BoneBreaker
                     break;
                 }
 
+                // 11/26: 무리마다 화면 위에 "습격! n / 총"을 띄우고 경고음을 낸다 (첫 무리는 위에서 이미 냄)
+                RaidWaveBanner.Show(wave + 1, waves);
+                if (wave > 0)
+                {
+                    SoundManager.Play(SoundId.Gimmick_HoldoutStart);
+                }
+
                 // 경고: 붉은 원이 퍼지며 깜빡인 뒤 그 자리에서 솟아난다
                 float t = 0f;
                 float telegraph = _data.RaidTelegraphSeconds;

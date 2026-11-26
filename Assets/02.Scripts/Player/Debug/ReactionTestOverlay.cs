@@ -94,33 +94,32 @@ public class ReactionTestOverlay : MonoBehaviour
     }
 
 #if UNITY_EDITOR
-    // 시험 씬 값(테스트 도구 값): 지갑에 넣어 주는 뼈. 잠긴 Q·E·R을 열고도 특성을 몇 개 살 만큼 넉넉하게 둔다
-    private const int TestWalletBones = 1000;
-    private const string EconomyPath = "Assets/06.ScriptableObjects/Flow/BoneEconomy.asset";
+    private const string ExperiencePath = "Assets/06.ScriptableObjects/Flow/ExperienceData.asset";
+    private const string LevelTablePath = "Assets/06.ScriptableObjects/Rules/LevelTable.asset";
     private bool _skillsUnlocked;
 
-    // 시험 씬에는 뼈 지갑이 없어 Q·E·R이 잠겨 있다. 조종 중인 몸에 지갑을 붙이고(PlayerSpawner와 같은 방식) 세 칸을 모두 연다.
-    // 해금은 BoneWallet.Current 하나를 모든 영웅(동료 포함)이 같이 읽으므로 T로 바꿔도 그대로다
+    // 시험 씬에는 레벨이 없어 Q·E·R이 잠겨 있다. 조종 중인 몸에 레벨을 붙이고(PlayerSpawner와 같은 방식) 최대 레벨까지 올려 세 칸을 모두 연다.
+    // (11/26: 뼈 지갑 → 레벨로 되돌림. 스킬북은 같은 몸의 레벨을 나중에 다시 찾는다)
     private void UnlockAllSkills()
     {
-        BoneWallet wallet = BoneWallet.Current;
-        if (wallet == null)
+        GameObject body = Party.Player.Object;
+        if (!body.TryGetComponent(out PlayerLeveling leveling))
         {
-            BoneEconomyData economy = UnityEditor.AssetDatabase.LoadAssetAtPath<BoneEconomyData>(EconomyPath);
-            if (economy == null)
+            ExperienceData experience = UnityEditor.AssetDatabase.LoadAssetAtPath<ExperienceData>(ExperiencePath);
+            LevelTableData table = UnityEditor.AssetDatabase.LoadAssetAtPath<LevelTableData>(LevelTablePath);
+            if (experience == null)
             {
-                Debug.LogWarning($"[ReactionTestOverlay] {EconomyPath}를 찾지 못해 스킬을 열지 못했다.", this);
+                Debug.LogWarning($"[ReactionTestOverlay] {ExperiencePath}를 찾지 못해 스킬을 열지 못했다.", this);
                 return;
             }
 
-            wallet = Party.Player.Object.AddComponent<BoneWallet>();
-            wallet.Init(economy);
+            leveling = body.AddComponent<PlayerLeveling>();
+            leveling.Init(experience, table, null);
         }
 
-        wallet.Add(TestWalletBones);
-        foreach (SkillSlot slot in new[] { SkillSlot.Q, SkillSlot.E, SkillSlot.R })
+        while (leveling.Level < leveling.MaxLevel)
         {
-            wallet.TryUnlock(slot);
+            leveling.AddExpToNextLevel();
         }
     }
 #endif

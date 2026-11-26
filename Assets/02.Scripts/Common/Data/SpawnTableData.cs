@@ -15,12 +15,12 @@ namespace BoneBreaker
         public EnemyType[] Specials;
     }
 
-    /// <summary>특수 몬스터 한 종류의 등장 규칙 (공식 HJ19, 11/24 뼈 진행률 기준).</summary>
+    /// <summary>특수 몬스터 한 종류의 등장 규칙 (공식 HJ19, 11/26 맵 진행률 기준).</summary>
     [Serializable]
     public struct SpecialSpawnRule
     {
         public EnemyType Type;
-        [Tooltip("진행률(이번 판에 모은 뼈 ÷ BoneEconomyData.FullDifficultyBones)이 이 이상이면 등장한다")]
+        [Tooltip("진행률(맵 진행률: 밟은 가장 먼 주 경로 구역 비율)이 이 이상이면 등장한다")]
         [Range(0f, 1f)] public float UnlockProgress;
         [Tooltip("이 종류의 동시 최대 수 (특수 전체 최대 MaxSpecialAtOnce와 둘 다 지킨다)")]
         [Min(0)] public int MaxAtOnce;
@@ -52,7 +52,7 @@ namespace BoneBreaker
         [Tooltip("특수 몬스터끼리 스폰 최소 간격(초). 여러 마리가 한꺼번에 쏟아지지 않게 한다 (가안 4, 기획서 9.4는 8)")]
         [SerializeField] private float _specialMinGapSeconds = 4f;
 
-        [Header("특수 몬스터 등장 (공식 HJ19, 11/24 뼈 진행률 기준, 가안)")]
+        [Header("특수 몬스터 등장 (공식 HJ19, 11/26 맵 진행률 기준, 가안)")]
         [Tooltip("종류마다 한 줄. 진행률이 UnlockProgress 이상이 되면 등장한다. 종류별 동시 최대·처치 후 재등장 대기를 지키고, " +
                  "조건을 만족하는 종류가 여럿이면 무작위로 하나를 낸다. 폭탄병은 특수가 아니라 아래 일반 몹 규칙을 쓴다")]
         [SerializeField]

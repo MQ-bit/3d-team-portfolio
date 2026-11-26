@@ -5,10 +5,13 @@ namespace BoneBreaker
     /// <summary>
     /// 동료의 스킬 사용 (JH19-1~4, 동료 AI·핑 구현 명세 10장, 11/13 확정·11/16 결정).
     /// - Q·E (JH19-4): 스킬 범위 안에 적이 기준 수 이상 모이면 스스로 쓴다. 한 동료는 Q·E 사이, 동료끼리는 스킬 사이에 간격을 둔다.
-    /// - 궁극기 (JH19-1~3): 숫자 키 지시(CompanionBrain.TryUseCompanionSkill)를 받으면 '간다!'로 대답하고,
+    /// - 궁극기: 11/26 회의로 동료 궁극기 지시를 뺐다 (숫자 키·요청 말풍선·지시 힌트 없음). 아래 지시 코드는 불리지 않는다.
+    ///   (예전) 궁극기 (JH19-1~3): 숫자 키 지시(CompanionBrain.TryUseCompanionSkill)를 받으면 '간다!'로 대답하고,
     ///   쓰기 좋은 자리로 간 뒤 쓴다. 자리 잡는 중 같은 키를 다시 누르면 바로 쓰고, 칠 적이 없으면 취소한다.
     ///   지시 예약 (11/23): 다른 스킬 시전·회피 중이라 지금 못 쓰지만 쿨타임은 찼으면 거절하지 않고 예약해 두었다가,
     ///   끝나는 대로 자리를 잡고 쓴다. 예약은 자리 잡는 시간(UltSetupSeconds) 안에 못 쓰면 취소한다.
+    /// - 메이지 연계 (11/26): 내가 연 중독의 구슬(Q) 마나 증폭 공간 안에 적이 있으면 마력 폭풍(E)을 그 안에 터뜨린다 (피해·범위 ZoneAmplify배).
+    ///   공간이 열려 있는 짧은 동안 놓치지 않게 이때는 혼자 쓰는 간격(SkillSelfGap)과 최소 적 수를 따지지 않는다.
     /// 자리를 잡는 동안(IsSettingUp)은 뇌가 이동을 이 컴포넌트에 넘긴다. 시전·쿨타임·해금 확인은 몸의 ISkillCaster(PlayerSkill)가 한다.
     /// 수치는 CompanionData(가안)와 SkillData(사거리·반경)에서 읽는다. 스킬이 있는 몸이면 뇌가 Awake에서 붙인다.
     /// </summary>
@@ -108,13 +111,6 @@ namespace BoneBreaker
                 return true;
 
             SkillSlot slot = UltimateSlot;
-            // 뼈로 아직 궁극기를 열지 않았다 (동료는 플레이어가 연 스킬만 쓴다, 11/23 성장 개편)
-            if (BoneWallet.Current != null && !BoneWallet.Current.IsUnlocked(slot))
-            {
-                Say("궁극기를 아직 못 배웠어!", SpeechKind.Unable, CommandReplyDelay);
-                return false;
-            }
-
             if (!FindUltimateCenter(out _))
             {
                 Say("칠 게 없어!", SpeechKind.Unable, CommandReplyDelay);
@@ -332,7 +328,18 @@ namespace BoneBreaker
         private void TryAutoCast()
         {
             float now = Time.time;
-            if (now < _selfNextCast || now - _partyLastCast < Data.SkillPartyGap || !IsSafeToCast())
+            if (now - _partyLastCast < Data.SkillPartyGap || !IsSafeToCast())
+                return;
+
+            // 메이지 연계: 내 중독의 구슬 공간에 적이 있으면 마력 폭풍을 그 안에 (혼자 쓰는 간격 무시)
+            if (TryVenomCombo(out Vector3 comboCenter) && _caster.TryCast(SkillSlot.E, comboCenter))
+            {
+                _selfNextCast = now + Data.SkillSelfGap;
+                MarkCast();
+                return;
+            }
+
+            if (now < _selfNextCast)
                 return;
 
             bool hasQ = EvaluateAutoCast(SkillSlot.Q, out Vector3 qCenter, out int qCount, out float qCooldown);
@@ -382,6 +389,32 @@ namespace BoneBreaker
             }
 
             return FindCrowd(me, range, radius, out center, out count) && count >= Data.SkillMinTargets;
+        }
+
+        // 내가 연 마나 증폭 공간 안에 살아 있는 적이 있고, 그 공간이 마력 폭풍 사거리 안이면 조준점(공간 안 적이 가장 많은 곳)
+        private bool TryVenomCombo(out Vector3 center)
+        {
+            center = transform.position;
+            if (_brain.Class != ClassType.Mage || !VenomOrbSkill.TryGetZone(gameObject, out Vector3 zone, out float zoneRadius))
+                return false;
+
+            SkillData storm = Stats.GetSkill(SkillSlot.E);
+            if (storm == null || SkillSlot.E == UltimateSlot || !_caster.CanCast(SkillSlot.E))
+                return false;
+
+            float range = Range(storm);
+            if (range > 0f && CombatRegistry.FlatSqr(zone - transform.position) > (range + zoneRadius) * (range + zoneRadius))
+                return false;
+
+            if (!FindCrowd(zone, zoneRadius, AreaRadius(storm), out center, out int count) || count == 0)
+                return false;
+
+            // 사거리 밖이면 사거리 끝까지만 (마력 폭풍은 조준 지점이 메이지 기준 최대 Range)
+            Vector3 offset = center - transform.position;
+            offset.y = 0f;
+            if (range > 0f && offset.magnitude > range)
+                center = transform.position + offset.normalized * range;
+            return true;
         }
 
         // ---------------------------------------------------------------- 공용

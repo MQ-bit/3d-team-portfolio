@@ -103,8 +103,7 @@ public class UI_Party : MonoBehaviour
                 UIKit.Stretch(crest.rectTransform);
             }
 
-            _hints[i] = slot.Root.AddComponent<UI_CommandHint>();
-            _hints[i].Init(_config, area);
+            // 11/26 회의: 동료 궁극기 지시를 뺐으므로 지시 타이밍 힌트(UI_CommandHint)는 붙이지 않는다
         }
     }
 

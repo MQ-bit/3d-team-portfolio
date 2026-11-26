@@ -89,6 +89,13 @@ namespace BoneBreaker
             }
 
             Widen(_interactTrigger, width);
+            // 11/26: 창살 위를 감싸는 벽 띠도 같은 폭으로 (GateLintel)
+            GateLintel lintel = GetComponentInChildren<GateLintel>(true);
+            if (lintel != null)
+            {
+                lintel.Fit(width);
+            }
+
             if (_obstacle != null)
             {
                 Vector3 size = _obstacle.size;

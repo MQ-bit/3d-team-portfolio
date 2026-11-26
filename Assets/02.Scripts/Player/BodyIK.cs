@@ -6,6 +6,9 @@ using UnityEngine;
 /// 하체: 애니메이션이 만든 발 위치에 "발 밑 지형 높이 − 몸 밑 지형 높이"를 더해 목표로 삼고, 허벅지·종아리 두 본 IK로 맞춘다.
 ///   걷는 중 발이 들리는 동작은 그대로 두고 지형 기울기만 따라간다. 골반은 더 낮은(높은) 쪽 발만큼 내려서(올려서) 다리가 펴지지 않게 하고, 발바닥은 지면 법선에 맞춘다.
 /// 상체: 커서 쪽 지면이 높거나 낮으면(PlayerAim.AimPitch) 척추를 그 각도의 일부만큼 들거나 숙여서 석궁이 볼트가 날아가는 쪽을 향하게 한다.
+/// 하체 비틀기 (11/26): 공격·스킬 중에는 몸이 조준 쪽을 보는데 다리는 이동 방향으로 걷는 모션이라 어긋나 보였다.
+///   이동 방향이 몸 방향과 다르면 골반을 이동 쪽으로 최대 MaxTwist도 돌리고 척추를 그만큼 되돌려, 다리는 가는 쪽·상체는 조준 쪽을 본다.
+///   뒤로 걷는 경우(차이가 BackwardAngle도 넘음)는 비틀어도 어색해서 돌리지 않는다.
 /// 애니메이션이 끝난 뒤(LateUpdate) 본을 돌리므로 구운 클립과 충돌하지 않는다. 회피·도약처럼 전신 모션 중에는 보정을 풀어 클립 본래 모습을 지킨다.
 /// </summary>
 [RequireComponent(typeof(PlayerAnimator), typeof(PlayerMovement))]
@@ -15,6 +18,10 @@ public class BodyIK : MonoBehaviour
     private const float BlendSeconds = 0.1f;
 
     // 상체가 들거나 숙이는 최대 각도(도): 이보다 더 기울면 허리가 꺾여 보인다
+    // 하체 비틀기 (연출 값): 골반을 이동 쪽으로 돌리는 최대 각도, 이보다 뒤쪽 이동은 돌리지 않는 각도, 따라가는 부드러움(초)
+    private const float MaxTwist = 70f;
+    private const float BackwardAngle = 110f;
+    private const float TwistSmoothSeconds = 0.08f;
     private const float MaxSpinePitch = 25f;
 
     // 땅 탐색: 발 위 이만큼에서 아래로 쏜다
@@ -64,6 +71,8 @@ public class BodyIK : MonoBehaviour
     private float _weight = 1f;
     private float _spinePitch;
     private float _spinePitchVelocity;
+    private float _twist;
+    private float _twistVelocity;
 
     private void Awake()
     {
@@ -86,6 +95,9 @@ public class BodyIK : MonoBehaviour
         _weight = Mathf.MoveTowards(_weight, fullBody ? 0f : 1f, deltaTime / BlendSeconds);
         if (_weight <= 0f || !TryGround(transform.position, out float rootGround, out _))
             return;
+
+        // 0) 하체 비틀기: 다리는 이동 방향, 상체는 몸(조준) 방향. 발 위치를 읽기 전에 돌려 다리 보정이 돌린 다리에 맞춰진다
+        Twist(deltaTime);
 
         // 1) 애니메이션이 만든 발 위치를 먼저 읽고, 발마다 지형 높이 차이를 구한다
         float smooth = Mathf.Max(_smoothSeconds, 0.0001f);
@@ -121,6 +133,36 @@ public class BodyIK : MonoBehaviour
             _spinePitch = Mathf.SmoothDamp(_spinePitch, targetPitch, ref _spinePitchVelocity, Mathf.Max(_aimSmoothSeconds, 0.0001f), Mathf.Infinity, Mathf.Max(deltaTime, 0.0001f));
             _spine.rotation = Quaternion.AngleAxis(-_spinePitch * _weight, transform.right) * _spine.rotation;
         }
+    }
+
+    private void Twist(float deltaTime)
+    {
+        float target = 0f;
+        if (_spine != null && _movement.HasMoveInput)
+        {
+            Vector3 move = _movement.MoveDirection;
+            move.y = 0f;
+            Vector3 facing = transform.forward;
+            facing.y = 0f;
+            if (move.sqrMagnitude > 0.0001f && facing.sqrMagnitude > 0.0001f)
+            {
+                float angle = Vector3.SignedAngle(facing, move, Vector3.up);
+                if (Mathf.Abs(angle) <= BackwardAngle)
+                {
+                    target = Mathf.Clamp(angle, -MaxTwist, MaxTwist);
+                }
+            }
+        }
+
+        _twist = Mathf.SmoothDamp(_twist, target, ref _twistVelocity, TwistSmoothSeconds, Mathf.Infinity, Mathf.Max(deltaTime, 0.0001f));
+        float twist = _twist * _weight;
+        if (Mathf.Abs(twist) < 0.01f)
+        {
+            return;
+        }
+
+        _hips.rotation = Quaternion.AngleAxis(twist, Vector3.up) * _hips.rotation;
+        _spine.rotation = Quaternion.AngleAxis(-twist, Vector3.up) * _spine.rotation;
     }
 
     private void Solve(Leg leg)

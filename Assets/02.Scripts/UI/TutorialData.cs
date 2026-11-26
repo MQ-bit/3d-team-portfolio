@@ -86,7 +86,7 @@ public enum TutorialTrigger
     CombatStart,        // 처음 근처에 적이 나타났을 때
     PlayerHurt,         // 조종 중인 캐릭터가 처음 맞았을 때
     HitsLanded,         // 조종 중인 캐릭터가 Count번 맞혔을 때
-    SkillAffordable,    // 잠긴 Q·E·R 중 하나를 살 뼈가 처음 모였을 때
+    SkillAffordable,    // 처음 특성 포인트가 생겼을 때 (11/26 뼈 재화 → 레벨로 되돌림, 이름은 에셋 호환으로 유지)
     SkillUnlocked,      // Slot 칸이 열렸을 때
     JailInRange,        // 감옥 앞에 서서 F 대상이 됐을 때
     WallInRange,        // 막힌 벽 앞
@@ -97,7 +97,7 @@ public enum TutorialTrigger
     CompanionDowned,    // 동료가 쓰러졌을 때
     EscapeHoldStarted,  // 탈출구 버티기가 시작됐을 때
     WayfinderGuide,     // 오래 헤매서 길잡이가 길 안내를 시작했을 때
-    BonesCollected,     // 처음 뼈를 주웠을 때
+    BonesCollected,     // 처음 경험치를 얻었을 때 (11/26 뼈 재화 → 경험치, 이름은 에셋 호환으로 유지)
 }
 
 /// <summary>

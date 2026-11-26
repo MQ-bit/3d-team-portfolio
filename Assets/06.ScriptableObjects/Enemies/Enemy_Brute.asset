@@ -98,6 +98,7 @@ MonoBehaviour:
   _chargeWallSlamDamage: 15
   _aimLeadRatio: 1
   _fuseChaseSpeed: 0
+  _chargeTurnSpeed: 150
   _usesAttackSlot: 0
   _slotWaitRadiusRange: {x: 2.5, y: 3.5}
   _slotEngageMargin: 1.5

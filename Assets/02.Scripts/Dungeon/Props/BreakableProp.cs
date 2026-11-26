@@ -28,6 +28,7 @@ namespace BoneBreaker
     /// 부서지면 충돌체와 NavMeshObstacle을 바로 끄고 오브젝트를 지운다: 이동과 길찾기를 막지 않는다.
     /// NavMesh 굽기에서는 빠지고(NavMeshModifier) NavMeshObstacle(carve)로 길을 막는다. 구운 NavMesh에 구멍이 남지 않게 하려는 것이다.
     /// 둘 다 Awake에서 없으면 붙이므로 프리팹에는 충돌체와 이 컴포넌트, 모델 자식만 두면 된다.
+    /// 부수면 경험치 구슬이 GimmickData.PropExpOrbs개(0~2 가안) 나온다 (11/26).
     /// 레이어는 Breakable이다 (충돌체가 붙은 오브젝트 기준, Awake에서 맞춘다).
     /// 벽 너머에서는 맞지 않는다 (11/26): 가까이 있는 공격자와 소품 사이에 벽·바닥 턱(TerrainMask)이 있으면 피해를 거절한다.
     /// </summary>
@@ -269,6 +270,12 @@ namespace BoneBreaker
             _broken = true;
             ResetModel();
             Bounds bounds = Bounds;
+            // 11/26: 부수면 경험치 구슬이 0~2개 나온다 (GimmickData 가안)
+            if (_data != null)
+            {
+                ExperienceDrops.DropOrbs(_data.RollPropExpOrbs(), _data.PropExpPerOrb, bounds.center);
+            }
+
             Material material = SharedMaterial;
 
             // 이동·길찾기를 바로 열어 준다. 오브젝트는 이번 프레임 끝에 지워진다

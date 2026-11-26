@@ -224,12 +224,24 @@ namespace BoneBreaker.Enemy
         private bool _isDead;
         private int _currentState;
 
+        // 상체 공격 레이어 (11/26 송재현): 공격하며 걸어 붙을 때 다리는 달리고 상체만 휘두른다 (발이 미끄러져 보이지 않게).
+        // 컨트롤러에 "UpperBody" 레이어(상체 마스크, Empty·Attack·Attack2)가 있을 때만 쓴다. 공격은 늘 두 레이어에 같이 틀고,
+        // 서 있으면 아래 레이어도 공격(=전신 공격과 같음), 움직이면 아래 레이어만 달리기로 바꾼다.
+        private const string UpperLayerName = "UpperBody";
+        private const float AttackMoveThreshold = 0.2f;   // 판정 여유값: 이보다 빠르면(m/s) 다리를 걷게·달리게 한다
+        private static readonly int UpperEmptyHash = Animator.StringToHash("Empty");
+        private int _upperLayer = -1;
+        private int _upperAttack;
+        private bool _legsRunning;
+
         private void Awake()
         {
             if (_animator == null)
             {
                 _animator = GetComponent<Animator>();
             }
+
+            _upperLayer = _animator != null ? _animator.GetLayerIndex(UpperLayerName) : -1;
 
             _stateLocomotion = Animator.StringToHash(_locomotionStateName);
             _stateAttack = Animator.StringToHash(_attackStateName);
@@ -363,6 +375,7 @@ namespace BoneBreaker.Enemy
             // 경직 중 다시 맞으면 같은 상태라도 처음부터 다시 보여 준다
             _currentState = _stateHit;
             _animator.CrossFadeInFixedTime(_stateHit, _crossFadeSeconds * 0.5f, 0, 0f);
+            SyncUpperLayer(_stateHit);
             _lockedUntil = Time.time + (seconds > 0f ? seconds : _hitClipLength / _hitPlaybackSpeed);
         }
 
@@ -576,6 +589,7 @@ namespace BoneBreaker.Enemy
             _knockActive = false;
             _currentState = _stateGrabStab;
             _animator.CrossFadeInFixedTime(_stateGrabStab, _crossFadeSeconds * 0.5f, 0, 0f);
+            SyncUpperLayer(_stateGrabStab);
             _lockedUntil = Time.time + periodSeconds;
         }
 
@@ -769,6 +783,8 @@ namespace BoneBreaker.Enemy
             _currentState = _stateLocomotion;
             _isCharging = false;
             _isPinning = false;
+            _upperAttack = 0;
+            _legsRunning = false;
             _animator.Rebind();
             _animator.Update(0f);
             _animator.speed = 1f;
@@ -808,7 +824,62 @@ namespace BoneBreaker.Enemy
             }
 
             _currentState = stateHash;
-            _animator.CrossFadeInFixedTime(stateHash, _crossFadeSeconds);
+            _animator.CrossFadeInFixedTime(stateHash, _crossFadeSeconds, 0);
+            SyncUpperLayer(stateHash);
+        }
+
+        // 공격이면 상체 레이어에도 같은 공격을 틀고, 다른 동작이면 상체 레이어를 비운다
+        private void SyncUpperLayer(int stateHash)
+        {
+            _legsRunning = false;
+            if (_upperLayer < 0)
+            {
+                return;
+            }
+
+            bool attack = stateHash == _stateAttack || (_hasAttack2State && stateHash == _stateAttack2);
+            int upper = attack ? stateHash : 0;
+            if (upper == _upperAttack && !attack)
+            {
+                return;
+            }
+
+            _upperAttack = upper;
+            _animator.CrossFadeInFixedTime(attack ? stateHash : UpperEmptyHash, _crossFadeSeconds, _upperLayer);
+        }
+
+        /// <summary>
+        /// 공격 중 몸이 움직이는 속도(m/s)를 매 프레임 알린다 (AttackState의 걸어 붙기). 빠르면 다리는 달리고 상체만 공격,
+        /// 멈추면 다리도 공격 모션(같은 재생 위치)으로 돌아간다. 상체 레이어가 없는 컨트롤러면 아무것도 하지 않는다.
+        /// </summary>
+        public void SetAttackMoving(float speed)
+        {
+            if (_isDead || _upperLayer < 0 || _upperAttack == 0 || _currentState != _upperAttack)
+            {
+                return;
+            }
+
+            bool moving = speed > AttackMoveThreshold;
+            if (moving)
+            {
+                _animator.SetFloat(_paramSpeed, speed);
+            }
+
+            if (moving == _legsRunning)
+            {
+                return;
+            }
+
+            _legsRunning = moving;
+            if (moving)
+            {
+                _animator.CrossFadeInFixedTime(_stateLocomotion, _crossFadeSeconds, 0);
+                return;
+            }
+
+            float time = _animator.GetCurrentAnimatorStateInfo(_upperLayer).normalizedTime;
+            _animator.SetFloat(_paramSpeed, 0f);
+            _animator.CrossFade(_upperAttack, 0.1f, 0, time);
         }
 
         private void Update()

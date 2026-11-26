@@ -34,6 +34,8 @@ namespace BoneBreaker
         [SerializeField, Min(0f)] private float _dashWindup;
         [Tooltip("가안 (11/26 송재현). 돌진 공격으로 달려오는 동안 플레이어 쪽으로 몸을 트는 속도(도/초). 휘두르기 시작부터는 고정. 빠를수록 따라붙고 느릴수록 옆으로 피하기 쉽다. 가안 180")]
         [SerializeField, Min(0f)] private float _dashTurnSpeed = 180f;
+        [Tooltip("가안 (11/26 송재현). Brute 돌진 조준(경고 앞부분) 동안 대상 쪽으로 도는 속도(도/초). 방향 고정 순간 튀지 않고 이 속도로만 돈다. 0이면 AimTurnSpeed. 가안 150")]
+        [SerializeField, Min(0f)] private float _chargeTurnSpeed;
         [Tooltip("가안 (11/26 송재현). 나올 때 이 확률로 모델을 좌우 반전해 왼손잡이로 만든다 (무기·휘두르는 방향이 반대). 0이면 모두 오른손잡이. 가안: 미니언 0.1")]
         [SerializeField, Range(0f, 1f)] private float _leftHandedChance;
 
@@ -255,6 +257,7 @@ namespace BoneBreaker
         public float AttackWindupChaseSpeed => _attackWindupChaseSpeed;
         public float DashWindup => _dashWindup;
         public float DashTurnSpeed => _dashTurnSpeed;
+        public float ChargeTurnSpeed => _chargeTurnSpeed;
         public float LeftHandedChance => _leftHandedChance;
         public float AttackLungeDistance => _attackLungeDistance;
         public float SpecialWarning => _specialWarning;

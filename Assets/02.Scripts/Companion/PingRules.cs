@@ -77,6 +77,9 @@ namespace BoneBreaker
 
     public static class PingRules
     {
+        // 유지·지속 시간 배율 (11/26, 표의 값 × 이 값). 프로토타입 표라 코드에 둔다 (확정되면 표와 함께 SO로)
+        private const float DurationScale = 2f;
+
         private static readonly Dictionary<(PingType, PingTargetKind), PingRule> Table = Build();
 
         public static PingRule Get(PingType type, PingTargetKind kind)
@@ -391,6 +394,14 @@ namespace BoneBreaker
                 Duration = 10f,
                 Replies = new[] { "맡겨라!", "여기 맡을게!", "지킬게." },
             };
+
+            // 11/26: 핑 지속이 짧다는 피드백으로 모든 핑의 유지(Hold)·지속(Duration)을 DurationScale배로 늘린다.
+            // 끝 조건(대상 사망·구역 정리·도착 등)으로 일찍 끝나는 핑은 그대로 일찍 끝난다
+            foreach (PingRule rule in t.Values)
+            {
+                rule.Hold *= DurationScale;
+                rule.Duration *= DurationScale;
+            }
 
             return t;
         }
