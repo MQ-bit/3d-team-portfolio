@@ -121,15 +121,14 @@ namespace BoneBreaker
             Image frame = UIKit.CreateFramedPanel("Frame", root, Vector2.zero, PanelSize);
             RectTransform box = frame.rectTransform;
 
-            _title = UIKit.CreateText("Title", box, string.Empty, theme.TitleSize + 20, theme.Text, FontStyle.Bold);
-            _title.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.7f);
+            _title = UIKit.CreateTitle("Title", box, string.Empty, theme.TitleSize + 20);   // 색은 Show에서 결과에 맞춰 바꾼다
             UIKit.Place(_title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 205f), new Vector2(PanelSize.x - 60f, 110f));
 
             _subtitle = UIKit.CreateText("Comment", box, string.Empty, theme.BodySize - 2, theme.SubText);
             UIKit.Place(_subtitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 135f), new Vector2(PanelSize.x - 60f, 44f));
 
-            Image divider = UIKit.CreateImage("Divider", box, null, new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.4f));
-            UIKit.Place(divider.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 105f), new Vector2(PanelSize.x * 0.6f, 2f));
+            Image divider = UIKit.CreateDivider(box, PanelSize.x * 0.6f, 0.4f);
+            UIKit.Place(divider.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 105f), divider.rectTransform.sizeDelta);
 
             float gap = 22f;
             float total = TileCount * TileSize.x + (TileCount - 1) * gap;
