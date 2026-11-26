@@ -91,10 +91,10 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "뼈"
-    Body: "뼈를 모아 잠긴 Q · E · R을 열어요."
+    Title: "경험치"
+    Body: "적이 떨어뜨린 구슬을 모아 레벨을 올려요. Q · E · R은 레벨이 오르면 열려요."
     Keys: []
-    Target: 3
+    Target: 4
     Placement: 3
   - Id: Berserker.Attack
     Class: 1
@@ -230,8 +230,8 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "스킬 해금"
-    Body: "뼈가 모였어요! 빛나는 칸을 눌러 열어요."
+    Title: "특성"
+    Body: "레벨이 올랐어요! 빛나는 칸을 눌러 특성을 골라요."
     Keys:
     - Ctrl+Q
     - Ctrl+E
@@ -387,7 +387,7 @@ MonoBehaviour:
     OnlyInCombat: 0
     Urgent: 0
     Title: "동료 구출"
-    Body: "뼈를 내고 감옥을 열어요."
+    Body: "F를 눌러 감옥을 열어요."
     Keys:
     - F
     Target: 0

@@ -140,6 +140,9 @@ namespace BoneBreaker.Enemy
                     }
 
                     TickSwing(deltaTime, moved);
+                    // 휘두르기 시작 뒤에도 걸어 붙는 동안은 다리를 달리게 한다 (11/26, 미끄러져 보이지 않게)
+                    if (_swingStarted)
+                        _controller.Anim.SetAttackMoving(deltaTime > 0f ? moved / deltaTime : 0f);
 
                     if (_elapsed < _windupNow)
                         return;
@@ -147,6 +150,7 @@ namespace BoneBreaker.Enemy
                     _elapsed -= _windupNow;
                     _phase = Phase.Active;
                     _struck = false;
+                    _controller.Anim.SetAttackMoving(0f);
                     BeginLunge();
                     goto case Phase.Active;
 

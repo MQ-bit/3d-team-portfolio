@@ -45,7 +45,7 @@ MonoBehaviour:
     - 0.12
   - Key: Cooldown
     Values:
-    - 12
+    - 3
   - Key: StepDistance
     Values:
     - 0.8

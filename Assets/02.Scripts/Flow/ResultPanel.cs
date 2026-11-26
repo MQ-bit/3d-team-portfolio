@@ -6,7 +6,7 @@ namespace BoneBreaker
 {
     /// <summary>
     /// 결과 화면 공통 모양 (11/23). 게임 오버(던전 씬, ResultScreen)와 탈출 성공(엔딩 씬, EndingResultScreen)이 같은 판을 쓴다.
-    /// 어두운 막 위에 돌 테두리 판: 제목 · 한 줄 평 · 기록 네 칸(처치, 모은 뼈, 플레이 시간, 구출한 동료) · [다시 하기] [직업 선택].
+    /// 어두운 막 위에 돌 테두리 판: 제목 · 한 줄 평 · 기록 네 칸(처치, 도달 레벨, 플레이 시간, 구출한 동료) · [다시 하기] [직업 선택].
     /// 재료는 인게임 HUD와 같다 (테마의 HUD 톤: 돌 테두리·돌결 판·스킬 칸 테두리). 게임 오버 제목은 체력 구슬의 붉은색.
     /// 기록 칸은 차례로 떠오르며 숫자가 0부터 올라간다. 기록이 없는 칸은 "-"로 둔다.
     /// 모양은 UIKit 테마를 따르고, 실제 시간으로 움직인다 (시간이 멈춰 있어도 돈다). 값은 모두 연출 값이다.
@@ -20,7 +20,7 @@ namespace BoneBreaker
         private static readonly Vector2 PanelSize = new Vector2(1000f, 600f);
         private const float PanelScale = 1.3f;      // 화면에 띄우는 배율 (1300×780)
         private static readonly Vector2 TileSize = new Vector2(190f, 110f);
-        private static readonly string[] TileLabels = { "처치", "모은 뼈", "플레이 시간", "구출한 동료" };
+        private static readonly string[] TileLabels = { "처치", "도달 레벨", "플레이 시간", "구출한 동료" };
 
         private CanvasGroup _group;
         private Image _titleGlow;
@@ -96,7 +96,7 @@ namespace BoneBreaker
                 case 0:
                     return _summary.Kills >= 0 ? Mathf.RoundToInt(_summary.Kills * t).ToString() : "-";
                 case 1:
-                    return _summary.Bones >= 0 ? Mathf.RoundToInt(_summary.Bones * t).ToString() : "-";
+                    return _summary.Level >= 0 ? Mathf.Max(1, Mathf.RoundToInt(_summary.Level * t)).ToString() : "-";
                 case 2:
                     return string.IsNullOrEmpty(_summary.PlayTime) ? "-" : _summary.PlayTime;
                 default:

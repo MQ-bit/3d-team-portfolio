@@ -22,6 +22,8 @@ namespace BoneBreaker
     /// 안내 카드는 이 빛 옆에 뜬다 (빛이 말하는 것처럼). 길 안내 중이면 길 위에 그대로 있고, 카드가 그 자리를 따라간다.
     /// 길 안내를 시작하면 GuideStarted를 알린다 (안내자가 "따라오세요"라고 처음 한 번 말한다).
     ///
+    /// 11/26 끝까지 안내 (송재현): 플레이어가 빛과 다른 길로 가서 빛보다 앞선 진행률에 닿아도 거두지 않고, 안내 끝(최대 진행률 너머)까지 이어 간다.
+    /// 그때 빛은 플레이어의 진행률까지 따라잡은 뒤 다시 앞장선다. 플레이어가 안내 끝보다 더 나아가면 거둔다.
     /// 11/26 빠뜨린 목표 우선 (송재현): 아직 안 구한 감옥이나 안 연 막힌 벽이 주 경로에서 플레이어가 가장 멀리 간 구역보다 앞(이미 지나친 쪽)에 있으면
     /// 빠뜨린 것으로 본다 (닫힌 벽 때문에 출구까지 남은 길은 믿을 수 없어 주 경로 순번으로 잰다). 그러면 진행률이 올라도 헤맴 시간을 계속 세고, 안내할 때 출구 쪽 대신 가장 가까운 빠뜨린 목표 앞까지 끝까지 데려간다.
     /// </summary>
@@ -49,6 +51,8 @@ namespace BoneBreaker
         private const float GateFrontMeters = 3f;
         // 경로 길이 오차로 빛 옆에 서 있기만 해도 앞지른 것으로 보지 않게 두는 여유 (판정 여유값)
         private const float PassGuideMeters = 1f;
+        // 플레이어가 빛보다 앞선 진행률에 있을 때 빛이 따라잡는 속도 배율 (연출 값)
+        private const float CatchUpSpeedMultiplier = 2.5f;
         // 감옥 앞 자리: 감옥 +X(창살 쪽)로 이만큼 (판정 여유값, DebugCheats와 같은 기준)
         private const float JailFrontMeters = 4f;
 
@@ -91,6 +95,8 @@ namespace BoneBreaker
         // 안내를 시작할 때 플레이어가 출구까지 남았던 길. 여기서 빛이 날아간 거리를 빼면 빛 자리의 진행률이다
         private float _guideStartRemaining;
         private float _travelled;
+        // 마지막으로 잰 플레이어의 출구까지 남은 길 (빛이 뒤처졌는지 본다)
+        private float _playerRemaining = float.PositiveInfinity;
         private float _waitTimer;
         private float _fadeTimer;
 
@@ -429,7 +435,10 @@ namespace BoneBreaker
             {
                 // 안내 중에는 헤맴 판정을 쉰다. 플레이어가 빛보다 출구에 더 가까워졌으면(빛을 앞질렀으면) 거둔다.
                 // 빠뜨린 목표 안내는 출구 진행률과 상관없으니 도착·포기로만 거둔다
-                if (!_guidingMissed && remaining < _guideStartRemaining - _travelled - PassGuideMeters)
+                // 11/26: 빛을 앞질러도 안내 끝(최대 진행률 너머)까지는 이어 간다. 그보다 더 나아갔을 때만 거둔다
+                _playerRemaining = remaining;
+                float routeLength = _routeDistances.Count > 0 ? _routeDistances[_routeDistances.Count - 1] : 0f;
+                if (!_guidingMissed && remaining < _guideStartRemaining - routeLength - PassGuideMeters)
                 {
                     Dismiss();
                 }
@@ -597,6 +606,7 @@ namespace BoneBreaker
 
             _guidingMissed = missed;
             _guideStartRemaining = remaining;
+            _playerRemaining = remaining;
             _travelled = 0f;
             _waitTimer = 0f;
             _fadeTimer = 0f;
@@ -655,8 +665,15 @@ namespace BoneBreaker
             toGuide.y = 0f;
             bool playerClose = toGuide.magnitude < _data.LeadMeters;
 
-            // 플레이어가 가까이 있을 때만 나아가고, 앞서 나가면 제자리에서 맴돌며 기다린다
-            if (playerClose)
+            // 플레이어가 가까이 있을 때만 나아가고, 앞서 나가면 제자리에서 맴돌며 기다린다.
+            // 11/26: 플레이어가 다른 길로 빛보다 앞선 진행률에 닿았으면 기다리지 않고 그 진행률까지 빠르게 따라잡는다
+            bool playerAhead = !_guidingMissed && _playerRemaining < _guideStartRemaining - _travelled - PassGuideMeters;
+            if (playerAhead)
+            {
+                _travelled = Mathf.Min(routeLength, _travelled + _data.Speed * CatchUpSpeedMultiplier * Time.deltaTime);
+                _waitTimer = 0f;
+            }
+            else if (playerClose)
             {
                 _travelled = Mathf.Min(routeLength, _travelled + _data.Speed * Time.deltaTime);
                 _waitTimer = 0f;

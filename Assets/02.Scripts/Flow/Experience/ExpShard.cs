@@ -3,21 +3,25 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 떨어진 뼈 하나 (11/23: 경험치 뼛조각 → 뼈 재화). 모양과 상태만 갖고, 움직임·줍기 판정은 ExperienceDrops가 한꺼번에 한다 (충돌체 없음).
+    /// 경험치 구슬 하나 (11/26). 카메라를 보는 둥근 픽셀 구슬 그림(SpriteRenderer, 2D)이고, 색은 노랑 ↔ 초록을 오간다 (구슬마다 박자가 조금씩 다르다).
+    /// 모양과 상태만 갖고, 움직임·줍기 판정은 ExperienceDrops가 한꺼번에 한다 (충돌체 없음).
     /// ExperienceDrops의 오브젝트 풀에서 꺼내고 돌려받는다.
-    /// 꺼낼 때마다(OnEnable) 해골 캐릭터에서 떼어 낸 뼈 모양(해골·팔뼈·다리뼈·갈비뼈·턱뼈 등) 중 하나를 골라
-    /// 긴 쪽이 바닥에 눕도록 놓고, 방향·기울기를 조금씩 다르게 한다. 값은 모두 연출 값이다.
     /// </summary>
     public sealed class ExpShard : MonoBehaviour
     {
-        private const float MaxTilt = 18f;
+        // 연출 값: 노랑 ↔ 초록 한 번 오가는 시간(초), 빛 번짐 투명도
+        private const float PulseSeconds = 1.1f;
+        private const float GlowAlpha = 0.35f;
+        private static readonly Color Yellow = new Color(1f, 0.95f, 0.25f);
+        private static readonly Color Green = new Color(0.45f, 1f, 0.2f);
 
-        [Tooltip("돌고 떠다니는 모양 (자식). 비우면 이 오브젝트 자체")]
+        [Tooltip("떠다니는 모양 (자식). 카메라를 보게 돌린다. 비우면 이 오브젝트 자체")]
         [SerializeField] private Transform _visual;
-        [Tooltip("뼈 모양을 바꿔 끼울 메시 (Visual 아래)")]
-        [SerializeField] private MeshFilter _shape;
-        [Tooltip("고를 뼈 모양들 (04.Art/Meshes/BoneDrop_*)")]
-        [SerializeField] private Mesh[] _variants = System.Array.Empty<Mesh>();
+        [Tooltip("색이 노랑 ↔ 초록으로 오가는 구슬 그림들 ([0] 본체, 나머지는 빛 번짐)")]
+        [SerializeField] private SpriteRenderer[] _tinted = System.Array.Empty<SpriteRenderer>();
+
+        private float _phase;
+        private Camera _camera;
 
         /// <summary>담긴 경험치.</summary>
         public int Value { get; set; }
@@ -36,28 +40,31 @@ namespace BoneBreaker
 
         private void OnEnable()
         {
-            if (_shape == null || _variants == null || _variants.Length == 0)
+            _phase = Random.value;
+        }
+
+        // 카메라를 보게 돌리고 색을 노랑 ↔ 초록으로 오가게 한다
+        private void LateUpdate()
+        {
+            if (_camera == null)
             {
-                return;
+                _camera = Camera.main;
             }
 
-            Mesh mesh = _variants[Random.Range(0, _variants.Length)];
-            if (mesh == null)
+            if (_camera != null)
             {
-                return;
+                Visual.rotation = _camera.transform.rotation;
             }
 
-            _shape.sharedMesh = mesh;
-            // 세로로 긴 뼈(다리뼈·갈비뼈)는 눕힌다
-            Vector3 size = mesh.bounds.size;
-            bool tall = size.y > size.x && size.y > size.z;
-            Quaternion lay = tall ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.identity;
-            var tilt = Quaternion.Euler(Random.Range(-MaxTilt, MaxTilt), Random.Range(0f, 360f), Random.Range(-MaxTilt, MaxTilt));
-            Transform shape = _shape.transform;
-            shape.localRotation = tilt * lay;
-            // 바닥에 닿게 가장 낮은 점만큼 올린다
-            float halfHeight = (tall ? size.z : size.y) * 0.5f;
-            shape.localPosition = new Vector3(0f, halfHeight * 0.6f, 0f);
+            float t = 0.5f + 0.5f * Mathf.Sin((Time.time / PulseSeconds + _phase) * Mathf.PI * 2f);
+            var color = Color.Lerp(Green, Yellow, t);
+            for (int i = 0; i < _tinted.Length; i++)
+            {
+                if (_tinted[i] != null)
+                {
+                    _tinted[i].color = new Color(color.r, color.g, color.b, i == 0 ? 1f : GlowAlpha);
+                }
+            }
         }
     }
 }

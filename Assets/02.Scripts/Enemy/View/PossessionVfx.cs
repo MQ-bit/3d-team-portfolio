@@ -155,7 +155,7 @@ namespace BoneBreaker.Enemy
                 // 눈 불 프리팹은 왼쪽·오른쪽 눈을 로컬 x로 벌려 둔다 → 지금 얼굴 방향에 맞춰 붙이면 머리를 따라 함께 돈다
                 _eyeFire.transform.SetPositionAndRotation(eyePosition, owner.rotation);
                 // 머리 뼈 크기(Brute 1.3배)가 이미 곱해지므로 월드 크기가 _heightScale이 되도록 나눈다
-                _eyeBaseScale = _heightScale / Mathf.Max(0.01f, head.lossyScale.x);
+                _eyeBaseScale = _heightScale / Mathf.Max(0.01f, Mathf.Abs(head.lossyScale.x));   // 왼손잡이(모델 x 반전, 11/26)면 음수라 Abs
                 _eyeFire.transform.localScale = Vector3.one * _eyeBaseScale;
                 PlaceEyes();
             }
@@ -319,7 +319,7 @@ namespace BoneBreaker.Enemy
             float half = leftCount > 0 && rightCount > 0
                 ? (rightSum / rightCount - leftSum / leftCount) * 0.5f
                 : DefaultEyeHalfSpacing;
-            _eyeHalfWorld = half * eyeMesh.transform.lossyScale.x;
+            _eyeHalfWorld = half * Mathf.Abs(eyeMesh.transform.lossyScale.x);
             return eyeMesh.transform.TransformPoint(local.center);
         }
 

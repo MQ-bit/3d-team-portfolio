@@ -5,7 +5,7 @@ using UnityEngine.AI;
 namespace BoneBreaker.Enemy
 {
     /// <summary>
-    /// 진행률에 맞춰 적을 스폰한다 (씬에 하나). 진행률 = 이번 판에 모은 뼈 ÷ BoneEconomyData.FullDifficultyBones (BoneWallet.Difficulty, 11/23 성장 개편).
+    /// 진행률에 맞춰 적을 스폰한다 (씬에 하나). 진행률 = 맵 진행률(DungeonRoute.MapProgress: 밟은 가장 먼 주 경로 구역, 11/26 뼈 진행률에서 바꿈).
     /// 진행률이 바뀌면 GameEvents.ProgressChanged로 알린다.
     /// Minion: 진행률 구간(SpawnTableData 구간)의 목표 수를 유지하도록 보충한다. 11/25: 묶음으로 한곳에 내면 같은 길로 줄줄이 따라와서
     /// 한 마리씩 따로 자리를 찾는다. 자리 찾기(경로 계산)는 비싸므로 한 프레임에 한 번만 한다 (다시 내기 → 특수 → 폭탄병 → Minion 순).
@@ -97,7 +97,7 @@ namespace BoneBreaker.Enemy
         /// <summary>지금 템포 강도 0~1 (쉬는 전투 ↔ 몰려오는 전투).</summary>
         public float Intensity => _rhythm.Intensity;
 
-        /// <summary>스폰 기준 진행률 0~1. 이번 판에 모은 뼈 기준 (BoneWallet이 없으면 0).</summary>
+        /// <summary>스폰 기준 진행률 0~1. 맵 진행률 기준 (맵이 없으면 0).</summary>
         public float Progress => _useDebugProgress ? _debugProgress : Mathf.Max(0f, _progress);
 
         private void Awake()
@@ -262,11 +262,10 @@ namespace BoneBreaker.Enemy
             return alive;
         }
 
-        // 모은 뼈가 바뀔 때만 진행률을 다시 알린다 (11/23까지는 임시 특수 몬스터 스폰이 하던 일, 11/26 삭제)
+        // 맵 진행률이 바뀔 때만 진행률을 다시 알린다 (11/26: 모은 뼈 → 맵 진행률)
         private void UpdateProgress()
         {
-            BoneWallet wallet = BoneWallet.Current;
-            float progress = wallet != null ? wallet.Difficulty : 0f;
+            float progress = _route.MapProgress;
             if (Mathf.Approximately(progress, _progress))
                 return;
 

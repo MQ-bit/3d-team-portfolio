@@ -71,6 +71,10 @@ namespace BoneBreaker
         [SerializeField, Min(1f)] private float _smallPropHp = 1f;
         [Tooltip("가안. 큰 통·상자 체력. 광전사·석궁 평타(12·10) 두 대, 메이지 평타(5) 네 대에 부서진다")]
         [SerializeField, Min(1f)] private float _largePropHp = 20f;
+        [Tooltip("가안 (11/26). 통·상자를 부수면 나오는 경험치 구슬 수 (최소, 최대). 그 사이에서 무작위")]
+        [SerializeField] private Vector2Int _propExpOrbs = new Vector2Int(0, 2);
+        [Tooltip("가안 (11/26). 통·상자 경험치 구슬 하나에 담긴 경험치 (잡몹 하나 = 4)")]
+        [SerializeField, Min(1)] private int _propExpPerOrb = 2;
 
         public float EscapeDoorOpenSeconds => _escapeDoorOpenSeconds;
         public float EscapeLeverHoldSeconds => _escapeLeverHoldSeconds;
@@ -95,6 +99,11 @@ namespace BoneBreaker
         public bool RaidSpecialOnLastWave => _raidSpecialOnLastWave;
         public float RaidLeaveDistance => _raidLeaveDistance;
         public int RaidRewardBones => _raidRewardBones;
+
+        /// <summary>통·상자를 부쉈을 때 나올 구슬 수 (PropExpOrbs 사이 무작위).</summary>
+        public int RollPropExpOrbs() => Random.Range(Mathf.Max(0, _propExpOrbs.x), Mathf.Max(_propExpOrbs.x, _propExpOrbs.y) + 1);
+
+        public int PropExpPerOrb => _propExpPerOrb;
 
         public float GetPropHp(PropSize size) => size == PropSize.Large ? _largePropHp : _smallPropHp;
     }

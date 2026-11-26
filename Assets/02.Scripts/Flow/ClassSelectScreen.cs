@@ -23,6 +23,8 @@ namespace BoneBreaker
     /// UI는 이 컴포넌트가 붙은 Canvas 아래에 실행할 때 만든다 (배치·크기는 연출 값).
     /// 11/23 다듬음: 카드가 차례로 떠오르고, 마우스를 올리면 뜨며 뒤가 빛난다. 1·2·3 키로도 고른다.
     /// 고르면 그 카드가 커지고 나머지는 어두워진 뒤 잠깐 있다가 넘어간다. 배경에는 불티가 천천히 올라간다.
+    /// 11/26 재확인 (송재현): 고르면 바로 시작하지 않고 "○○(으)로 시작할까요?" 확인 판을 띄운다.
+    /// [시작]·Enter·Space·같은 숫자 키 = 시작, [다시 고르기]·Esc·다른 직업 고르기 = 바꾸기.
     /// 3D 무대(ClassSelectStage)를 연결하면 카드 대신 감옥 세 칸에서 고른다: 이 화면은 제목·안내와
     /// 가리킨 직업의 설명 판(이름·포지션·특징)만 위에 그린다. 고르면 그 감옥이 열리는 것을 보여 준 뒤 넘어간다.
     /// </summary>
@@ -62,6 +64,10 @@ namespace BoneBreaker
         private Text _infoPosition;
         private Text _infoFeature;
         private float _infoTarget;
+        // 재확인 중인 직업과 확인 판
+        private ClassType? _pending;
+        private GameObject _confirm;
+        private Text _confirmText;
 
         private void Awake()
         {
@@ -98,10 +104,35 @@ namespace BoneBreaker
             Select(ClassType.Mage);
         }
 
+        // 고르면 먼저 확인 판을 띄운다. 확인 중인 직업을 한 번 더 고르면 시작한다
         private void Select(ClassType classType)
         {
             if (_selected)
                 return;
+
+            if (_pending == classType)
+            {
+                Confirm();
+                return;
+            }
+
+            _pending = classType;
+            ShowInfo(classType);
+            if (_confirm == null)
+                BuildConfirm((RectTransform)transform);
+
+            _confirmText.text = $"{DisplayName(classType)}(으)로 시작할까요?";
+            _confirm.SetActive(true);
+        }
+
+        private void Confirm()
+        {
+            if (_selected || !_pending.HasValue)
+                return;
+
+            ClassType classType = _pending.Value;
+            if (_confirm != null)
+                _confirm.SetActive(false);
 
             _selected = true;
             ClassSelection.Select(classType);
@@ -141,6 +172,21 @@ namespace BoneBreaker
             if (_selected || keyboard == null)
             {
                 return;
+            }
+
+            if (_pending.HasValue)
+            {
+                if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame)
+                {
+                    Confirm();
+                    return;
+                }
+
+                if (keyboard.escapeKey.wasPressedThisFrame)
+                {
+                    CancelConfirm();
+                    return;
+                }
             }
 
             // 1·2·3 (숫자 줄·숫자 패드)으로 카드 순서대로 고른다
@@ -267,6 +313,32 @@ namespace BoneBreaker
             return _config != null && _config.Companion != null && _config.Companion.TryGetProfile(classType, out CompanionClassProfile profile)
                 ? profile.DisplayName
                 : classType.ToString();
+        }
+
+        private void CancelConfirm()
+        {
+            _pending = null;
+            if (_confirm != null)
+                _confirm.SetActive(false);
+            ShowInfo(null);
+        }
+
+        // 화면 가운데 확인 판: 질문 한 줄 + [시작] [다시 고르기]
+        private void BuildConfirm(RectTransform root)
+        {
+            Image dim = UIKit.CreateImage("ConfirmDim", root, null, new Color(0f, 0f, 0f, 0.45f));
+            UIKit.Stretch(dim.rectTransform);
+            _confirm = dim.gameObject;
+
+            Image frame = UIKit.CreateFramedPanel("ConfirmPanel", dim.rectTransform, Vector2.zero, new Vector2(760f, 260f));
+            RectTransform box = frame.rectTransform;
+            _confirmText = UIKit.CreateText("Question", box, string.Empty, 40, UIKit.Theme.Accent, FontStyle.Bold);
+            UIKit.Place(_confirmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 55f), new Vector2(700f, 60f));
+            Text keys = UIKit.CreateText("Keys", box, "Enter · Space 시작   ·   Esc 다시 고르기", 22, UIKit.Theme.SubText);
+            UIKit.Place(keys.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 5f), new Vector2(700f, 34f));
+            UIKit.CreateButton("시작", box, new Vector2(-150f, -70f), Confirm);
+            UIKit.CreateButton("다시 고르기", box, new Vector2(150f, -70f), CancelConfirm);
+            _confirm.SetActive(false);
         }
 
         private void BuildCard(RectTransform root, ClassCardInfo info, Vector2 position, int index)
