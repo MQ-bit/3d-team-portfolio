@@ -436,7 +436,8 @@ MonoBehaviour:
   _useDebugClass: 0
   _debugClass: 2
   _revive: {fileID: 11400000, guid: bb8dd0a577fa0fc42af22b406ee6b5a5, type: 2}
-  _ultimateHint: {fileID: 11400000, guid: 78d3dc8ce8459134a9b60aa1ff907101, type: 2}
+  _outlineMaterial: {fileID: 2100000, guid: 193bf2a05b627334581a46a52d45e10f, type: 2}
+  _outlineIntensity: 2
 --- !u!1 &5962849639450297539
 GameObject:
   m_ObjectHideFlags: 0
