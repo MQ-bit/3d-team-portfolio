@@ -54,5 +54,7 @@ MonoBehaviour:
   RaidTriggerInset: 1
   RaidSpawnPoints: 10
   MarkerRevealDistance: 28
+  RescueCallDistance: 24
+  RescueCallInterval: 6
   MaxAttempts: 60
   TemplateAttempts: 12

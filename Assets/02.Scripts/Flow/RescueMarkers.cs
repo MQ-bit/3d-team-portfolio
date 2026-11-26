@@ -6,12 +6,12 @@ using UnityEngine.UI;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 감옥에 붙잡힌 동료 표시 (JU19). 갇힌 동료 머리 위에 직업 초상화 아이콘을 띄우고,
-    /// 화면 밖(뒤쪽 포함)이면 아이콘을 화면 가장자리에 붙이고 동료 쪽을 가리키는 화살표를 함께 띄운다. 구출(합류)되면 숨긴다.
-    /// 11/23: 한 번에 모든 감옥을 알려 주지 않는다. 다음 구출 대상(갇힌 동료 중 시작 지점에서 가장 가까운 감옥)만 늘 보이고,
-    /// 나머지는 플레이어가 MapRules.MarkerRevealDistance 안으로 다가가야 보인다. 첫 동료를 구하면 다음 동료가 다음 대상이 된다.
-    /// 탈출구도 같은 방식으로, 플레이어가 그 거리 안으로 다가가면 금색 "출구" 표시가 뜬다 (화면 밖이면 가장자리 + 화살표).
-    /// 테두리·화살표는 그 동료의 직업색(CompanionData 직업 성격의 Tint)으로 칠한다.
+    /// 감옥에 붙잡힌 동료의 구출 요청과 탈출구 표시 (JU19).
+    /// 11/26: 갇힌 동료 초상화 아이콘(늘 떠 있던 다음 구출 대상 표시)을 없앴다. 길 안내는 길잡이 빛(Wayfinder)이 맡고,
+    /// 대신 플레이어가 MapRules.RescueCallDistance 안에 오면 갇힌 동료가 감옥 쪽에서 말풍선으로 "여기야, 구해 줘"를 외친다.
+    /// 말은 직업 성격에 맞춘 대사(_callLines)를 돌아가며 RescueCallInterval마다 하고, 말풍선은 직업색 테두리 + 초상화이며
+    /// 감옥이 화면 밖이면 그쪽 화면 가장자리에 붙어 화살표로 방향을 가리킨다 (SpeechBubbles 말하는 대상 모양, 그리기는 SpeechBubbleView).
+    /// 탈출구는 예전처럼 플레이어가 MarkerRevealDistance 안으로 다가가면 금색 "출구" 표시가 뜬다 (화면 밖이면 가장자리 + 화살표).
     /// 동료 목록은 CompanionSpawner가 만든 것을 직접 돈다. HUD 프리팹을 고치지 않도록 화면 덮개 캔버스를 스스로 만든다
     /// (HUD보다 아래에 그린다).
     /// </summary>
@@ -22,11 +22,28 @@ namespace BoneBreaker
         private const float PortraitInset = 0.78f;
         private static readonly Vector2 ReferenceResolution = new Vector2(1920f, 1080f);
 
+        // 연출 값: 구출 요청 말풍선이 떠 있는 시간 (초, 실제 시간)
+        private const float CallBubbleSeconds = 2.6f;
+
         [Serializable]
         private struct Portrait
         {
             public ClassType ClassType;
             public Sprite Sprite;
+        }
+
+        [Serializable]
+        private struct CallLines
+        {
+            public ClassType ClassType;
+            public string[] Lines;
+        }
+
+        private sealed class Caller
+        {
+            public float NextAt;
+            public int LastLine = -1;
+            public bool InRange;
         }
 
         [Tooltip("갇힌 동료 목록을 읽는다 (같은 Run 프리팹의 CompanionSpawner)")]
@@ -37,6 +54,26 @@ namespace BoneBreaker
         [SerializeField] private Sprite _frame;
         [Tooltip("방향 화살표 그림 (위가 앞). 비우면 삼각형을 만들어 쓴다")]
         [SerializeField] private Sprite _arrow;
+        [Tooltip("갇힌 동료가 구출을 부르는 대사 (직업 성격대로: 광전사 거칠고 호기롭게, 쌍석궁 가볍고 재빠르게, 메이지 차분하게)")]
+        [SerializeField]
+        private CallLines[] _callLines =
+        {
+            new CallLines
+            {
+                ClassType = ClassType.Berserker,
+                Lines = new[] { "어이! 여기다, 이쪽!", "이 창살만 아니었어도 다 부쉈다!", "꺼내 줘! 같이 부숴 주마!", "여기 갇혔다! 빨리 와라!" },
+            },
+            new CallLines
+            {
+                ClassType = ClassType.Crossbow,
+                Lines = new[] { "쉿, 여기야 여기!", "이쪽이야! 꺼내 주면 은혜는 갚을게!", "여기 갇혔어! 석궁만 있었어도…", "어이, 이쪽 좀 봐!" },
+            },
+            new CallLines
+            {
+                ClassType = ClassType.Mage,
+                Lines = new[] { "이쪽이야… 봉인 때문에 못 나가.", "사슬만 풀어 주면 함께 싸울게.", "마력이 막혔어… 도와줘!", "여기야, 목소리 나는 쪽으로!" },
+            },
+        };
         [Tooltip("직업색을 찾지 못했을 때 테두리·화살표 색 (미니맵 감옥 아이콘과 같은 주황)")]
         [SerializeField] private Color _color = new Color(1f, 0.65f, 0.2f);
 
@@ -52,7 +89,7 @@ namespace BoneBreaker
         [Tooltip("표시 거리(MarkerRevealDistance)를 읽는 맵 규칙. 비우면 거리와 상관없이 모두 표시한다")]
         [SerializeField] private Generation.MapRules _mapRules;
 
-        private readonly Dictionary<Companion, Marker> _markers = new Dictionary<Companion, Marker>();
+        private readonly Dictionary<Companion, Caller> _callers = new Dictionary<Companion, Caller>();
         private Canvas _canvas;
         private Camera _camera;
         private DungeonLayout _layout;
@@ -92,10 +129,23 @@ namespace BoneBreaker
                 }
             }
 
-            Companion next = FindNextTarget();
+            if (_layout == null)
+            {
+                _layout = FindFirstObjectByType<DungeonLayout>();   // 없을 때만 찾는다 (판마다 한 번)
+            }
+
             Vector3 player = Party.HasPlayer ? Party.Player.Object.transform.position : Vector3.zero;
             float revealSqr = _mapRules != null ? _mapRules.MarkerRevealDistance * _mapRules.MarkerRevealDistance : float.MaxValue;
+            UpdateCalls(player);
+            UpdateEscapeMarker(player, revealSqr);
+        }
 
+        // 거리 안의 갇힌 동료가 감옥 쪽에서 구출을 부른다. 처음 들어오면 바로, 그 뒤로는 간격마다 다른 대사로
+        private void UpdateCalls(Vector3 player)
+        {
+            float distance = _mapRules != null ? _mapRules.RescueCallDistance : 24f;
+            float interval = _mapRules != null ? _mapRules.RescueCallInterval : 6f;
+            float now = Time.unscaledTime;
             foreach (Companion companion in _spawner.Spawned)
             {
                 if (companion == null)
@@ -103,31 +153,82 @@ namespace BoneBreaker
                     continue;
                 }
 
-                bool jailed = IsJailed(companion)
-                    && (companion == next || (Party.HasPlayer && (companion.transform.position - player).sqrMagnitude <= revealSqr));
-                if (!_markers.TryGetValue(companion, out Marker marker))
+                if (!_callers.TryGetValue(companion, out Caller caller))
                 {
-                    if (!jailed)
+                    caller = new Caller();
+                    _callers.Add(companion, caller);
+                }
+
+                bool inRange = Party.HasPlayer && IsJailed(companion)
+                    && (companion.transform.position - player).sqrMagnitude <= distance * distance;
+                if (!inRange)
+                {
+                    if (caller.InRange)
                     {
-                        continue;
+                        caller.InRange = false;
+                        SpeechBubbles.ClearStyle(companion.transform);
                     }
 
-                    marker = CreateMarker(companion);
-                    _markers.Add(companion, marker);
+                    continue;
                 }
 
-                if (marker.Root.gameObject.activeSelf != jailed)
+                if (!caller.InRange)
                 {
-                    marker.Root.gameObject.SetActive(jailed);
+                    caller.InRange = true;
+                    caller.NextAt = now;
                 }
 
-                if (jailed)
+                if (now < caller.NextAt)
                 {
-                    Place(marker, companion.transform.position + Vector3.up * _headHeight);
+                    continue;
                 }
+
+                caller.NextAt = now + interval;
+                string line = PickLine(companion.Class, caller);
+                if (string.IsNullOrEmpty(line))
+                {
+                    continue;
+                }
+
+                // 말하기 직전마다 모양을 다시 정한다 (판을 다시 시작하면 SpeechBubbles.Clear가 지운다)
+                SpeechBubbles.SetStyle(companion.transform, new SpeechBubbles.SpeakerStyle
+                {
+                    Tint = ClassColor(companion),
+                    Portrait = FindPortrait(companion.Class),
+                    PinToEdge = true,
+                    Seconds = CallBubbleSeconds,
+                });
+                SpeechBubbles.Say(companion.transform, line, SpeechKind.Alert);
+            }
+        }
+
+        // 그 직업 대사 중 방금 한 말이 아닌 것을 무작위로
+        private string PickLine(ClassType classType, Caller caller)
+        {
+            if (_callLines == null)
+            {
+                return null;
             }
 
-            UpdateEscapeMarker(player, revealSqr);
+            foreach (CallLines entry in _callLines)
+            {
+                if (entry.ClassType != classType || entry.Lines == null || entry.Lines.Length == 0)
+                {
+                    continue;
+                }
+
+                int count = entry.Lines.Length;
+                int pick = UnityEngine.Random.Range(0, count);
+                if (count > 1 && pick == caller.LastLine)
+                {
+                    pick = (pick + 1 + UnityEngine.Random.Range(0, count - 1)) % count;
+                }
+
+                caller.LastLine = pick;
+                return entry.Lines[pick];
+            }
+
+            return null;
         }
 
         // 탈출구: 가까이 오면 문 위에 "출구" 표시
@@ -171,36 +272,6 @@ namespace BoneBreaker
 
         private static bool IsJailed(Companion companion) =>
             companion.State == RescueState.Jailed && companion.gameObject.activeInHierarchy;
-
-        // 갇힌 동료 중 시작 지점에 가장 가까운 동료 = 메인 길에서 먼저 나오는 감옥 (메인 길은 시작에서 한 방향으로 나아간다)
-        private Companion FindNextTarget()
-        {
-            if (_layout == null)
-            {
-                _layout = FindFirstObjectByType<DungeonLayout>();   // 없을 때만 찾는다 (판마다 한 번)
-            }
-
-            Vector3 origin = _layout != null && _layout.IsReady ? _layout.StartPoint.position
-                : Party.HasPlayer ? Party.Player.Object.transform.position : Vector3.zero;
-            Companion best = null;
-            float bestSqr = float.MaxValue;
-            foreach (Companion companion in _spawner.Spawned)
-            {
-                if (companion == null || !IsJailed(companion))
-                {
-                    continue;
-                }
-
-                float sqr = (companion.transform.position - origin).sqrMagnitude;
-                if (sqr < bestSqr)
-                {
-                    bestSqr = sqr;
-                    best = companion;
-                }
-            }
-
-            return best;
-        }
 
         // 화면 안이면 머리 위에, 밖이면 화면 가장자리(안쪽 여백)에 붙이고 화살표로 방향을 가리킨다
         private void Place(Marker marker, Vector3 world)
@@ -261,23 +332,6 @@ namespace BoneBreaker
             scaler.referenceResolution = ReferenceResolution;
             scaler.matchWidthOrHeight = 0.5f;
             return canvas;
-        }
-
-        private Marker CreateMarker(Companion companion)
-        {
-            ClassType classType = companion.Class;
-            Color color = ClassColor(companion);
-            RectTransform root = CreateImage("RescueMarker_" + classType, _canvas.transform, _frame, color, _iconSize);
-            Sprite portrait = FindPortrait(classType);
-            if (portrait != null)
-            {
-                RectTransform face = CreateImage("Portrait", root, portrait, Color.white, _iconSize * PortraitInset);
-                face.SetAsFirstSibling();
-            }
-
-            RectTransform arrow = CreateImage("Arrow", root, _arrow, color, _arrowSize);
-            arrow.gameObject.SetActive(false);
-            return new Marker { Root = root, Arrow = arrow };
         }
 
         private static RectTransform CreateImage(string objectName, Transform parent, Sprite sprite, Color color, float size)

@@ -108,6 +108,10 @@ namespace BoneBreaker.Generation
         [Header("표시 (가안)")]
         [Tooltip("가안. 다음 구출 대상이 아닌 갇힌 동료와 탈출구는 플레이어가 이 거리(m) 안에 들어와야 화면에 표시한다 (RescueMarkers)")]
         [Min(0f)] public float MarkerRevealDistance = 28f;
+        [Tooltip("가안 (11/26). 갇힌 동료는 플레이어가 이 거리(m) 안에 오면 감옥 쪽에서 말풍선으로 구출을 부른다 (화면 밖이면 그쪽 가장자리에)")]
+        [Min(0f)] public float RescueCallDistance = 24f;
+        [Tooltip("가안 (11/26). 갇힌 동료가 구출을 부르는 간격 (초). 거리 안에 처음 들어오면 바로 한 번 부른다")]
+        [Min(1f)] public float RescueCallInterval = 6f;
 
         [Header("재시도 (3.10)")]
         [Min(1)] public int MaxAttempts = 30;
