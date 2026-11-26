@@ -26,6 +26,8 @@ MonoBehaviour:
   _altarRadius: 6.8
   _altarHealPerSecond: 20
   _altarActiveSeconds: 5
+  _altarCompanionSeekRange: 14
+  _altarCompanionHpRatio: 0.9
   _raidWaveCount: 3
   _raidMinionRatio: 0.5
   _raidGroupsPerWave: {x: 2, y: 3}
