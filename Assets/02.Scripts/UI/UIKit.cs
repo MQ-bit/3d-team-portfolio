@@ -294,6 +294,14 @@ namespace BoneBreaker
             }
         }
 
+        internal static float StoneGrain(float x, float y)
+        {
+            float mottling = Mathf.PerlinNoise(17f + x * 5f, 29f + y * 7f);
+            float pits = Mathf.PerlinNoise(43f + x * 24f, 11f + y * 27f);
+            float chips = Mathf.PerlinNoise(3f + x * 68f, 37f + y * 71f);
+            return mottling * 0.55f + pits * 0.30f + chips * 0.15f;
+        }
+
         public static void Stretch(RectTransform rect, float inset = 0f)
         {
             rect.anchorMin = Vector2.zero;

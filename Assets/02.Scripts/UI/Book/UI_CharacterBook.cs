@@ -152,7 +152,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
         if (!_open)
         {
-            if (keyboard.tKey.wasPressedThisFrame)
+            if (keyboard.tabKey.wasPressedThisFrame)
             {
                 Open();
             }
@@ -161,7 +161,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         }
 
         // 조종하던 영웅이 사라졌거나(씬 전환·사망 정리) 닫는 키를 누르면 닫는다
-        if (!Party.HasPlayer || Party.Player.Object != _body || keyboard.tKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
+        if (!Party.HasPlayer || Party.Player.Object != _body || keyboard.tabKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
         {
             Close();
             return;
@@ -538,7 +538,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         Label(root, note, 0f, 532f, width, 70f, 17, Muted, TextAnchor.UpperLeft, FontStyle.Normal);
 
         // 버튼 대신 아래 안내 한 줄: 몇 번째 장인지와 넘기는·닫는 방법
-        Label(root, $"{_index + 1} / {_members.Count}   ·   빈 곳 클릭 / ← → : 책장 넘기기   ·   Esc / T : 닫기", 0f, 680f, width, 28f, 15, Muted, TextAnchor.MiddleCenter, FontStyle.Normal);
+        Label(root, $"{_index + 1} / {_members.Count}   ·   빈 곳 클릭 / ← → : 책장 넘기기   ·   Esc / Tab : 닫기", 0f, 680f, width, 28f, 15, Muted, TextAnchor.MiddleCenter, FontStyle.Normal);
     }
 
     private void BuildSlot(RectTransform root, UI_PageData page, SkillSlot slot, float x, float y, float size)
@@ -811,7 +811,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
             SkillSlot.Basic => "LMB",
             SkillSlot.Heavy => "RMB",
             SkillSlot.Dodge => "Space",
-            SkillSlot.Passive => "T",
+            SkillSlot.Passive => "패시브",
             _ => slot.ToString(),
         };
     }

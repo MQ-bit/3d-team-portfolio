@@ -16,12 +16,10 @@ namespace BoneBreaker
     {
         private static readonly Color BoneTint = new Color(0.76f, 0.76f, 0.76f);
         private const float HudRingSize = 200f;
+        internal const float RingPlaqueHalfAngle = 0.505f;
         private static readonly Vector2 HealthRingCenter = new Vector2(-450f, HudRingSize * 0.5f);
-        // 포션 표시는 오른쪽 위 뼈 표시 바로 왼쪽에 같은 모양(아이콘 + 숫자)으로 나란히 둔다 (뼈 표시 기준 가로 간격)
-        private const float PotionDisplayGap = 92f;
         private static Sprite _ringInlaySprite;
         private static Sprite _ringCrestSprite;
-        private static Sprite _potionSprite;
 
         // 아래 값은 모두 표시 연출 값이다 (게임플레이 수치 아님)
         [Tooltip("끄면 화면에 숫자를 그리지 않고 세기만 한다 (결과 화면만 쓸 때)")]
@@ -29,9 +27,10 @@ namespace BoneBreaker
         [Tooltip("화면 공통 스타일 (06.ScriptableObjects/UI/UITheme)")]
         [SerializeField] private UIThemeData _theme;
         [SerializeField] private Material _boneIconMaterial;
+        [SerializeField] private Sprite _boneFrame;
         [SerializeField] private int _fontSize = 24;
-        [Tooltip("화면 오른쪽 위 기준 뼈 위치 (1920×1080 기준 px). 미니맵 바로 아래")]
-        [SerializeField] private Vector2 _offset = new Vector2(-145f, -207f);
+        [Tooltip("화면 왼쪽 위 기준 뼈 위치 (1920×1080 기준 px). 동료 표시 위")]
+        [SerializeField] private Vector2 _offset = new Vector2(66f, -66f);
         [Tooltip("HUD(10) 위, 결과 화면(100) 아래")]
         [SerializeField] private int _sortingOrder = 20;
         [Tooltip("숫자가 오를 때 잠깐 커지는 배율")]
@@ -129,68 +128,62 @@ namespace BoneBreaker
             }
         }
 
-        // 클릭을 받지 않는 오버레이 캔버스에 포션과 뼈를 배치한다
+        // 클릭을 받지 않는 오버레이 캔버스에 링과 뼈를 배치한다
         private void CreatePlate()
         {
             Canvas canvas = UIKit.CreateCanvas("BoneCounterCanvas", transform, _sortingOrder, out CanvasGroup group);
             group.blocksRaycasts = false;
             group.interactable = false;
 
-            var bottomCenter = new Vector2(0.5f, 0f);
-            Vector2 topRight = Vector2.one;
+            BuildRingDetails(canvas.transform);
+            var topLeft = new Vector2(0f, 1f);
             var center = new Vector2(0.5f, 0.5f);
-            if (_ringInlaySprite == null)
-            {
-                _ringInlaySprite = UI_StarShine.DrawSprite(256, RingInlayPixel);
-                _ringCrestSprite = UI_StarShine.DrawSprite(256, RingCrestPixel);
-            }
-
-            // 왼쪽 링의 붉은 띠는 체력 게이지, 오른쪽 링은 자원 구슬(UI_ResourceOrb)을 따르는 게이지(UI_HealthRing)다.
-            PlaceRingDetail(canvas.transform, bottomCenter, HealthRingCenter, Vector2.one * HudRingSize, false);
-            PlaceRingDetail(canvas.transform, bottomCenter, new Vector2(-HealthRingCenter.x, HealthRingCenter.y),
-                Vector2.one * HudRingSize, true);
-
-            // 포션 표시: 뼈 표시(BoneDisplay) 바로 왼쪽에 같은 모양(아이콘 + 숫자)으로 둔다.
-            // 인벤토리에 연결되면 보유량 표시를 갱신한다.
-            if (_potionSprite == null)
-            {
-                _potionSprite = UI_StarShine.DrawSprite(48, PotionPixel);
-            }
-
-            RectTransform potionDisplay = new GameObject("PotionDisplay", typeof(RectTransform)).GetComponent<RectTransform>();
-            potionDisplay.SetParent(canvas.transform, false);
-            UIKit.Place(potionDisplay, topRight, _offset + new Vector2(-PotionDisplayGap, 0f), new Vector2(122f, 34f));
-            Image potion = UIKit.CreateImage("PotionPlaceholder", potionDisplay, _potionSprite, Color.white);
-            potion.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.75f);
-            UIKit.Place(potion.rectTransform, center, new Vector2(-26f, 0f), Vector2.one * 30f);
-            Text potionCount = UIKit.CreateText("PotionCountPlaceholder", potionDisplay, "0", _fontSize, new Color(0.88f, 0.88f, 0.88f), FontStyle.Bold);
-            potionCount.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
-            potionCount.alignment = TextAnchor.MiddleLeft;
-            potionCount.horizontalOverflow = HorizontalWrapMode.Overflow;
-            UIKit.Place(potionCount.rectTransform, center, new Vector2(22f, 0f), new Vector2(64f, 34f));
 
             RectTransform bone = new GameObject("BoneDisplay", typeof(RectTransform)).GetComponent<RectTransform>();
             bone.SetParent(canvas.transform, false);
-            UIKit.Place(bone, topRight, _offset, new Vector2(122f, 34f));
-            _boneIcon = UIKit.CreateBoneIcon(bone, 30f);
+            UIKit.Place(bone, topLeft, _offset, new Vector2(84f, 84f));
+            Image inset = UIKit.CreateImage("BoneInset", bone, UIKit.Theme.Circle, new Color(0.10f, 0.085f, 0.08f, 0.95f));
+            UIKit.Place(inset.rectTransform, center, Vector2.zero, Vector2.one * 76f);
+            Image frame = UIKit.CreateImage("BoneFrame", bone, _boneFrame, new Color(0.45f, 0.44f, 0.43f));
+            frame.enabled = _boneFrame != null;
+            frame.material = _boneIconMaterial;
+            UIKit.Stretch(frame.rectTransform);
+
+            _boneIcon = UIKit.CreateBoneIcon(bone, 78f);
             _boneIcon.material = _boneIconMaterial;
             _boneIcon.color = BoneTint;
             _boneIcon.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.75f);
-            _boneIcon.rectTransform.anchoredPosition = new Vector2(-26f, 0f);
 
-            _label = UIKit.CreateText("BoneCount", bone, "0", _fontSize, new Color(0.88f, 0.88f, 0.88f), FontStyle.Bold);
-            _label.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+            Image crest = UIKit.CreateImage("StoneCrest", bone, RingCrest, new Color(0.86f, 0.82f, 0.81f));
+            UIKit.Stretch(crest.rectTransform);
+
+            _label = UIKit.CreateText("BoneCount", bone, "0", _fontSize, new Color(0.96f, 0.94f, 0.88f), FontStyle.Bold);
             _label.alignment = TextAnchor.MiddleLeft;
-            _label.horizontalOverflow = HorizontalWrapMode.Overflow;
-            UIKit.Place(_label.rectTransform, center, new Vector2(22f, 0f), new Vector2(64f, 34f));
+            _label.verticalOverflow = VerticalWrapMode.Overflow;
+            Outline textOutline = _label.gameObject.AddComponent<Outline>();
+            textOutline.effectColor = new Color(0.02f, 0.015f, 0.015f, 0.95f);
+            textOutline.effectDistance = new Vector2(1.5f, -1.5f);
+            UIKit.Place(_label.rectTransform, center, new Vector2(102f, 0f), new Vector2(108f, 54f));
             HudRect = bone;
         }
 
+        public static void BuildRingDetails(Transform parent)
+        {
+            var bottomCenter = new Vector2(0.5f, 0f);
+            Vector2 ringSize = Vector2.one * HudRingSize;
+            PlaceRingDetail(parent, bottomCenter, HealthRingCenter, ringSize, false);
+            PlaceRingDetail(parent, bottomCenter, new Vector2(-HealthRingCenter.x, HealthRingCenter.y), ringSize, true);
+        }
+
+        internal static Sprite RingInlay => _ringInlaySprite ??= UI_StarShine.DrawSprite(256, RingInlayPixel);
+
+        internal static Sprite RingCrest => _ringCrestSprite ??= UI_StarShine.DrawSprite(256, RingCrestPixel);
+
         private static void PlaceRingDetail(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, bool resource)
         {
-            UI_HealthRing.Build(parent, anchor, position, size, _ringInlaySprite, resource);
+            UI_HealthRing.Build(parent, anchor, position, size, RingInlay, resource);
 
-            Image ornaments = UIKit.CreateImage("RingOrnaments", parent, _ringCrestSprite, Color.white);
+            Image ornaments = UIKit.CreateImage("RingOrnaments", parent, RingCrest, Color.white);
             UIKit.Place(ornaments.rectTransform, anchor, position, size);
         }
 
@@ -222,9 +215,10 @@ namespace BoneBreaker
 
             float angle = Mathf.Atan2(Mathf.Min(absX, absY), Mathf.Max(absX, absY));
             float radius = Mathf.Sqrt(x * x + y * y);
-            float taper = 1f - Mathf.SmoothStep(0.035f, 0.175f, angle);
-            float radial = radius - 0.919f;
-            float edge = Mathf.Min(0.175f - angle, 0.008f + 0.027f * taper - Mathf.Abs(radial));
+            // 좌우도 상하 판처럼 링 띠(0.864~0.965) 전체 두께를 덮고, 끝부분만 가늘게 깎는다.
+            float radial = radius - 0.9145f;
+            float thick = 0.056f - Mathf.Max(0f, angle - 0.13f) * 0.8f;
+            float edge = Mathf.Min((0.175f - angle) * radius, thick - Mathf.Abs(radial));
             float opacity = Mathf.Clamp01(edge * 240f);
             float bevel = 1f - Mathf.SmoothStep(0f, 0.013f, edge);
             float light = Mathf.Lerp(0.19f, 0.54f, Mathf.Clamp01(0.5f + Mathf.Sign(radial) * (0.24f * x + 0.48f * y)));
@@ -263,7 +257,7 @@ namespace BoneBreaker
             float angle = Mathf.Atan2(absX, Mathf.Abs(y));         // 세로 축에서 벌어진 각
             float radial = radius - 0.9145f;                        // 띠 가운데(BoneCounter의 RingInlay 0.864~0.965) 기준
             float thick = 0.056f - Mathf.Max(0f, angle - 0.47f) * 0.8f;
-            float edge = Mathf.Min((0.505f - angle) * radius, thick - Mathf.Abs(radial));
+            float edge = Mathf.Min((RingPlaqueHalfAngle - angle) * radius, thick - Mathf.Abs(radial));
             float opacity = Mathf.Clamp01(edge * 240f);
             float bevel = 1f - Mathf.SmoothStep(0f, 0.013f, edge);
             float light = Mathf.Lerp(0.19f, 0.54f, Mathf.Clamp01(0.5f + Mathf.Sign(radial) * (0.24f * x + 0.48f * y)));
@@ -294,33 +288,6 @@ namespace BoneBreaker
                 (x + 0.008f) * (x + 0.008f) + (radial - 0.008f) * (radial - 0.008f))) * 40f);
             shade = Mathf.Lerp(shade, Mathf.Lerp(0.30f, 0.78f, studLight), stud);
             return new Color(shade, shade, shade, opacity);
-        }
-
-        private static Color PotionPixel(float x, float y)
-        {
-            float width = Mathf.Abs(x);
-            if (width <= 0.24f && y >= 0.55f && y <= 0.78f)
-            {
-                return new Color(0.71f, 0.52f, 0.29f);
-            }
-
-            float bodyY = (y + 0.23f) / 0.52f;
-            float bodyX = x / 0.64f;
-            float radius = bodyX * bodyX + bodyY * bodyY;
-            bool neck = width <= 0.19f && y > 0.17f && y < 0.57f;
-            if (radius > 1f && !neck)
-            {
-                return Color.clear;
-            }
-
-            if (radius > 0.72f || y > 0.04f)
-            {
-                return new Color(0.92f, 0.79f, 0.58f);
-            }
-
-            var darkRed = new Color(0.40f, 0.10f, 0.09f);
-            var litRed = new Color(0.83f, 0.30f, 0.22f);
-            return Color.Lerp(darkRed, litRed, Mathf.Clamp01((bodyY + 0.9f) * 0.8f - x * 0.35f));
         }
     }
 }

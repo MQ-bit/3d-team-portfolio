@@ -71,9 +71,9 @@ namespace BoneBreaker
         }
 
         // 쿨타임·충전은 찼는지 (CanCast가 false여도 다른 스킬·회피가 끝나면 쓸 수 있는 상태인지 가린다)
-        private bool IsCooldownReady(SkillSlot slot)
+        private bool IsSkillReady(SkillSlot slot)
         {
-            return _cooldowns != null && _cooldowns.GetCharges(slot) > 0;
+            return _cooldowns != null && _cooldowns.GetCharges(slot) > 0 && _cooldowns.HasEnoughClassResource(slot);
         }
 
         /// <summary>
@@ -124,7 +124,7 @@ namespace BoneBreaker
             if (!_caster.CanCast(slot))
             {
                 // 다른 스킬·회피 중이지만 쿨타임은 찼다 → 지시를 씹지 않고 예약한다
-                if (IsCooldownReady(slot))
+                if (IsSkillReady(slot))
                 {
                     _reserved = true;
                     _reserveDeadline = Time.time + Data.UltSetupSeconds;

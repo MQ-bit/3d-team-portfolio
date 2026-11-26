@@ -9,7 +9,7 @@ namespace BoneBreaker.Prototype
 {
     /// <summary>
     /// 동료 AI·핑 프로토타입 씬 진행기. NavMesh를 굽고, 플레이어를 파티에 등록하고, 동료를 만들고, 시험용 적을 부른다.
-    /// 조작: G 핑 휠 / Z 잡몹 5 / X Brute / C Rogue / F 넘어진 동료 일으키기 / K 적 모두 제거 / H 모두 회복 / Tab 판단 점수 표시
+    /// 조작: G 핑 휠 / Z 잡몹 5 / X Brute / C Rogue / F 넘어진 동료 일으키기 / K 적 모두 제거 / H 모두 회복 / M 판단 점수 표시
     /// </summary>
     [DefaultExecutionOrder(-100)]
     public class CompanionPingTestBootstrap : MonoBehaviour
@@ -98,7 +98,7 @@ namespace BoneBreaker.Prototype
             if (keyboard.fKey.wasPressedThisFrame)
                 LiftNearestKnockedDown();
 
-            if (keyboard.tabKey.wasPressedThisFrame)
+            if (keyboard.mKey.wasPressedThisFrame)
                 _showScores = !_showScores;
 
             if (keyboard.iKey.wasPressedThisFrame)
@@ -177,7 +177,7 @@ namespace BoneBreaker.Prototype
                 + "  왼쪽 공격 / 위 회피 / 오른쪽 이동 / 아래 방어 / 가운데 취소\n"
                 + "Z 잡몹 5  X Brute  C Rogue  K 적 제거  H 회복\n"
                 + "F 넘어진 동료 일으키기 (2.5m 안)  I 플레이어 무적 " + (_playerInvulnerable ? "끄기" : "켜기") + "\n"
-                + "Tab 판단 점수 " + (_showScores ? "끄기" : "켜기"), _box);
+                + "M 판단 점수 " + (_showScores ? "끄기" : "켜기"), _box);
 
             DrawPings();
             DrawLabels();

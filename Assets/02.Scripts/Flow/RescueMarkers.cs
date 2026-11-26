@@ -52,7 +52,8 @@ namespace BoneBreaker
         [SerializeField] private Portrait[] _portraits;
         [Tooltip("초상화 테두리 (HUD_Frame_Ring). 동료 직업색으로 칠한다")]
         [SerializeField] private Sprite _frame;
-        [Tooltip("방향 화살표 그림 (위가 앞). 비우면 삼각형을 만들어 쓴다")]
+        [SerializeField] private Sprite _portraitFrame;
+        [Tooltip("방향 화살표 그림 (위가 앞). 비우면 석조 화살촉을 만들어 쓴다")]
         [SerializeField] private Sprite _arrow;
         [Tooltip("갇힌 동료가 구출을 부르는 대사 (직업 성격대로: 광전사 거칠고 호기롭게, 쌍석궁 가볍고 재빠르게, 메이지 차분하게)")]
         [SerializeField]
@@ -112,7 +113,7 @@ namespace BoneBreaker
 
             if (_arrow == null)
             {
-                _arrow = MakeTriangle();
+                _arrow = UI_StarShine.DrawSprite(64, ArrowPixel);
             }
 
             _canvas = CreateCanvas();
@@ -312,7 +313,7 @@ namespace BoneBreaker
             marker.Root.position = center + offset * scale;
 
             Vector2 direction = offset.normalized;
-            marker.Arrow.anchoredPosition = direction * (_iconSize + _arrowSize) * 0.5f;
+            marker.Arrow.anchoredPosition = direction * ((_iconSize + _arrowSize) * 0.5f - 8f);
             marker.Arrow.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f);
             if (!marker.Arrow.gameObject.activeSelf)
             {
@@ -378,25 +379,18 @@ namespace BoneBreaker
             return null;
         }
 
-        // 위를 가리키는 흰 삼각형
-        private static Sprite MakeTriangle()
+        private static Color ArrowPixel(float x, float y)
         {
-            const int size = 32;
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "RescueArrow", filterMode = FilterMode.Bilinear };
-            var pixels = new Color32[size * size];
-            for (int y = 0; y < size; y++)
-            {
-                float halfWidth = (size - 1 - y) * 0.5f;
-                for (int x = 0; x < size; x++)
-                {
-                    bool inside = Mathf.Abs(x - (size - 1) * 0.5f) <= halfWidth;
-                    pixels[y * size + x] = inside ? new Color32(255, 255, 255, 255) : new Color32(255, 255, 255, 0);
-                }
-            }
-
-            texture.SetPixels32(pixels);
-            texture.Apply();
-            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            float side = Mathf.Abs(x);
+            float point = (0.88f - y) * 0.57f - side;
+            float shoulder = (y + 0.88f) * 1.55f - side;
+            float notch = y + 0.35f + side * 0.55f;
+            float depth = Mathf.Min(point, Mathf.Min(shoulder, notch));
+            float grain = Mathf.PerlinNoise(10f + x * 9f, 12f + y * 8f) * 0.09f;
+            float face = x < 0f ? 0.68f : 0.39f;
+            float bevel = Mathf.Clamp01((0.13f - depth) * 8f);
+            float shade = Mathf.Lerp(face + grain, y > 0f ? 0.91f : 0.28f, bevel);
+            return new Color(shade, shade * 0.97f, shade * 0.93f, Mathf.Clamp01(depth * 30f));
         }
     }
 }

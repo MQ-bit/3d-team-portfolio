@@ -10,10 +10,20 @@ public sealed class BerserkerSwingTrail
     // 대지 베기 궤적: 휘두름 윈도우(타격 시각 기준 앞뒤)와 잔상 수명. 굽기 도구(BerserkerHeavySweepBaker)도 같은 값으로 굽는다.
     public const float HeavyLead = 0.24f;
     public const float HeavyTail = 0.06f;
-    public const float HeavyLifetime = 0.34f;
+    public const float HeavyLifetime = 0.45f;
 
-    private const float ComboLifetime = 0.22f;
-    private const float FinisherLifetime = 0.3f;
+    // 리본이 덮는 띠의 양 끝 (날 중심 기준 날 로컬 오프셋). 도끼 머리(날)가 손잡이를 따라 차지하는 구간(로컬 y 0.48~1.25)만큼 남긴다.
+    // 대지 베기는 세로로 내려찍어 위에서 보는 카메라에는 띠가 옆면으로 보여 가늘어지므로, 날 두께 방향(z)으로도 벌려 굵게 보이게 한다
+    public static readonly Vector3 BasicBandInner = new Vector3(0f, -0.47f, 0f);
+    public static readonly Vector3 BasicBandOuter = new Vector3(0f, 0.30f, 0f);
+    public static readonly Vector3 HeavyBandInner = new Vector3(0f, -0.47f, -0.3f);
+    public static readonly Vector3 HeavyBandOuter = new Vector3(0f, 0.30f, 0.3f);
+
+    private const float ComboLifetime = 0.3f;
+    private const float FinisherLifetime = 0.38f;
+
+    // 띠 양 끝이 사라지는 시점 (수명 대비). 가운데는 수명 끝까지 남아 꼬리처럼 길게 보인다
+    private const float EdgeLifeRatio = 0.6f;
 
     private readonly Transform _owner;
     private readonly TrailRenderer _source;
@@ -53,22 +63,22 @@ public sealed class BerserkerSwingTrail
         return true;
     }
 
-    /// <summary>베기 잔상 색 (금빛 중심에서 주황, 붉은색으로 식는다). 굽기 도구도 같은 색으로 굽는다.</summary>
+    /// <summary>베기 잔상 색: 광전사 색(빨강과 주황 사이)으로, 밝은 주황빛 중심에서 붉은 주황, 검붉은색으로 식는다. 굽기 도구도 같은 색으로 굽는다.</summary>
     public static Gradient CreateGradient()
     {
         var gradient = new Gradient();
         gradient.SetKeys(
             new[]
             {
-                new GradientColorKey(new Color(1.6f, 1.35f, 0.85f), 0f),
-                new GradientColorKey(new Color(1.25f, 0.62f, 0.18f), 0.3f),
-                new GradientColorKey(new Color(0.65f, 0.16f, 0.04f), 1f)
+                new GradientColorKey(new Color(1f, 0.72f, 0.45f), 0f),
+                new GradientColorKey(new Color(1f, 0.36f, 0.1f), 0.3f),
+                new GradientColorKey(new Color(0.65f, 0.12f, 0.03f), 1f)
             },
             new[]
             {
                 new GradientAlphaKey(0.95f, 0f),
-                new GradientAlphaKey(0.55f, 0.3f),
-                new GradientAlphaKey(0.15f, 0.7f),
+                new GradientAlphaKey(0.7f, 0.3f),
+                new GradientAlphaKey(0.3f, 0.7f),
                 new GradientAlphaKey(0f, 1f)
             });
         return gradient;
@@ -93,6 +103,8 @@ public sealed class BerserkerSwingTrail
         {
             _ribbon ??= new BladeRibbon(_owner, _source, _anchor);
             _ribbon.SetLifetime(heavy ? HeavyLifetime : (swingIndex == 2 ? FinisherLifetime : ComboLifetime));
+            if (heavy) _ribbon.SetBand(HeavyBandInner, HeavyBandOuter);
+            else _ribbon.SetBand(BasicBandInner, BasicBandOuter);
         }
     }
 
@@ -124,6 +136,8 @@ public sealed class BerserkerSwingTrail
     {
         private const int Capacity = 192;
         private float _lifetime = 0.22f;
+        private Vector3 _bandInner = BasicBandInner;
+        private Vector3 _bandOuter = BasicBandOuter;
         private readonly float[] _strengths = new float[Capacity];
         private bool _hasPose;
         private Vector3 _previousPosition;
@@ -133,10 +147,10 @@ public sealed class BerserkerSwingTrail
         private readonly Vector3[] _inner = new Vector3[Capacity];
         private readonly Vector3[] _outer = new Vector3[Capacity];
         private readonly float[] _times = new float[Capacity];
-        private readonly List<Vector3> _vertices = new(Capacity * 2);
-        private readonly List<Color> _colors = new(Capacity * 2);
-        private readonly List<Vector2> _uvs = new(Capacity * 2);
-        private readonly List<int> _triangles = new((Capacity - 1) * 6);
+        private readonly List<Vector3> _vertices = new(Capacity * 3);
+        private readonly List<Color> _colors = new(Capacity * 3);
+        private readonly List<Vector2> _uvs = new(Capacity * 3);
+        private readonly List<int> _triangles = new((Capacity - 1) * 12);
         private readonly Transform _blade;
         private readonly Vector3 _anchor;
         private readonly GameObject _object;
@@ -174,6 +188,13 @@ public sealed class BerserkerSwingTrail
             _lifetime = lifetime;
         }
 
+        /// <summary>리본 띠의 양 끝 (날 중심 기준 날 로컬 오프셋). 벌릴수록 궤적이 굵어진다.</summary>
+        public void SetBand(Vector3 inner, Vector3 outer)
+        {
+            _bandInner = inner;
+            _bandOuter = outer;
+        }
+
         public void Update(bool emitting, float now, Gradient gradient, float from, float hit, float until)
         {
             int expired = 0;
@@ -205,8 +226,8 @@ public sealed class BerserkerSwingTrail
                     Quaternion sampleRotation = _hasPose ? Quaternion.Slerp(_previousRotation, rotation, t) : rotation;
                     Vector3 sampleScale = _hasPose ? Vector3.Lerp(_previousScale, scale, t) : scale;
                     float sampleTime = _hasPose ? Mathf.Lerp(_previousTime, now, t) : now;
-                    Vector3 inner = samplePosition + sampleRotation * Vector3.Scale(_anchor + Vector3.up * 0.3f, sampleScale);
-                    Vector3 outer = samplePosition + sampleRotation * Vector3.Scale(_anchor + Vector3.up * 0.75f, sampleScale);
+                    Vector3 inner = samplePosition + sampleRotation * Vector3.Scale(_anchor + _bandInner, sampleScale);
+                    Vector3 outer = samplePosition + sampleRotation * Vector3.Scale(_anchor + _bandOuter, sampleScale);
                     if (_count > 0 && (outer - _outer[_count - 1]).sqrMagnitude < 0.0001f)
                         continue;
                     if (_count == Capacity)
@@ -241,24 +262,35 @@ public sealed class BerserkerSwingTrail
             _colors.Clear();
             _uvs.Clear();
             _triangles.Clear();
+            // 한 줄에 점 셋(안쪽 끝·가운데·바깥쪽 끝). 양 끝은 빨리 좁아지며 사라지고 가운데는 더 오래 남아, 뒤로 갈수록 가운데만 길게 남는 꼬리 모양이 된다
             for (int i = 0; i < _count; i++)
             {
                 float age = Mathf.Clamp01((now - _times[i]) / _lifetime);
                 Vector3 center = (_inner[i] + _outer[i]) * 0.5f;
-                float taper = 1f - age;
+                // 막 그은 쪽은 날 길이만큼 굵게 두고, 꼬리 쪽으로 갈수록 양 끝이 급하게 모여 사라진다
+                float edgeAge = Mathf.Clamp01(age / EdgeLifeRatio);
+                float taper = 1f - edgeAge * edgeAge;
                 _vertices.Add(_object.transform.InverseTransformPoint(Vector3.Lerp(center, _inner[i], taper)));
+                _vertices.Add(_object.transform.InverseTransformPoint(center));
                 _vertices.Add(_object.transform.InverseTransformPoint(Vector3.Lerp(center, _outer[i], taper)));
                 Color color = gradient.Evaluate(age);
                 color.a *= _strengths[i];
+                Color edge = color;
+                edge.a *= 1f - edgeAge * edgeAge;
+                _colors.Add(edge);
                 _colors.Add(color);
-                _colors.Add(color);
+                _colors.Add(edge);
                 _uvs.Add(new Vector2(age, 0f));
+                _uvs.Add(new Vector2(age, 0.5f));
                 _uvs.Add(new Vector2(age, 1f));
                 if (i == 0)
                     continue;
-                int v = i * 2;
-                _triangles.Add(v - 2); _triangles.Add(v - 1); _triangles.Add(v);
-                _triangles.Add(v); _triangles.Add(v - 1); _triangles.Add(v + 1);
+                int v = i * 3;
+                // 앞 줄(v-3, v-2, v-1)과 이번 줄(v, v+1, v+2)을 안쪽 띠·바깥쪽 띠 두 장으로 잇는다
+                _triangles.Add(v - 3); _triangles.Add(v - 2); _triangles.Add(v);
+                _triangles.Add(v); _triangles.Add(v - 2); _triangles.Add(v + 1);
+                _triangles.Add(v - 2); _triangles.Add(v - 1); _triangles.Add(v + 1);
+                _triangles.Add(v + 1); _triangles.Add(v - 1); _triangles.Add(v + 2);
             }
             _mesh.Clear();
             _mesh.SetVertices(_vertices);

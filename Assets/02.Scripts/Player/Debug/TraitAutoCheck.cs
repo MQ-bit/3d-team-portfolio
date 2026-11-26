@@ -50,7 +50,7 @@ public static partial class TraitAutoCheck
         bz.TryGetComponent(out SkillCooldowns cooldowns);
         if (runner == null || attack == null || fury == null || dodge == null || movement == null || animator == null || health == null || cooldowns == null)
         {
-            lines.Add("점검 불가: 조종 캐릭터가 광전사·쌍석궁이 아니다 (광전사는 TraitRunner·BerserkerAttack·BerserkerFury·PlayerDodge·SkillCooldowns 필요). Tab으로 광전사나 쌍석궁으로 바꾼 뒤 F8");
+            lines.Add("점검 불가: 조종 캐릭터가 광전사·쌍석궁이 아니다 (광전사는 TraitRunner·BerserkerAttack·BerserkerFury·PlayerDodge·SkillCooldowns 필요). T로 광전사나 쌍석궁으로 바꾼 뒤 F8");
             yield break;
         }
 

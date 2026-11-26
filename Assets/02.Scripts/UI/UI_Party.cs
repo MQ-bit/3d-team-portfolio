@@ -44,8 +44,25 @@ public class UI_Party : MonoBehaviour
     [SerializeField] private Color _reviveTextColor = new Color(1f, 0.85f, 0.5f);
     [SerializeField] private int _reviveFontSize = 26;
 
+    [Header("체력 링 색 (상태별)")]
+    [Tooltip("이 비율 이상이면 안전 색. 아래로 내려가면 주의 색")]
+    [SerializeField, Range(0f, 1f)] private float _cautionRatio = 0.6f;
+    [Tooltip("이 비율 미만이면 위험 색 (체력 구슬의 낮은 체력 기준 0.3과 같다)")]
+    [SerializeField, Range(0f, 1f)] private float _dangerRatio = 0.3f;
+    [Tooltip("안전: 파티 링의 기존 녹색")]
+    [SerializeField] private Color _safeColor = new Color(0.30f, 0.64f, 0.36f);
+    [Tooltip("주의")]
+    [SerializeField] private Color _cautionColor = new Color(0.92f, 0.55f, 0.12f);
+    [Tooltip("위험: 체력 링(UI_HealthRing)의 기존 빨강")]
+    [SerializeField] private Color _dangerColor = new Color(0.80f, 0.10f, 0.10f);
+
+    // 체력 링 색이 바뀌는 속도 (연출 값). 클수록 빨리 바뀐다
+    private const float ColorFollowSpeed = 10f;
+
     // 칸마다 지금 보여 주는 동료 (없으면 null)
     private GameObject[] _shown = Array.Empty<GameObject>();
+    // 칸마다 체력 링 채움 이미지 (상태 색을 칠한다)
+    private Image[] _ringFills = Array.Empty<Image>();
     // 칸마다 쓰러짐 덮개와 남은 부활 시간 글자 (처음 쓰러질 때 만든다)
     private Text[] _reviveTexts = Array.Empty<Text>();
     private UI_CommandHint[] _hints = Array.Empty<UI_CommandHint>();
@@ -54,6 +71,7 @@ public class UI_Party : MonoBehaviour
     private void Awake()
     {
         _hints = new UI_CommandHint[_slots.Length];
+        _ringFills = new Image[_slots.Length];
         for (int i = 0; i < _slots.Length; i++)
         {
             Slot slot = _slots[i];
@@ -62,10 +80,29 @@ public class UI_Party : MonoBehaviour
                 continue;
             }
 
+            Transform ringFill = slot.Health != null ? slot.Health.transform.Find("HealthRing_Fill") : null;
+            _ringFills[i] = ringFill != null ? ringFill.GetComponent<Image>() : null;
+            if (_ringFills[i] != null)
+            {
+                // 남은 체력은 위 문양 왼쪽에 고정한다. 오른쪽 끝부터 시계 방향으로 줄어든다.
+                _ringFills[i].type = Image.Type.Filled;
+                _ringFills[i].fillMethod = Image.FillMethod.Radial360;
+                _ringFills[i].fillOrigin = (int)Image.Origin360.Top;
+                _ringFills[i].fillClockwise = false;
+                _ringFills[i].rectTransform.localRotation = Quaternion.Euler(0f, 0f, BoneCounter.RingPlaqueHalfAngle * Mathf.Rad2Deg);
+                slot.Health.SetFillSpan(1f - BoneCounter.RingPlaqueHalfAngle / Mathf.PI);
+            }
+
             // 빛과 별은 체력 링 둘레에 두르고, 링이 없으면 초상화 둘레에 두른다
             RectTransform area = slot.Health != null ? (RectTransform)slot.Health.transform
                 : slot.Portrait != null ? slot.Portrait.rectTransform
                 : null;
+            if (slot.Health != null)
+            {
+                Image crest = UIKit.CreateImage("StoneCrest", area, BoneCounter.RingCrest, new Color(0.86f, 0.82f, 0.81f));
+                UIKit.Stretch(crest.rectTransform);
+            }
+
             _hints[i] = slot.Root.AddComponent<UI_CommandHint>();
             _hints[i].Init(_config, area);
         }
@@ -74,6 +111,30 @@ public class UI_Party : MonoBehaviour
     private void OnEnable()
     {
         _nextRefreshTime = 0f;
+    }
+
+    // 상태 색은 실제 체력을 읽는다. 채움 애니메이션을 기다렸다가 한 번 더 지연시키지 않는다.
+    private void LateUpdate()
+    {
+        for (int i = 0; i < _slots.Length && i < _ringFills.Length; i++)
+        {
+            Image fill = _ringFills[i];
+            if (fill == null || _slots[i].Root == null || !_slots[i].Root.activeSelf)
+            {
+                continue;
+            }
+
+            float ratio = _slots[i].Health.Ratio;
+            Color target = RingColor(ratio);
+            fill.color = ratio <= 0f || ratio >= 1f
+                ? target
+                : Color.Lerp(fill.color, target, 1f - Mathf.Exp(-ColorFollowSpeed * Time.unscaledDeltaTime));
+        }
+    }
+
+    private Color RingColor(float ratio)
+    {
+        return ratio < _dangerRatio ? _dangerColor : ratio < _cautionRatio ? _cautionColor : _safeColor;
     }
 
     private void Update()
@@ -144,7 +205,12 @@ public class UI_Party : MonoBehaviour
 
         if (slot.Health != null)
         {
+            bool changedHealth = !ReferenceEquals(slot.Health.Health, companion.Health);
             slot.Health.Bind(companion.Health);
+            if (changedHealth && _ringFills[index] != null)
+            {
+                _ringFills[index].color = RingColor(slot.Health.Ratio);
+            }
         }
 
         if (index < _hints.Length && _hints[index] != null)

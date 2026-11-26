@@ -65,6 +65,8 @@ public class UI_SkillSlot : MonoBehaviour
     private static Sprite _orbDisc;
     private static Sprite _orbCore;
     private static Sprite _orbRing;
+    private static Sprite _orbCostSocket;
+    private static Sprite _orbCostGem;
 
     private sealed class UI_OrbView
     {
@@ -79,8 +81,12 @@ public class UI_SkillSlot : MonoBehaviour
     private System.Func<int> _maxStacks;
     private Text _chargeText;
     private Image _chargeBadge;
+    private RectTransform _orbCostRow;
+    private int _shownOrbCost;
+    private readonly System.Collections.Generic.List<Image> _orbCostGems = new();
     private Image _readyGlow;
-    private Color _ringColor;
+    private Color _defaultRingColor = Color.white;
+    private Color _ringColor = Color.white;
     private bool _wasCooling;
     private ISkillBook _book;          // 잠긴 스킬(해금 전)이면 아이콘을 회색으로 눌러 둔다. 해금은 캐릭터 창(UI_CharacterBook)에서 한다
     private float _readyFlashEndTime;
@@ -130,7 +136,7 @@ public class UI_SkillSlot : MonoBehaviour
 
         if (_cooldownRing != null)
         {
-            _ringColor = _cooldownRing.color;
+            _defaultRingColor = _ringColor = _cooldownRing.color;
             _cooldownRing.enabled = false;
         }
 
@@ -386,9 +392,16 @@ public class UI_SkillSlot : MonoBehaviour
         _icon.color = icon != null ? Color.white : Color.clear;
     }
 
-    public void Bind(SkillCooldowns cooldowns)
+    public void Bind(SkillCooldowns cooldowns, ClassType? classType)
     {
         _cooldowns = cooldowns;
+        _ringColor = classType switch
+        {
+            ClassType.Berserker => new Color(0.96f, 0.36f, 0.22f, _defaultRingColor.a),
+            ClassType.Crossbow => new Color(0.36f, 0.82f, 0.69f, _defaultRingColor.a),
+            ClassType.Mage => new Color(0.74f, 0.53f, 0.98f, _defaultRingColor.a),
+            _ => _defaultRingColor,
+        };
         _book = cooldowns != null ? cooldowns.GetComponent<ISkillBook>() : null;
         BindStacks(cooldowns);
         // 다른 캐릭터로 바뀐 것은 쿨타임이 끝난 것이 아니므로 반짝이지 않는다
@@ -410,26 +423,34 @@ public class UI_SkillSlot : MonoBehaviour
     {
         float remaining = _cooldowns != null ? _cooldowns.GetRemaining(_slot) : 0f;
         float duration = _cooldowns != null ? _cooldowns.GetDuration(_slot) : 0f;
-        bool isCooling = remaining > 0f && duration > 0f;
+        bool usesResource = _cooldowns != null && _cooldowns.UsesResource(_slot);
+        bool hasRecoveryTime = remaining > 0f && duration > 0f;
+        bool isCooling = !usesResource && hasRecoveryTime;
         int maxCharges = _cooldowns != null ? _cooldowns.GetMaxCharges(_slot) : 1;
         int charges = _cooldowns != null ? _cooldowns.GetCharges(_slot) : 0;
         // 충전이 남아 있으면 쿨타임이 돌아도 지금 쓸 수 있다 → 덮지 않는다
-        bool blocked = isCooling && (maxCharges <= 1 || charges <= 0);
+        bool locked = _book != null && !_book.IsUnlocked(_slot);
+        bool cooldownBlocked = !locked && isCooling && (maxCharges <= 1 || charges <= 0);
+        bool resourceBlocked = usesResource ? charges <= 0 : _cooldowns != null && !_cooldowns.HasEnoughClassResource(_slot);
+
+        bool resourceRecovering = usesResource && !locked && resourceBlocked && hasRecoveryTime;
+        bool showsTimer = cooldownBlocked || resourceRecovering;
+        float remainingRatio = hasRecoveryTime ? Mathf.Clamp01(remaining / duration) : 0f;
 
         if (_cooldownFill != null)
         {
-            _cooldownFill.fillAmount = blocked ? remaining / duration : 0f;
+            _cooldownFill.fillAmount = showsTimer ? remainingRatio : 0f;
         }
 
         if (_icon != null && _icon.sprite != null)
         {
-            float brightness = blocked ? BlockedIconBrightness : 1f;
-            bool locked = _book != null && !_book.IsUnlocked(_slot);
+            float brightness = cooldownBlocked || resourceBlocked ? BlockedIconBrightness : 1f;
             _icon.color = locked ? LockedIconColor : new Color(brightness, brightness, brightness, 1f);
         }
 
+        RefreshOrbCost();
         RefreshCharges(maxCharges, charges);
-        RefreshRing(isCooling, isCooling ? 1f - remaining / duration : 1f);
+        RefreshRing(isCooling || resourceRecovering, 1f - remainingRatio);
         RefreshReadyGlow();
         RefreshPassiveStyle();
 
@@ -438,8 +459,8 @@ public class UI_SkillSlot : MonoBehaviour
             return;
         }
 
-        _cooldownText.gameObject.SetActive(blocked);
-        if (blocked)
+        _cooldownText.gameObject.SetActive(showsTimer);
+        if (showsTimer)
         {
             _cooldownText.text = remaining < DecimalThreshold
                 ? remaining.ToString("0.0")
@@ -574,8 +595,13 @@ public class UI_SkillSlot : MonoBehaviour
 
         if (count <= 4)
         {
-            Vector2[] points = { new(-reach, 0f), new(0f, reach), new(reach, 0f), new(0f, -reach) };
-            return points[index];
+            return index switch
+            {
+                0 => new Vector2(-reach, 0f),
+                1 => new Vector2(0f, reach),
+                2 when count == 4 => new Vector2(0f, -reach),
+                _ => new Vector2(reach, 0f),
+            };
         }
 
         float angle = (180f - index * 360f / count) * Mathf.Deg2Rad;
@@ -675,9 +701,10 @@ public class UI_SkillSlot : MonoBehaviour
         for (int i = 0; i < _orbs.Count; i++)
         {
             UI_OrbView view = _orbs[i];
-            bool lit = i < count;
-            bool held = !lit && i < visible;
-            bool charging = i == visible && i < max;
+            int fromRight = _orbs.Count - 1 - i;
+            bool lit = fromRight < count;
+            bool held = !lit && fromRight < visible;
+            bool charging = fromRight == visible;
             float level = lit ? 1f : held ? 1f : charging ? 0.25f + 0.75f * progress : 0f;
             float alpha = lit ? 1f : held ? 0.5f + 0.5f * flicker : charging ? 0.6f : 0f;
             view.Core.color = new Color(_accent.r, _accent.g, _accent.b, alpha);
@@ -768,6 +795,83 @@ public class UI_SkillSlot : MonoBehaviour
         _fillEdge.color = edge;
     }
 
+    private void RefreshOrbCost()
+    {
+        int cost = _cooldowns != null ? _cooldowns.GetOrbCost(_slot) : 0;
+        if (cost != _shownOrbCost)
+        {
+            RebuildOrbCost(cost);
+        }
+
+        int available = _cooldowns != null ? _cooldowns.AvailableOrbCount : 0;
+        int emptySlots = Mathf.Max(0, cost - available);
+        for (int i = 0; i < _orbCostGems.Count; i++)
+        {
+            _orbCostGems[i].enabled = i >= emptySlots;
+        }
+    }
+
+    private void RebuildOrbCost(int cost)
+    {
+        _shownOrbCost = cost;
+        _orbCostGems.Clear();
+        if (_orbCostRow != null)
+        {
+            _orbCostRow.gameObject.SetActive(false);
+            Destroy(_orbCostRow.gameObject);
+            _orbCostRow = null;
+        }
+
+        if (cost <= 0)
+        {
+            return;
+        }
+
+        _orbCostRow = UI_StarShine.CreateRect("OrbCost", transform);
+        _orbCostRow.anchorMin = _orbCostRow.anchorMax = new Vector2(0.5f, 1f);
+        _orbCostRow.anchoredPosition = new Vector2(0f, -4f);
+
+        float slotWidth = ((RectTransform)transform).rect.width;
+        float diameter = Mathf.Max(1f, Mathf.Min(11f, slotWidth / cost - 6f));
+        float spacing = diameter + 6f;
+        _orbCostSocket ??= UI_StarShine.DrawSprite(48, OrbCostSocketPixel);
+        _orbCostGem ??= UI_StarShine.DrawSprite(48, OrbCostGemPixel);
+        for (int i = 0; i < cost; i++)
+        {
+            Image socket = UIKit.CreateImage("Socket", _orbCostRow, _orbCostSocket, Color.white);
+            socket.rectTransform.anchoredPosition = new Vector2((i - (cost - 1) * 0.5f) * spacing, 0f);
+            socket.rectTransform.sizeDelta = new Vector2(diameter + 4f, diameter + 3f);
+            Image gem = UIKit.CreateImage("Gem", socket.transform, _orbCostGem, Color.white);
+            gem.rectTransform.sizeDelta = Vector2.one * diameter;
+            _orbCostGems.Add(gem);
+        }
+    }
+
+    private static Color OrbCostGemPixel(float x, float y)
+    {
+        float depth = Mathf.Min(0.83f - Mathf.Abs(x), 0.94f - Mathf.Abs(y) - Mathf.Abs(x) * 0.54f);
+        float centerDepth = Mathf.Min(0.37f - Mathf.Abs(x), 0.47f - Mathf.Abs(y) - Mathf.Abs(x) * 0.54f);
+        var shadow = new Color(0.29f, 0.14f, 0.48f);
+        var lit = new Color(0.77f, 0.60f, 0.94f);
+        float faceLight = y > Mathf.Abs(x) * 0.45f ? 0.93f : x < 0f ? 0.68f : 0.22f;
+        var facet = Color.Lerp(shadow, lit, faceLight);
+        var center = Color.Lerp(lit, shadow, Mathf.Clamp01(0.38f - y * 0.42f));
+        var color = Color.Lerp(facet, center, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(centerDepth * 22f)));
+        color.a = Mathf.Clamp01(depth * 23f);
+        return color;
+    }
+
+    private static Color OrbCostSocketPixel(float x, float y)
+    {
+        float side = Mathf.Abs(x);
+        float depth = Mathf.Min(0.87f - Mathf.Abs(y), 0.95f - side - Mathf.Abs(y) * 0.45f);
+        float edge = Mathf.Clamp01(depth * 20f);
+        float seam = Mathf.Clamp01((0.16f - depth) * 11f);
+        float highlight = y > 0f ? 0.32f : 0.16f;
+        float shade = Mathf.Lerp(0.075f + Mathf.PerlinNoise(x * 8f + 11f, y * 4f + 9f) * 0.035f, highlight, seam);
+        return new Color(shade, shade * 0.96f, shade * 0.97f, edge);
+    }
+
     private void RefreshCharges(int maxCharges, int charges)
     {
         if (_chargeBadge == null)
@@ -809,7 +913,7 @@ public class UI_SkillSlot : MonoBehaviour
         }
     }
 
-    // 다시 쓸 수 있게 된 순간 칸 뒤가 금색으로 번쩍이고 사라진다 (테두리 게이지 반짝임과 같은 시간)
+    // 다시 쓸 수 있게 된 순간 칸 뒤가 직업색으로 번쩍이고 사라진다 (테두리 게이지 반짝임과 같은 시간)
     private void RefreshReadyGlow()
     {
         if (_readyGlow == null || _slot == SkillSlot.Passive)
@@ -818,8 +922,7 @@ public class UI_SkillSlot : MonoBehaviour
         }
 
         float flashLeft = Mathf.Clamp01((_readyFlashEndTime - Time.unscaledTime) / ReadyFlashSeconds);
-        Color accent = UIKit.Theme.Accent;
-        _readyGlow.color = new Color(accent.r, accent.g, accent.b, 0.8f * flashLeft);
+        _readyGlow.color = new Color(_ringColor.r, _ringColor.g, _ringColor.b, 0.8f * flashLeft);
     }
 
     // 쿨타임 중에는 흐른 비율만큼 채우고, 끝난 순간에는 가득 찬 채로 살짝 커지며 사라진다
@@ -851,7 +954,7 @@ public class UI_SkillSlot : MonoBehaviour
             return;
         }
 
-        var flash = Color.Lerp(_ringColor, Color.white, flashLeft);
+        var flash = Color.Lerp(_ringColor, Color.white, 0.25f * flashLeft);
         flash.a = _ringColor.a * flashLeft;
         Show(1f, flash, Mathf.Lerp(ReadyFlashScale, 1f, flashLeft));
     }

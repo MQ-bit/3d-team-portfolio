@@ -13,11 +13,19 @@ public partial class BerserkerAttack
     // 직전 행동이 끝난 뒤 이 시간(초) 안에 다시 누르지 않으면 콤보가 처음(1타)으로 돌아간다
     private const string ComboResetKey = "ComboResetTime";
 
-    // 각 타의 판정 시점: 손이 가장 빠르게 움직이는 지점의 시작 간격 대비 비율 (모션 속도 분석 값, 모션에 묶여 있어 코드에 둔다)
-    private static readonly float[] BasicHitTimeRatios = { 0.45f, 0.45f, 0.50f };
+    // 각 타의 판정 시점: 도끼날이 가장 빠르게 움직이는 지점의 시작 간격 대비 비율 (모션 속도 분석 값, 모션에 묶여 있어 코드에 둔다)
+    // 1타 대각선 베기, 2타 반대 대각선 베기(X), 3타 회전 (BZ_Combo1~3)
+    private static readonly float[] BasicHitTimeRatios = { 0.70f, 0.59f, 0.33f };
 
     // 각 타 모션 클립의 원래 길이(초, 배속 1). 평타 간격(Interval)에 맞춰 모션을 줄이는 배속 = 클립 길이 / 간격 (애니메이션 클립 길이라 코드에 둔다)
-    private static readonly float[] BasicClipSeconds = { 1.00f, 1.63f, 2.40f };
+    private static readonly float[] BasicClipSeconds = { 0.62f, 0.54f, 1.90f };
+
+    // 다음 타는 지금 타 모션의 이 비율 지점부터 이어 칠 수 있다. 각 타는 앞 타가 끝난 자세에서 시작하므로 끝까지 기다리지 않고 넘겨도 손 궤적이 이어진다 (연출 파라미터)
+    private const float ComboAdvanceRatio = 0.7f;
+    // 앞 타가 FullBody(3타 회전·내려찍기)였을 때 그 모션을 걷어 내는 시간
+    private const float FullBodyToBasicBlend = 0.12f;
+
+    private float _nextBasicTime;   // 이 시각부터 다음 평타를 시작할 수 있다
 
     // 타마다 다른 휘두름 소리(1·2타 베기, 3타 회전 베기)
     private static readonly string[] BasicSwingSounds = { SoundId.Player_BasicSwing, SoundId.Player_BasicSwing2, SoundId.Player_BasicSwing3 };
@@ -39,6 +47,10 @@ public partial class BerserkerAttack
         if (Time.time - _actionEndTime > _comboResetSeconds)
             _comboIndex = 0;
 
+        // 앞 동작이 끝나기 전에 이어 치면, FullBody에서 돌던 모션(내려찍기·3타 회전)을 걷어 내며 아래 평타가 드러나게 한다
+        if (Time.time < _actionEndTime)
+            _animator.FadeOutFullBodyAttack(_isHeavy ? HeavyToBasicBlend : FullBodyToBasicBlend);
+
         _isHeavy = false;
         _swingIndex = _comboIndex;
         float interval = _basic.Get(IntervalKey, _swingIndex + 1) / Mathf.Max(_basic.Get(AttackSpeedMulKey, 1, 1f), 0.01f);
@@ -47,6 +59,7 @@ public partial class BerserkerAttack
         _pendingHit = PendingHit.Basic;
         _hitTime = Time.time + interval * BasicHitTimeRatios[_swingIndex];
         _actionEndTime = Time.time + interval;
+        _nextBasicTime = Time.time + interval * ComboAdvanceRatio;
         // 1·2타는 준비·복귀 동작을 제외하고 도끼가 타격하는 구간에만 잔상을 남긴다.
         if (_swingIndex < 2)
             _swingTrail.Begin(_hitTime - interval * 0.16f, _hitTime, _hitTime + interval * 0.14f, heavy: false, _swingIndex);
