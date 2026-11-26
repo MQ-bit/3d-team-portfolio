@@ -50,11 +50,13 @@ MonoBehaviour:
   PropClusterSpacing: 6
   SpikeTrapSpacing: 24
   AltarCount: 2
-  RaidRoomCount: 2
+  AltarMinMainGap: 8
+  RaidRoomCount: 1
   RaidTriggerInset: 1
   RaidSpawnPoints: 10
   MarkerRevealDistance: 28
   RescueCallDistance: 24
   RescueCallInterval: 6
+  RescueFarCallInterval: 12
   MaxAttempts: 60
   TemplateAttempts: 12
