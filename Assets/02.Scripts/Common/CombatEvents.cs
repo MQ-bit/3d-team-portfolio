@@ -63,10 +63,24 @@ namespace BoneBreaker
                 multiplier *= leveling.BasicDamageMultiplier;
             }
 
+            bool hasHeroStats = TryGetComponent(out PlayerMovement movement) && movement.ClassStats != null;
+            BoneWallet wallet = BoneWallet.Current;
+            if (wallet != null && hasHeroStats)
+            {
+                ClassType heroClass = movement.ClassStats.ClassType;
+                if (info.Slot == SkillSlot.Basic)
+                {
+                    multiplier *= 1f + wallet.UpgradeBonus(heroClass, BoneUpgrade.BasicDamage);
+                }
+                else if (BoneEconomyData.HasUnlockThreshold(info.Slot))
+                {
+                    multiplier *= 1f + wallet.UpgradeBonus(heroClass, BoneUpgrade.SkillDamage);
+                }
+            }
+
             // 프로토타입 NavAgentMotor는 프로필에서 이미 배율을 적용한다.
             // 일반 직업 몸만 여기서 적용해 평타·강공격·스킬이 같은 규칙을 따른다.
-            if (TryGetComponent(out CharacterControl control) && control.Mode == ControlMode.AI
-                && TryGetComponent(out PlayerMovement movement) && movement.ClassStats != null)
+            if (hasHeroStats && TryGetComponent(out CharacterControl control) && control.Mode == ControlMode.AI)
             {
                 multiplier *= movement.ClassStats.CompanionDamageRatio;
             }

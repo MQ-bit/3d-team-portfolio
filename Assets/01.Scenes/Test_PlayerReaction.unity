@@ -7871,18 +7871,6 @@ MonoBehaviour:
   _hitDamage: 10
   _slowScale: 0.3
   _showHudRings: 1
---- !u!114 &960223175
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 960223172}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d03460bf31d7e6d4aa2c19d01228d237, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ForceSkillCooldown
 --- !u!4 &960223174
 Transform:
   m_ObjectHideFlags: 0
@@ -7898,6 +7886,18 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &960223175
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 960223172}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d03460bf31d7e6d4aa2c19d01228d237, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ForceSkillCooldown
 --- !u!114 &971167040
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9327,6 +9327,30 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8873318294276719946, guid: aaa3b76f79733ca4b9bbe91d699344f5, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9000000000000000302, guid: aaa3b76f79733ca4b9bbe91d699344f5, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9000000000000000302, guid: aaa3b76f79733ca4b9bbe91d699344f5, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9000000000000000302, guid: aaa3b76f79733ca4b9bbe91d699344f5, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9000000000000000302, guid: aaa3b76f79733ca4b9bbe91d699344f5, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9000000000000000302, guid: aaa3b76f79733ca4b9bbe91d699344f5, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9000000000000000302, guid: aaa3b76f79733ca4b9bbe91d699344f5, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: 0
       objectReference: {fileID: 0}

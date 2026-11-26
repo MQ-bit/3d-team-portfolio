@@ -108,7 +108,7 @@ namespace BoneBreaker
                 return true;
 
             SkillSlot slot = UltimateSlot;
-            // 뼈로 아직 궁극기를 열지 않았다 (동료는 플레이어가 연 스킬만 쓴다, 11/23 성장 개편)
+            // 동료도 파티의 누적 뼈 해금 상태를 공유한다.
             if (BoneWallet.Current != null && !BoneWallet.Current.IsUnlocked(slot))
             {
                 Say("궁극기를 아직 못 배웠어!", SpeechKind.Unable, CommandReplyDelay);

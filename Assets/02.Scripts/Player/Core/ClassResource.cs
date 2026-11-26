@@ -18,7 +18,8 @@ public class ClassResource : MonoBehaviour
 
     public string DisplayName => _data != null ? _data.DisplayName : "자원";
     public float Current => _current;
-    public float Max => _data != null ? _data.Max : 0f;
+    public float Max => _data != null ? _data.Max + UpgradeBonus(BoneUpgrade.ResourceCapacity) : 0f;
+    internal float RegenPerSecond => _data != null ? _data.RegenPerSecond + UpgradeBonus(BoneUpgrade.ResourceRecovery) : 0f;
     public float Ratio => Max > 0f ? Mathf.Clamp01(_current / Max) : 0f;
 
     private void Awake()
@@ -30,18 +31,26 @@ public class ClassResource : MonoBehaviour
             return;
         }
 
-        _current = _data.Max;
+        _current = Max;
     }
 
     private void Update()
     {
-        if (_current >= _data.Max || _data.RegenPerSecond <= 0f)
+        float max = Max;
+        float regen = RegenPerSecond;
+        if (_current >= max || regen <= 0f)
         {
             return;
         }
 
-        _current = Mathf.Min(_data.Max, _current + _data.RegenPerSecond * Time.deltaTime);
+        _current = Mathf.Min(max, _current + regen * Time.deltaTime);
         Changed?.Invoke();
+    }
+
+    private float UpgradeBonus(BoneUpgrade upgrade)
+    {
+        BoneWallet wallet = BoneWallet.Current;
+        return wallet != null ? wallet.UpgradeBonus(_data.ClassType, upgrade) : 0f;
     }
 
     /// <summary>슬롯·랭크의 코스트 (없으면 0).</summary>

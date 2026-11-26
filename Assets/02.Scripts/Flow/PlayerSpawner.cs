@@ -12,7 +12,7 @@ namespace BoneBreaker
     public class PlayerSpawner : MonoBehaviour
     {
         [Header("뼈 재화 (11/23 성장 개편)")]
-        [Tooltip("스킬 해금·특성·구출 가격과 난이도 (06.ScriptableObjects/Flow/BoneEconomy). 플레이어에 BoneWallet을 붙여 넘긴다")]
+        [Tooltip("누적 뼈 해금 기준, 특성·구출 가격과 난이도 (06.ScriptableObjects/Flow/BoneEconomy)")]
         [SerializeField] private BoneEconomyData _economy;
 
         [Header("예전 레벨 (11/23 성장 개편으로 쓰지 않음)")]

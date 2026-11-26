@@ -18,6 +18,13 @@ public class UI_SkillSlot : MonoBehaviour
     // 쿨타임이 끝난 순간 게이지가 반짝이는 연출 (실제 시간 초, 가장 커졌을 때의 배율)
     private const float ReadyFlashSeconds = 0.35f;
     private const float ReadyFlashScale = 1.18f;
+    private const float UnlockFlashSeconds = 3f;
+    private static readonly Color UnlockGold = new(1f, 0.84f, 0.2f);
+    private BoneWallet _unlockWallet;
+    private bool _wasLockedByBones;
+    private float _unlockFlashUntil;
+    private Image _unlockFrame;
+    private Text _unlockLabel;
 
     [SerializeField] private SkillSlot _slot;
     [SerializeField] private Image _icon;
@@ -88,7 +95,7 @@ public class UI_SkillSlot : MonoBehaviour
     private Color _defaultRingColor = Color.white;
     private Color _ringColor = Color.white;
     private bool _wasCooling;
-    private ISkillBook _book;          // 잠긴 스킬(해금 전)이면 아이콘을 회색으로 눌러 둔다. 해금은 캐릭터 창(UI_CharacterBook)에서 한다
+    private ISkillBook _book;
     private float _readyFlashEndTime;
     private Color _accent = new(0.98f, 0.78f, 0.36f, 1f);
     private bool _isFuryPassive;
@@ -379,6 +386,59 @@ public class UI_SkillSlot : MonoBehaviour
     private void Update()
     {
         RefreshCooldown();
+        if (BoneEconomyData.HasUnlockThreshold(_slot))
+        {
+            RefreshUnlockFlash();
+        }
+    }
+
+    private void RefreshUnlockFlash()
+    {
+        BoneWallet wallet = BoneWallet.Current;
+        bool locked = wallet != null && !wallet.IsUnlocked(_slot);
+        float now = Time.unscaledTime;
+        if (wallet != _unlockWallet || wallet == null)
+        {
+            _unlockFlashUntil = 0f;
+        }
+        else if (_wasLockedByBones && !locked)
+        {
+            _unlockFlashUntil = now + UnlockFlashSeconds;
+        }
+
+        _unlockWallet = wallet;
+        _wasLockedByBones = locked;
+        float remaining = _unlockFlashUntil - now;
+        if (remaining <= 0f)
+        {
+            if (_unlockFrame != null)
+            {
+                _unlockFrame.gameObject.SetActive(false);
+            }
+
+            return;
+        }
+
+        if (_unlockFrame == null)
+        {
+            _unlockFrame = UIKit.CreateImage("SkillUnlockFrame", transform, UI_TraitBar.GoldFrameSprite, UnlockGold);
+            _unlockFrame.type = Image.Type.Sliced;
+            UIKit.Stretch(_unlockFrame.rectTransform);
+            _unlockFrame.rectTransform.sizeDelta = Vector2.one * 14f;
+            _unlockLabel = UIKit.CreateText("SkillUnlockLabel", _unlockFrame.transform, "스킬 해금", 16, UIKit.Theme.Text, FontStyle.Bold);
+            UIKit.Place(_unlockLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 17f), new Vector2(100f, 24f));
+            _unlockLabel.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f);
+        }
+
+        _unlockFrame.gameObject.SetActive(true);
+        float elapsed = UnlockFlashSeconds - remaining;
+        float fade = Mathf.Clamp01(remaining / 0.55f);
+        Color gold = UnlockGold;
+        gold.a = fade * (0.60f + 0.40f * Mathf.Cos(elapsed * 9f));
+        _unlockFrame.color = gold;
+        Color labelColor = UIKit.Theme.Text;
+        labelColor.a *= fade;
+        _unlockLabel.color = labelColor;
     }
 
     public void SetIcon(Sprite icon)

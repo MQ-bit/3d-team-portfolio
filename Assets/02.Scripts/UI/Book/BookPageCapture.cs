@@ -80,19 +80,7 @@ public static class BookPageCapture
             canvas.worldCamera = camera;
             Canvas.ForceUpdateCanvases();
 
-            if (GraphicsSettings.currentRenderPipeline != null)
-            {
-                UniversalAdditionalCameraData data = camera.GetUniversalAdditionalCameraData();
-                data.renderPostProcessing = false;
-                data.requiresColorOption = CameraOverrideOption.Off;
-                data.requiresDepthOption = CameraOverrideOption.Off;
-                RenderPipeline.SubmitRenderRequest(camera,
-                    new UniversalRenderPipeline.SingleCameraRequest { destination = texture });
-            }
-            else
-            {
-                camera.Render();
-            }
+            Render(camera, texture);
 
             return texture;
         }
@@ -117,6 +105,23 @@ public static class BookPageCapture
             {
                 DestroyObject(cameraObject);
             }
+        }
+    }
+
+    internal static void Render(Camera camera, RenderTexture texture)
+    {
+        if (GraphicsSettings.currentRenderPipeline != null)
+        {
+            UniversalAdditionalCameraData data = camera.GetUniversalAdditionalCameraData();
+            data.renderPostProcessing = false;
+            data.requiresColorOption = CameraOverrideOption.Off;
+            data.requiresDepthOption = CameraOverrideOption.Off;
+            RenderPipeline.SubmitRenderRequest(camera,
+                new UniversalRenderPipeline.SingleCameraRequest { destination = texture });
+        }
+        else
+        {
+            camera.Render();
         }
     }
 

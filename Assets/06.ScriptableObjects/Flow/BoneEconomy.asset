@@ -12,10 +12,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 852b92bc65e010142b339337ca70e9a4, type: 3}
   m_Name: BoneEconomy
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.BoneEconomyData
-  _qCost: 40
-  _eCost: 70
-  _rCost: 140
+  _qUnlockBones: 40
+  _eUnlockBones: 70
+  _rUnlockBones: 140
   _traitCost: 50
   _ultimateTraitCost: 80
+  _upgradeMaxRank: 5
+  _upgradeFirstCost: 20
+  _upgradeCostStep: 10
+  _upgradeHealthPerRank: 15
+  _upgradeBasicDamagePerRank: 0.05
+  _upgradeSkillDamagePerRank: 0.05
+  _upgradeSkillRecoveryPerRank: 0.04
+  _upgradeResourceRecoveryPerRank: 0.5
+  _upgradeResourceCapacityPerRank: 10
   _rescueCosts: 1e00000050000000
   _fullDifficultyBones: 600

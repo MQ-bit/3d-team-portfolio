@@ -8,7 +8,7 @@ using UnityEngine;
 /// 11/23 특성 개편: 칸(스킬 슬롯)마다 특성은 하나만 켜진다.
 /// - 그 칸의 스킬이 해금돼 있으면, 칸의 특성 중 하나를 골라 산다. 가격은 칸마다 한 번이다.
 /// - 산 칸은 그 칸의 다른 특성으로 언제든 무료로 바꾼다 (TrySelect). 예전의 기본 → 추가 → 궁극기 단계(Tier)는 쓰지 않는다.
-/// 가격은 같은 캐릭터의 ILeveling에서 낸다 (뼈 지갑이면 뼈). ILeveling이 없으면 살 수 없다.
+/// 합류한 파티원은 공용 뼈 지갑을 쓰고, 레벨 기반 씬에서는 각 캐릭터의 ILeveling을 쓴다.
 /// </summary>
 public class TraitBook : MonoBehaviour, ITraitBook
 {
@@ -41,12 +41,18 @@ public class TraitBook : MonoBehaviour, ITraitBook
     {
         get
         {
+            BoneWallet wallet = BoneWallet.Current;
+            if (wallet != null && Party.TryGetMember(gameObject, out _))
+            {
+                return wallet;
+            }
+
             if (_leveling == null)
             {
                 _leveling = GetComponent<ILeveling>();
             }
 
-            return _leveling;
+            return _leveling is BoneWallet ? null : _leveling;
         }
     }
 

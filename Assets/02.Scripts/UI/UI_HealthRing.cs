@@ -17,17 +17,18 @@ public class UI_HealthRing : MonoBehaviour
 
     // ---- 연출 파라미터 (게임플레이 수치 아님)
     private const float OrbHalfHeightRatio = 0.8967f;   // 구슬 반높이(82) / 링 띠 반지름(91.45), HUD_Canvas의 PlayerHealth 164
+    private const float ResourceEndTransition = 0.04f;
     private const float HitFlashSeconds = 0.25f;    // UI_PlayerHealth의 테두리 번쩍임과 같은 길이
-    private const float LowHealthRatio = 0.3f;
+    private const float LowRatioThreshold = 0.3f;
     private const float LowPulseSpeed = 5f;
     private const float BandRadiusRatio = 0.9145f;  // 띠 가운데 반지름 / 링 반지름 (BoneCounter.RingInlayPixel의 0.864~0.965)
-    private const float GlowScale = 1.16f;           // 후광 이미지 / 링 크기
+    private const float BandHalfWidthRatio = 0.0505f;
     private const float HealGlowSeconds = 0.7f;
     private const float IdleBreathSpeed = 1.6f;      // 풀피에서도 채움이 아주 조금 숨 쉰다
     private const float MarkerEdgeFade = 0.012f;    // 거의 비었거나 가득 찼을 땐 마커를 숨긴다
 
     private static readonly Color TrackColor = new(0.11f, 0.05f, 0.055f);
-    private static readonly Vector2 MarkerSize = new(30f, 15f);   // 액체 수평선을 따르는 가로 광택
+    private static readonly Vector2 MarkerSize = new(9f, 5f);
     private static readonly Color GhostColor = new(1f, 0.40f, 0.26f, 0.8f);
     private static readonly Color FillColor = new(0.80f, 0.10f, 0.10f);   // 구슬 액체의 붉은색에 맞춘다
     private static readonly Color FlashColor = new(1f, 0.52f, 0.42f);
@@ -36,6 +37,8 @@ public class UI_HealthRing : MonoBehaviour
     private static readonly Color HealGlowColor = new(1f, 0.84f, 0.45f);
     private static Sprite _glintSprite;
     private static Sprite _haloSprite;
+    private static readonly Color CriticalFillColor = new(1f, 0.26f, 0.31f);
+    private static readonly Color CriticalMarkerColor = new(1f, 0.72f, 0.73f);
 
     // 한 겹 = 시계 방향 절반 + 반시계 방향 절반
     private Image[] _fill;
@@ -66,17 +69,17 @@ public class UI_HealthRing : MonoBehaviour
     {
         if (_haloSprite == null)
         {
-            _haloSprite = UI_StarShine.DrawSprite(128, HaloPixel);
+            _haloSprite = UI_StarShine.DrawSprite(256, HaloPixel);
             _glintSprite = UI_StarShine.DrawSprite(64, GlintPixel);
         }
 
         // 링 바깥으로 번지는 후광: 체력이 낮거나 맞았을 때 붉게, 회복하면 금빛으로
-        Image halo = UIKit.CreateImage("RingHalo", parent, _haloSprite, Color.clear);
-        UIKit.Place(halo.rectTransform, anchor, position, size * GlowScale);
         Image track = UIKit.CreateImage("RingTrack", parent, band, TrackColor);
         UIKit.Place(track.rectTransform, anchor, position, size);
         Image[] ghost = CreateHalves("RingGhost", parent, band, GhostColor, anchor, position, size);
         Image[] fill = CreateHalves("RingFill", parent, band, FillColor, anchor, position, size);
+        Image halo = UIKit.CreateImage("RingHalo", parent, _haloSprite, Color.clear);
+        UIKit.Place(halo.rectTransform, anchor, position, size);
 
         var marker = new Image[2];
         for (int i = 0; i < 2; i++)
@@ -123,11 +126,12 @@ public class UI_HealthRing : MonoBehaviour
         return new Color(1f, 1f, 1f, Mathf.Clamp01(core + haze * haze * 0.5f));
     }
 
-    // 링 띠 둘레에 번지는 고리 모양 빛 (이미지 반지름 1 = 링의 GlowScale배)
+    // 링 띠 중앙에서 밝아지고 띠 가장자리에서 사라진다.
     private static Color HaloPixel(float x, float y)
     {
-        float offset = (Mathf.Sqrt(x * x + y * y) - 0.80f) / 0.085f;
-        return new Color(1f, 1f, 1f, Mathf.Exp(-offset * offset));
+        float distance = Mathf.Abs(Mathf.Sqrt(x * x + y * y) - BandRadiusRatio);
+        float alpha = 1f - Mathf.SmoothStep(0f, 1f, distance / BandHalfWidthRatio);
+        return new Color(1f, 1f, 1f, alpha);
     }
 
     private void Update()
@@ -225,40 +229,52 @@ public class UI_HealthRing : MonoBehaviour
         }
 
         float now = Time.unscaledTime;
-        float ratio = _resourceMode ? 1f : Ratio(_health);
+        float ratio = _resourceMode ? _resource.Ratio : Ratio(_health);
+        bool isLow = ratio > 0f && ratio < LowRatioThreshold;
         float fill = _orbFill != null ? _orbFill.fillAmount : ratio;
         float ghost = _orbGhost != null ? _orbGhost.fillAmount : fill;
-        if (_lastFill >= 0f && fill < _lastFill - 0.002f)
+        float effectFill = _resourceMode ? ratio : fill;
+        if (_lastFill >= 0f && effectFill < _lastFill - 0.002f)
         {
             _flashUntil = now + HitFlashSeconds;
         }
 
-        if (_lastFill >= 0f && fill > _lastFill + 0.002f)
+        if (_lastFill >= 0f && effectFill > _lastFill + 0.002f)
         {
             _healUntil = now + HealGlowSeconds;
         }
 
-        _lastFill = fill;
+        _lastFill = effectFill;
         Apply(_fill, fill);
         Apply(_ghost, ghost);
 
         float flash = Mathf.Clamp01((_flashUntil - now) / HitFlashSeconds);
-        float low = ratio > 0f && ratio < LowHealthRatio ? 0.5f + 0.5f * Mathf.Sin(now * LowPulseSpeed) : 0f;
+        float low = isLow ? 0.5f + 0.5f * Mathf.Sin(now * LowPulseSpeed) : 0f;
         float breath = 0.5f + 0.5f * Mathf.Sin(now * IdleBreathSpeed);
-        var fillColor = Color.Lerp(_fillColor, _flashColor, Mathf.Max(flash, low * 0.6f, breath * 0.12f));
+        Color baseFillColor = _fillColor;
+        Color baseMarkerColor = _markerColor;
+        if (isLow)
+        {
+            baseFillColor = _resourceMode ? Color.Lerp(_fillColor, Color.white, 0.28f) : CriticalFillColor;
+            baseMarkerColor = _resourceMode ? Color.Lerp(_markerColor, Color.white, 0.45f) : CriticalMarkerColor;
+        }
+
+        var fillColor = Color.Lerp(baseFillColor, _flashColor, Mathf.Max(flash, low * 0.6f, breath * 0.12f));
         _fill[0].color = _fill[1].color = fillColor;
-        UpdateMarkers(fill, now, flash, low);
+        UpdateMarkers(fill, now, flash, low, baseMarkerColor);
 
         float heal = Mathf.Clamp01((_healUntil - now) / HealGlowSeconds);
-        Color halo = heal > 0f ? HealGlowColor : _dangerColor;
-        halo.a = heal > 0f ? heal * 0.4f : Mathf.Max(flash * 0.6f, low * 0.5f);
+        Color recoveryGlow = _resourceMode ? _flashColor : HealGlowColor;
+        Color halo = heal > 0f ? recoveryGlow : _dangerColor;
+        float lowHalo = _resourceMode ? 0f : low * 0.5f;
+        halo.a = heal > 0f ? heal * 0.4f : Mathf.Max(flash * 0.6f, lowHalo);
         _halo.color = halo;
     }
 
     // 구슬 액체 높이와 정확히 같게: 구슬 액체 수평선(구슬 중심 기준 높이 (2f-1) × 구슬 반높이)과 같은 높이 아래의 링 구간이 차 있다.
     // 아래(6시)에서 한쪽으로 acos(-높이)만큼 벌어진 호다. 구슬(반높이 82)이 링 띠(반지름 약 91)보다 작아서
     // 체력이 조금이라도 있으면 링 아래 26도쯤은 이미 차 있고, 위쪽 52도는 가득 찬 순간(f=1)에만 마저 찬다.
-    private static float HalfAngle(float ratio)
+    private float HalfAngle(float ratio)
     {
         float f = Mathf.Clamp01(ratio);
         if (f <= 0f)
@@ -271,28 +287,35 @@ public class UI_HealthRing : MonoBehaviour
             return Mathf.PI;
         }
 
-        return Mathf.Acos(-(2f * f - 1f) * OrbHalfHeightRatio);
+        float angle = Mathf.Acos(-(2f * f - 1f) * OrbHalfHeightRatio);
+        if (_resourceMode)
+        {
+            angle *= Mathf.Clamp01(f / ResourceEndTransition);
+            angle = Mathf.Lerp(Mathf.PI, angle, Mathf.Clamp01((1f - f) / ResourceEndTransition));
+        }
+
+        return angle;
     }
 
-    private static void Apply(Image[] halves, float ratio)
+    private void Apply(Image[] halves, float ratio)
     {
         halves[0].fillAmount = halves[1].fillAmount = HalfAngle(ratio) / (2f * Mathf.PI);
     }
 
     // 채움의 양 끝: 액체 수평선이 링과 만나는 두 자리
-    private void UpdateMarkers(float fill, float now, float flash, float low)
+    private void UpdateMarkers(float fill, float now, float flash, float low, Color baseMarkerColor)
     {
         float visible = Mathf.Clamp01(Mathf.Min(fill - 0.002f, 0.998f - fill) / MarkerEdgeFade);
         float breath = 0.7f + 0.3f * Mathf.Sin(now * (low > 0f ? LowPulseSpeed * 1.6f : 3f));
         float angle = HalfAngle(fill);
-        var color = Color.Lerp(_markerColor, _flashColor, flash * 0.6f);
+        var color = Color.Lerp(baseMarkerColor, _flashColor, flash * 0.6f);
         color.a = visible * Mathf.Clamp01(breath + flash);
         for (int i = 0; i < 2; i++)
         {
             float side = i == 0 ? -1f : 1f;
             _marker[i].rectTransform.anchoredPosition =
                 _center + new Vector2(side * Mathf.Sin(angle), -Mathf.Cos(angle)) * _radius;
-            _marker[i].rectTransform.localScale = Vector3.one * (1f + flash * 0.35f + low * 0.15f);
+            _marker[i].rectTransform.localRotation = Quaternion.Euler(0f, 0f, 90f + side * angle * Mathf.Rad2Deg);
             _marker[i].color = color;
         }
     }

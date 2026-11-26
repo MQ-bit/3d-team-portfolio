@@ -29,6 +29,7 @@ public class UI_HealthGauge : MonoBehaviour
     public IHealth Health => _health;
     /// <summary>실제 체력 비율. 채움 애니메이션의 지연 없이 상태 색을 판정할 때 쓴다.</summary>
     public float Ratio => _target;
+    internal bool SmoothRecovery { get; set; }
 
     public void SetFillSpan(float span)
     {
@@ -49,6 +50,12 @@ public class UI_HealthGauge : MonoBehaviour
         float targetFill = _target * _fillSpan;
         if (_fill == null || Mathf.Approximately(_fill.fillAmount, targetFill))
         {
+            return;
+        }
+
+        if (SmoothRecovery && targetFill > _fill.fillAmount)
+        {
+            _fill.fillAmount = UI_OrbRefill.SmoothRise(_fill.fillAmount, targetFill);
             return;
         }
 
