@@ -64,7 +64,8 @@ namespace BoneBreaker.Generation
         [Header("경계 (3.7)")]
         [Tooltip("이웃 구역 사이 열린 폭 (타일)")]
         public Vector2Int OpeningWidth = new Vector2Int(2, 5);
-        [Min(1)] public int GimmickOpeningWidth = 2;
+        [Tooltip("가안 (11/26). 막힌 벽이 막는 열린 면 폭 (타일, 최소·최대). 여러 칸이면 칸 사이 벽 없이 창살이 이어진다")]
+        public Vector2Int GimmickOpeningWidth = new Vector2Int(1, 3);
 
         [Header("구역 안 (3.6)")]
         [Tooltip("구역 안 걸을 수 있는 칸 비율 최소")]

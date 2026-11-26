@@ -20,7 +20,9 @@ namespace BoneBreaker
         /// <param name="bars">올릴 창살. 부모(문틀)의 원점 높이를 바닥으로, 부모 렌더러 꼭대기를 자를 높이로 본다</param>
         /// <param name="sound">올라가기 시작할 때 낼 소리 이름표 (비우면 소리 없음)</param>
         /// <param name="unscaled">true면 실제 시간으로 움직인다 (게임이 느려진 연출 중에도 같은 빠르기)</param>
-        public static IEnumerator Raise(Transform bars, GimmickData data, string sound, Action onPassable, bool unscaled)
+        /// <param name="cutTop">자를 높이 (창살 기준). NaN이면 부모(문틀) 렌더러 꼭대기. 문틀 없는 창살 판은 판 꼭대기를 넘긴다</param>
+        public static IEnumerator Raise(Transform bars, GimmickData data, string sound, Action onPassable, bool unscaled,
+            float cutTop = float.NaN)
         {
             bool passed = false;
             void Pass()
@@ -39,7 +41,7 @@ namespace BoneBreaker
             }
 
             float height = TopAboveFloor(bars);
-            float cut = CutHeightLocal(bars);
+            float cut = float.IsNaN(cutTop) ? CutHeightLocal(bars) : cutTop;
             Mesh mesh = filter.mesh;   // 이 창살 전용 사본
             Vector3[] original = mesh.vertices;
             var moved = new Vector3[original.Length];
@@ -81,6 +83,14 @@ namespace BoneBreaker
             Pass();
         }
 
+        /// <summary>창살 꼭대기 높이 (창살 메시 기준). 문틀 없는 창살 판을 이 높이에서 자르면 판 꼭대기 선으로 빨려 들어가 보인다.</summary>
+        public static float MeshTop(Transform bars)
+        {
+            return bars != null && bars.TryGetComponent(out MeshFilter filter) && filter.sharedMesh != null
+                ? filter.sharedMesh.bounds.max.y - CutBelowTop
+                : float.PositiveInfinity;
+        }
+
         // 꼭짓점을 rise만큼 올리고, 자를 높이를 넘는 꼭짓점은 그 높이에 멈춘다
         private static void Lift(Mesh mesh, Vector3[] original, Vector3[] moved, float rise, float cut)
         {
@@ -115,6 +125,56 @@ namespace BoneBreaker
             Vector3 top = frame.bounds.center;
             top.y = frame.bounds.max.y;
             return bars.InverseTransformPoint(top).y - CutBelowTop;
+        }
+    }
+
+    /// <summary>
+    /// 창살을 여러 번 올리고 내리는 쪽(습격 방 출구 RaidGate)이 쓰는 꼭짓점 이동기 (11/26).
+    /// 만들 때 원래 꼭짓점을 한 번 저장해 두고, Set(rise)로 그 위치에서 rise만큼 올린 모양을 만든다 (꼭대기 높이에서 잘림).
+    /// rise = 0이면 다 내려와 닫힌 모양, rise = Height면 모두 꼭대기 선에 모여 보이지 않는다.
+    /// </summary>
+    public sealed class BarsLift
+    {
+        private readonly Mesh _mesh;
+        private readonly Vector3[] _original;
+        private readonly Vector3[] _moved;
+        private readonly float _cut;
+
+        /// <summary>다 올리는 데 필요한 높이 (창살 메시 기준).</summary>
+        public float Height { get; }
+
+        public bool IsValid => _mesh != null;
+
+        public BarsLift(Transform bars)
+        {
+            if (bars == null || !bars.TryGetComponent(out MeshFilter filter) || filter.sharedMesh == null || !filter.sharedMesh.isReadable)
+            {
+                return;
+            }
+
+            _mesh = filter.mesh;   // 이 창살 전용 사본
+            _original = _mesh.vertices;
+            _moved = new Vector3[_original.Length];
+            _cut = GateBars.MeshTop(bars);
+            Height = Mathf.Max(0f, _cut - _mesh.bounds.min.y);
+        }
+
+        public void Set(float rise)
+        {
+            if (_mesh == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _original.Length; i++)
+            {
+                Vector3 v = _original[i];
+                v.y = Mathf.Min(v.y + rise, _cut);
+                _moved[i] = v;
+            }
+
+            _mesh.vertices = _moved;
+            _mesh.RecalculateBounds();
         }
     }
 }

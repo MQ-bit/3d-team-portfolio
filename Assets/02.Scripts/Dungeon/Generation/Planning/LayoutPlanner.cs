@@ -498,7 +498,7 @@ namespace BoneBreaker.Generation
             Dir dir = DirBetween(a.Cell, b.Cell);
             int maxWidth = Mathf.Min(rules.OpeningWidth.y, rules.ZoneTiles);
             int width = gimmick
-                ? Mathf.Min(rules.GimmickOpeningWidth, rules.ZoneTiles)
+                ? rng.Next(Mathf.Clamp(rules.GimmickOpeningWidth.x, 1, rules.ZoneTiles), Mathf.Clamp(rules.GimmickOpeningWidth.y, rules.GimmickOpeningWidth.x, rules.ZoneTiles) + 1)
                 : rng.Next(Mathf.Min(rules.OpeningWidth.x, maxWidth), maxWidth + 1);
             var opening = new Opening
             {

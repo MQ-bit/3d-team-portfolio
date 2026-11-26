@@ -39,7 +39,7 @@ MonoBehaviour:
   CorridorRadius: 1
   LevelChanges: {x: 6, y: 11}
   OpeningWidth: {x: 2, y: 5}
-  GimmickOpeningWidth: 2
+  GimmickOpeningWidth: {x: 1, y: 3}
   MinOpenRatio: 0.6
   BorderErosion: 0.35
   CornerErosionMultiplier: 1.8

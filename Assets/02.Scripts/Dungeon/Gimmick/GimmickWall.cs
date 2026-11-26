@@ -7,6 +7,9 @@ namespace BoneBreaker
 {
     /// <summary>
     /// 막힌 벽 기믹 (JH27). 플레이어가 F를 CombatRulesData.WallHoldSeconds 동안 누르면 창살이 위로 올라가 길이 열린다 (감옥 문과 같은 연출, GateBars).
+    /// 11/26: 문틀(wall_doorway)을 늘려 쓰던 것을 없앴다. 열린 면 폭(여러 칸 가능) 전체를 창살 판(Gate_PanelBars, 바닥까지 턱 없음)으로
+    /// 칸마다 이어 한 메시로 막는다. 양 끝은 원래 있던 벽이 맡고, 칸 사이에는 기둥·벽 없이 창살만 이어진다.
+    /// 창살은 판 꼭대기 선으로 빨려 올라가듯 사라진다 (그 높이에서 자름).
     /// F 입력·홀드 판정은 PlayerInteraction이 한다. 이 컴포넌트는 IInteractable과 열림 연출만 갖는다.
     /// 상호작용 트리거는 Interactable 레이어, 길을 막는 충돌체는 Environment 레이어 자식으로 둔다.
     /// DungeonKit.GimmickWall에 넣으면 생성기가 BlockedWallSlot 자리에 놓는다.
@@ -19,7 +22,7 @@ namespace BoneBreaker
         [SerializeField] private CombatRulesData _rules;
         [Tooltip("창살이 올라가는 시간·덜컹거림을 읽는다 (06.ScriptableObjects/Dungeon/GimmickData)")]
         [SerializeField] private GimmickData _data;
-        [Tooltip("위로 올라갈 창살 (Gate_DoorBars 메시, 문틀의 자식). 문틀(wall_doorway)은 그대로 남는다")]
+        [Tooltip("위로 올라갈 창살. Gate_PanelBars 메시(벽 한 칸)를 넣어 두면 열린 면 폭만큼 칸마다 이어 붙인 메시로 바꾼다")]
         [SerializeField] private Transform _bars;
         [Tooltip("F 상호작용 탐지용 트리거 (Interactable 레이어). 열기 시작하면 끈다")]
         [SerializeField] private Collider _interactTrigger;
@@ -27,14 +30,8 @@ namespace BoneBreaker
         [SerializeField] private Collider[] _blockers;
         [Tooltip("길을 막는 NavMeshObstacle(carve). 창살이 지나갈 만큼 올라가면 끈다")]
         [SerializeField] private NavMeshObstacle _obstacle;
-        [Tooltip("다 열린 뒤 문 위쪽 벽(창살 꼭대기보다 위)만 덮도록 줄여서 다시 켤 상자 충돌체. 카메라가 가리는 벽틀을 반투명하게 할 때 쓴다")]
-        [SerializeField] private Collider[] _overheadColliders = System.Array.Empty<Collider>();
         [Tooltip("임시 홀드 진행 막대 (로컬 X로 늘린다). 11/23: F 안내 링 게이지(UI_InteractionPrompt)가 대신해 프리팹에서 뺐다. 비워 두면 그리지 않는다")]
         [SerializeField] private Transform _progressFill;
-
-        // 연출 값
-        [Tooltip("프리팹 기준 벽 폭 (m). 슬롯 폭에 맞춰 늘릴 때 쓴다")]
-        [SerializeField] private float _baseWidth = 4f;
 
         private PlayerInteraction _interaction;
         private Vector3 _fillScale;
@@ -59,13 +56,54 @@ namespace BoneBreaker
                 _progressFill.gameObject.SetActive(false);
             }
 
-            // shortcut: 슬롯이 여러 칸 폭이면 벽 하나를 가로로 늘린다. 모델이 늘어나 보이면 칸마다 나눠 놓는 방식으로 바꾼다
             BlockedWallSlot slot = GetComponentInParent<BlockedWallSlot>();
-            if (slot != null && slot.Width > 0f && _baseWidth > 0f)
+            if (slot != null && slot.Width > 0f)
             {
-                Vector3 scale = transform.localScale;
-                scale.x *= slot.Width / _baseWidth;
-                transform.localScale = scale;
+                FitWidth(slot.Width);
+            }
+        }
+
+        // 창살을 열린 면 폭만큼 칸마다 이어 붙이고, 길 막기·F 범위 상자도 그 폭으로 넓힌다 (늘리지 않으니 창살 간격·굵기는 그대로)
+        private void FitWidth(float width)
+        {
+            if (_bars != null && _bars.TryGetComponent(out MeshFilter filter) && filter.sharedMesh != null)
+            {
+                Mesh panel = filter.sharedMesh;
+                float panelWidth = panel.bounds.size.x;
+                int count = Mathf.Max(1, Mathf.RoundToInt(width / Mathf.Max(0.01f, panelWidth)));
+                var parts = new CombineInstance[count];
+                for (int i = 0; i < count; i++)
+                {
+                    float x = (i + 0.5f - count * 0.5f) * panelWidth - panel.bounds.center.x;
+                    parts[i] = new CombineInstance { mesh = panel, transform = Matrix4x4.Translate(new Vector3(x, 0f, 0f)) };
+                }
+
+                var combined = new Mesh { name = $"{panel.name}_x{count}" };
+                combined.CombineMeshes(parts, true, true);
+                filter.sharedMesh = combined;
+            }
+
+            foreach (Collider blocker in _blockers)
+            {
+                Widen(blocker, width);
+            }
+
+            Widen(_interactTrigger, width);
+            if (_obstacle != null)
+            {
+                Vector3 size = _obstacle.size;
+                size.x = width;
+                _obstacle.size = size;
+            }
+        }
+
+        private static void Widen(Collider collider, float width)
+        {
+            if (collider is BoxCollider box)
+            {
+                Vector3 size = box.size;
+                size.x = width;
+                box.size = size;
             }
         }
 
@@ -138,49 +176,11 @@ namespace BoneBreaker
             }
         }
 
-        // 창살을 위로 올린다 (감옥 문과 같은 연출·수치, GateBars). 지나갈 만큼 올라가면 길을 연다
+        // 창살을 위로 올린다 (감옥 문과 같은 연출·수치, GateBars). 문틀이 없으니 창살 판 꼭대기에서 잘라
+        // 꼭대기 선으로 빨려 들어가 보이게 한다. 지나갈 만큼 올라가면 길을 연다
         private IEnumerator Lift()
         {
-            float openingTop = OpeningTopWorld();
-            yield return GateBars.Raise(_bars, _data, SoundId.Gimmick_JailBars, OpenPath, false);
-
-            // 벽틀은 그대로 남으니, 문 위쪽 벽만 덮도록 상자를 줄여 다시 켠다:
-            // 지나가는 데는 걸리지 않고, 카메라(OcclusionFader)가 이 충돌체로 가리는 벽틀을 찾아 반투명하게 만든다
-            foreach (Collider overhead in _overheadColliders)
-            {
-                if (overhead is BoxCollider box && ShrinkAbove(box, openingTop))
-                {
-                    box.enabled = true;
-                }
-            }
-        }
-
-        // 창살 꼭대기 높이 (월드). 창살이 올라가기 전에 잰다
-        private float OpeningTopWorld()
-        {
-            return _bars != null && _bars.TryGetComponent(out Renderer renderer) ? renderer.bounds.max.y : float.NaN;
-        }
-
-        // 상자 충돌체를 주어진 높이(월드)부터 원래 꼭대기까지만 덮게 줄인다. 덮을 곳이 없으면 false
-        private static bool ShrinkAbove(BoxCollider box, float bottomWorld)
-        {
-            if (float.IsNaN(bottomWorld))
-            {
-                return false;
-            }
-
-            float bottom = box.transform.InverseTransformPoint(new Vector3(0f, bottomWorld, 0f)).y;
-            float top = box.center.y + box.size.y * 0.5f;
-            if (top <= bottom)
-            {
-                return false;
-            }
-
-            Vector3 size = box.size;
-            size.y = top - bottom;
-            box.size = size;
-            box.center = new Vector3(box.center.x, (top + bottom) * 0.5f, box.center.z);
-            return true;
+            yield return GateBars.Raise(_bars, _data, SoundId.Gimmick_JailBars, OpenPath, false, GateBars.MeshTop(_bars));
         }
 
         private void OpenPath()
