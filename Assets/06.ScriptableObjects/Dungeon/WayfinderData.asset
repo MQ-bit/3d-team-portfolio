@@ -17,6 +17,7 @@ MonoBehaviour:
   _lostSeconds: 40
   _guideBeyondMeters: 8
   _minGuideMeters: 6
+  _backtrackMeters: 6
   _speed: 7
   _leadMeters: 7
   _arriveMeters: 3

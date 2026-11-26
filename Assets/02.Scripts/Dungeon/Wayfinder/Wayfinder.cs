@@ -25,6 +25,8 @@ namespace BoneBreaker
     /// 11/26 끝까지 안내 (송재현): 플레이어가 빛과 다른 길로 가서 빛보다 앞선 진행률에 닿아도 거두지 않고, 안내 끝(최대 진행률 너머)까지 이어 간다.
     /// 그때 빛은 플레이어의 진행률까지 따라잡은 뒤 다시 앞장선다. 플레이어가 안내 끝보다 더 나아가면 거둔다.
     /// 11/26 빠뜨린 목표 우선 (송재현): 아직 안 구한 감옥이나 안 연 막힌 벽이 주 경로에서 플레이어가 가장 멀리 간 구역보다 앞(이미 지나친 쪽)에 있으면
+    /// 11/26 안내한 곳 기억 (송재현): 출구 쪽 안내를 끝까지 따라갔으면(도착·앞지름) 그 끝 지점의 진행률을 기억한다. 그 뒤 플레이어가
+    /// 그 지점보다 BacktrackMeters 넘게 되돌아가면 헤맴 시간을 기다리지 않고 바로 다시 나타나 안내한다. 따라오지 않아 흩어진 안내는 기억하지 않는다.
     /// 빠뜨린 것으로 본다 (닫힌 벽 때문에 출구까지 남은 길은 믿을 수 없어 주 경로 순번으로 잰다). 그러면 진행률이 올라도 헤맴 시간을 계속 세고, 안내할 때 출구 쪽 대신 가장 가까운 빠뜨린 목표 앞까지 끝까지 데려간다.
     /// </summary>
     public sealed class Wayfinder : MonoBehaviour
@@ -72,6 +74,8 @@ namespace BoneBreaker
         private int _furthestMain = -1;
         // 지금 안내가 빠뜨린 목표로 가는 안내인지 (출구 진행률로 거두지 않는다)
         private bool _guidingMissed;
+        // 한 번 안내해 준 끝 지점의 출구까지 남은 길 (가장 멀리 안내한 곳). 없으면 무한
+        private float _guidedRemaining = float.PositiveInfinity;
         private NavMeshPath _gatePath;
         private DungeonLayout _layout;
         private DungeonGenerator _generator;
@@ -215,6 +219,7 @@ namespace BoneBreaker
         {
             HideGuideNow();
             _best = float.PositiveInfinity;
+            _guidedRemaining = float.PositiveInfinity;
             _lostTimer = 0f;
             _checkTimer = 0f;
             _hasGoal = false;
@@ -440,9 +445,18 @@ namespace BoneBreaker
                 float routeLength = _routeDistances.Count > 0 ? _routeDistances[_routeDistances.Count - 1] : 0f;
                 if (!_guidingMissed && remaining < _guideStartRemaining - routeLength - PassGuideMeters)
                 {
+                    RememberGuided();
                     Dismiss();
                 }
 
+                return;
+            }
+
+            // 안내해 준 곳보다 되돌아갔으면 헤맴 시간을 기다리지 않고 바로 다시 안내한다
+            if (remaining > _guidedRemaining + _data.BacktrackMeters)
+            {
+                _lostTimer = 0f;
+                StartGuide(player, remaining, pathLength);
                 return;
             }
 
@@ -690,10 +704,29 @@ namespace BoneBreaker
             Vector3 toEnd = _route[_route.Count - 1] - player;
             toEnd.y = 0f;
             bool arrived = _travelled >= routeLength && toEnd.magnitude <= _data.ArriveMeters;
-            if (arrived || _waitTimer >= _data.GiveUpSeconds)
+            if (arrived)
             {
+                RememberGuided();
                 Dismiss();
             }
+            else if (_waitTimer >= _data.GiveUpSeconds)
+            {
+                // 따라오지 않아 흩어진다: 일부러 다른 데로 가는 중일 수 있으니 기억을 지워 바로 다시 나오지 않게 한다
+                _guidedRemaining = float.PositiveInfinity;
+                Dismiss();
+            }
+        }
+
+        // 출구 쪽 안내를 끝까지 따라왔다: 안내 끝 지점의 진행률을 기억한다 (빠뜨린 목표 안내는 출구 진행률과 상관없어 빼고)
+        private void RememberGuided()
+        {
+            if (_guidingMissed || _routeDistances.Count == 0)
+            {
+                return;
+            }
+
+            float end = _guideStartRemaining - _routeDistances[_routeDistances.Count - 1];
+            _guidedRemaining = Mathf.Min(_guidedRemaining, end);
         }
 
         private Vector3 PointOnRoute(float distance)

@@ -23,6 +23,8 @@ namespace BoneBreaker
         [SerializeField, Min(0f)] private float _guideBeyondMeters = 8f;
         [Tooltip("안내하는 길이가 이보다 짧으면 띄우지 않는다 (m)")]
         [SerializeField, Min(0f)] private float _minGuideMeters = 6f;
+        [Tooltip("가안 (11/26). 한 번 안내해 준 끝 지점보다 출구까지 남은 길이 이만큼(m) 늘면(되돌아가면) 헤맴 시간을 기다리지 않고 바로 다시 안내한다")]
+        [SerializeField, Min(0f)] private float _backtrackMeters = 6f;
 
         [Header("빛 움직임 (가안)")]
         [Tooltip("날아가는 속도 (m/s)")]
@@ -46,6 +48,7 @@ namespace BoneBreaker
         public float LostSeconds => _lostSeconds;
         public float GuideBeyondMeters => _guideBeyondMeters;
         public float MinGuideMeters => _minGuideMeters;
+        public float BacktrackMeters => _backtrackMeters;
         public float Speed => _speed;
         public float LeadMeters => _leadMeters;
         public float ArriveMeters => _arriveMeters;
