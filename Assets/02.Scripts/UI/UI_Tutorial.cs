@@ -1,126 +1,84 @@
+using System;
 using System.Collections.Generic;
 using BoneBreaker;
+using BoneBreaker.Enemy;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.UI;
 
 /// <summary>
-/// 처음 플레이할 때 한 번만 나오는 조작 키·화면 안내. 따로 화면을 만들지 않고 HUD 캔버스 위에 팝업을 차례로 띄운다.
-/// 단계마다 화면을 어둡게 하고 설명하는 HUD(체력 바, 스킬 칸 등)만 밝게 남겨 금색 테두리를 두른다.
-/// 안내 중에는 게임을 멈춘다(TimeControl). 클릭이나 Enter로 다음 단계, Esc로 건너뛴다. Space는 회피 키라 쓰지 않는다.
-/// 끝까지 보거나 건너뛰면 PlayerPrefs(TutorialData.SeenKey)에 기록해 다음 플레이부터는 나오지 않는다.
-/// HUD_Canvas 안에 붙인다. 팝업은 같은 캔버스 아래 정렬 순서만 올린 하위 캔버스에 코드로 만든다 (따로 넣을 에셋 없음).
-/// 단계 내용은 TutorialData(06.ScriptableObjects/UI/TutorialData)에서 읽는다.
+/// 상황 안내 (11/26 개편). 처음에 조작을 한꺼번에 설명하지 않고, 그 조작이 필요해지는 순간에 짧은 안내 카드를 하나씩 띄운다.
+/// - 직업을 골라 던전에 들어오면 그 직업의 이동·목표 → 적이 보이면 평타·강공격 → 처음 맞으면 회피 → 여러 번 맞히면 패시브 순으로 이어진다.
+/// - Q·E·R은 열리는 순간 그 스킬 설명을 띄운다. 뼈가 처음 모이면 스킬을 사는 법을 알려 준다.
+/// - 감옥 앞에 서면 구출, 동료가 합류하면 동료 칸 → 싸울 때 숫자 키 지시 → 핑, 동료가 붙잡히거나 쓰러지면 그때 알려 준다.
+/// 안내가 떠 있는 동안 게임을 멈추고(TimeControl), 좌클릭으로 넘긴다. 같은 때 뜰 안내가 더 있으면 멈춘 채로 바로 이어 보여 준다.
+/// 넘긴 좌클릭이 공격으로 이어지지 않게, 버튼을 뗀 뒤에 시간을 되돌린다.
+/// 한 번 본 안내는 PlayerPrefs에 기록해 다시 뜨지 않는다. 직업마다 다른 안내는 Id가 달라 직업을 처음 고를 때마다 나온다.
+/// 안내 내용·순서·조건은 TutorialData(06.ScriptableObjects/UI/TutorialData)에서 읽는다. 카드 모양은 UI_TutorialCard가 그린다.
+/// HUD_Canvas 안에 붙인다 (대상 HUD를 같은 캔버스에서 찾는다).
 /// </summary>
 public class UI_Tutorial : MonoBehaviour
 {
     // ---- 연출 파라미터 (게임플레이 수치 아님)
-    // 씬이 열리고 카메라가 자리를 잡은 뒤 띄우기까지 기다리는 실제 시간 (초)
-    private const float StartDelaySeconds = 0.8f;
-    // 카메라가 한 프레임에 이보다 덜 움직이면 자리를 잡았다고 본다 (m). 그래도 이 시간이 지나면 연다 (초)
+    private const float PollInterval = 0.2f;
+    // 카메라가 한 프레임에 이보다 덜 움직이면 자리를 잡았다고 본다 (m). 그래도 이 시간이 지나면 시작한다 (초)
     private const float CameraSettleDistance = 0.005f;
     private const float MaxCameraWaitSeconds = 4f;
-    private const float FadeSeconds = 0.2f;
-    // 단계가 바뀐 직후 입력을 받지 않는 시간. 연타로 두 단계를 한꺼번에 넘기지 않게 한다
-    private const float InputLockSeconds = 0.2f;
-    private const float SlideDistance = 20f;
-    private const float PulseSpeed = 5f;
-    private const float KeyPressInterval = 0.45f;
-    private const int SortingOrder = 90; // HUD(10)·경험치(15)·부순 뼈(20) 위, 결과 화면(100) 아래
-    private const float HolePadding = 10f;
-    private const float PopupGap = 26f;
-    private const float ScreenMargin = 24f;
-    private const float Padding = 30f;
-    private const float MinPanelWidth = 500f;
-    private const int TitleSize = 28;
-    private const int BodySize = 22;
-    private const int KeySize = 22;
-    private const int SmallSize = 18;
-    private const float BodyLineSpacing = 1.15f;
-    private const float KeyHeight = 44f;
-    private const float KeyMinWidth = 50f;
-    private const float KeyGap = 12f;
-    private const float FooterHeight = 58f;
+    private const float PoolSearchInterval = 1f;
     private const float PlayerFallbackHeight = 2f;
+    // 길잡이 빛 옆에 카드를 붙일 때 빛 둘레로 비워 두는 화면 반지름 (픽셀)
+    private const float GuideScreenRadius = 18f;
+    private static readonly SkillSlot[] PurchasableSlots = { SkillSlot.Q, SkillSlot.E, SkillSlot.R };
 
-    private static readonly Color DimColor = new(0.03f, 0.02f, 0.05f, 0.6f);
-    private static readonly Color PanelColor = new(0.11f, 0.094f, 0.125f, 0.94f);
-    private static readonly Color Gold = new(0.77f, 0.66f, 0.44f, 1f);
-    private static readonly Color Cream = new(0.93f, 0.89f, 0.8f, 1f);
-    private static readonly Color Muted = new(0.63f, 0.59f, 0.53f, 1f);
-    private static readonly Color Accent = new(1f, 0.77f, 0.27f, 1f);
-    private static readonly Color KeyCapColor = new(0.89f, 0.84f, 0.74f, 1f);
-    private static readonly Color KeyBaseColor = new(0.35f, 0.31f, 0.26f, 1f);
-    private static readonly Color KeyPressedColor = new(1f, 0.82f, 0.43f, 1f);
-    private static readonly Color KeyTextColor = new(0.16f, 0.125f, 0.1f, 1f);
-    private static readonly Color BadgeColor = new(0.27f, 0.235f, 0.19f, 0.8f);
-    private static readonly Color ButtonColor = new(0.47f, 0.33f, 0.16f, 1f);
-
-    [Tooltip("안내 단계 목록과 본 적 있는지 기억하는 키 (06.ScriptableObjects/UI/TutorialData)")]
+    [Tooltip("안내 목록과 표시 시간 (06.ScriptableObjects/UI/TutorialData)")]
     [SerializeField] private TutorialData _data;
-    [Tooltip("비우면 Unity 기본 폰트(LegacyRuntime)")]
+    [Tooltip("비우면 공통 UI 폰트(UIKit.Font)")]
     [SerializeField] private Font _font;
 
-    private static Sprite _roundSprite;
-    private static Sprite _ringSprite;
-    private static Sprite _holeSprite;
-
-    private struct KeyCap
-    {
-        public RectTransform Cap;
-        public Image Image;
-        public float RestY;
-    }
-
-    private RectTransform _overlay;
-    private CanvasGroup _group;
-    private readonly Image[] _dims = new Image[4];
-    private RectTransform _hole;
-    private Image _holeOutline;
-    private Image _holeGlow;
-    private RectTransform _panel;
-    private Text _title;
-    private Text _badge;
-    private RectTransform _badgeRect;
-    private Text _body;
-    private RectTransform _keyRow;
-    private RectTransform _footer;
-    private Text _skip;
-    private Text _hint;
-    private Text _buttonLabel;
-    private RectTransform _button;
-    private readonly List<KeyCap> _keys = new List<KeyCap>();
-
-    // 단계 대상
     private Canvas _rootCanvas;
+    private UI_TutorialCard _card;
+
+    // 안내 차례
+    private readonly List<TutorialData.Hint> _queue = new List<TutorialData.Hint>();
+    private readonly HashSet<TutorialData.Hint> _fired = new HashSet<TutorialData.Hint>();
+    private TutorialData.Hint _current;
+    private float _shownAt;
+    private float _nextShowTime;
+    // 안내를 닫았고, 좌클릭을 떼면 멈춘 시간을 되돌린다
+    private bool _releasePending;
+
+    // 판 상태
+    private bool _runStarted;
+    private float _startTime;
+    private Vector3 _lastCameraPosition;
+    private bool _hasCameraSample;
+    private float _nextPollTime;
+    private int _hits;
+    private EnemyPool _pool;
+    private float _nextPoolSearchTime;
+
+    // 조종 중인 캐릭터 (바뀌면 다시 묶는다)
+    private GameObject _player;
+    private ClassType _playerClass;
+    private IHealth _health;
+    private ICombatEvents _combat;
+    private ISkillBook _skillBook;
+    private PlayerInteraction _interaction;
+    private readonly bool[] _unlocked = new bool[PurchasableSlots.Length];
+
+    // 대상 HUD (안내를 처음 띄울 때 찾는다)
+    private bool _targetsFound;
     private RectTransform _healthRect;
     private RectTransform _partyRect;
     private RectTransform _miniMapRect;
-    private readonly List<RectTransform> _qerRects = new List<RectTransform>();
-    private readonly List<RectTransform> _dodgeRects = new List<RectTransform>();
-    private readonly List<RectTransform> _mouseRects = new List<RectTransform>();
-    private Graphic[] _boneGraphics;
-    private Graphic[] _expGraphics;
-
-    private bool _running;
-    private bool _closing;
-    private int _index;
-    private float _stepStartTime;
-    private Vector2 _panelPosition;
-    private Vector3 _lastCameraPosition;
-    private bool _hasCameraSample;
+    private readonly Dictionary<SkillSlot, UI_SkillSlot> _slots = new Dictionary<SkillSlot, UI_SkillSlot>();
+    private RectTransform _boneRect;
+    private RectTransform _expRect;
 
     private void Start()
     {
-        if (_data == null || _data.Steps == null || _data.Steps.Count == 0)
+        if (_data == null || _data.Hints.Count == 0)
         {
             Debug.LogError($"[UI_Tutorial] {name}: TutorialData가 비어 있어 안내를 띄우지 않습니다.", this);
-            enabled = false;
-            return;
-        }
-
-        if (PlayerPrefs.GetInt(_data.SeenKey, 0) == 1)
-        {
             enabled = false;
             return;
         }
@@ -133,73 +91,98 @@ public class UI_Tutorial : MonoBehaviour
             return;
         }
 
-        // 카메라가 자리를 잡을 때까지 실제 시간으로 기다렸다가 Update에서 연다
-        _stepStartTime = Time.unscaledTime + StartDelaySeconds;
+        _startTime = Time.unscaledTime + _data.StartDelay;
+    }
+
+    private void OnEnable()
+    {
+        GameEvents.CompanionJoined += OnCompanionJoined;
+        GameEvents.CompanionDowned += OnCompanionDowned;
+        GameEvents.GimmickStarted += OnGimmickStarted;
+        Wayfinder.GuideStarted += OnWayfinderGuide;
     }
 
     private void OnDisable()
     {
-        if (_running || _closing)
+        GameEvents.CompanionJoined -= OnCompanionJoined;
+        GameEvents.CompanionDowned -= OnCompanionDowned;
+        GameEvents.GimmickStarted -= OnGimmickStarted;
+        Wayfinder.GuideStarted -= OnWayfinderGuide;
+        BindPlayer(null);
+        if (_current != null)
+        {
+            Wayfinder.Current?.EndNarration();
+        }
+
+        if (_current != null || _releasePending)
         {
             TimeControl.Release(this);
-            _running = false;
-            _closing = false;
+            _releasePending = false;
         }
+    }
+
+    private void OnDestroy()
+    {
+        _card?.Destroy();
     }
 
     private void Update()
     {
-        if (_closing)
+        if (Time.unscaledTime >= _nextPollTime)
         {
-            // 닫은 클릭이 같은 프레임에 공격으로 이어지지 않게, 한 프레임 뒤에 시간을 되돌린다
-            _closing = false;
-            TimeControl.Release(this);
-            enabled = false;
-            return;
+            _nextPollTime = Time.unscaledTime + PollInterval;
+            Poll();
         }
 
-        if (!_running)
+        if (_current != null)
         {
-            if (Time.unscaledTime >= _stepStartTime && (CameraSettled() || Time.unscaledTime >= _stepStartTime + MaxCameraWaitSeconds))
-            {
-                Open();
-            }
-
-            return;
+            TickCurrent();
         }
-
-        float elapsed = Time.unscaledTime - _stepStartTime;
-        Animate(elapsed);
-
-        if (elapsed < InputLockSeconds)
+        else if (_runStarted && Time.unscaledTime >= _nextShowTime && !_releasePending && !TimeControl.IsPaused && !PlayerDown)
         {
-            return;
-        }
-
-        Keyboard keyboard = Keyboard.current;
-        Mouse mouse = Mouse.current;
-        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
-        {
-            Close();
-            return;
-        }
-
-        bool next = (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
-                    || (mouse != null && mouse.leftButton.wasPressedThisFrame);
-        if (next)
-        {
-            if (_index + 1 < _data.Steps.Count)
-            {
-                ShowStep(_index + 1);
-            }
-            else
-            {
-                Close();
-            }
+            ShowNext();
         }
     }
 
-    // 시작할 때 카메라가 멀리서 플레이어 쪽으로 따라온다. 멈춘 채로 열면 카메라가 중간에 서 버리므로 다 따라온 뒤에 연다
+    // 쓰러지면 (게임 오버 화면 뒤에서 안내가 흘러가지 않게) 떠 있는 안내를 닫고 새 안내를 띄우지 않는다
+    private bool PlayerDown => _health != null && _health.Current <= 0f;
+
+    // ---- 조건 살피기 (PollInterval마다)
+
+    private void Poll()
+    {
+        BindPlayer(Party.HasPlayer ? Party.Player.Object : null);
+        if (_player == null)
+        {
+            return;
+        }
+
+        if (!_runStarted)
+        {
+            if (Time.unscaledTime >= _startTime && (CameraSettled() || Time.unscaledTime >= _startTime + MaxCameraWaitSeconds))
+            {
+                _runStarted = true;
+                Fire(TutorialTrigger.RunStart);
+            }
+
+            return;
+        }
+
+        if (InCombat())
+        {
+            Fire(TutorialTrigger.CombatStart);
+        }
+
+        PollSkills();
+        PollInteraction();
+
+        if (FindGrabbedCompanion())
+        {
+            Fire(TutorialTrigger.CompanionGrabbed);
+        }
+    }
+
+    // 시작할 때 카메라가 멀리서 플레이어 쪽으로 따라온다. 다 따라온 뒤에 첫 안내를 띄운다
     private bool CameraSettled()
     {
         Camera camera = Camera.main;
@@ -215,78 +198,495 @@ public class UI_Tutorial : MonoBehaviour
         return settled;
     }
 
-    private void Open()
+    private void PollSkills()
     {
-        FindTargets();
-        BuildOverlay();
-        TimeControl.Set(this, 0f);
-        _running = true;
-        ShowStep(0);
+        // 스킬이 열림: 열린 칸을 직전과 비교한다 (뼈로 사는 판과 레벨로 열리는 시험 씬 모두 ISkillBook으로 본다)
+        if (_skillBook != null)
+        {
+            for (int i = 0; i < PurchasableSlots.Length; i++)
+            {
+                bool unlocked = _skillBook.IsUnlocked(PurchasableSlots[i]);
+                if (unlocked && !_unlocked[i])
+                {
+                    Fire(TutorialTrigger.SkillUnlocked, PurchasableSlots[i]);
+                }
+
+                _unlocked[i] = unlocked;
+            }
+        }
+
+        BoneWallet wallet = BoneWallet.Current;
+        if (wallet == null)
+        {
+            return;
+        }
+
+        // 처음 뼈를 주움: 뼈로 스킬을 연다는 것을 초반에 알린다
+        if (wallet.TotalCollected > 0)
+        {
+            Fire(TutorialTrigger.BonesCollected);
+        }
+
+        // 잠긴 스킬을 살 뼈가 모임
+
+        foreach (SkillSlot slot in PurchasableSlots)
+        {
+            if (!wallet.IsUnlocked(slot) && wallet.CanAfford(wallet.GetUnlockCost(slot)))
+            {
+                Fire(TutorialTrigger.SkillAffordable);
+                return;
+            }
+        }
     }
 
-    private void Close()
+    private void PollInteraction()
     {
-        PlayerPrefs.SetInt(_data.SeenKey, 1);
-        PlayerPrefs.Save();
-        _running = false;
-        _closing = true;
-        if (_overlay != null)
+        TutorialTrigger? trigger = InteractionTrigger();
+        if (trigger.HasValue)
         {
-            Destroy(_overlay.gameObject);
+            Fire(trigger.Value);
+        }
+    }
+
+    private TutorialTrigger? InteractionTrigger()
+    {
+        IInteractable target = _interaction != null ? _interaction.CurrentTarget : null;
+        return target switch
+        {
+            Jail => TutorialTrigger.JailInRange,
+            GimmickWall => TutorialTrigger.WallInRange,
+            HealingAltar => TutorialTrigger.AltarInRange,
+            EscapeLever => TutorialTrigger.LeverInRange,
+            _ => null,
+        };
+    }
+
+    // 동료 목록은 Party를 직접 돈다
+    private static bool FindGrabbedCompanion()
+    {
+        IReadOnlyList<PartyMember> members = Party.Members;
+        for (int i = 0; i < members.Count; i++)
+        {
+            PartyMember member = members[i];
+            if (!member.IsPlayer && member.Status != null && member.Status.Has(StatusType.Grabbed))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // 조종 중인 캐릭터 근처에 살아 있는 적이 있는지. 활성 적 목록(EnemyPool.Active)을 직접 돈다 (물리 쿼리 없음)
+    private bool InCombat()
+    {
+        if (_player == null)
+        {
+            return false;
+        }
+
+        if (_pool == null)
+        {
+            if (Time.unscaledTime < _nextPoolSearchTime)
+            {
+                return false;
+            }
+
+            _nextPoolSearchTime = Time.unscaledTime + PoolSearchInterval;
+            _pool = FindFirstObjectByType<EnemyPool>();
+            if (_pool == null)
+            {
+                return false;
+            }
+        }
+
+        Vector3 position = _player.transform.position;
+        float radius = _data.CombatRadius;
+        IReadOnlyList<EnemyController> enemies = _pool.Active;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            EnemyController enemy = enemies[i];
+            if (enemy != null && enemy.Health != null && enemy.Health.IsAlive
+                && (enemy.transform.position - position).sqrMagnitude <= radius * radius)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // ---- 조종 중인 캐릭터 묶기
+
+    private void BindPlayer(GameObject player)
+    {
+        if (player == _player)
+        {
+            return;
+        }
+
+        if (_health != null)
+        {
+            _health.Damaged -= OnPlayerDamaged;
+        }
+
+        if (_combat != null)
+        {
+            _combat.HitLanded -= OnHitLanded;
+        }
+
+        _player = player;
+        _health = null;
+        _combat = null;
+        _skillBook = null;
+        _interaction = null;
+        if (player == null)
+        {
+            return;
+        }
+
+        PartyMember member = Party.Player;
+        _playerClass = member.Class;
+        _health = member.Health;
+        player.TryGetComponent(out _combat);
+        player.TryGetComponent(out _skillBook);
+        player.TryGetComponent(out _interaction);
+        if (_health != null)
+        {
+            _health.Damaged += OnPlayerDamaged;
+        }
+
+        if (_combat != null)
+        {
+            _combat.HitLanded += OnHitLanded;
+        }
+
+        // 이미 열려 있던 칸은 '새로 열림'으로 치지 않는다
+        for (int i = 0; i < PurchasableSlots.Length; i++)
+        {
+            _unlocked[i] = _skillBook == null || _skillBook.IsUnlocked(PurchasableSlots[i]);
+        }
+    }
+
+    private void OnPlayerDamaged(DamageInfo info, DamageResult result)
+    {
+        if (_runStarted)
+        {
+            Fire(TutorialTrigger.PlayerHurt);
+        }
+    }
+
+    private void OnHitLanded(HitReport report)
+    {
+        _hits++;
+        if (_runStarted)
+        {
+            Fire(TutorialTrigger.HitsLanded);
+        }
+    }
+
+    private void OnCompanionJoined(ClassType classType) => Fire(TutorialTrigger.CompanionJoined);
+
+    private void OnCompanionDowned(ClassType classType) => Fire(TutorialTrigger.CompanionDowned);
+
+    private void OnWayfinderGuide() => Fire(TutorialTrigger.WayfinderGuide);
+
+    private void OnGimmickStarted(GimmickKind kind)
+    {
+        if (kind == GimmickKind.EscapeHold)
+        {
+            Fire(TutorialTrigger.EscapeHoldStarted);
+        }
+    }
+
+    // ---- 안내 차례
+
+    private void Fire(TutorialTrigger trigger, SkillSlot slot = SkillSlot.None, string afterId = null)
+    {
+        if (_data == null || _player == null)
+        {
+            return;
+        }
+
+        IReadOnlyList<TutorialData.Hint> hints = _data.Hints;
+        for (int i = 0; i < hints.Count; i++)
+        {
+            TutorialData.Hint hint = hints[i];
+            if (hint.Trigger != trigger || _fired.Contains(hint) || !ClassMatches(hint.Class) || Seen(hint))
+            {
+                continue;
+            }
+
+            bool matches = trigger switch
+            {
+                TutorialTrigger.SkillUnlocked => hint.Slot == slot,
+                TutorialTrigger.HitsLanded => _hits >= hint.Count,
+                TutorialTrigger.After => hint.After == afterId,
+                _ => true,
+            };
+            if (!matches)
+            {
+                continue;
+            }
+
+            _fired.Add(hint);
+            if (hint.Urgent)
+            {
+                _queue.Insert(0, hint);
+                if (_current != null && !_current.Urgent)
+                {
+                    // 떠 있던 안내는 급한 안내 뒤로 미룬다 (끝까지 못 봤으니 다시 보여 준다)
+                    _queue.Insert(1, _current);
+                    _card.Close();
+                    _current = null;
+                    _nextShowTime = Time.unscaledTime;
+                }
+            }
+            else
+            {
+                _queue.Add(hint);
+            }
+        }
+    }
+
+    private bool ClassMatches(TutorialClass filter)
+    {
+        return filter switch
+        {
+            TutorialClass.Berserker => _playerClass == ClassType.Berserker,
+            TutorialClass.Crossbow => _playerClass == ClassType.Crossbow,
+            TutorialClass.Mage => _playerClass == ClassType.Mage,
+            _ => true,
+        };
+    }
+
+    private bool Seen(TutorialData.Hint hint) => PlayerPrefs.GetInt(_data.SeenKeyPrefix + hint.Id, 0) == 1;
+
+    private void ShowNext()
+    {
+        bool inCombat = false;
+        bool combatChecked = false;
+        for (int i = 0; i < _queue.Count; i++)
+        {
+            TutorialData.Hint hint = _queue[i];
+
+            // 그새 상황이 지나갔으면 버린다 (감옥 앞을 떠남, 동료가 이미 풀려남)
+            if (!StillRelevant(hint))
+            {
+                _queue.RemoveAt(i);
+                i--;
+                continue;
+            }
+
+            if (hint.OnlyInCombat)
+            {
+                if (!combatChecked)
+                {
+                    inCombat = InCombat();
+                    combatChecked = true;
+                }
+
+                if (!inCombat)
+                {
+                    continue;
+                }
+            }
+
+            _queue.RemoveAt(i);
+            Show(hint);
+            return;
+        }
+    }
+
+    private bool StillRelevant(TutorialData.Hint hint)
+    {
+        switch (hint.Trigger)
+        {
+            case TutorialTrigger.JailInRange:
+            case TutorialTrigger.WallInRange:
+            case TutorialTrigger.AltarInRange:
+            case TutorialTrigger.LeverInRange:
+                return InteractionTrigger() == hint.Trigger;
+            case TutorialTrigger.CompanionGrabbed:
+                return FindGrabbedCompanion();
+            default:
+                return true;
+        }
+    }
+
+    private void Show(TutorialData.Hint hint)
+    {
+        if (_card == null)
+        {
+            UIKit.Use(_data.Theme);
+            _card = new UI_TutorialCard(_rootCanvas, _font, _data.Theme);
+        }
+
+        if (!_targetsFound)
+        {
+            FindTargets();
+        }
+
+        _current = hint;
+        _shownAt = Time.unscaledTime;
+        _releasePending = false;
+        TimeControl.Set(this, 0f);
+
+        PlayerPrefs.SetInt(_data.SeenKeyPrefix + hint.Id, 1);
+        PlayerPrefs.Save();
+
+        // 길잡이가 있으면 그 빛이 플레이어 곁에 나타나 안내를 말한다 (카드는 빛 옆에 뜬다)
+        Wayfinder guide = Wayfinder.Current;
+        Color? speaker = null;
+        if (guide != null)
+        {
+            guide.BeginNarration();
+            speaker = guide.GuideColor;
+        }
+
+        _card.Show(Tag(hint.Trigger), Format(hint.Title), Format(hint.Body), hint.Keys, speaker);
+    }
+
+    private void TickCurrent()
+    {
+        TutorialData.Hint hint = _current;
+        bool atGuide = hint.Target == TutorialTarget.None || hint.Target == TutorialTarget.Guide;
+        bool hasTarget = atGuide ? TryGetGuideRect(out Rect target) : TryGetTargetRect(hint.Target, out target);
+        _card.Tick(hasTarget, target, hint.Placement, !atGuide);
+
+        if (_player == null || PlayerDown)
+        {
+            _card.Close();
+            Finish();
+            return;
+        }
+
+        // 좌클릭으로 넘긴다. 뜬 직후의 클릭(공격하던 클릭)으로 바로 넘어가지 않게 잠깐 입력을 받지 않는다
+        Mouse mouse = Mouse.current;
+        if (Time.unscaledTime - _shownAt >= _data.InputLockSeconds && mouse != null && mouse.leftButton.wasPressedThisFrame)
+        {
+            _card.Complete();
+            Finish();
+
+            // 같은 때 뜰 안내가 더 있으면 멈춘 채로 바로 잇는다
+            if (!PlayerDown)
+            {
+                ShowNext();
+            }
+        }
+    }
+
+    private void Finish()
+    {
+        Wayfinder.Current?.EndNarration();
+        string id = _current.Id;
+        _current = null;
+        _nextShowTime = Time.unscaledTime + _data.GapSeconds;
+        _releasePending = true;
+        Fire(TutorialTrigger.After, afterId: id);
+    }
+
+    // 넘긴 좌클릭이 공격으로 이어지지 않게, 버튼을 뗀 뒤에 시간을 되돌린다
+    private void ReleasePause()
+    {
+        if (!_releasePending || _current != null)
+        {
+            return;
+        }
+
+        Mouse mouse = Mouse.current;
+        if (mouse == null || !mouse.leftButton.isPressed || PlayerDown)
+        {
+            _releasePending = false;
+            TimeControl.Release(this);
+        }
+    }
+
+    private void LateUpdate()
+    {
+        ReleasePause();
+
+        // 닫힌 뒤에도 사라지는 연출은 마저 그린다
+        if (_current == null && _card != null && !_card.IsClosed)
+        {
+            _card.Tick(false, default, TutorialPlacement.Auto, false);
         }
     }
 
     [ContextMenu("안내 본 기록 지우기 (다음 플레이에 다시 나옴)")]
     private void ResetSeen()
     {
-        if (_data != null)
+        if (_data == null)
         {
-            PlayerPrefs.DeleteKey(_data.SeenKey);
-            PlayerPrefs.Save();
+            return;
         }
+
+        foreach (TutorialData.Hint hint in _data.Hints)
+        {
+            PlayerPrefs.DeleteKey(_data.SeenKeyPrefix + hint.Id);
+        }
+
+        PlayerPrefs.Save();
     }
 
-    // ---- 대상 찾기 (안내를 열 때 한 번)
+    // ---- 문구
 
-    private void FindTargets()
+    private static string Tag(TutorialTrigger trigger)
     {
-        _healthRect = RectOf(_rootCanvas.GetComponentInChildren<UI_PlayerHealth>(true));
-        _partyRect = RectOf(_rootCanvas.GetComponentInChildren<UI_Party>(true));
-        _miniMapRect = RectOf(_rootCanvas.GetComponentInChildren<MinimapView>(true));
-
-        foreach (UI_SkillSlot slot in _rootCanvas.GetComponentsInChildren<UI_SkillSlot>(true))
+        return trigger switch
         {
-            var rect = (RectTransform)slot.transform;
-            switch (slot.Slot)
+            TutorialTrigger.SkillUnlocked => "새 스킬",
+            TutorialTrigger.SkillAffordable or TutorialTrigger.BonesCollected => "성장",
+            TutorialTrigger.JailInRange or TutorialTrigger.CompanionJoined or TutorialTrigger.CompanionGrabbed
+                or TutorialTrigger.CompanionDowned => "동료",
+            _ => "안내",
+        };
+    }
+
+    // {Q} 같은 칸 이름을 지금 직업의 스킬 이름(강조색)으로 바꾼다
+    private string Format(string text)
+    {
+        if (string.IsNullOrEmpty(text) || text.IndexOf('{') < 0)
+        {
+            return text;
+        }
+
+        string color = ColorUtility.ToHtmlStringRGB(UIKit.Theme.Accent);
+        foreach (KeyValuePair<SkillSlot, UI_SkillSlot> pair in _slots)
+        {
+            string token = "{" + pair.Key + "}";
+            if (text.Contains(token))
             {
-                case SkillSlot.Q:
-                case SkillSlot.E:
-                case SkillSlot.R:
-                    _qerRects.Add(rect);
-                    break;
-                case SkillSlot.Dodge:
-                    _dodgeRects.Add(rect);
-                    break;
-                case SkillSlot.Basic:
-                case SkillSlot.Heavy:
-                    _mouseRects.Add(rect);
-                    break;
+                string skillName = string.IsNullOrEmpty(pair.Value.SkillName) ? pair.Key.ToString() : pair.Value.SkillName;
+                text = text.Replace(token, $"<color=#{color}>{skillName}</color>");
             }
         }
 
-        // 부순 뼈·경험치 바는 HUD 프리팹 밖에서 스스로 만든 캔버스에 그린다. 안내를 열 때 한 번만 찾는다
-        BoneCounter bones = FindAnyObjectByType<BoneCounter>();
-        _boneGraphics = bones != null && bones.HudRect != null ? bones.HudRect.GetComponentsInChildren<Graphic>() : null;
-        ExpBarOverlay exp = FindAnyObjectByType<ExpBarOverlay>();
-        _expGraphics = exp != null ? exp.GetComponentsInChildren<Graphic>() : null;
+        return text;
     }
 
-    private static RectTransform RectOf(Component component)
+    // ---- 대상 찾기 (처음 안내를 띄울 때 한 번)
+
+    private void FindTargets()
     {
-        return component != null ? component.transform as RectTransform : null;
+        _targetsFound = true;
+        _healthRect = RectOf(_rootCanvas.GetComponentInChildren<UI_PlayerHealth>(true));
+        _partyRect = RectOf(_rootCanvas.GetComponentInChildren<UI_Party>(true));
+        _miniMapRect = RectOf(_rootCanvas.GetComponentInChildren<MinimapView>(true));
+        foreach (UI_SkillSlot slot in _rootCanvas.GetComponentsInChildren<UI_SkillSlot>(true))
+        {
+            _slots[slot.Slot] = slot;
+        }
+
+        // 부순 뼈·경험치 바는 HUD 프리팹 밖에서 스스로 만든 캔버스에 그린다
+        BoneCounter bones = FindAnyObjectByType<BoneCounter>();
+        _boneRect = bones != null ? bones.HudRect : null;
+        ExpBarOverlay exp = FindAnyObjectByType<ExpBarOverlay>();
+        _expRect = exp != null ? exp.transform as RectTransform : null;
     }
 
-    // 대상의 화면 영역 (오버레이 로컬 좌표). 찾지 못했거나 보이지 않으면 false
+    private static RectTransform RectOf(Component component) => component != null ? component.transform as RectTransform : null;
+
     private bool TryGetTargetRect(TutorialTarget target, out Rect rect)
     {
         var bounds = new ScreenBounds();
@@ -299,10 +699,10 @@ public class UI_Tutorial : MonoBehaviour
                 bounds.Add(_healthRect);
                 break;
             case TutorialTarget.BoneCounter:
-                bounds.Add(_boneGraphics);
+                bounds.Add(_boneRect);
                 break;
             case TutorialTarget.ExpBar:
-                bounds.Add(_expGraphics);
+                bounds.Add(_expRect);
                 break;
             case TutorialTarget.MiniMap:
                 bounds.Add(_miniMapRect);
@@ -311,40 +711,84 @@ public class UI_Tutorial : MonoBehaviour
                 bounds.Add(_partyRect);
                 break;
             case TutorialTarget.SkillQER:
-                bounds.Add(_qerRects);
+                AddSlot(ref bounds, SkillSlot.Q);
+                AddSlot(ref bounds, SkillSlot.E);
+                AddSlot(ref bounds, SkillSlot.R);
                 break;
             case TutorialTarget.SkillDodge:
-                bounds.Add(_dodgeRects);
+                AddSlot(ref bounds, SkillSlot.Dodge);
                 break;
             case TutorialTarget.SkillMouse:
-                bounds.Add(_mouseRects);
+                AddSlot(ref bounds, SkillSlot.Basic);
+                AddSlot(ref bounds, SkillSlot.Heavy);
+                break;
+            case TutorialTarget.SkillQ:
+                AddSlot(ref bounds, SkillSlot.Q);
+                break;
+            case TutorialTarget.SkillE:
+                AddSlot(ref bounds, SkillSlot.E);
+                break;
+            case TutorialTarget.SkillR:
+                AddSlot(ref bounds, SkillSlot.R);
+                break;
+            case TutorialTarget.SkillPassive:
+                AddSlot(ref bounds, SkillSlot.Passive);
                 break;
         }
 
-        if (!bounds.Valid)
+        if (!bounds.Valid || _card == null)
         {
             rect = default;
             return false;
         }
 
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(_overlay, bounds.Min, null, out Vector2 min);
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(_overlay, bounds.Max, null, out Vector2 max);
-        rect = Rect.MinMaxRect(min.x - HolePadding, min.y - HolePadding, max.x + HolePadding, max.y + HolePadding);
+        rect = _card.ToOverlay(bounds.Min, bounds.Max);
         return true;
     }
 
-    private static void AddPlayer(ref ScreenBounds bounds)
+    // 길잡이 빛 둘레의 작은 영역. 빛이 없거나 화면 뒤면 false (카드는 화면 오른쪽에 뜬다)
+    private bool TryGetGuideRect(out Rect rect)
+    {
+        rect = default;
+        Wayfinder guide = Wayfinder.Current;
+        Camera camera = Camera.main;
+        if (guide == null || camera == null || _card == null || !guide.TryGetGuidePosition(out Vector3 world))
+        {
+            return false;
+        }
+
+        Vector3 screen = camera.WorldToScreenPoint(world);
+        if (screen.z <= 0f)
+        {
+            return false;
+        }
+
+        var bounds = new ScreenBounds();
+        bounds.Add(new Vector2(screen.x - GuideScreenRadius, screen.y - GuideScreenRadius));
+        bounds.Add(new Vector2(screen.x + GuideScreenRadius, screen.y + GuideScreenRadius));
+        rect = _card.ToOverlay(bounds.Min, bounds.Max);
+        return true;
+    }
+
+    private void AddSlot(ref ScreenBounds bounds, SkillSlot slot)
+    {
+        if (_slots.TryGetValue(slot, out UI_SkillSlot view) && view != null)
+        {
+            bounds.Add((RectTransform)view.transform);
+        }
+    }
+
+    private void AddPlayer(ref ScreenBounds bounds)
     {
         Camera camera = Camera.main;
-        if (!Party.HasPlayer || camera == null)
+        if (_player == null || camera == null)
         {
             return;
         }
 
-        GameObject player = Party.Player.Object;
-        Bounds world = player.TryGetComponent(out Collider collider)
+        Bounds world = _player.TryGetComponent(out Collider collider)
             ? collider.bounds
-            : new Bounds(player.transform.position + Vector3.up * PlayerFallbackHeight * 0.5f, new Vector3(1f, PlayerFallbackHeight, 1f));
+            : new Bounds(_player.transform.position + Vector3.up * PlayerFallbackHeight * 0.5f, new Vector3(1f, PlayerFallbackHeight, 1f));
         Vector3 c = world.center;
         Vector3 e = world.extents;
         for (int i = 0; i < 8; i++)
@@ -361,6 +805,8 @@ public class UI_Tutorial : MonoBehaviour
     // 여러 UI 요소를 감싸는 화면 좌표 사각형
     private struct ScreenBounds
     {
+        private static readonly Vector3[] Corners = new Vector3[4];
+
         public Vector2 Min;
         public Vector2 Max;
         public bool Valid;
@@ -379,476 +825,11 @@ public class UI_Tutorial : MonoBehaviour
                 return;
             }
 
-            var corners = new Vector3[4];
-            rect.GetWorldCorners(corners);
-            foreach (Vector3 corner in corners)
+            rect.GetWorldCorners(Corners);
+            foreach (Vector3 corner in Corners)
             {
                 Add(RectTransformUtility.WorldToScreenPoint(null, corner));
             }
         }
-
-        public void Add(List<RectTransform> rects)
-        {
-            foreach (RectTransform rect in rects)
-            {
-                Add(rect);
-            }
-        }
-
-        // 글자는 칸 전체가 아니라 실제 글자 폭만 감싼다 (부순 뼈 글자 칸이 글자보다 넓다)
-        public void Add(Graphic[] graphics)
-        {
-            if (graphics == null)
-            {
-                return;
-            }
-
-            var corners = new Vector3[4];
-            foreach (Graphic graphic in graphics)
-            {
-                if (graphic == null || !graphic.isActiveAndEnabled)
-                {
-                    continue;
-                }
-
-                graphic.rectTransform.GetWorldCorners(corners);
-                Vector2 min = RectTransformUtility.WorldToScreenPoint(null, corners[0]);
-                Vector2 max = RectTransformUtility.WorldToScreenPoint(null, corners[2]);
-                if (graphic is Text text)
-                {
-                    float scale = graphic.rectTransform.lossyScale.x;
-                    float width = Mathf.Min(max.x - min.x, text.preferredWidth * scale);
-                    float height = Mathf.Min(max.y - min.y, text.preferredHeight * scale);
-                    float x = TextAnchorX(text.alignment, min.x, max.x, width);
-                    float y = TextAnchorY(text.alignment, min.y, max.y, height);
-                    min = new Vector2(x, y);
-                    max = new Vector2(x + width, y + height);
-                }
-
-                Add(min);
-                Add(max);
-            }
-        }
-
-        private static float TextAnchorX(TextAnchor anchor, float left, float right, float width)
-        {
-            switch (anchor)
-            {
-                case TextAnchor.UpperLeft:
-                case TextAnchor.MiddleLeft:
-                case TextAnchor.LowerLeft:
-                    return left;
-                case TextAnchor.UpperRight:
-                case TextAnchor.MiddleRight:
-                case TextAnchor.LowerRight:
-                    return right - width;
-                default:
-                    return (left + right - width) * 0.5f;
-            }
-        }
-
-        private static float TextAnchorY(TextAnchor anchor, float bottom, float top, float height)
-        {
-            switch (anchor)
-            {
-                case TextAnchor.UpperLeft:
-                case TextAnchor.UpperCenter:
-                case TextAnchor.UpperRight:
-                    return top - height;
-                case TextAnchor.LowerLeft:
-                case TextAnchor.LowerCenter:
-                case TextAnchor.LowerRight:
-                    return bottom;
-                default:
-                    return (bottom + top - height) * 0.5f;
-            }
-        }
-    }
-
-    // ---- 단계 표시
-
-    private void ShowStep(int index)
-    {
-        _index = index;
-        _stepStartTime = Time.unscaledTime;
-        TutorialData.Step step = _data.Steps[index];
-        bool last = index == _data.Steps.Count - 1;
-
-        _title.text = step.Title;
-        _badge.text = $"{index + 1} / {_data.Steps.Count}";
-        _body.text = step.Body;
-        _skip.gameObject.SetActive(!last);
-        _buttonLabel.text = last ? "시작하기  ▶" : "다음  ▶";
-        BuildKeys(step.Keys);
-
-        // 팝업 크기: 제목·설명·키 줄 중 가장 넓은 것에 맞춘다
-        float badgeWidth = _badge.preferredWidth + 20f;
-        _badgeRect.sizeDelta = new Vector2(badgeWidth, 28f);
-        float keysWidth = 0f;
-        foreach (KeyCap key in _keys)
-        {
-            keysWidth += key.Cap.sizeDelta.x + KeyGap;
-        }
-
-        float contentWidth = Mathf.Max(MinPanelWidth, _title.preferredWidth + badgeWidth + 24f, _body.preferredWidth, keysWidth);
-        float bodyHeight = _body.preferredHeight;
-        float height = Padding + 36f + 14f + bodyHeight + (_keys.Count > 0 ? 18f + KeyHeight + 4f : 0f) + 18f + FooterHeight;
-        float width = contentWidth + Padding * 2f;
-        _panel.sizeDelta = new Vector2(width, height);
-
-        float y = -Padding;
-        Place(_title.rectTransform, Padding, y, contentWidth, 36f);
-        _badgeRect.anchoredPosition = new Vector2(-Padding, y - 4f);
-        y -= 36f + 14f;
-        Place(_body.rectTransform, Padding, y, contentWidth, bodyHeight);
-        y -= bodyHeight;
-        if (_keys.Count > 0)
-        {
-            y -= 18f;
-            Place(_keyRow, Padding, y, contentWidth, KeyHeight + 4f);
-        }
-
-        _keyRow.gameObject.SetActive(_keys.Count > 0);
-
-        // 대상 영역과 팝업 위치
-        bool hasTarget = TryGetTargetRect(step.Target, out Rect target);
-        SetHole(hasTarget, target);
-        _panelPosition = PanelPosition(step.Placement, hasTarget, target, _panel.sizeDelta);
-        Animate(0f);
-    }
-
-    private static void Place(RectTransform rect, float x, float y, float width, float height)
-    {
-        rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
-        rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = new Vector2(x, y);
-        rect.sizeDelta = new Vector2(width, height);
-    }
-
-    private void BuildKeys(string[] keys)
-    {
-        foreach (KeyCap key in _keys)
-        {
-            Destroy(key.Cap.parent.gameObject);
-        }
-
-        _keys.Clear();
-        if (keys == null)
-        {
-            return;
-        }
-
-        float x = 0f;
-        foreach (string label in keys)
-        {
-            if (string.IsNullOrEmpty(label))
-            {
-                continue;
-            }
-
-            RectTransform root = new GameObject("Key_" + label, typeof(RectTransform)).GetComponent<RectTransform>();
-            root.SetParent(_keyRow, false);
-
-            Text measure = CreateText("Label", root, label, KeySize, FontStyle.Bold, KeyTextColor, TextAnchor.MiddleCenter);
-            float width = Mathf.Max(KeyMinWidth, measure.preferredWidth + 28f);
-            Place(root, x, 0f, width, KeyHeight + 4f);
-
-            Image baseImage = CreateImage("Base", root, _roundSprite, KeyBaseColor);
-            Place(baseImage.rectTransform, 0f, -4f, width, KeyHeight);
-            Image cap = CreateImage("Cap", root, _roundSprite, KeyCapColor);
-            Place(cap.rectTransform, 0f, 0f, width, KeyHeight);
-            measure.transform.SetParent(cap.transform, false);
-            Stretch(measure.rectTransform);
-
-            _keys.Add(new KeyCap { Cap = cap.rectTransform, Image = cap, RestY = 0f });
-            x += width + KeyGap;
-        }
-    }
-
-    private void SetHole(bool visible, Rect hole)
-    {
-        Vector2 size = _overlay.rect.size;
-        float left = -size.x * 0.5f;
-        float right = size.x * 0.5f;
-        float bottom = -size.y * 0.5f;
-        float top = size.y * 0.5f;
-
-        if (!visible)
-        {
-            SetDim(_dims[0], left, bottom, right, top);
-            for (int i = 1; i < _dims.Length; i++)
-            {
-                _dims[i].enabled = false;
-            }
-
-            _hole.gameObject.SetActive(false);
-            return;
-        }
-
-        SetDim(_dims[0], left, hole.yMax, right, top);
-        SetDim(_dims[1], left, bottom, right, hole.yMin);
-        SetDim(_dims[2], left, hole.yMin, hole.xMin, hole.yMax);
-        SetDim(_dims[3], hole.xMax, hole.yMin, right, hole.yMax);
-        _hole.gameObject.SetActive(true);
-        _hole.anchoredPosition = hole.center;
-        _hole.sizeDelta = hole.size;
-    }
-
-    private static void SetDim(Image image, float xMin, float yMin, float xMax, float yMax)
-    {
-        image.enabled = xMax > xMin && yMax > yMin;
-        RectTransform rect = image.rectTransform;
-        rect.anchoredPosition = new Vector2((xMin + xMax) * 0.5f, (yMin + yMax) * 0.5f);
-        rect.sizeDelta = new Vector2(xMax - xMin, yMax - yMin);
-    }
-
-    private Vector2 PanelPosition(TutorialPlacement placement, bool hasTarget, Rect target, Vector2 panel)
-    {
-        Vector2 position = Vector2.zero;
-        if (hasTarget)
-        {
-            if (placement == TutorialPlacement.Auto)
-            {
-                placement = target.center.y < 0f ? TutorialPlacement.Above : TutorialPlacement.Below;
-            }
-
-            switch (placement)
-            {
-                case TutorialPlacement.Above:
-                    position = new Vector2(target.center.x, target.yMax + PopupGap + panel.y * 0.5f);
-                    break;
-                case TutorialPlacement.Below:
-                    position = new Vector2(target.center.x, target.yMin - PopupGap - panel.y * 0.5f);
-                    break;
-                case TutorialPlacement.Left:
-                    position = new Vector2(target.xMin - PopupGap - panel.x * 0.5f, target.center.y);
-                    break;
-                case TutorialPlacement.Right:
-                    position = new Vector2(target.xMax + PopupGap + panel.x * 0.5f, target.center.y);
-                    break;
-            }
-        }
-
-        // 화면 밖으로 나가지 않게
-        Vector2 half = _overlay.rect.size * 0.5f - panel * 0.5f - Vector2.one * ScreenMargin;
-        position.x = Mathf.Clamp(position.x, -Mathf.Max(0f, half.x), Mathf.Max(0f, half.x));
-        position.y = Mathf.Clamp(position.y, -Mathf.Max(0f, half.y), Mathf.Max(0f, half.y));
-        return position;
-    }
-
-    private void Animate(float elapsed)
-    {
-        float t = Mathf.Clamp01(elapsed / FadeSeconds);
-        float eased = 1f - (1f - t) * (1f - t);
-        _group.alpha = eased;
-        _panel.anchoredPosition = _panelPosition + Vector2.down * (SlideDistance * (1f - eased));
-
-        float pulse = 0.55f + 0.45f * Mathf.Sin(elapsed * PulseSpeed);
-        _holeOutline.color = new Color(Accent.r, Accent.g, Accent.b, pulse);
-        _holeGlow.color = new Color(Accent.r, Accent.g, Accent.b, 0.35f * pulse);
-
-        // 키가 차례로 눌리는 연출. 한 바퀴 돈 뒤 한 박자 쉰다
-        int pressed = _keys.Count > 0 ? Mathf.FloorToInt(elapsed / KeyPressInterval) % (_keys.Count + 1) : -1;
-        for (int i = 0; i < _keys.Count; i++)
-        {
-            bool down = i == pressed;
-            KeyCap key = _keys[i];
-            key.Image.color = down ? KeyPressedColor : KeyCapColor;
-            Vector2 position = key.Cap.anchoredPosition;
-            position.y = key.RestY - (down ? 4f : 0f);
-            key.Cap.anchoredPosition = position;
-        }
-    }
-
-    // ---- 화면 구성 (안내를 열 때 한 번)
-
-    private void BuildOverlay()
-    {
-        CreateSprites();
-
-        var overlayObject = new GameObject("TutorialOverlay", typeof(RectTransform), typeof(Canvas), typeof(CanvasGroup));
-        _overlay = overlayObject.GetComponent<RectTransform>();
-        _overlay.SetParent(_rootCanvas.transform, false);
-        Stretch(_overlay);
-        Canvas canvas = overlayObject.GetComponent<Canvas>();
-        canvas.overrideSorting = true;
-        canvas.sortingOrder = SortingOrder;
-        _group = overlayObject.GetComponent<CanvasGroup>();
-        _group.blocksRaycasts = false;
-        _group.interactable = false;
-
-        for (int i = 0; i < _dims.Length; i++)
-        {
-            _dims[i] = CreateImage("Dim", _overlay, null, DimColor);
-            Center(_dims[i].rectTransform);
-        }
-
-        _hole = new GameObject("Hole", typeof(RectTransform)).GetComponent<RectTransform>();
-        _hole.SetParent(_overlay, false);
-        Center(_hole);
-        Image corners = CreateImage("Corners", _hole, _holeSprite, DimColor);
-        corners.fillCenter = false;
-        Stretch(corners.rectTransform);
-        _holeGlow = CreateImage("Glow", _hole, _ringSprite, Accent);
-        Stretch(_holeGlow.rectTransform, -4f);
-        _holeOutline = CreateImage("Outline", _hole, _ringSprite, Accent);
-        Stretch(_holeOutline.rectTransform);
-
-        Image panel = CreateImage("Popup", _overlay, _roundSprite, PanelColor);
-        _panel = panel.rectTransform;
-        Center(_panel);
-        Image border = CreateImage("Border", _panel, _ringSprite, Gold);
-        Stretch(border.rectTransform);
-
-        _title = CreateText("Title", _panel, "", TitleSize, FontStyle.Bold, Accent, TextAnchor.UpperLeft);
-
-        Image badge = CreateImage("Badge", _panel, _roundSprite, BadgeColor);
-        _badgeRect = badge.rectTransform;
-        _badgeRect.anchorMin = _badgeRect.anchorMax = new Vector2(1f, 1f);
-        _badgeRect.pivot = new Vector2(1f, 1f);
-        _badge = CreateText("Text", _badgeRect, "", SmallSize, FontStyle.Bold, Cream, TextAnchor.MiddleCenter);
-        Stretch(_badge.rectTransform);
-
-        _body = CreateText("Body", _panel, "", BodySize, FontStyle.Normal, Cream, TextAnchor.UpperLeft);
-        _body.lineSpacing = BodyLineSpacing;
-
-        _keyRow = new GameObject("Keys", typeof(RectTransform)).GetComponent<RectTransform>();
-        _keyRow.SetParent(_panel, false);
-
-        // 아래 줄: 구분선, 건너뛰기, 다음 버튼
-        _footer = new GameObject("Footer", typeof(RectTransform)).GetComponent<RectTransform>();
-        _footer.SetParent(_panel, false);
-        _footer.anchorMin = new Vector2(0f, 0f);
-        _footer.anchorMax = new Vector2(1f, 0f);
-        _footer.pivot = new Vector2(0.5f, 0f);
-        _footer.anchoredPosition = Vector2.zero;
-        _footer.sizeDelta = new Vector2(0f, FooterHeight);
-
-        Image line = CreateImage("Line", _footer, null, new Color(Gold.r, Gold.g, Gold.b, 0.35f));
-        RectTransform lineRect = line.rectTransform;
-        lineRect.anchorMin = new Vector2(0f, 1f);
-        lineRect.anchorMax = new Vector2(1f, 1f);
-        lineRect.pivot = new Vector2(0.5f, 1f);
-        lineRect.anchoredPosition = Vector2.zero;
-        lineRect.sizeDelta = new Vector2(-Padding, 1.5f);
-
-        _skip = CreateText("Skip", _footer, "Esc   건너뛰기", SmallSize, FontStyle.Normal, Muted, TextAnchor.MiddleLeft);
-        RectTransform skipRect = _skip.rectTransform;
-        skipRect.anchorMin = new Vector2(0f, 0f);
-        skipRect.anchorMax = new Vector2(0.5f, 1f);
-        skipRect.offsetMin = new Vector2(Padding, 0f);
-        skipRect.offsetMax = Vector2.zero;
-
-        Image button = CreateImage("Next", _footer, _roundSprite, ButtonColor);
-        _button = button.rectTransform;
-        _button.anchorMin = _button.anchorMax = new Vector2(1f, 0.5f);
-        _button.pivot = new Vector2(1f, 0.5f);
-        _button.anchoredPosition = new Vector2(-Padding * 0.7f, -2f);
-        _button.sizeDelta = new Vector2(150f, 40f);
-        Image buttonBorder = CreateImage("Border", _button, _ringSprite, Gold);
-        Stretch(buttonBorder.rectTransform);
-        _buttonLabel = CreateText("Label", _button, "", BodySize, FontStyle.Bold, Cream, TextAnchor.MiddleCenter);
-        Stretch(_buttonLabel.rectTransform);
-
-        _hint = CreateText("Hint", _footer, "클릭 / Enter", SmallSize, FontStyle.Normal, Muted, TextAnchor.MiddleRight);
-        RectTransform hintRect = _hint.rectTransform;
-        hintRect.anchorMin = hintRect.anchorMax = new Vector2(1f, 0.5f);
-        hintRect.pivot = new Vector2(1f, 0.5f);
-        hintRect.anchoredPosition = new Vector2(-Padding * 0.7f - 150f - 14f, -2f);
-        hintRect.sizeDelta = new Vector2(200f, 40f);
-    }
-
-    private Image CreateImage(string objectName, Transform parent, Sprite sprite, Color color)
-    {
-        var imageObject = new GameObject(objectName, typeof(RectTransform), typeof(Image));
-        imageObject.transform.SetParent(parent, false);
-        Image image = imageObject.GetComponent<Image>();
-        image.sprite = sprite;
-        image.type = sprite != null ? Image.Type.Sliced : Image.Type.Simple;
-        image.color = color;
-        image.raycastTarget = false;
-        return image;
-    }
-
-    private Text CreateText(string objectName, Transform parent, string value, int size, FontStyle style, Color color, TextAnchor alignment)
-    {
-        var textObject = new GameObject(objectName, typeof(RectTransform), typeof(Text));
-        textObject.transform.SetParent(parent, false);
-        Text text = textObject.GetComponent<Text>();
-        text.font = _font != null ? _font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        text.fontSize = size;
-        text.fontStyle = style;
-        text.color = color;
-        text.alignment = alignment;
-        text.horizontalOverflow = HorizontalWrapMode.Overflow;
-        text.verticalOverflow = VerticalWrapMode.Overflow;
-        text.raycastTarget = false;
-        text.text = value;
-        return text;
-    }
-
-    private static void Stretch(RectTransform rect, float inset = 0f)
-    {
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.offsetMin = new Vector2(inset, inset);
-        rect.offsetMax = new Vector2(-inset, -inset);
-    }
-
-    private static void Center(RectTransform rect)
-    {
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-    }
-
-    // ---- 코드로 그리는 둥근 사각형 스프라이트 (9분할)
-
-    private const int SpriteSize = 48;
-    private const float SpriteRadius = 14f;
-    private const float RingThickness = 2.5f;
-
-    private static void CreateSprites()
-    {
-        if (_roundSprite != null)
-        {
-            return;
-        }
-
-        _roundSprite = MakeSprite("TutorialRound", d => Mathf.Clamp01(0.5f - d));
-        _ringSprite = MakeSprite("TutorialRing", d => Mathf.Clamp01(RingThickness * 0.5f + 0.5f - Mathf.Abs(d + RingThickness * 0.5f)));
-        _holeSprite = MakeSprite("TutorialHole", d => 1f - Mathf.Clamp01(0.5f - d));
-    }
-
-    private static Sprite MakeSprite(string spriteName, System.Func<float, float> alphaFromDistance)
-    {
-        var texture = new Texture2D(SpriteSize, SpriteSize, TextureFormat.RGBA32, false)
-        {
-            name = spriteName,
-            wrapMode = TextureWrapMode.Clamp,
-            filterMode = FilterMode.Bilinear,
-        };
-
-        float half = SpriteSize * 0.5f;
-        var pixels = new Color32[SpriteSize * SpriteSize];
-        for (int y = 0; y < SpriteSize; y++)
-        {
-            for (int x = 0; x < SpriteSize; x++)
-            {
-                // 둥근 사각형까지의 거리 (안쪽은 음수)
-                float px = Mathf.Abs(x + 0.5f - half) - (half - SpriteRadius);
-                float py = Mathf.Abs(y + 0.5f - half) - (half - SpriteRadius);
-                float outside = new Vector2(Mathf.Max(px, 0f), Mathf.Max(py, 0f)).magnitude;
-                float distance = outside + Mathf.Min(Mathf.Max(px, py), 0f) - SpriteRadius;
-                byte alpha = (byte)(alphaFromDistance(distance) * 255f);
-                pixels[y * SpriteSize + x] = new Color32(255, 255, 255, alpha);
-            }
-        }
-
-        texture.SetPixels32(pixels);
-        texture.Apply();
-        float border = SpriteRadius + 2f;
-        return Sprite.Create(texture, new Rect(0f, 0f, SpriteSize, SpriteSize), new Vector2(0.5f, 0.5f), 100f, 0,
-            SpriteMeshType.FullRect, new Vector4(border, border, border, border));
     }
 }
