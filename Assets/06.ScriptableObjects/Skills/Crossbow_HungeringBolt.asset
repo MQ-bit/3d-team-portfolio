@@ -21,10 +21,10 @@ MonoBehaviour:
   _stats:
   - Key: FirstHitDamage
     Values:
-    - 40
+    - 48
   - Key: SplitDamage
     Values:
-    - 20
+    - 24
   - Key: SplitRadius
     Values:
     - 3

@@ -57,6 +57,18 @@ namespace BoneBreaker.Enemy
             Intensity = Mathf.Clamp01(curve.Evaluate(CyclePosition));
         }
 
+        /// <summary>다음 주기 처음(쉬는 구간)으로 곧장 옮긴다. 습격 방을 다 막았을 때 쉬는 구간을 보상으로 준다 (11/26).</summary>
+        public void StartNextCycle(float cycleSeconds)
+        {
+            if (cycleSeconds <= 0f)
+                return;
+
+            Cycle++;
+            _time = Cycle * cycleSeconds;
+            CyclePosition = 0f;
+            IsHeld = false;
+        }
+
         /// <summary>이번 주기 안의 position으로 곧장 옮긴다 (이미 지났으면 그대로). 몰려오기를 일찍 끝낼 때 쓴다.</summary>
         public void SkipTo(float position, float cycleSeconds)
         {

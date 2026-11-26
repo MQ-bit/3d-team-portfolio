@@ -35,11 +35,12 @@ MonoBehaviour:
   HallMinGap: 3
   HallCornerDropChance: 0.5
   HallCornerCut: {x: 1, y: 3}
+  HallPillarChance: 0.6
   CorridorChance: 0.75
   CorridorRadius: 1
   LevelChanges: {x: 6, y: 11}
   OpeningWidth: {x: 2, y: 5}
-  GimmickOpeningWidth: 2
+  GimmickOpeningWidth: {x: 1, y: 3}
   MinOpenRatio: 0.6
   BorderErosion: 0.35
   CornerErosionMultiplier: 1.8
@@ -50,6 +51,13 @@ MonoBehaviour:
   PropClusterSpacing: 6
   SpikeTrapSpacing: 24
   AltarCount: 2
+  AltarMinMainGap: 8
+  RaidRoomCount: 1
+  RaidTriggerInset: 1
+  RaidSpawnPoints: 10
   MarkerRevealDistance: 28
+  RescueCallDistance: 24
+  RescueCallInterval: 18
+  RescueFarCallInterval: 9
   MaxAttempts: 60
   TemplateAttempts: 12

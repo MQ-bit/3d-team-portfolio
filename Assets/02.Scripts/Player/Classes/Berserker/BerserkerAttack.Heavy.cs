@@ -3,6 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// 광전사 우클릭 대지 베기(MG13): 쿨타임, 본 타격과 충격파 판정, 특성이 바꾸는 수치(HeavyStat), 지면 연출 호출. 공통 상태·입력·취소는 BerserkerAttack.cs.
+/// 모션은 점프 없이 제자리에서 두 손으로 내려찍는다(Berserker_HeavyChop). 내려찍는 동안 굵은 궤적과 달아오르는 도끼 빛(BerserkerAxeGlow)을 남긴다.
 /// </summary>
 public partial class BerserkerAttack
 {
@@ -16,6 +17,18 @@ public partial class BerserkerAttack
     private float _nextHeavyTime;
     private bool _isHeavy;
     private BerserkerHeavyGroundFx _groundFx;
+
+    // 좌클·우클 연계의 모션 연결 (연출 파라미터): 평타에서 내려찍기로 섞는 시간, 내려찍기에서 평타로 걷어 내는 시간,
+    // 그리고 내려찍은 뒤 복귀 동작의 어느 지점부터 평타로 끊고 이어 칠 수 있는지 (복귀 시간 대비 비율)
+    private const float BasicToHeavyBlend = 0.18f;
+    private const float HeavyToBasicBlend = 0.2f;
+    private const float HeavyChainRatio = 0.45f;
+
+    private float _heavyChainTime;   // 이 시각부터 평타로 이어 칠 수 있다 (내려찍기 복귀 동작 중간)
+    private float _heavyQueuedUntil; // 평타 중에 누른 우클릭을 이 시각까지 기억한다 (0이면 없음)
+
+    // 평타를 시작할 수 있는 시각: 내려찍기 뒤에는 복귀 동작 중간부터, 평타 뒤에는 그 타 모션의 70% 지점부터 이어 칠 수 있다
+    private float BasicReadyTime => _isHeavy ? Mathf.Min(_heavyChainTime, _actionEndTime) : Mathf.Min(_nextBasicTime, _actionEndTime);
 
     // 우클릭을 쓸 수 있는가: SkillCooldowns가 있으면 그 충전을, 없으면 직접 센 시각을 본다
     private bool HeavyReady => _cooldowns != null ? _cooldowns.GetCharges(SkillSlot.Heavy) > 0 : Time.time >= _nextHeavyTime;
@@ -41,17 +54,25 @@ public partial class BerserkerAttack
         if (_animator.IsCastingSkill)   // 방향을 도는 사이에 스킬이 시작됐으면 버린다
             return;
 
+        // 평타 동작 중에 이어 치면 자세가 튀지 않게 길게 섞는다 (좌클 → 우클 연계)
+        bool fromBasic = !_isHeavy && Time.time < _actionEndTime;
         _comboIndex = 0;
         _isHeavy = true;
-        _animator.PlayHeavy(_heavySpeed);
+        if (fromBasic)
+            _animator.PlayHeavyBlended(_heavySpeed, BasicToHeavyBlend);
+        else
+            _animator.PlayHeavy(_heavySpeed);
 
         _pendingHit = PendingHit.Heavy;
         _hitTime = Time.time + _heavyWindup;
         _actionEndTime = _hitTime + _heavyRecovery;
+        _heavyChainTime = _hitTime + _heavyRecovery * HeavyChainRatio;
         // 준비·도끼를 회수하는 구간은 빼고, 내려찍는 순간에만 한 장의 궤적을 남긴다.
         // 휘두름 윈도우도 모션처럼 배속만큼 짧아진다 (구운 궤적은 같은 배율로 빠르게 재생한다)
         _swingTrail.Begin(Mathf.Max(Time.time, _hitTime - BerserkerSwingTrail.HeavyLead / _heavySpeed), _hitTime,
             _hitTime + BerserkerSwingTrail.HeavyTail / _heavySpeed, heavy: true, swingIndex: 0, _heavySpeed);
+        // 들어 올리는 동안 도끼가 달아오르고 내려찍는 순간 번쩍인다
+        if (_axeGlow != null) _axeGlow.Play(_hitTime);
         // 쿨타임은 시전을 시작한 순간부터 센다
         if (_cooldowns != null)
             _cooldowns.StartCooldown(SkillSlot.Heavy);

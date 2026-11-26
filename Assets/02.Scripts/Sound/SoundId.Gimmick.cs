@@ -13,7 +13,9 @@ namespace BoneBreaker
         public const string Gimmick_TrapWarn = nameof(Gimmick_TrapWarn);
         public const string Gimmick_TrapSpike = nameof(Gimmick_TrapSpike);
         public const string Gimmick_Lever = nameof(Gimmick_Lever);
-        public const string Gimmick_HoldoutStart = nameof(Gimmick_HoldoutStart);
+        public const string Gimmick_HoldoutStart = nameof(Gimmick_HoldoutStart);   // 탈출구 버티기 시작, 습격 방 습격 시작
+        public const string Gimmick_RaidGateClose = nameof(Gimmick_RaidGateClose); // 습격 방 출구 철창이 솟아 닫힘 (11/26, 소리 파일 가안)
+        public const string Gimmick_RaidGateOpen = nameof(Gimmick_RaidGateOpen);   // 습격 방 출구 철창이 내려가 열림 (11/26, 소리 파일 가안)
         public const string Companion_Downed = nameof(Companion_Downed);
         public const string Companion_Revive = nameof(Companion_Revive);
         public const string UI_PingWheel = nameof(UI_PingWheel);

@@ -9,7 +9,7 @@ namespace BoneBreaker.Enemy
     /// LeftStart: 시작 구역(ZoneRole.Start) 밖으로 한 번이라도 나갔는지. 다시 들어와도 true로 남는다.
     /// Forward: 진행 방향. 지금까지 들어간 주 경로 구역 중 지금 있는(없으면 마지막으로 있던) 구역의 다음 구역 가운데 쪽.
     /// 잔가지에 들어가도 주 경로 기준을 유지한다. 마지막 구역이면 그 구역 가운데 쪽.
-    /// TryGetRouteGoal: 앞·뒤 스폰(SpawnPointFinder.TryFindAlongRoute)이 경로를 따라갈 목표 = 두 구역 앞(뒤) 가운데.
+    /// TryGetRouteGoal: 앞·뒤 스폰(SpawnPointFinder.TryFindAlongRoute)이 경로를 따라갈 목표 = 두 구역 앞(뒤) 가운데. 감옥 구역은 건너뛴다.
     /// 생성기가 없는 씬(테스트 씬)은 LeftStart가 처음부터 true이고, Forward는 플레이어가 움직인 방향(멈춰 있으면 바라보는 방향)이다.
     /// </summary>
     public sealed class DungeonRoute
@@ -19,12 +19,21 @@ namespace BoneBreaker.Enemy
 
         private DungeonGenerator _generator;
         private int _mainIndex;
+        private int _maxMainIndex;
         private Vector3 _lastSample;
         private bool _hasSample;
         private Vector3 _moveDirection;
 
         /// <summary>시작 구역 밖으로 나간 적이 있는지.</summary>
         public bool LeftStart { get; private set; } = true;
+
+        /// <summary>
+        /// 맵 진행률 0~1 (11/26, 뼈 진행률 대신): 지금까지 밟은 주 경로 구역 중 가장 먼 순번 ÷ (주 경로 구역 수 - 1).
+        /// 되돌아가도 줄지 않는다. 맵이 없으면 0.
+        /// </summary>
+        public float MapProgress => HasPlan && _generator.Plan.MainPath.Count > 1
+            ? Mathf.Clamp01((float)_maxMainIndex / (_generator.Plan.MainPath.Count - 1))
+            : 0f;
 
         public void Bind(DungeonGenerator generator)
         {
@@ -47,6 +56,7 @@ namespace BoneBreaker.Enemy
         {
             LeftStart = !HasPlan;
             _mainIndex = 0;
+            _maxMainIndex = 0;
             _hasSample = false;
             _moveDirection = Vector3.zero;
         }
@@ -62,7 +72,10 @@ namespace BoneBreaker.Enemy
             if (zone.Role != ZoneRole.Start)
                 LeftStart = true;
             if (zone.IsMain)
+            {
                 _mainIndex = zone.MainIndex;
+                _maxMainIndex = Mathf.Max(_maxMainIndex, zone.MainIndex);
+            }
         }
 
         /// <summary>진행 방향 (수평, 단위 벡터). fallback은 플레이어가 바라보는 방향.</summary>
@@ -73,6 +86,9 @@ namespace BoneBreaker.Enemy
             {
                 MapPlan plan = _generator.Plan;
                 int next = Mathf.Min(_mainIndex + 1, plan.MainPath.Count - 1);
+                // 감옥 구역은 건너뛰고 그다음 구역 쪽을 앞으로 본다 (감옥 가운데는 창살 안쪽, 11/26 송재현)
+                while (plan.MainPath[next].Role == ZoneRole.Jail && next + 1 < plan.MainPath.Count)
+                    next++;
                 direction = ZoneCenter(plan.MainPath[next]) - playerPosition;
             }
             else
@@ -99,6 +115,10 @@ namespace BoneBreaker.Enemy
 
             List<Zone> path = _generator.Plan.MainPath;
             int index = Mathf.Clamp(_mainIndex + zoneOffset, 0, path.Count - 1);
+            // 감옥 구역 가운데는 창살 안쪽이라 걸어서 닿지 않는다 (11/26 송재현). 같은 쪽으로 한 구역 더 간다
+            int step = zoneOffset > 0 ? 1 : -1;
+            while (path[index].Role == ZoneRole.Jail && index + step >= 0 && index + step < path.Count)
+                index += step;
             if (index == _mainIndex)
                 return false;
 

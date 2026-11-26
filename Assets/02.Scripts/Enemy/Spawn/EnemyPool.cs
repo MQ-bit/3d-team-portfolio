@@ -9,6 +9,9 @@ namespace BoneBreaker.Enemy
     /// 종류별 적을 미리 만들어 두고 꺼내고 돌려받는다 (씬에 하나).
     /// 대기 중인 적은 비활성 부모 아래에 두어, 위치를 먼저 옮긴 뒤 활성 부모로 옮기는 순간 켜지게 한다.
     /// 그래야 NavMeshAgent가 엉뚱한 위치(풀 오브젝트 위치)에서 켜지지 않는다.
+    /// 변형 (11/26): 한 종류 칸에 변형 프리팹(Variant)을 두면 미리 만들 때 VariantShare 비율만큼 그 프리팹으로 만든다
+    /// (예: Minion 칸에 창병 Minion_Spear 1/3). 종류(EnemyType)·최대 수·집계는 같은 칸으로 센다.
+    /// 꺼낼 때는 풀에 남은 것 중 하나라서 매번 정확한 비율은 아니지만, 미리 만든 비율대로 섞여 나온다.
     /// </summary>
     public class EnemyPool : MonoBehaviour
     {
@@ -18,12 +21,18 @@ namespace BoneBreaker.Enemy
             public EnemyType Type;
             public EnemyController Prefab;
             [Min(0)] public int Size;
+            [Tooltip("같은 종류의 변형 프리팹 (예: Minion 칸의 창병). 비우면 Prefab만 쓴다")]
+            public EnemyController Variant;
+            [Tooltip("가안 (11/26). 미리 만드는 수 중 변형 프리팹으로 만들 비율 (0~1)")]
+            [Range(0f, 1f)] public float VariantShare;
 
             public PoolEntry(EnemyType type, int size)
             {
                 Type = type;
                 Prefab = null;
                 Size = size;
+                Variant = null;
+                VariantShare = 0f;
             }
         }
 
@@ -65,12 +74,15 @@ namespace BoneBreaker.Enemy
                 }
 
                 EnemyController prefab = entry.Prefab;
+                EnemyController variant = entry.Variant;
+                float share = variant != null ? entry.VariantShare : 0f;
                 EnemyType type = entry.Type;
+                int made = 0;
                 if (prefab.Data != null && prefab.Data.EnemyType != type)
                     Debug.LogWarning($"[EnemyPool] {type} 칸의 프리팹 '{prefab.name}'은 EnemyData가 {prefab.Data.EnemyType}입니다. 설정을 확인하세요.", this);
 
                 var pool = new ObjectPool<EnemyController>(
-                    createFunc: () => Create(prefab, type),
+                    createFunc: () => Create(PickPrefab(prefab, variant, share, made++), type),
                     actionOnRelease: enemy => enemy.transform.SetParent(_inactiveRoot, false),
                     actionOnDestroy: enemy =>
                     {
@@ -179,6 +191,15 @@ namespace BoneBreaker.Enemy
             }
 
             AttackSlotManager.DrawGizmos(waitRadius.x, waitRadius.y);
+        }
+
+        // k번째로 만드는 것이 변형 차례인지: 지금까지 만든 수 × 비율의 정수 부분이 늘어나는 순간마다 (고르게 섞인다)
+        private static EnemyController PickPrefab(EnemyController prefab, EnemyController variant, float share, int index)
+        {
+            if (variant == null || share <= 0f)
+                return prefab;
+
+            return Mathf.FloorToInt((index + 1) * share) > Mathf.FloorToInt(index * share) ? variant : prefab;
         }
 
         private EnemyController Create(EnemyController prefab, EnemyType type)

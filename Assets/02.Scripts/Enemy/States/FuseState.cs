@@ -5,12 +5,16 @@ namespace BoneBreaker.Enemy
     /// <summary>
     /// 폭탄병 자폭: 대상이 공격 거리(EnemyData.AttackRange) 안에 들어오면 그 자리에 멈춰 심지를 태우고(AttackWindup초 — 자폭이 이 적의 기본 공격),
     /// 끝나면 폭발해 반경 SpecialRange 안의 파티원과 다른 적(벽 너머 제외)에게 SpecialDamage를 주고 스스로 죽는다.
+    /// 11/26 송재현: 심지가 타는 동안 FuseChaseSpeed로 대상을 따라가다가, 경고 원이 진하게 깜빡이기 시작하면(LockedProgress) 멈춘다
+    /// (걸어서 반경 밖으로 나가기만 하면 피하던 것을, 달리거나 구르기로 피하게).
     /// 심지가 타는 동안은 경직·밀림으로 끊기지 않는다. 그 사이에 죽으면 폭탄이 떨어져 따로 터진다(BomberBehaviour, 심지 SpecialWarning초).
     /// </summary>
     public sealed class FuseState : IEnemyState
     {
         // 심지 시간 중 이 비율이 지나면 경고 원을 진하게 깜빡인다 (곧 터짐)
         private const float LockedProgress = 0.6f;
+        // 심지 중 따라갈 때 대상과 이 거리(m) 안이면 더 다가가지 않는다 (판정 여유값)
+        private const float FollowStopDistance = 1f;
 
         private readonly EnemyController _controller;
         private readonly BomberBehaviour _bomber;
@@ -63,6 +67,7 @@ namespace BoneBreaker.Enemy
                 return;
 
             Brake(deltaTime);
+            Follow(deltaTime);
             _elapsed += deltaTime;
             if (_elapsed < _fuseSeconds)
             {
@@ -96,6 +101,25 @@ namespace BoneBreaker.Enemy
             float step = _brakeVelocity.magnitude * (from + to) * 0.5f * Mathf.Min(deltaTime, _brakeSeconds - _elapsed);
             if (!_controller.Motor.DashStep(_brakeVelocity, step, out _))
                 _brakeVelocity = Vector3.zero;
+        }
+
+        // 미끄러지기가 끝난 뒤, 깜빡이기 전까지 대상 쪽으로 걷는다. 벽(NavMesh 가장자리)에서는 멈춘다
+        private void Follow(float deltaTime)
+        {
+            float speed = _controller.Data.FuseChaseSpeed;
+            if (speed <= 0f || !_controller.HasTarget || _elapsed < _brakeSeconds)
+                return;
+            if (_fuseSeconds > 0f && _elapsed / _fuseSeconds >= LockedProgress)
+                return;
+
+            Vector3 toTarget = _controller.Target.Object.transform.position - _controller.transform.position;
+            toTarget.y = 0f;
+            // 이미 붙어 있으면 더 다가가지 않는다 (대상을 밀어내지 않게)
+            if (toTarget.sqrMagnitude < FollowStopDistance * FollowStopDistance)
+                return;
+
+            _controller.Motor.FaceTowards(_controller.transform.position + toTarget, _controller.Data.AimTurnSpeed);
+            _controller.Motor.DashStep(toTarget.normalized, speed * deltaTime, out _);
         }
 
         private void ShowProgress()

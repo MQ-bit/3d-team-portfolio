@@ -17,9 +17,27 @@ namespace BoneBreaker
     /// 빛은 플레이어보다 너무 앞서면 멈춰서 기다리고, 끝 지점에 닿거나 따라오지 않으면 흩어진다.
     /// ProceduralDungeon(DungeonLayout이 있는 오브젝트)에 붙인다. 다른 곳에 붙이면 씬의 DungeonLayout을 한 번 찾는다.
     /// 수치는 WayfinderData(06.ScriptableObjects/Dungeon)에서 읽는다.
+    ///
+    /// 11/26 안내자 확장: 상황 안내(UI_Tutorial)가 카드를 띄우는 동안(BeginNarration ~ EndNarration) 같은 빛이 플레이어 어깨 곁에 나타나 떠 있고,
+    /// 안내 카드는 이 빛 옆에 뜬다 (빛이 말하는 것처럼). 길 안내 중이면 길 위에 그대로 있고, 카드가 그 자리를 따라간다.
+    /// 길 안내를 시작하면 GuideStarted를 알린다 (안내자가 "따라오세요"라고 처음 한 번 말한다).
+    ///
+    /// 11/26 끝까지 안내 (송재현): 플레이어가 빛과 다른 길로 가서 빛보다 앞선 진행률에 닿아도 거두지 않고, 안내 끝(최대 진행률 너머)까지 이어 간다.
+    /// 그때 빛은 플레이어의 진행률까지 따라잡은 뒤 다시 앞장선다. 플레이어가 안내 끝보다 더 나아가면 거둔다.
+    /// 11/26 빠뜨린 목표 우선 (송재현): 아직 안 구한 감옥이나 안 연 막힌 벽이 주 경로에서 플레이어가 가장 멀리 간 구역보다 앞(이미 지나친 쪽)에 있으면
+    /// 빠뜨린 것으로 본다 (닫힌 벽 때문에 출구까지 남은 길은 믿을 수 없어 주 경로 순번으로 잰다). 그러면 진행률이 올라도 헤맴 시간을 계속 세고, 안내할 때 출구 쪽 대신 가장 가까운 빠뜨린 목표 앞까지 끝까지 데려간다.
     /// </summary>
     public sealed class Wayfinder : MonoBehaviour
     {
+        /// <summary>지금 맵의 길잡이. 없으면(시험 씬) null.</summary>
+        public static Wayfinder Current { get; private set; }
+
+        /// <summary>헤매는 플레이어에게 길 안내를 시작했을 때 → 상황 안내.</summary>
+        public static event System.Action GuideStarted;
+
+        // 안내자로 떠 있을 때 자리: 플레이어 기준 카메라 오른쪽·위 (연출 파라미터)
+        private const float NarrateSideMeters = 0.9f;
+        private const float NarrateHeight = 2.1f;
         // 연출 파라미터
         private const float HoverHeight = 1.3f;
         private const float WobbleMeters = 0.25f;
@@ -33,6 +51,10 @@ namespace BoneBreaker
         private const float GateFrontMeters = 3f;
         // 경로 길이 오차로 빛 옆에 서 있기만 해도 앞지른 것으로 보지 않게 두는 여유 (판정 여유값)
         private const float PassGuideMeters = 1f;
+        // 플레이어가 빛보다 앞선 진행률에 있을 때 빛이 따라잡는 속도 배율 (연출 값)
+        private const float CatchUpSpeedMultiplier = 2.5f;
+        // 감옥 앞 자리: 감옥 +X(창살 쪽)로 이만큼 (판정 여유값, DebugCheats와 같은 기준)
+        private const float JailFrontMeters = 4f;
 
         [SerializeField] private WayfinderData _data;
 
@@ -41,6 +63,15 @@ namespace BoneBreaker
         // 막힌 벽과 그 앞(진행 반대쪽) NavMesh 자리. 길이 끊겼을 때 안내 목표로 쓴다
         private readonly List<IInteractable> _gates = new List<IInteractable>();
         private readonly List<Vector3> _gateFronts = new List<Vector3>();
+        // 빠뜨렸는지 보는 목표: 감옥(구출)과 막힌 벽(열기), 그리고 그 앞 NavMesh 자리
+        private readonly List<IInteractable> _objectives = new List<IInteractable>();
+        private readonly List<Vector3> _objectiveFronts = new List<Vector3>();
+        // 목표가 놓인 주 경로 구역 순번 (주 경로가 아니면 -1 → 빠뜨림을 보지 않는다)
+        private readonly List<int> _objectiveMainIndex = new List<int>();
+        // 플레이어가 지금까지 들어간 주 경로 구역 중 가장 먼 순번
+        private int _furthestMain = -1;
+        // 지금 안내가 빠뜨린 목표로 가는 안내인지 (출구 진행률로 거두지 않는다)
+        private bool _guidingMissed;
         private NavMeshPath _gatePath;
         private DungeonLayout _layout;
         private DungeonGenerator _generator;
@@ -64,8 +95,79 @@ namespace BoneBreaker
         // 안내를 시작할 때 플레이어가 출구까지 남았던 길. 여기서 빛이 날아간 거리를 빼면 빛 자리의 진행률이다
         private float _guideStartRemaining;
         private float _travelled;
+        // 마지막으로 잰 플레이어의 출구까지 남은 길 (빛이 뒤처졌는지 본다)
+        private float _playerRemaining = float.PositiveInfinity;
         private float _waitTimer;
         private float _fadeTimer;
+
+        // 안내자로 말하는 중 (상황 안내 카드가 떠 있는 동안)
+        private bool _narrating;
+
+        /// <summary>빛의 색 (안내 카드의 말하는 이 표시가 같은 색을 쓴다).</summary>
+        public Color GuideColor => _data != null ? _data.Color : Color.white;
+
+        /// <summary>빛이 보이는 동안 그 자리. 안내 카드를 이 옆에 띄운다.</summary>
+        public bool TryGetGuidePosition(out Vector3 position)
+        {
+            bool visible = _guide != null && _guide.activeSelf && (_guiding || _narrating);
+            position = visible ? _guide.transform.position : default;
+            return visible;
+        }
+
+        /// <summary>안내 카드를 띄우는 동안 플레이어 곁에 나타나 떠 있는다. 길 안내 중이면 길 위에 그대로 있다.</summary>
+        public void BeginNarration()
+        {
+            if (_data == null)
+            {
+                return;
+            }
+
+            _narrating = true;
+            if (_guiding)
+            {
+                return;
+            }
+
+            bool wasVisible = _guide != null && _guide.activeSelf && _fadeTimer > 0f;
+            if (_guide == null)
+            {
+                CreateGuide();
+            }
+
+            _fadeTimer = 0f;
+            _guide.SetActive(true);
+            if (!wasVisible && Party.HasPlayer && Party.Player.Object != null)
+            {
+                // 화면 밖에서 날아오지 않게 플레이어 곁에서 바로 나타난다
+                _guide.transform.position = NarratePoint(Party.Player.Object.transform.position);
+                if (_trail != null)
+                {
+                    _trail.Clear();
+                }
+            }
+
+            ShowGuideEffects();
+        }
+
+        /// <summary>안내 카드가 닫히면 흩어진다 (길 안내 중이면 계속 길을 비춘다).</summary>
+        public void EndNarration()
+        {
+            if (!_narrating)
+            {
+                return;
+            }
+
+            _narrating = false;
+            if (!_guiding && _guide != null && _guide.activeSelf)
+            {
+                Dismiss();
+            }
+        }
+
+        private void Awake()
+        {
+            Current = this;
+        }
 
         private void Start()
         {
@@ -96,6 +198,11 @@ namespace BoneBreaker
 
         private void OnDestroy()
         {
+            if (Current == this)
+            {
+                Current = null;
+            }
+
             if (_generator != null)
             {
                 _generator.Generated -= OnGenerated;
@@ -126,9 +233,23 @@ namespace BoneBreaker
         {
             _gates.Clear();
             _gateFronts.Clear();
+            _objectives.Clear();
+            _objectiveFronts.Clear();
+            _objectiveMainIndex.Clear();
+            _furthestMain = -1;
             if (_layout == null)
             {
                 return;
+            }
+
+            foreach (Jail jail in _layout.Jails)
+            {
+                if (jail != null && NavMesh.SamplePosition(jail.transform.position + jail.transform.right * JailFrontMeters, out NavMeshHit jailFront, NavSampleRadius, NavMesh.AllAreas))
+                {
+                    _objectives.Add(jail);
+                    _objectiveFronts.Add(jailFront.position);
+                    _objectiveMainIndex.Add(MainIndexAt(jail.transform.position));
+                }
             }
 
             foreach (Transform point in _layout.BlockedWallPoints)
@@ -139,6 +260,9 @@ namespace BoneBreaker
                 {
                     _gates.Add(gate);
                     _gateFronts.Add(front.position);
+                    _objectives.Add(gate);
+                    _objectiveFronts.Add(front.position);
+                    _objectiveMainIndex.Add(MainIndexAt(point.position));
                 }
             }
         }
@@ -208,7 +332,7 @@ namespace BoneBreaker
 
         private void Update()
         {
-            if (!_hasGoal || !Party.HasPlayer || Party.Player.Object == null)
+            if (!Party.HasPlayer || Party.Player.Object == null)
             {
                 return;
             }
@@ -216,7 +340,7 @@ namespace BoneBreaker
             if (Party.Player.Health != null && Party.Player.Health.Current <= 0f)
             {
                 // 죽으면 (게임 오버 화면 뒤에 남지 않게) 바로 거둔다. 부활하면 판정을 다시 시작한다
-                if (_guiding || _fadeTimer > 0f)
+                if (_guiding || _fadeTimer > 0f || _narrating)
                 {
                     HideGuideNow();
                 }
@@ -226,20 +350,63 @@ namespace BoneBreaker
             }
 
             Vector3 player = Party.Player.Object.transform.position;
-            _checkTimer -= Time.deltaTime;
-            if (_checkTimer <= 0f)
+            if (_hasGoal)
             {
-                _checkTimer = _data.CheckInterval;
-                Check(player);
+                _checkTimer -= Time.deltaTime;
+                if (_checkTimer <= 0f)
+                {
+                    _checkTimer = _data.CheckInterval;
+                    Check(player);
+                }
             }
 
             if (_guiding)
             {
                 MoveGuide(player);
             }
+            else if (_narrating && _guide != null && _guide.activeSelf)
+            {
+                Hover(player);
+            }
             else if (_fadeTimer > 0f)
             {
                 Fade();
+            }
+        }
+
+        // ── 안내자 ──
+
+        // 플레이어 어깨 위 (카메라 기준 오른쪽). 카메라가 돌아도 늘 화면에서 같은 쪽에 보이게
+        private static Vector3 NarratePoint(Vector3 player)
+        {
+            Camera camera = Camera.main;
+            Vector3 right = camera != null ? Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized : Vector3.right;
+            return player + right * NarrateSideMeters + Vector3.up * NarrateHeight;
+        }
+
+        // 안내 카드가 떠 있는 동안은 게임이 멈추므로 실제 시간으로 맴돈다
+        private void Hover(Vector3 player)
+        {
+            float time = Time.unscaledTime * WobbleSpeed;
+            Vector3 wobble = new Vector3(Mathf.Sin(time * 1.3f), Mathf.Sin(time * 2.1f) * 0.6f, Mathf.Cos(time)) * WobbleMeters;
+            _guide.transform.position = Vector3.Lerp(_guide.transform.position, NarratePoint(player) + wobble, 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime));
+        }
+
+        private void ShowGuideEffects()
+        {
+            if (_trail != null)
+            {
+                _trail.emitting = true;
+            }
+
+            if (_sparkles != null && !_sparkles.isPlaying)
+            {
+                _sparkles.Play();
+            }
+
+            if (_light != null)
+            {
+                _light.intensity = LightIntensity;
             }
         }
 
@@ -252,16 +419,26 @@ namespace BoneBreaker
                 return;
             }
 
+            // 빠뜨린 목표가 있으면 출구 쪽으로 나아가도 헤맴 시간을 0으로 돌리지 않는다 (그쪽 안내가 우선)
+            _furthestMain = Mathf.Max(_furthestMain, MainIndexAt(player));
+            bool missed = !_guiding && FindMissedObjective(player, out _);
             if (remaining <= _best - _data.ProgressStepMeters || float.IsPositiveInfinity(_best))
             {
                 _best = remaining;
-                _lostTimer = 0f;
+                if (!missed)
+                {
+                    _lostTimer = 0f;
+                }
             }
 
             if (_guiding)
             {
-                // 안내 중에는 헤맴 판정을 쉰다. 플레이어가 빛보다 출구에 더 가까워졌으면(빛을 앞질렀으면) 거둔다
-                if (remaining < _guideStartRemaining - _travelled - PassGuideMeters)
+                // 안내 중에는 헤맴 판정을 쉰다. 플레이어가 빛보다 출구에 더 가까워졌으면(빛을 앞질렀으면) 거둔다.
+                // 빠뜨린 목표 안내는 출구 진행률과 상관없으니 도착·포기로만 거둔다
+                // 11/26: 빛을 앞질러도 안내 끝(최대 진행률 너머)까지는 이어 간다. 그보다 더 나아갔을 때만 거둔다
+                _playerRemaining = remaining;
+                float routeLength = _routeDistances.Count > 0 ? _routeDistances[_routeDistances.Count - 1] : 0f;
+                if (!_guidingMissed && remaining < _guideStartRemaining - routeLength - PassGuideMeters)
                 {
                     Dismiss();
                 }
@@ -302,8 +479,106 @@ namespace BoneBreaker
 
         // ── 안내 ──
 
+        /// <summary>
+        /// 빠뜨린 목표 중 플레이어에게서 걸어서 가장 가까운 것. 아직 상호작용할 수 있고(안 구한 감옥·안 연 벽),
+        /// 주 경로 순번이 플레이어가 가장 멀리 간 구역보다 앞이면 지나친 것으로 본다.
+        /// _corners를 덮어쓰므로 다 쓴 뒤에 부른다.
+        /// </summary>
+        private bool FindMissedObjective(Vector3 player, out int index)
+        {
+            index = -1;
+            if (_objectives.Count == 0 || !NavMesh.SamplePosition(player, out NavMeshHit from, NavSampleRadius, NavMesh.AllAreas))
+            {
+                return false;
+            }
+
+            float bestLength = float.PositiveInfinity;
+            for (int i = 0; i < _objectives.Count; i++)
+            {
+                if (_objectives[i] is not Object alive || alive == null || !_objectives[i].CanInteract(Party.Player.Object))
+                {
+                    continue;
+                }
+
+                int main = _objectiveMainIndex[i];
+                if (main < 0 || main >= _furthestMain)
+                {
+                    continue;
+                }
+
+                if (!NavMesh.CalculatePath(from.position, _objectiveFronts[i], NavMesh.AllAreas, _gatePath) || _gatePath.status != NavMeshPathStatus.PathComplete)
+                {
+                    continue;
+                }
+
+                ReadCorners(_gatePath);
+                float length = CornersLength();
+                if (length < bestLength)
+                {
+                    bestLength = length;
+                    index = i;
+                }
+            }
+
+            return index >= 0;
+        }
+
+        // 월드 위치가 놓인 주 경로 구역 순번. 주 경로가 아니거나 생성기가 없으면 -1
+        private int MainIndexAt(Vector3 world)
+        {
+            if (_generator == null || _generator.Plan == null || _generator.Rules == null)
+            {
+                return -1;
+            }
+
+            MapPlan plan = _generator.Plan;
+            Vector3 local = _generator.transform.InverseTransformPoint(world);
+            float tileSize = _generator.Rules.TileSize;
+            var tile = new Vector2Int(Mathf.FloorToInt(local.x / tileSize), Mathf.FloorToInt(local.z / tileSize));
+            if (!plan.InTiles(tile))
+            {
+                return -1;
+            }
+
+            Zone zone = plan.ZoneOfTile(tile);
+            return zone.Used && zone.IsMain ? zone.MainIndex : -1;
+        }
+
+        // 빠뜨린 목표 앞까지 끝까지 안내한다
+        private bool StartMissedGuide(Vector3 player, float remaining)
+        {
+            if (!FindMissedObjective(player, out int index)
+                || !NavMesh.SamplePosition(player, out NavMeshHit from, NavSampleRadius, NavMesh.AllAreas)
+                || !NavMesh.CalculatePath(from.position, _objectiveFronts[index], NavMesh.AllAreas, _path))
+            {
+                return false;
+            }
+
+            ReadCorners(_path);
+            float length = CornersLength();
+            if (_cornerCount == 0 || length < _data.MinGuideMeters)
+            {
+                return false;
+            }
+
+            BuildRoute(length);
+            BeginGuide(remaining, true);
+            return true;
+        }
+
         private void StartGuide(Vector3 player, float remaining, float pathLength)
         {
+            if (StartMissedGuide(player, remaining))
+            {
+                return;
+            }
+
+            // 위에서 _path·_corners를 덮어썼을 수 있으니 출구 길을 다시 잰다
+            if (!Measure(player, out remaining, out pathLength))
+            {
+                return;
+            }
+
             // 출구 길이 닫힌 막힌 벽에 끊겼으면, 끊긴 길의 끝은 출구에 직선으로 가까운 아무 곳이라 믿을 수 없다.
             // 걸어서 갈 수 있는 닫힌 벽 앞으로 길을 다시 잡는다 (안내는 그 벽 앞을 넘지 않는다)
             if (_path.status == NavMeshPathStatus.PathPartial && RouteToBlockingGate(player, out float gatePathLength))
@@ -319,12 +594,19 @@ namespace BoneBreaker
             }
 
             BuildRoute(guideLength);
+            BeginGuide(remaining, false);
+        }
+
+        private void BeginGuide(float remaining, bool missed)
+        {
             if (_guide == null)
             {
                 CreateGuide();
             }
 
+            _guidingMissed = missed;
             _guideStartRemaining = remaining;
+            _playerRemaining = remaining;
             _travelled = 0f;
             _waitTimer = 0f;
             _fadeTimer = 0f;
@@ -346,6 +628,8 @@ namespace BoneBreaker
             {
                 _light.intensity = LightIntensity;
             }
+
+            GuideStarted?.Invoke();
         }
 
         private void BuildRoute(float length)
@@ -381,8 +665,15 @@ namespace BoneBreaker
             toGuide.y = 0f;
             bool playerClose = toGuide.magnitude < _data.LeadMeters;
 
-            // 플레이어가 가까이 있을 때만 나아가고, 앞서 나가면 제자리에서 맴돌며 기다린다
-            if (playerClose)
+            // 플레이어가 가까이 있을 때만 나아가고, 앞서 나가면 제자리에서 맴돌며 기다린다.
+            // 11/26: 플레이어가 다른 길로 빛보다 앞선 진행률에 닿았으면 기다리지 않고 그 진행률까지 빠르게 따라잡는다
+            bool playerAhead = !_guidingMissed && _playerRemaining < _guideStartRemaining - _travelled - PassGuideMeters;
+            if (playerAhead)
+            {
+                _travelled = Mathf.Min(routeLength, _travelled + _data.Speed * CatchUpSpeedMultiplier * Time.deltaTime);
+                _waitTimer = 0f;
+            }
+            else if (playerClose)
             {
                 _travelled = Mathf.Min(routeLength, _travelled + _data.Speed * Time.deltaTime);
                 _waitTimer = 0f;
@@ -424,6 +715,12 @@ namespace BoneBreaker
         {
             _guiding = false;
             _lostTimer = 0f;
+            if (_narrating)
+            {
+                // 안내 카드가 떠 있으면 흩어지지 않고 플레이어 곁으로 돌아와 계속 떠 있는다
+                return;
+            }
+
             _fadeTimer = FadeSeconds;
             if (_trail != null)
             {
@@ -453,6 +750,7 @@ namespace BoneBreaker
         private void HideGuideNow()
         {
             _guiding = false;
+            _narrating = false;
             _fadeTimer = 0f;
             if (_guide != null)
             {
@@ -505,6 +803,8 @@ namespace BoneBreaker
             main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.14f);
             main.startColor = color;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
+            // 안내 카드로 게임이 멈춘 동안에도 반짝이가 살아 있게 실제 시간으로 돈다
+            main.useUnscaledTime = true;
             main.maxParticles = 120;
             ParticleSystem.EmissionModule emission = _sparkles.emission;
             emission.rateOverTime = 35f;

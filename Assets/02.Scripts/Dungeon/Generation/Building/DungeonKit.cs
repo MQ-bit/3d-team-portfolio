@@ -66,5 +66,11 @@ namespace BoneBreaker.Generation
 
         [Tooltip("넓은 방에 놓는 회복 제단 (HealingAltar). 비우면 놓지 않는다")]
         public GameObject HealingAltar;
+
+        [Tooltip("습격 방 (RaidRoom). 회복 제단이 없는 넓은 방 가운데에 놓는다. 비우면 습격 방이 없다")]
+        public GameObject RaidRoom;
+
+        [Tooltip("습격 방 출구를 칸마다 막는 철창 벽 (RaidGate). 비우면 습격 방이 길을 막지 않는다")]
+        public GameObject RaidGate;
     }
 }
