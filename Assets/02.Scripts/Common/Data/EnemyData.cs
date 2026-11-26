@@ -26,6 +26,10 @@ namespace BoneBreaker
         [SerializeField] private float _attackRecovery = 0.5f;
         [Tooltip("기본 공격 판정 부채꼴 각도(도) (Minion 90, Brute 100, Rogue 90 — 기획 7.1 범위는 제안)")]
         [SerializeField, Range(0f, 360f)] private float _attackAngle = 90f;
+        [Tooltip("가안 (11/26). 기본 공격 예비 동작 중에도 대상 쪽으로 따라붙는 속도 (이동 속도 배율). 0이면 제자리에서 휘두른다. 칼 Minion 0.8, 창병 0.6")]
+        [SerializeField, Min(0f)] private float _attackWindupChaseSpeed;
+        [Tooltip("가안 (11/26). 판정 순간 대상 쪽으로 달려드는 최대 거리 (m). 이미 가까우면 덜 달려든다. 0이면 없음. 칼 Minion 0.5(반 걸음), 창병 1.4")]
+        [SerializeField, Min(0f)] private float _attackLungeDistance;
 
         [Header("특수 스킬 (Brute 돌진 / Rogue 덮치기)")]
         [SerializeField] private float _specialWarning;
@@ -230,6 +234,8 @@ namespace BoneBreaker
         public float AttackWindup => _attackWindup;
         public float AttackRecovery => _attackRecovery;
         public float AttackAngle => _attackAngle;
+        public float AttackWindupChaseSpeed => _attackWindupChaseSpeed;
+        public float AttackLungeDistance => _attackLungeDistance;
         public float SpecialWarning => _specialWarning;
         public float SpecialRange => _specialRange;
         public float SpecialDamage => _specialDamage;

@@ -253,10 +253,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.BoneCounter
   _showHud: 1
   _theme: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
-  _fontSize: 24
-  _offset: {x: 66, y: -66}
   _boneIconMaterial: {fileID: 2100000, guid: 3bdef2ba14fe4e43acda714c5b9013ae, type: 2}
   _boneFrame: {fileID: 21300000, guid: 89539356c5e04494ebdce46355786324, type: 3}
+  _fontSize: 24
+  _offset: {x: 66, y: -66}
   _sortingOrder: 20
   _punchScale: 1.25
   _punchSeconds: 0.15
@@ -566,18 +566,28 @@ MonoBehaviour:
   - Type: 0
     Prefab: {fileID: 3404034352019733323, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
     Size: 45
+    Variant: {fileID: 2231447093581450454, guid: a79c253500026ff4ebbcc1ddd44c1c7f, type: 3}
+    VariantShare: 0.33
   - Type: 1
     Prefab: {fileID: 3867124108064223431, guid: 873c56ff5012a6c4ca17400d42aa134e, type: 3}
     Size: 3
+    Variant: {fileID: 0}
+    VariantShare: 0
   - Type: 2
     Prefab: {fileID: 8138529359425832287, guid: 684bd5575b674d04d8ec9eaf9ae207d1, type: 3}
     Size: 3
+    Variant: {fileID: 0}
+    VariantShare: 0
   - Type: 3
     Prefab: {fileID: 26337693439344428, guid: d9e914bf5dbfef34280c03e67d58cd6a, type: 3}
     Size: 3
+    Variant: {fileID: 0}
+    VariantShare: 0
   - Type: 4
     Prefab: {fileID: 2946769617642859760, guid: 0066a5cba0085a249a82446fd6792b60, type: 3}
     Size: 2
+    Variant: {fileID: 0}
+    VariantShare: 0
 --- !u!114 &5361791747375484917
 MonoBehaviour:
   m_ObjectHideFlags: 0

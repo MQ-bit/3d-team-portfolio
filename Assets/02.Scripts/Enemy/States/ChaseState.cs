@@ -8,6 +8,9 @@ namespace BoneBreaker.Enemy
     /// 공격 슬롯을 쓰는 종류(Minion)는 대상 가까이(EngageDistance) 오면 슬롯을 받아 그 자리로 가서 공격하고 (슬롯이 돌아가 있으면 그 거리부터 둘레를 돌며 퍼진다),
     /// 슬롯이 다 찼으면 SlotWaitState로 넘어간다. 대상이 없으면 제자리에서 기다린다.
     /// 슬롯은 서는 자리일 뿐이고, 때리는 것은 공격 토큰이 정한다: 슬롯이 없어도 공격 거리 안이면 토큰을 받아 때린다 (11/25).
+    /// 달려들기 (11/26): 달려드는 거리(EnemyData.AttackLungeDistance)가 있으면 공격 거리 + 그 거리 안에서 바로 공격을 시작한다.
+    /// 슬롯 자리에 닿지 않아도 된다 (움직이는 대상은 슬롯도 같이 움직여 끝내 닿지 못하고, 그러면 공격을 시작하지 못했다).
+    /// 예비 동작 중 따라붙고 판정 때 달려드는 것은 AttackState가 한다.
     /// </summary>
     public sealed class ChaseState : IEnemyState
     {
@@ -21,6 +24,10 @@ namespace BoneBreaker.Enemy
         // 슬롯 원 바깥에서 다가오므로 대상에게 붙지 않는다
         // 슬롯을 가진 채 대상과 이만큼 멀어지면(대상이 달아남·순간이동) 슬롯을 돌려준다. 가까이 있는 다른 적이 쓰게. 값은 EnemyData
         private float SlotReleaseDistance => EngageDistance + _controller.Data.SlotReleaseMargin;
+        // 이 거리 안이면 슬롯 자리와 상관없이 공격을 시작한다 (달려들기가 없으면 공격 거리 그대로)
+        private float AttackStartRange => _controller.Data.AttackRange + _controller.Data.AttackLungeDistance;
+        // 예비 동작 중 따라붙거나 달려드는 적은 슬롯 자리에 닿지 않아도 공격 거리 안이면 시작한다
+        private bool FollowsIntoAttack => _controller.Data.AttackLungeDistance > 0f || _controller.Data.AttackWindupChaseSpeed > 0f;
         private const float NavMeshCheckRadius = 0.3f;
         // 비튼 지점 근처에서 NavMesh를 찾는 반경. 벽 속이면 비틀지 않고 대상으로 곧장 간다
         private const float ApproachSampleRadius = 1f;
@@ -107,7 +114,7 @@ namespace BoneBreaker.Enemy
         {
             Vector3 targetPosition = _controller.Target.Object.transform.position;
             float distance = HorizontalDistance(targetPosition, _controller.transform.position);
-            if (distance <= _controller.Data.AttackRange && TryEnterAttack())
+            if (distance <= AttackStartRange && TryEnterAttack())
                 return true;
 
             _isHolding = false;
@@ -123,7 +130,7 @@ namespace BoneBreaker.Enemy
             float distance = HorizontalDistance(targetPosition, self);
 
             // 슬롯이 없어도 공격 거리 안이고 토큰이 남았으면 바로 때린다 (자리와 공격 권한은 따로, 11/25)
-            if (!_controller.HasSlot && distance <= _controller.Data.AttackRange && TryEnterAttack())
+            if ((!_controller.HasSlot || FollowsIntoAttack) && distance <= AttackStartRange && TryEnterAttack())
                 return true;
 
             if (!_controller.HasSlot && distance <= EngageDistance && !_controller.TryAcquireSlot())
