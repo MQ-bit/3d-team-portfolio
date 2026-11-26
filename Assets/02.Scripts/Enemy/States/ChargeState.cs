@@ -33,6 +33,8 @@ namespace BoneBreaker.Enemy
         private const float MaxHoleWidth = 2.5f;
         // 한 경로에서 건너뛸 수 있는 통·상자 수
         private const int MaxPropSkips = 4;
+        // 벽 충돌(11/26 송재현): 밀려나는 거리 + 이 여유(m) 안에 벽이 있으면 부딪힌 것으로 본다. 물리 판정 여유값
+        private const float WallSlamReach = 0.6f;
 
         private enum Phase { Aim, Locked, Dash, Recover }
 
@@ -62,6 +64,8 @@ namespace BoneBreaker.Enemy
         private readonly LayerMask _propMask;
         private readonly TelegraphView _telegraph;     // 없으면 표시 없이 돌진만 한다
         private readonly HashSet<IDamageable> _alreadyHit = new HashSet<IDamageable>();
+        // 예측 조준 (11/26 송재현): 조준하는 동안 대상 속도를 재서 방향 고정 때 부딪힐 자리를 노린다
+        private readonly TargetLead _lead = new TargetLead();
         // 내 몸 콜라이더(트리거 제외)와, 돌진하는 동안 충돌을 끈 파티원 콜라이더
         private readonly List<Collider> _bodyColliders = new List<Collider>();
         private readonly List<Collider> _ignoredColliders = new List<Collider>();
@@ -74,6 +78,10 @@ namespace BoneBreaker.Enemy
         private float _lastPropBreakTime;
         private int _attackId;
         private Vector3 _direction;
+        // 벽 충돌 피해 예약: 밀려난 대상이 벽에 닿는 시각(Time.time)에 준다
+        private IDamageable _slamTarget;
+        private Vector3 _slamPoint;
+        private float _slamAt;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -149,6 +157,7 @@ namespace BoneBreaker.Enemy
             // 돌진 한 번 = 공격 하나. 같은 대상은 이 돌진에서 한 번만 맞는다
             _attackId = AttackIds.Next();
             _alreadyHit.Clear();
+            _lead.Reset();
             _controller.Motor.Stop();
             // 경고 앞부분(조준)은 포효로 크게, 방향이 고정되면 웅크려 힘을 모은다 (기획 4.3·7.3)
             _controller.Anim.PlayChargeRoar(_aimLockAt);
@@ -160,12 +169,19 @@ namespace BoneBreaker.Enemy
         public void Tick(float deltaTime)
         {
             _elapsed += deltaTime;
+            if (_slamTarget != null && Time.time >= _slamAt)
+                ApplyWallSlam();
 
             switch (_phase)
             {
                 case Phase.Aim:
                     if (_controller.HasTarget)
-                        _controller.Motor.FaceTowards(_controller.Target.Object.transform.position, AimTurnSpeed);
+                    {
+                        // 조준하는 동안에도 부딪힐 자리(예측)를 바라본다. 경고선이 그 자리로 부드럽게 돌고, 고정 순간 튀지 않는다
+                        _lead.Sample(_controller.Target.Object.transform.position, deltaTime);
+                        _controller.Motor.FaceTowards(PredictedAim(deltaTime), AimTurnSpeed);
+                    }
+
                     if (_elapsed < _aimLockAt)
                     {
                         ShowTelegraph();
@@ -205,6 +221,9 @@ namespace BoneBreaker.Enemy
         {
             // 경직·사망으로 경고 중에 끊겨도 표시가 남지 않게
             HideTelegraph();
+            // 벽 충돌 피해가 남아 있으면 끊기기 전에 준다 (경직·사망으로 상태가 일찍 끝나도 밀려난 대상은 벽에 부딪힌다)
+            if (_slamTarget != null)
+                ApplyWallSlam();
             // 대상 참조를 붙잡아 두지 않는다
             _alreadyHit.Clear();
             // 숨 고르기·벽 기절까지 끈 채로 두다가 여기서 되돌린다. 돌진이 끝난 직후 되돌리면
@@ -218,10 +237,11 @@ namespace BoneBreaker.Enemy
 
         private void LockDirection()
         {
-            // 고정 순간 대상 쪽을 정확히 본다 (회전 속도 때문에 덜 돌았어도 이 방향으로 달린다)
+            // 고정 순간 대상 쪽을 정확히 본다 (회전 속도 때문에 덜 돌았어도 이 방향으로 달린다).
+            // 11/26: 대상이 움직이던 대로 간다고 보고, 남은 경고 시간 + 달려가는 시간 뒤의 자리를 노린다 (걷기만 해서는 못 피하게)
             if (_controller.HasTarget)
             {
-                Vector3 toTarget = Flatten(_controller.Target.Object.transform.position - _controller.transform.position);
+                Vector3 toTarget = Flatten(PredictedAim(0f) - _controller.transform.position);
                 if (toTarget.sqrMagnitude > 0.0001f)
                     _direction = toTarget;
             }
@@ -388,14 +408,69 @@ namespace BoneBreaker.Enemy
 
         // 맞은 대상을 돌진 방향으로 밀어낸다. 이동·벽 처리는 받는 쪽(IDisplaceable 구현)이 한다.
         // TODO(MG): 플레이어·동료에 IDisplaceable 구현이 아직 없다. 없으면 밀리지 않고 넘어짐만 걸린다
+        // 남은 경고 시간 + 달려가는 시간 뒤 대상이 있을 자리를, 조준점이 부드럽게 따라간 값 (TargetLead.Track)
+        private Vector3 PredictedAim(float deltaTime)
+        {
+            Vector3 self = _controller.transform.position;
+            Vector3 now = _controller.Target.Object.transform.position;
+            Vector3 gap = now - self;
+            gap.y = 0f;
+            float travelSeconds = _speed > 0f ? Mathf.Min(gap.magnitude, _dashDistance) / _speed : 0f;
+            float remaining = Mathf.Max(0f, _warning - _elapsed);
+            Vector3 desired = _lead.Predict(now, remaining + travelSeconds, _controller.Data.AimLeadRatio);
+            return _lead.Track(desired, deltaTime);
+        }
+
         private void Knockback(Collider collider)
         {
             if (_knockbackDistance <= 0f)
                 return;
 
             IDisplaceable displaceable = collider.GetComponentInParent<IDisplaceable>();
-            if (displaceable != null)
-                displaceable.Displace(_direction, _knockbackDistance, _knockbackSeconds, DisplaceKind.Push);
+            if (displaceable == null)
+                return;
+
+            displaceable.Displace(_direction, _knockbackDistance, _knockbackSeconds, DisplaceKind.Push);
+            ScheduleWallSlam(collider);
+        }
+
+        // 밀려나는 길에 벽(NavMesh 가장자리)이 있으면, 벽에 닿는 시각에 추가 피해를 예약한다 (11/26 송재현, 아이디어: 지형을 보고 피하게)
+        private void ScheduleWallSlam(Collider collider)
+        {
+            float slamDamage = _controller.Data.ChargeWallSlamDamage;
+            if (slamDamage <= 0f || !EnemyHitbox.TryResolveTarget(_controller.gameObject, collider, out IDamageable target))
+                return;
+
+            // 대상(플레이어·동료)은 NavMesh 위를 걷지 않으므로 발밑 NavMesh로 옮겨서 잰다
+            Vector3 body = target is Component owner ? owner.transform.position : collider.transform.position;
+            if (!NavMesh.SamplePosition(body, out NavMeshHit ground, 1f, NavMesh.AllAreas))
+                return;
+
+            Vector3 from = ground.position;
+            Vector3 to = from + _direction * (_knockbackDistance + WallSlamReach);
+            if (!EnemyMotor.RaycastWall(from, to, NavMesh.AllAreas, out NavMeshHit wall))
+                return;
+
+            Vector3 gap = wall.position - from;
+            gap.y = 0f;
+            float travel = Mathf.Max(0f, gap.magnitude - WallSlamReach);
+            float ratio = _knockbackDistance > 0f ? Mathf.Clamp01(travel / _knockbackDistance) : 0f;
+            _slamTarget = target;
+            _slamPoint = wall.position;
+            _slamAt = Time.time + _knockbackSeconds * ratio;
+        }
+
+        private void ApplyWallSlam()
+        {
+            IDamageable target = _slamTarget;
+            _slamTarget = null;
+            if (target == null || (target as Object) == null || !target.IsAlive)
+                return;
+
+            // 돌진과 다른 공격으로 센다 (같은 대상이 돌진에 이미 맞았어도 들어간다)
+            var info = new DamageInfo(_controller.Data.ChargeWallSlamDamage, _controller.gameObject, Team.Enemy, _slamPoint,
+                                      DamageKind.Skill, SkillSlot.None, AttackIds.Next(), _attackId);
+            target.TakeDamage(in info);
         }
 
         private void ShowTelegraph()
