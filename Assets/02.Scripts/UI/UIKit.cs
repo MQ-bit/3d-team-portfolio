@@ -293,27 +293,56 @@ namespace BoneBreaker
             return band;
         }
 
-        /// <summary>돌 테두리 + 어두운 판. 반환값은 테두리(바깥) 이미지.</summary>
+        private const float StoneInset = 14f;   // 돌 테두리 안쪽으로 돌결 판이 들어가는 정도
+        private const float SlotInset = 5f;     // 칸 테두리 안쪽 어두운 바탕
+
+        /// <summary>
+        /// 인게임 HUD와 같은 돌 판: 스킬바의 돌결 판 위에 미니맵과 같은 돌 테두리를 얹는다. 반환값은 판(바깥) 이미지이고,
+        /// 그 아래에 붙인 내용은 테두리 위에 그려진다. 테마에 HUD 돌 그림이 없으면 예전 테두리 + 어두운 판으로 만든다.
+        /// </summary>
         public static Image CreateFramedPanel(string name, Transform parent, Vector2 position, Vector2 size)
         {
             UIThemeData theme = Theme;
-            Image frame = CreateImage(name, parent, theme.Frame, theme.Frame != null ? theme.FrameNormal : theme.Background);
+            if (theme.StoneFrame == null)
+            {
+                Image frame = CreateImage(name, parent, theme.Frame, theme.Frame != null ? theme.FrameNormal : theme.Background);
+                Place(frame.rectTransform, new Vector2(0.5f, 0.5f), position, size);
+                Image panel = CreateImage("Panel", frame.rectTransform, theme.Panel, theme.Panel != null ? Color.white : theme.Background);
+                Stretch(panel.rectTransform, 8f);
+                return frame;
+            }
+
+            // 바깥은 투명한 판, 그 안에 돌결 → 돌 테두리 순서로 깐다 (내용은 그 뒤에 붙어 맨 위에 그려진다)
+            Image root = CreateImage(name, parent, null, Color.clear);
+            Place(root.rectTransform, new Vector2(0.5f, 0.5f), position, size);
+            Image fill = CreateImage("Stone", root.rectTransform, theme.StoneFill != null ? theme.StoneFill : theme.Panel, theme.StoneTint);
+            Stretch(fill.rectTransform, StoneInset);
+            Image border = CreateImage("Frame", root.rectTransform, theme.StoneFrame, theme.StoneTint);
+            Stretch(border.rectTransform);
+            return root;
+        }
+
+        /// <summary>스킬 칸과 같은 칸: 칸 테두리 + 어두운 바탕. 반환값은 테두리 이미지 (마우스를 올렸을 때 색을 바꾸는 곳).</summary>
+        public static Image CreateSlot(string name, Transform parent, Vector2 position, Vector2 size)
+        {
+            UIThemeData theme = Theme;
+            Image frame = CreateImage(name, parent, theme.SlotFrame != null ? theme.SlotFrame : theme.Frame, theme.StoneTint);
             Place(frame.rectTransform, new Vector2(0.5f, 0.5f), position, size);
-            Image panel = CreateImage("Panel", frame.rectTransform, theme.Panel, theme.Panel != null ? Color.white : theme.Background);
-            Stretch(panel.rectTransform, 8f);
+            Image fill = CreateImage("Fill", frame.rectTransform, null, theme.SlotFill);
+            Stretch(fill.rectTransform, SlotInset);
             return frame;
         }
 
-        /// <summary>직업 카드와 같은 돌 테두리 버튼. 마우스를 올리면 테두리가 강조색이 되고 살짝 커진다.</summary>
+        /// <summary>스킬 칸 테두리 버튼. 마우스를 올리면 테두리가 체력 구슬의 붉은색이 되고 살짝 커진다.</summary>
         public static Button CreateButton(string label, Transform parent, Vector2 position, UnityAction onClick)
         {
             UIThemeData theme = Theme;
-            Image frame = CreateFramedPanel("Button_" + label, parent, position, theme.ButtonSize2);
+            Image frame = CreateSlot("Button_" + label, parent, position, theme.ButtonSize2);
             frame.raycastTarget = true;
             Button button = frame.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
             button.onClick.AddListener(onClick);
-            frame.gameObject.AddComponent<UIHoverFrame>().Setup(frame, theme.FrameNormal, theme.Accent, theme.HoverScale);
+            frame.gameObject.AddComponent<UIHoverFrame>().Setup(frame, theme.StoneTint, theme.HudRed, theme.HoverScale);
 
             Text text = CreateText("Label", frame.rectTransform, label, theme.ButtonSize, theme.Text, FontStyle.Bold);
             Stretch(text.rectTransform);

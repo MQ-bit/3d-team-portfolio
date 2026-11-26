@@ -273,17 +273,17 @@ namespace BoneBreaker
         {
             UIThemeData theme = UIKit.Theme;
             // 마우스를 올리면 카드 뒤가 빛난다 (ClassCardHover가 투명도를 바꾼다)
-            Image glow = UIKit.CreateImage("Glow_" + info.Class, root, UIKit.SoftGlow, new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0f));
+            Image glow = UIKit.CreateImage("Glow_" + info.Class, root, UIKit.SoftGlow, new Color(theme.HudRed.r, theme.HudRed.g, theme.HudRed.b, 0f));
             UIKit.Place(glow.rectTransform, new Vector2(0.5f, 0.5f), position, new Vector2(CardWidth * 1.5f, CardHeight * 1.3f));
 
-            // 카드 그림을 따로 넣지 않았으면 테마의 돌 테두리·어두운 판을 쓴다
-            Sprite frameSprite = _cardFrame != null ? _cardFrame : theme.Frame;
-            Sprite panelSprite = _cardPanel != null ? _cardPanel : theme.Panel;
-            Image frame = UIKit.CreateImage("Card_" + info.Class, root, frameSprite, theme.FrameNormal);
+            // 카드 그림을 따로 넣지 않았으면 HUD 스킬 칸과 같은 테두리·어두운 바탕을 쓴다
+            Sprite frameSprite = _cardFrame != null ? _cardFrame : theme.SlotFrame != null ? theme.SlotFrame : theme.Frame;
+            Sprite panelSprite = _cardPanel != null ? _cardPanel : null;
+            Image frame = UIKit.CreateImage("Card_" + info.Class, root, frameSprite, theme.StoneTint);
             UIKit.Place(frame.rectTransform, new Vector2(0.5f, 0.5f), position, new Vector2(CardWidth, CardHeight));
             frame.raycastTarget = true;   // 카드 전체가 버튼
 
-            Image panel = UIKit.CreateImage("Panel", frame.rectTransform, panelSprite, Color.white);
+            Image panel = UIKit.CreateImage("Panel", frame.rectTransform, panelSprite, panelSprite != null ? Color.white : theme.SlotFill);
             UIKit.Stretch(panel.rectTransform, 10f);
 
             Button button = frame.gameObject.AddComponent<Button>();
@@ -291,7 +291,7 @@ namespace BoneBreaker
             ClassType classType = info.Class;
             button.onClick.AddListener(() => Select(classType));
             ClassCardHover view = frame.gameObject.AddComponent<ClassCardHover>();
-            view.Setup(frame, glow, theme.FrameNormal, theme.Accent, theme.HoverScale, 0.15f + index * CardStagger);
+            view.Setup(frame, glow, theme.StoneTint, theme.HudRed, theme.HoverScale, 0.15f + index * CardStagger);
             _views.Add((classType, view));
 
             RectTransform card = frame.rectTransform;

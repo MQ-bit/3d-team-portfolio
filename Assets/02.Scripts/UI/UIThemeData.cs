@@ -63,5 +63,19 @@ namespace BoneBreaker
         public float FadeSeconds = 0.35f;
         [Tooltip("결과 화면이 나타나는 시간 (초, 실제 시간)")]
         public float PanelFadeSeconds = 0.5f;
+
+        [Header("인게임 HUD 톤 (결과 화면)")]
+        [Tooltip("돌 테두리 (HUD_Frame_Stone). 미니맵 테두리와 같은 회색 돌")]
+        public Sprite StoneFrame;
+        [Tooltip("판 안쪽 돌결 (HUD_StonePanel). 스킬바 바탕과 같은 돌")]
+        public Sprite StoneFill;
+        [Tooltip("칸 테두리 (HUD_SlotFrame). 스킬 칸과 같은 테두리")]
+        public Sprite SlotFrame;
+        [Tooltip("돌 그림에 곱하는 색 (HUD와 같은 밝기)")]
+        public Color StoneTint = new Color(0.76f, 0.76f, 0.76f);
+        [Tooltip("칸 안쪽 어두운 바탕")]
+        public Color SlotFill = new Color(0.05f, 0.04f, 0.04f, 0.92f);
+        [Tooltip("게임 오버 제목·마우스를 올린 칸 테두리 (체력 구슬의 붉은색)")]
+        public Color HudRed = new Color(0.86f, 0.2f, 0.14f);
     }
 }

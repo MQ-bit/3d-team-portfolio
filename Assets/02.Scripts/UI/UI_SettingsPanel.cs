@@ -105,7 +105,7 @@ namespace BoneBreaker
             CreateRowLabel(box, "전체 소리", 60f);
             _volume = CreateSlider(box, new Vector2(RowControlX - 40f, 60f));
             _volume.onValueChanged.AddListener(OnVolumeChanged);
-            _volumeValue = UIKit.CreateText("VolumeValue", box, "100%", theme.BodySize - 4, theme.Accent, FontStyle.Bold);
+            _volumeValue = UIKit.CreateText("VolumeValue", box, "100%", theme.BodySize - 4, theme.Text, FontStyle.Bold);
             UIKit.Place(_volumeValue.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(RowControlX + SliderWidth * 0.5f + 30f, 60f), new Vector2(110f, 44f));
 
             // 화면 모드: 누를 때마다 전체 화면 ↔ 창 모드
@@ -126,7 +126,7 @@ namespace BoneBreaker
             UIKit.Place(text.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(RowLabelX, y), new Vector2(220f, 44f));
         }
 
-        // 테마 색으로 그린 가로 막대: 어두운 홈 + 강조색 채움 + 둥근 손잡이
+        // HUD 톤 가로 막대: 스킬 칸 같은 어두운 홈 + 체력 구슬의 붉은 채움 + 둥근 손잡이
         private static Slider CreateSlider(RectTransform box, Vector2 position)
         {
             UIThemeData theme = UIKit.Theme;
@@ -135,17 +135,17 @@ namespace BoneBreaker
             var rect = (RectTransform)go.transform;
             UIKit.Place(rect, new Vector2(0.5f, 0.5f), position, new Vector2(SliderWidth, HandleSize));
 
-            Image track = UIKit.CreateImage("Track", rect, null, theme.Background);
+            Image track = UIKit.CreateImage("Track", rect, null, theme.SlotFill);
             track.raycastTarget = true;   // 막대 아무 곳이나 눌러도 움직인다
             UIKit.Place(track.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(SliderWidth, SliderHeight));
-            track.gameObject.AddComponent<Outline>().effectColor = new Color(theme.FrameNormal.r, theme.FrameNormal.g, theme.FrameNormal.b, 0.35f);
+            track.gameObject.AddComponent<Outline>().effectColor = new Color(theme.StoneTint.r, theme.StoneTint.g, theme.StoneTint.b, 0.45f);
 
             var fillArea = new GameObject("FillArea", typeof(RectTransform));
             fillArea.transform.SetParent(rect, false);
             var fillAreaRect = (RectTransform)fillArea.transform;
             // 채움 끝이 손잡이 가운데와 맞도록 손잡이가 움직이는 폭과 같게 둔다
             UIKit.Place(fillAreaRect, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(SliderWidth - HandleSize, SliderHeight));
-            Image fill = UIKit.CreateImage("Fill", fillAreaRect, null, theme.Accent);
+            Image fill = UIKit.CreateImage("Fill", fillAreaRect, null, theme.HudRed);   // 체력 구슬의 붉은색
             UIKit.Stretch(fill.rectTransform);
 
             var handleArea = new GameObject("HandleArea", typeof(RectTransform));
