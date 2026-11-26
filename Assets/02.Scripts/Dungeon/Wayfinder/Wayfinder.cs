@@ -17,9 +17,22 @@ namespace BoneBreaker
     /// 빛은 플레이어보다 너무 앞서면 멈춰서 기다리고, 끝 지점에 닿거나 따라오지 않으면 흩어진다.
     /// ProceduralDungeon(DungeonLayout이 있는 오브젝트)에 붙인다. 다른 곳에 붙이면 씬의 DungeonLayout을 한 번 찾는다.
     /// 수치는 WayfinderData(06.ScriptableObjects/Dungeon)에서 읽는다.
+    ///
+    /// 11/26 안내자 확장: 상황 안내(UI_Tutorial)가 카드를 띄우는 동안(BeginNarration ~ EndNarration) 같은 빛이 플레이어 어깨 곁에 나타나 떠 있고,
+    /// 안내 카드는 이 빛 옆에 뜬다 (빛이 말하는 것처럼). 길 안내 중이면 길 위에 그대로 있고, 카드가 그 자리를 따라간다.
+    /// 길 안내를 시작하면 GuideStarted를 알린다 (안내자가 "따라오세요"라고 처음 한 번 말한다).
     /// </summary>
     public sealed class Wayfinder : MonoBehaviour
     {
+        /// <summary>지금 맵의 길잡이. 없으면(시험 씬) null.</summary>
+        public static Wayfinder Current { get; private set; }
+
+        /// <summary>헤매는 플레이어에게 길 안내를 시작했을 때 → 상황 안내.</summary>
+        public static event System.Action GuideStarted;
+
+        // 안내자로 떠 있을 때 자리: 플레이어 기준 카메라 오른쪽·위 (연출 파라미터)
+        private const float NarrateSideMeters = 0.9f;
+        private const float NarrateHeight = 2.1f;
         // 연출 파라미터
         private const float HoverHeight = 1.3f;
         private const float WobbleMeters = 0.25f;
@@ -67,6 +80,75 @@ namespace BoneBreaker
         private float _waitTimer;
         private float _fadeTimer;
 
+        // 안내자로 말하는 중 (상황 안내 카드가 떠 있는 동안)
+        private bool _narrating;
+
+        /// <summary>빛의 색 (안내 카드의 말하는 이 표시가 같은 색을 쓴다).</summary>
+        public Color GuideColor => _data != null ? _data.Color : Color.white;
+
+        /// <summary>빛이 보이는 동안 그 자리. 안내 카드를 이 옆에 띄운다.</summary>
+        public bool TryGetGuidePosition(out Vector3 position)
+        {
+            bool visible = _guide != null && _guide.activeSelf && (_guiding || _narrating);
+            position = visible ? _guide.transform.position : default;
+            return visible;
+        }
+
+        /// <summary>안내 카드를 띄우는 동안 플레이어 곁에 나타나 떠 있는다. 길 안내 중이면 길 위에 그대로 있다.</summary>
+        public void BeginNarration()
+        {
+            if (_data == null)
+            {
+                return;
+            }
+
+            _narrating = true;
+            if (_guiding)
+            {
+                return;
+            }
+
+            bool wasVisible = _guide != null && _guide.activeSelf && _fadeTimer > 0f;
+            if (_guide == null)
+            {
+                CreateGuide();
+            }
+
+            _fadeTimer = 0f;
+            _guide.SetActive(true);
+            if (!wasVisible && Party.HasPlayer && Party.Player.Object != null)
+            {
+                // 화면 밖에서 날아오지 않게 플레이어 곁에서 바로 나타난다
+                _guide.transform.position = NarratePoint(Party.Player.Object.transform.position);
+                if (_trail != null)
+                {
+                    _trail.Clear();
+                }
+            }
+
+            ShowGuideEffects();
+        }
+
+        /// <summary>안내 카드가 닫히면 흩어진다 (길 안내 중이면 계속 길을 비춘다).</summary>
+        public void EndNarration()
+        {
+            if (!_narrating)
+            {
+                return;
+            }
+
+            _narrating = false;
+            if (!_guiding && _guide != null && _guide.activeSelf)
+            {
+                Dismiss();
+            }
+        }
+
+        private void Awake()
+        {
+            Current = this;
+        }
+
         private void Start()
         {
             if (_data == null)
@@ -96,6 +178,11 @@ namespace BoneBreaker
 
         private void OnDestroy()
         {
+            if (Current == this)
+            {
+                Current = null;
+            }
+
             if (_generator != null)
             {
                 _generator.Generated -= OnGenerated;
@@ -208,7 +295,7 @@ namespace BoneBreaker
 
         private void Update()
         {
-            if (!_hasGoal || !Party.HasPlayer || Party.Player.Object == null)
+            if (!Party.HasPlayer || Party.Player.Object == null)
             {
                 return;
             }
@@ -216,7 +303,7 @@ namespace BoneBreaker
             if (Party.Player.Health != null && Party.Player.Health.Current <= 0f)
             {
                 // 죽으면 (게임 오버 화면 뒤에 남지 않게) 바로 거둔다. 부활하면 판정을 다시 시작한다
-                if (_guiding || _fadeTimer > 0f)
+                if (_guiding || _fadeTimer > 0f || _narrating)
                 {
                     HideGuideNow();
                 }
@@ -226,20 +313,63 @@ namespace BoneBreaker
             }
 
             Vector3 player = Party.Player.Object.transform.position;
-            _checkTimer -= Time.deltaTime;
-            if (_checkTimer <= 0f)
+            if (_hasGoal)
             {
-                _checkTimer = _data.CheckInterval;
-                Check(player);
+                _checkTimer -= Time.deltaTime;
+                if (_checkTimer <= 0f)
+                {
+                    _checkTimer = _data.CheckInterval;
+                    Check(player);
+                }
             }
 
             if (_guiding)
             {
                 MoveGuide(player);
             }
+            else if (_narrating && _guide != null && _guide.activeSelf)
+            {
+                Hover(player);
+            }
             else if (_fadeTimer > 0f)
             {
                 Fade();
+            }
+        }
+
+        // ── 안내자 ──
+
+        // 플레이어 어깨 위 (카메라 기준 오른쪽). 카메라가 돌아도 늘 화면에서 같은 쪽에 보이게
+        private static Vector3 NarratePoint(Vector3 player)
+        {
+            Camera camera = Camera.main;
+            Vector3 right = camera != null ? Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized : Vector3.right;
+            return player + right * NarrateSideMeters + Vector3.up * NarrateHeight;
+        }
+
+        // 안내 카드가 떠 있는 동안은 게임이 멈추므로 실제 시간으로 맴돈다
+        private void Hover(Vector3 player)
+        {
+            float time = Time.unscaledTime * WobbleSpeed;
+            Vector3 wobble = new Vector3(Mathf.Sin(time * 1.3f), Mathf.Sin(time * 2.1f) * 0.6f, Mathf.Cos(time)) * WobbleMeters;
+            _guide.transform.position = Vector3.Lerp(_guide.transform.position, NarratePoint(player) + wobble, 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime));
+        }
+
+        private void ShowGuideEffects()
+        {
+            if (_trail != null)
+            {
+                _trail.emitting = true;
+            }
+
+            if (_sparkles != null && !_sparkles.isPlaying)
+            {
+                _sparkles.Play();
+            }
+
+            if (_light != null)
+            {
+                _light.intensity = LightIntensity;
             }
         }
 
@@ -346,6 +476,8 @@ namespace BoneBreaker
             {
                 _light.intensity = LightIntensity;
             }
+
+            GuideStarted?.Invoke();
         }
 
         private void BuildRoute(float length)
@@ -424,6 +556,12 @@ namespace BoneBreaker
         {
             _guiding = false;
             _lostTimer = 0f;
+            if (_narrating)
+            {
+                // 안내 카드가 떠 있으면 흩어지지 않고 플레이어 곁으로 돌아와 계속 떠 있는다
+                return;
+            }
+
             _fadeTimer = FadeSeconds;
             if (_trail != null)
             {
@@ -453,6 +591,7 @@ namespace BoneBreaker
         private void HideGuideNow()
         {
             _guiding = false;
+            _narrating = false;
             _fadeTimer = 0f;
             if (_guide != null)
             {
@@ -505,6 +644,8 @@ namespace BoneBreaker
             main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.14f);
             main.startColor = color;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
+            // 안내 카드로 게임이 멈춘 동안에도 반짝이가 살아 있게 실제 시간으로 돈다
+            main.useUnscaledTime = true;
             main.maxParticles = 120;
             ParticleSystem.EmissionModule emission = _sparkles.emission;
             emission.rateOverTime = 35f;

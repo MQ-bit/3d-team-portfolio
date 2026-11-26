@@ -54,13 +54,13 @@ MonoBehaviour:
     - 10
   - Key: ShardDamage
     Values:
-    - 6
+    - 7.2
   - Key: PoisonDuration
     Values:
     - 4
   - Key: BurstDamage
     Values:
-    - 45
+    - 54
   - Key: ZoneAmplify
     Values:
     - 1.5
