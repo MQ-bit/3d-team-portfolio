@@ -117,6 +117,7 @@ public class UI_TraitBar : MonoBehaviour
 
     private static Sprite _roundSprite;
     private static Sprite _frameSprite;
+    internal static Sprite GoldFrameSprite => _frameSprite ??= UI_StarShine.DrawSprite(SpriteSize, FramePixel, SpriteBorder);
 
     private readonly List<CardView> _cards = new();
 
@@ -270,7 +271,7 @@ public class UI_TraitBar : MonoBehaviour
     public static bool IsShopHeld(Keyboard keyboard) => keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
 
 
-    // 그 칸을 처리한다: 잠김 → 해금, 안 산 칸 → 특성이 하나면 바로 사고 여럿이면 팝업, 산 칸 → 교체 팝업
+    // 특성이 하나면 바로 배우고, 선택이나 교체가 필요하면 팝업을 연다.
     private void BuyNext(UI_SlotView view)
     {
         RefreshAll();
@@ -371,10 +372,8 @@ public class UI_TraitBar : MonoBehaviour
         if (hasPlayer)
         {
             string pointColor = _leveling.TraitPoints > 0 ? "#FFD54A" : "#A09686";
-            float multiplier = _skillBook != null ? _skillBook.DamageMultiplier : 1f;
             string level = _showLevel ? $"<color=#F2E09E><b>Lv. {_leveling.Level}</b></color>    " : string.Empty;
-            _pointsText.text = level + $"특성 포인트 <color={pointColor}><b>{_leveling.TraitPoints}</b></color>" +
-                               $"    스킬 피해 <color=#F0E2C0>×{multiplier:0.00}</color>";
+            _pointsText.text = level + $"특성 포인트 <color={pointColor}><b>{_leveling.TraitPoints}</b></color>";
         }
 
         foreach (UI_SlotView view in _views)
@@ -401,6 +400,13 @@ public class UI_TraitBar : MonoBehaviour
         }
 
         SkillSlot slot = view.Slot.Slot;
+        // 잠긴 칸은 레벨이 오르면 저절로 열린다 (살 수 없다)
+        if (_skillBook != null && !_skillBook.IsUnlocked(slot))
+        {
+            view.Mode = Mode.Locked;
+            return;
+        }
+
         _scratch.Clear();
         foreach (TraitData trait in _book.Traits)
         {
@@ -412,14 +418,6 @@ public class UI_TraitBar : MonoBehaviour
 
         if (_scratch.Count == 0)
         {
-            return;
-        }
-
-        if (_skillBook != null && !_skillBook.IsUnlocked(slot))
-        {
-            view.Mode = Mode.Locked;
-            // 잠긴 칸은 레벨이 오르면 저절로 열린다 (살 수 없다)
-            view.CanBuy = false;
             return;
         }
 
@@ -458,7 +456,7 @@ public class UI_TraitBar : MonoBehaviour
         into.Sort(start, into.Count - start, Comparer<TraitData>.Create((a, b) => a.ChoiceIndex.CompareTo(b.ChoiceIndex)));
     }
 
-    private static bool IsInteractable(UI_SlotView view) => ((view.Mode == Mode.Buy || view.Mode == Mode.Locked) && view.CanBuy) || view.Mode == Mode.Swap;
+    private static bool IsInteractable(UI_SlotView view) => (view.Mode == Mode.Buy && view.CanBuy) || view.Mode == Mode.Swap;
 
     // 가격 글자: 특성 포인트 "1P"
     private static string PriceText(int price) => $"{price}P";
@@ -488,7 +486,7 @@ public class UI_TraitBar : MonoBehaviour
     {
         foreach (UI_SlotView view in _views)
         {
-            bool shine = (view.Mode == Mode.Buy || view.Mode == Mode.Locked) && view.CanBuy && view != _openView;
+            bool shine = view.Mode == Mode.Buy && view.CanBuy && view != _openView;
             view.Shine.Tick(shine);
 
             // 노란 테두리: 빛과 같이 나타나 숨쉬듯 밝아진다
@@ -551,7 +549,7 @@ public class UI_TraitBar : MonoBehaviour
             return;
         }
 
-        // 해금·고를 것이 하나뿐인 특성은 팝업 없이 바로 산다 (Ctrl+키와 같다). 고를 게 여럿이거나 교체면 팝업
+        // 고를 것이 하나뿐인 특성은 팝업 없이 바로 산다. 고를 게 여럿이거나 교체면 팝업을 연다.
         if (view.Mode == Mode.Swap)
         {
             OpenPopup(view);
@@ -1036,7 +1034,7 @@ public class UI_TraitBar : MonoBehaviour
         view.LockText = CreateText("Label", cover.rectTransform, SmallSize, TextAnchor.MiddleCenter, Cream);
         view.LockText.fontStyle = FontStyle.Bold;
         Stretch(view.LockText.rectTransform, 0f, 0f, 0f, 0f);
-        // 뼈 지갑일 때 가격 위에 뼈 아이콘 (11/23)
+        // 잠긴 칸 위 아이콘 자리 (11/26부터 쓰지 않아 늘 꺼 둔다)
         view.LockIcon = UIKit.CreateBoneIcon(cover.rectTransform, 17f);
         view.LockIcon.rectTransform.anchoredPosition = new Vector2(0f, 14f);
         view.LockIcon.gameObject.SetActive(false);
@@ -1156,10 +1154,7 @@ public class UI_TraitBar : MonoBehaviour
             _roundSprite = UI_StarShine.DrawSprite(SpriteSize, (u, v) => new Color(1f, 1f, 1f, RoundAlpha(u, v)), SpriteBorder);
         }
 
-        if (_frameSprite == null)
-        {
-            _frameSprite = UI_StarShine.DrawSprite(SpriteSize, FramePixel, SpriteBorder);
-        }
+        _frameSprite = GoldFrameSprite;
     }
 
     // 모서리 반지름 0.5(uv)인 둥근 사각형 안쪽이면 1

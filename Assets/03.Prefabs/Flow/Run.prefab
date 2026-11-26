@@ -125,6 +125,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerSpawner
   _experience: {fileID: 11400000, guid: 44bc9d8acac9905499ca89f11d653680, type: 2}
   _levelUpVfx: {fileID: 7769015798347483282, guid: ce205a48160c550459661c115ebd80e7, type: 3}
+  _upgrades: {fileID: 11400000, guid: 8baa4272e5cd4e329b4279084e63a450, type: 2}
 --- !u!1 &1491467474370696554
 GameObject:
   m_ObjectHideFlags: 0

@@ -14,6 +14,24 @@ namespace BoneBreaker
         /// <summary>플레이어 + 합류한 동료. 쓰러진 동료도 들어 있으므로 Health.IsAlive로 거른다.</summary>
         public static IReadOnlyList<PartyMember> Members => Registered;
 
+        internal static bool TryGetMember(GameObject body, out PartyMember member)
+        {
+            if (body != null)
+            {
+                foreach (PartyMember candidate in Registered)
+                {
+                    if (candidate.Object == body)
+                    {
+                        member = candidate;
+                        return true;
+                    }
+                }
+            }
+
+            member = default;
+            return false;
+        }
+
         public static bool HasPlayer
         {
             get

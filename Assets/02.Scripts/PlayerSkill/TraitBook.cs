@@ -36,11 +36,17 @@ public class TraitBook : MonoBehaviour, ITraitBook
         _skillBook = GetComponent<ISkillBook>();
     }
 
-    // PlayerSpawner가 만든 뒤에 지갑을 붙이므로 Awake에서 찾으면 놓친다. 처음 쓸 때 찾는다
+    // 합류한 파티원은 파티 공용 레벨(조종 중인 쪽이 들고 있는 ILeveling)의 특성 포인트를 쓴다 (11/26 뼈 지갑 → 경험치).
+    // 파티 밖(시험 씬 등)이면 자기 몸의 ILeveling. PlayerSpawner가 만든 뒤에 붙이므로 처음 쓸 때 찾는다
     private ILeveling Leveling
     {
         get
         {
+            if (Party.TryGetMember(gameObject, out _) && Party.HasPlayer && Party.Player.Leveling != null)
+            {
+                return Party.Player.Leveling;
+            }
+
             if (_leveling == null)
             {
                 _leveling = GetComponent<ILeveling>();

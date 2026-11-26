@@ -178,10 +178,11 @@ public class UI_SkillBar : MonoBehaviour
 
     private void Show(ClassStatsData classStats, SkillCooldowns cooldowns)
     {
+        MageOrbMana orbMana = cooldowns != null ? cooldowns.GetComponent<MageOrbMana>() : null;
         foreach (UI_SkillSlot slot in _slots)
         {
-            slot.SetIcon(GetIcon(classStats, slot.Slot));
-            slot.SetSkillName(GetName(classStats, slot.Slot));
+            slot.SetIcon(GetIcon(classStats, slot.Slot, orbMana));
+            slot.SetSkillName(GetName(classStats, slot.Slot, orbMana));
             slot.Bind(cooldowns, classStats?.ClassType);
         }
     }
@@ -202,8 +203,13 @@ public class UI_SkillBar : MonoBehaviour
         return _classStats;
     }
 
-    private static string GetName(ClassStatsData classStats, SkillSlot slot)
+    internal static string GetName(ClassStatsData classStats, SkillSlot slot, MageOrbMana orbMana)
     {
+        if (slot == SkillSlot.Passive && orbMana != null && orbMana.PassiveDisplay != null)
+        {
+            return orbMana.PassiveDisplay.DisplayName;
+        }
+
         if (classStats == null)
         {
             return null;
@@ -218,8 +224,13 @@ public class UI_SkillBar : MonoBehaviour
         return skill != null ? skill.DisplayName : null;
     }
 
-    private static Sprite GetIcon(ClassStatsData classStats, SkillSlot slot)
+    internal static Sprite GetIcon(ClassStatsData classStats, SkillSlot slot, MageOrbMana orbMana)
     {
+        if (slot == SkillSlot.Passive && orbMana != null && orbMana.PassiveDisplay != null)
+        {
+            return orbMana.PassiveDisplay.Icon;
+        }
+
         if (classStats == null)
         {
             return null;

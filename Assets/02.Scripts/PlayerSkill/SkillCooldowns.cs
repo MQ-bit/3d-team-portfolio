@@ -32,6 +32,7 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
     private ITraitRunner _traitRunner;
     private ISkillResource _resource;
     private ClassResource _classResource;
+    private PlayerMovement _movement;
 
     public event Action<SkillSlot> CooldownChanged;
 
@@ -41,6 +42,7 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
         _traitRunner = GetComponent<ITraitRunner>();
         _resource = GetComponent<ISkillResource>();
         _classResource = GetComponent<ClassResource>();
+        _movement = GetComponent<PlayerMovement>();
     }
 
     private void OnEnable()
@@ -341,6 +343,16 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
         return _slots.TryGetValue(slot, out SlotState state) && UsesResource(slot, state, out int cost, out _) ? cost : 0;
     }
 
+    internal float GetResourceCost(SkillSlot slot)
+    {
+        if (_slots.TryGetValue(slot, out SlotState state) && UsesResource(slot, state, out _, out int manaCost))
+        {
+            return manaCost;
+        }
+
+        return _classResource != null ? _classResource.GetCost(slot, GetRank(slot)) : 0f;
+    }
+
     public bool UsesResource(SkillSlot slot)
     {
         return _slots.TryGetValue(slot, out SlotState state) && UsesResource(slot, state, out _, out _);
@@ -385,7 +397,37 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
     private float GetDuration(SkillSlot slot, SlotState state)
     {
         float baseValue = state.Data.Get(CooldownKey, GetRank(slot));
-        return Mathf.Max(0f, GetStats().Resolve(slot, CooldownKey, baseValue));
+        float duration = Mathf.Max(0f, GetStats().Resolve(slot, CooldownKey, baseValue));
+        if (HeroUpgrades.Current != null && _movement != null && _movement.ClassStats != null
+            && _resource is not MageOrbMana && IsProgressionSlot(slot))
+        {
+            duration *= 1f - HeroUpgrades.Current.Bonus(_movement.ClassStats.ClassType, HeroUpgrade.SkillRecovery);
+        }
+
+        return duration;
+    }
+
+    // 능력치 강화(스킬 대기 단축)가 걸리는 칸: Q·E·R
+    private static readonly SkillSlot[] ProgressionSlots = { SkillSlot.Q, SkillSlot.E, SkillSlot.R };
+
+    private static bool IsProgressionSlot(SkillSlot slot) => slot == SkillSlot.Q || slot == SkillSlot.E || slot == SkillSlot.R;
+
+    internal void ScaleRunningSkillCooldowns(float factor)
+    {
+        if (_resource is MageOrbMana)
+        {
+            return;
+        }
+
+        foreach (SkillSlot slot in ProgressionSlots)
+        {
+            if (_slots.TryGetValue(slot, out SlotState state) && state.Remaining > 0f
+                && !UsesResource(slot, state, out _, out _))
+            {
+                state.Remaining *= factor;
+                CooldownChanged?.Invoke(slot);
+            }
+        }
     }
 
     private int GetMaxCharges(SkillSlot slot, SlotState state)

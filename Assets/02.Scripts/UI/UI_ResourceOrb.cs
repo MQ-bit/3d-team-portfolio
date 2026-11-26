@@ -1,3 +1,4 @@
+using BoneBreaker;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -35,6 +36,7 @@ public class UI_ResourceOrb : MonoBehaviour
     private static readonly Color MageRing = new(0.40f, 0.16f, 0.66f);
 
     private Color _liquidTint = Color.white;
+    private UI_OrbRefill _refill;
     private Image _ghost;
     private float _ghostHoldUntil;
     private float _lastFill = -1f;
@@ -50,6 +52,13 @@ public class UI_ResourceOrb : MonoBehaviour
     public Image Ghost => _ghost;
     public Color RingColor { get; private set; } = BerserkerRing;
 
+    internal static Color GetRingColor(ClassType classType) => classType switch
+    {
+        ClassType.Crossbow => RogueRing,
+        ClassType.Mage => MageRing,
+        _ => BerserkerRing,
+    };
+
     private void Awake()
     {
         if (_fill == null)
@@ -62,6 +71,8 @@ public class UI_ResourceOrb : MonoBehaviour
         _ghost.name = "Ghost";
         _ghost.color = new Color(1f, 1f, 1f, 0.55f);
         _ghost.transform.SetAsFirstSibling();
+
+        _refill = new UI_OrbRefill(_fill);
     }
 
     private void OnEnable()
@@ -83,6 +94,7 @@ public class UI_ResourceOrb : MonoBehaviour
         {
             _current = controlled;
             ApplyClass(controlled);
+            _lastFill = -1f;
         }
     }
 
@@ -96,20 +108,29 @@ public class UI_ResourceOrb : MonoBehaviour
         float now = Time.unscaledTime;
         Ratio = ReadRatio();
         float ratio = Mathf.Clamp01(Ratio);
+        if (_lastFill < 0f)
+        {
+            _fill.fillAmount = _ghost.fillAmount = ratio;
+            _ghostHoldUntil = 0f;
+            _refill.Reset();
+        }
+
         if (_lastFill >= 0f && ratio < _lastFill - 0.002f)
         {
             _ghostHoldUntil = now + GhostHoldSeconds;
         }
 
         _lastFill = ratio;
-        _fill.fillAmount = ratio;
-        if (_ghost.fillAmount < ratio)
+        float shown = _fill.fillAmount;
+        _fill.fillAmount = UI_OrbRefill.SmoothRise(shown, ratio);
+        _refill.Update(shown, RingColor);
+        if (_ghost.fillAmount < _fill.fillAmount)
         {
-            _ghost.fillAmount = ratio;
+            _ghost.fillAmount = _fill.fillAmount;
         }
         else if (now >= _ghostHoldUntil)
         {
-            _ghost.fillAmount = Mathf.MoveTowards(_ghost.fillAmount, ratio, GhostSpeed * Time.unscaledDeltaTime);
+            _ghost.fillAmount = Mathf.MoveTowards(_ghost.fillAmount, _fill.fillAmount, GhostSpeed * Time.unscaledDeltaTime);
         }
 
         // 마나가 숨 쉬듯 아주 조금 밝아졌다 어두워진다
@@ -129,23 +150,23 @@ public class UI_ResourceOrb : MonoBehaviour
         Sprite liquid = _berserkerLiquid;
         _liquidTint = BerserkerLiquidTint;
         Color back = BerserkerBack;
-        Color ring = BerserkerRing;
+        ClassType classType = ClassType.Berserker;
         if (player.TryGetComponent(out RogueHatred _))
         {
             liquid = _rogueLiquid;
             _liquidTint = Color.white;
             back = RogueBack;
-            ring = RogueRing;
+            classType = ClassType.Crossbow;
         }
         else if (player.TryGetComponent(out MageOrbMana _))
         {
             liquid = _mageLiquid;
             _liquidTint = Color.white;
             back = MageBack;
-            ring = MageRing;
+            classType = ClassType.Mage;
         }
 
-        RingColor = ring;
+        RingColor = GetRingColor(classType);
         if (_back != null)
         {
             _back.color = back;
@@ -160,5 +181,64 @@ public class UI_ResourceOrb : MonoBehaviour
                 _ghost.color = new Color(_liquidTint.r, _liquidTint.g, _liquidTint.b, 0.55f);
             }
         }
+    }
+}
+
+internal sealed class UI_OrbRefill
+{
+    private static Sprite _surfaceSprite;
+    private readonly Image _fill;
+    private readonly Image _surface;
+    private float _opacity;
+
+    public UI_OrbRefill(Image fill)
+    {
+        _fill = fill;
+        _surfaceSprite ??= UI_StarShine.DrawSprite(64, SurfacePixel);
+        _surface = UIKit.CreateImage("RecoverySurface", fill.transform.parent, _surfaceSprite, Color.clear);
+        UIKit.Place(_surface.rectTransform, new Vector2(0.5f, 0f), Vector2.zero, Vector2.zero);
+    }
+
+    public static float SmoothRise(float shown, float target)
+    {
+        const float response = 8f;
+        const float snapThreshold = 0.0005f;
+        float blend = 1f - Mathf.Exp(-response * Time.unscaledDeltaTime);
+        return target - shown > snapThreshold ? Mathf.Lerp(shown, target, blend) : target;
+    }
+
+    public void Reset()
+    {
+        _opacity = 0f;
+    }
+
+    public void Update(float previousFill, Color tint)
+    {
+        float fill = _fill.fillAmount;
+        float deltaTime = Time.unscaledDeltaTime;
+        float riseSpeed = (fill - previousFill) / Mathf.Max(deltaTime, 0.0001f);
+        _opacity = Mathf.MoveTowards(_opacity, Mathf.Clamp01(riseSpeed * 12f), 5f * deltaTime);
+
+        float edgeFade = Mathf.Clamp01(Mathf.Min(fill, 1f - fill) / 0.08f);
+        float normalizedHeight = 2f * fill - 1f;
+        float chord = Mathf.Sqrt(Mathf.Max(0f, 1f - normalizedHeight * normalizedHeight));
+        float phase = Time.unscaledTime * 7f;
+        float motion = _opacity * edgeFade;
+        Rect rect = _fill.rectTransform.rect;
+        _surface.rectTransform.anchoredPosition = new Vector2(0f, rect.height * fill + Mathf.Sin(phase * 1.4f) * 0.7f * motion);
+        _surface.rectTransform.sizeDelta = new Vector2(rect.width * chord * 0.83f, 5f + Mathf.Cos(phase) * 0.8f * motion);
+        _surface.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(phase) * 2.5f * motion);
+        var color = Color.Lerp(tint, Color.white, 0.35f);
+        color.a = motion * 0.52f;
+        _surface.color = color;
+    }
+
+    private static Color SurfacePixel(float x, float y)
+    {
+        float ripple = Mathf.Sin(x * Mathf.PI) * 0.36f;
+        float distance = Mathf.Abs(y - ripple);
+        float crest = Mathf.Clamp01(1f - distance * 3.6f);
+        float glow = Mathf.Clamp01(1f - distance * 1.5f) * 0.35f;
+        return new Color(1f, 1f, 1f, Mathf.Max(crest, glow) * (1f - x * x));
     }
 }

@@ -15,7 +15,7 @@ using UnityEngine.InputSystem;
 /// 대상은 지금 조종 중인 캐릭터다. T로 전환해 직업별로 확인한다. 화면에는 캐릭터마다 체력과 FullBody 레이어 상태를 보여 준다.
 /// X, Z: 진짜 Brute를 소환한다(에디터 전용). X는 동료를 조종 캐릭터 양옆에, Z는 Brute 쪽 일직선에 세운다. 돌진해 넘어뜨리고 민다. 한 번 더 누르면 지운다.
 /// Y, U: 광전사 특성 확인(훈련 표적 세우기, 특성 4개 켜기). TraitTestOverlay가 같이 붙는다.
-/// 시작하면 뼈 지갑을 붙여 잠긴 Q·E·R을 모두 열어 둔다(에디터 전용): 스킬을 바로 써 볼 수 있다. 본 게임에서는 뼈로 해금한다.
+/// 에디터에서는 경험치·레벨 업 버튼으로 레벨 해금(Q·E·R)과 특성 포인트를 시험할 수 있다 (11/26 뼈 지갑 → 경험치).
 /// 정식 씬에는 두지 않는다.
 /// </summary>
 public class ReactionTestOverlay : MonoBehaviour
@@ -56,6 +56,9 @@ public class ReactionTestOverlay : MonoBehaviour
     private string _pushText;
     private float _pushCaptureAt = -1f;
     private bool _slow;
+    private UI_CharacterBook _characterBook;
+    private UI_LevelUpReward _rewardPreview;
+    private readonly Dictionary<GameObject, int> _previewSkillRanks = new();
 
     private static Dictionary<int, string> BuildStateTable()
     {
@@ -79,12 +82,10 @@ public class ReactionTestOverlay : MonoBehaviour
 
     private void Start()
     {
-        if (_showHudRings)
+        _characterBook = FindFirstObjectByType<UI_CharacterBook>();
+        if (_showHudRings && FindFirstObjectByType<BoneCounter>() == null)
         {
-            Canvas canvas = UIKit.CreateCanvas("ReactionHudRings", transform, 20, out CanvasGroup group);
-            group.blocksRaycasts = false;
-            group.interactable = false;
-            BoneCounter.BuildRingDetails(canvas.transform);
+            gameObject.AddComponent<BoneCounter>();
         }
     }
 
@@ -96,30 +97,35 @@ public class ReactionTestOverlay : MonoBehaviour
 #if UNITY_EDITOR
     private const string ExperiencePath = "Assets/06.ScriptableObjects/Flow/ExperienceData.asset";
     private const string LevelTablePath = "Assets/06.ScriptableObjects/Rules/LevelTable.asset";
-    private bool _skillsUnlocked;
+    private const string UpgradePath = "Assets/06.ScriptableObjects/Flow/HeroUpgradeData.asset";
+    private const int TestExpStep = 20;
+    private bool _walletInitialized;
 
-    // 시험 씬에는 레벨이 없어 Q·E·R이 잠겨 있다. 조종 중인 몸에 레벨을 붙이고(PlayerSpawner와 같은 방식) 최대 레벨까지 올려 세 칸을 모두 연다.
-    // (11/26: 뼈 지갑 → 레벨로 되돌림. 스킬북은 같은 몸의 레벨을 나중에 다시 찾는다)
-    private void UnlockAllSkills()
+    // 시험 씬에는 레벨이 없다. 조종 중인 몸에 레벨과 능력치 강화를 붙이고(PlayerSpawner와 같은 방식) 파티에 다시 등록한다.
+    // 11/26: 뼈 지갑 → 경험치. Q·E·R은 레벨이 오르면 열린다 (아래 경험치·레벨업 버튼으로 시험)
+    private void InitializeTestWallet()
     {
-        GameObject body = Party.Player.Object;
+        PartyMember player = Party.Player;
+        GameObject body = player.Object;
         if (!body.TryGetComponent(out PlayerLeveling leveling))
         {
             ExperienceData experience = UnityEditor.AssetDatabase.LoadAssetAtPath<ExperienceData>(ExperiencePath);
             LevelTableData table = UnityEditor.AssetDatabase.LoadAssetAtPath<LevelTableData>(LevelTablePath);
             if (experience == null)
             {
-                Debug.LogWarning($"[ReactionTestOverlay] {ExperiencePath}를 찾지 못해 스킬을 열지 못했다.", this);
+                Debug.LogWarning($"[ReactionTestOverlay] {ExperiencePath}를 찾지 못해 레벨을 붙이지 못했습니다.", this);
                 return;
             }
 
             leveling = body.AddComponent<PlayerLeveling>();
             leveling.Init(experience, table, null);
+            Party.Register(new PartyMember(body, player.Class, true, player.Health, player.Status, leveling));
         }
 
-        while (leveling.Level < leveling.MaxLevel)
+        if (!body.TryGetComponent(out HeroUpgrades upgrades))
         {
-            leveling.AddExpToNextLevel();
+            upgrades = body.AddComponent<HeroUpgrades>();
+            upgrades.Init(UnityEditor.AssetDatabase.LoadAssetAtPath<HeroUpgradeData>(UpgradePath));
         }
     }
 #endif
@@ -127,11 +133,10 @@ public class ReactionTestOverlay : MonoBehaviour
     private void Update()
     {
 #if UNITY_EDITOR
-        // 조종하는 영웅이 등록된 첫 프레임에 한 번만 연다 (영웅은 씬 시작 뒤에 등록된다)
-        if (!_skillsUnlocked && Party.HasPlayer && Party.Player.Object != null)
+        if (!_walletInitialized && Party.HasPlayer && Party.Player.Object != null)
         {
-            _skillsUnlocked = true;
-            UnlockAllSkills();
+            _walletInitialized = true;
+            InitializeTestWallet();
         }
 #endif
 
@@ -575,6 +580,11 @@ public class ReactionTestOverlay : MonoBehaviour
 
     private void OnGUI()
     {
+        if ((_characterBook != null && _characterBook.IsOpen) || (_rewardPreview != null && _rewardPreview.IsOpen))
+        {
+            return;
+        }
+
         GUI.skin.label.fontSize = 18;
         GUI.skin.label.fontStyle = FontStyle.Bold;
 
@@ -602,6 +612,95 @@ public class ReactionTestOverlay : MonoBehaviour
         GUI.Label(new Rect(10, y + 52f, 1400, 26), $"밀림 이동거리: {PushText()}");
         GUI.Label(new Rect(10, y + 78f, 1400, 26), $"Brute 돌진: {_bruteText}");
         DrawSkillHudTest(controlled, y + 108f);
+#if UNITY_EDITOR
+        if (Party.HasPlayer && Party.Player.Leveling is PlayerLeveling leveling)
+        {
+            float row = y + 164f;
+            GUI.Label(new Rect(10f, row, 265f, 26f), $"Lv. {leveling.Level}  ·  경험치 {leveling.Exp}/{leveling.ExpToNext}  ·  특성 {leveling.TraitPoints}P");
+            if (GUI.Button(new Rect(280f, row, 100f, 26f), $"경험치 +{TestExpStep}"))
+            {
+                leveling.AddExp(TestExpStep);
+            }
+
+            if (GUI.Button(new Rect(388f, row, 100f, 26f), "레벨 업"))
+            {
+                leveling.AddExpToNextLevel();
+            }
+        }
+#endif
+        if (_characterBook != null && controlled != null
+            && GUI.Button(new Rect(782f, y + 108f, 156f, 26f), "캐릭터 책 (Tab)"))
+        {
+            _characterBook.RequestOpen();
+        }
+
+        if (controlled != null && GUI.Button(new Rect(500f, y + 164f, 120f, 26f), "레벨업"))
+        {
+            ShowRewardPreview(controlled);
+        }
+    }
+
+    private void ShowRewardPreview(GameObject controlled)
+    {
+        if (!controlled.TryGetComponent(out PlayerMovement movement) || movement.ClassStats == null)
+        {
+            return;
+        }
+
+        ClassStatsData stats = movement.ClassStats;
+        SkillData skill = stats.GetSkill(SkillSlot.Q);
+        int previewRank = _previewSkillRanks.TryGetValue(controlled, out int pickedRank) ? pickedRank : 1;
+        TraitData trait = null;
+        if (skill != null && previewRank > 1 && controlled.TryGetComponent(out TraitBook book))
+        {
+            foreach (TraitData candidate in book.Traits)
+            {
+                if (candidate != null && candidate.Slot == SkillSlot.Q)
+                {
+                    trait = candidate;
+                    break;
+                }
+            }
+        }
+
+        string heroName = stats.ClassType switch
+        {
+            ClassType.Berserker => "Berserker",
+            ClassType.Crossbow => "Rogue",
+            _ => "Mage",
+        };
+        Sprite icon = skill != null ? skill.Icon : null;
+        float health = Party.Player.Health?.Max ?? stats.MaxHp;
+        var options = new List<UI_LevelUpReward.Option>
+        {
+            new UI_LevelUpReward.Option(UI_LevelUpReward.RewardKind.Stat, null, "최대 체력",
+                $"{health:0} → {health + 15f:0}", "최대 체력이 증가합니다."),
+        };
+        if (skill != null)
+        {
+            options.Add(new UI_LevelUpReward.Option(UI_LevelUpReward.RewardKind.Skill, icon, $"Q · {skill.DisplayName}",
+                $"Lv. {previewRank} → Lv. {previewRank + 1}", "이 스킬을 한 단계 강화합니다."));
+            if (trait != null)
+            {
+                options.Add(new UI_LevelUpReward.Option(UI_LevelUpReward.RewardKind.Trait, icon, trait.DisplayName,
+                    $"Q · {skill.DisplayName}", trait.Description));
+            }
+        }
+
+        if (_rewardPreview == null)
+        {
+            _rewardPreview = gameObject.AddComponent<UI_LevelUpReward>();
+        }
+
+        _rewardPreview.Show(heroName, stats.ClassType, options, option =>
+        {
+            if (option.Kind == UI_LevelUpReward.RewardKind.Skill)
+            {
+                _previewSkillRanks[controlled] = previewRank + 1;
+            }
+
+            Debug.Log($"레벨업 보상 미리보기 선택 · {option.Title}", this);
+        });
     }
 
     private static void DrawSkillHudTest(GameObject controlled, float y)
@@ -614,11 +713,11 @@ public class ReactionTestOverlay : MonoBehaviour
         bool hasMana = controlled.TryGetComponent(out MageOrbMana mage);
         bool hasClassResource = controlled.TryGetComponent(out ClassResource resource);
         GUI.Label(new Rect(10f, y, 190f, 26f), "스킬 HUD 확인");
-        if ((hasMana || hasClassResource) && GUI.Button(new Rect(200f, y, 125f, 26f), (hasClassResource ? resource.DisplayName : "마나") + " 비우기"))
+        if ((hasMana || hasClassResource) && GUI.Button(new Rect(200f, y, 125f, 26f), (hasMana ? "마나" : resource.DisplayName) + " 비우기"))
         {
             if (hasMana)
             {
-                SetMageResources(controlled, mage, orbTarget: mage.Max, drainMana: true);
+                SetMageResources(controlled, mage, orbTarget: mage.Max, remainingManaRatio: 0f);
             }
             else
             {
@@ -628,12 +727,12 @@ public class ReactionTestOverlay : MonoBehaviour
 
         if (hasMana && GUI.Button(new Rect(333f, y, 125f, 26f), "비전 구체 비우기"))
         {
-            SetMageResources(controlled, mage, orbTarget: 0, drainMana: false);
+            SetMageResources(controlled, mage, orbTarget: 0, remainingManaRatio: 1f);
         }
 
         if (hasMana && GUI.Button(new Rect(466f, y, 145f, 26f), "비전 구체 1개 남기기"))
         {
-            SetMageResources(controlled, mage, orbTarget: 1, drainMana: false);
+            SetMageResources(controlled, mage, orbTarget: 1, remainingManaRatio: 1f);
         }
 
         if (!hasMana && GUI.Button(new Rect(333f, y, 125f, 26f), "R 쿨타임 시작"))
@@ -641,9 +740,39 @@ public class ReactionTestOverlay : MonoBehaviour
             cooldowns.ResetCooldown(SkillSlot.R);
             cooldowns.StartCooldown(SkillSlot.R);
         }
+
+        const float lowResourceRatio = 0.2f;
+        if ((hasMana || hasClassResource) && GUI.Button(new Rect(619f, y, 155f, 26f), "자원 20%까지 소모"))
+        {
+            if (hasMana && mage.ManaRatio > lowResourceRatio)
+            {
+                SpendMageResources(controlled, mage, 0, Mathf.FloorToInt(mage.MaxMana * (mage.ManaRatio - lowResourceRatio)));
+            }
+            else if (!hasMana)
+            {
+                resource.TrySpend(Mathf.Max(0f, resource.Current - resource.Max * lowResourceRatio));
+            }
+        }
+
+        if (hasMana)
+        {
+            GUI.Label(new Rect(10f, y + 28f, 550f, 26f),
+                $"마나 {mage.ManaRatio * mage.MaxMana:F1}/{mage.MaxMana:F1} ({mage.ManaRatio:P0})   비전 구체 {mage.Count}/{mage.Max}");
+        }
+        else if (hasClassResource)
+        {
+            GUI.Label(new Rect(10f, y + 28f, 550f, 26f),
+                $"{resource.DisplayName} {resource.Current:F1}/{resource.Max:F1} ({resource.Ratio:P0})");
+        }
     }
 
-    private static void SetMageResources(GameObject controlled, MageOrbMana mage, int orbTarget, bool drainMana)
+    private static void SetMageResources(GameObject controlled, MageOrbMana mage, int orbTarget, float remainingManaRatio)
+    {
+        SpendMageResources(controlled, mage, Mathf.Max(0, mage.Max - orbTarget),
+            Mathf.FloorToInt(mage.MaxMana * (1f - remainingManaRatio)), refill: true);
+    }
+
+    private static void SpendMageResources(GameObject controlled, MageOrbMana mage, int orbCost, int manaCost, bool refill = false)
     {
         foreach (SkillBehaviour skill in controlled.GetComponents<SkillBehaviour>())
         {
@@ -653,8 +782,12 @@ public class ReactionTestOverlay : MonoBehaviour
             }
         }
 
-        mage.Refill();
-        mage.Spend(Mathf.Max(0, mage.Max - orbTarget), drainMana ? Mathf.FloorToInt(mage.MaxMana) : 0);
+        if (refill)
+        {
+            mage.Refill();
+        }
+
+        mage.Spend(orbCost, manaCost);
         mage.ConsumeReserved();
     }
 

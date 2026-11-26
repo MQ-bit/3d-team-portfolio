@@ -71,7 +71,6 @@ public class UI_Tutorial : MonoBehaviour
     private RectTransform _partyRect;
     private RectTransform _miniMapRect;
     private readonly Dictionary<SkillSlot, UI_SkillSlot> _slots = new Dictionary<SkillSlot, UI_SkillSlot>();
-    private RectTransform _boneRect;
     private RectTransform _expRect;
 
     private void Start()
@@ -672,9 +671,7 @@ public class UI_Tutorial : MonoBehaviour
             _slots[slot.Slot] = slot;
         }
 
-        // 부순 뼈·경험치 바는 HUD 프리팹 밖에서 스스로 만든 캔버스에 그린다
-        BoneCounter bones = FindAnyObjectByType<BoneCounter>();
-        _boneRect = bones != null ? bones.HudRect : null;
+        // 경험치 바는 HUD 프리팹 밖에서 스스로 만든 캔버스에 그린다
         ExpBarOverlay exp = FindAnyObjectByType<ExpBarOverlay>();
         _expRect = exp != null ? exp.BarRect : null;
     }
@@ -691,9 +688,6 @@ public class UI_Tutorial : MonoBehaviour
                 break;
             case TutorialTarget.Health:
                 bounds.Add(_healthRect);
-                break;
-            case TutorialTarget.BoneCounter:
-                bounds.Add(_boneRect);
                 break;
             case TutorialTarget.ExpBar:
                 bounds.Add(_expRect);

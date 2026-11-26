@@ -56,17 +56,25 @@ namespace BoneBreaker
                 return info;
             }
 
+            // 11/26: 레벨에 따른 평타 피해 자동 성장은 뺐다 (성장은 능력치 강화·특성·스킬 해금으로)
             float multiplier = 1f;
-            if ((info.Kind == DamageKind.Basic || info.Kind == DamageKind.Heavy)
-                && Party.HasPlayer && Party.Player.Leveling is PlayerLeveling leveling)
+            bool hasHeroStats = TryGetComponent(out PlayerMovement movement) && movement.ClassStats != null;
+            if (HeroUpgrades.Current != null && hasHeroStats)
             {
-                multiplier *= leveling.BasicDamageMultiplier;
+                ClassType heroClass = movement.ClassStats.ClassType;
+                if (info.Slot == SkillSlot.Basic)
+                {
+                    multiplier *= 1f + HeroUpgrades.Current.Bonus(heroClass, HeroUpgrade.BasicDamage);
+                }
+                else if (info.Slot == SkillSlot.Q || info.Slot == SkillSlot.E || info.Slot == SkillSlot.R)
+                {
+                    multiplier *= 1f + HeroUpgrades.Current.Bonus(heroClass, HeroUpgrade.SkillDamage);
+                }
             }
 
             // 프로토타입 NavAgentMotor는 프로필에서 이미 배율을 적용한다.
             // 일반 직업 몸만 여기서 적용해 평타·강공격·스킬이 같은 규칙을 따른다.
-            if (TryGetComponent(out CharacterControl control) && control.Mode == ControlMode.AI
-                && TryGetComponent(out PlayerMovement movement) && movement.ClassStats != null)
+            if (hasHeroStats && TryGetComponent(out CharacterControl control) && control.Mode == ControlMode.AI)
             {
                 multiplier *= movement.ClassStats.CompanionDamageRatio;
             }

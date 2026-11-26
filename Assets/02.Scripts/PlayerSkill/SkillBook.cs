@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// 레벨 기반 스킬북 (ISkillBook). Q·E·R은 SkillRulesData의 레벨에 자동 해금되고, 랭크는 없다(항상 1, 11/13 폐지).
-/// 해금 뒤에는 레벨에 따라 피해만 오른다 (DamageMultiplier, PlayerSkill이 시전 때 곱한다).
+/// 11/26: 레벨에 따른 스킬 피해 자동 성장은 뺐다 (DamageMultiplier는 늘 1). 피해 성장은 능력치 강화(HeroUpgrades)로 한다.
 /// 레벨은 같은 캐릭터의 ILeveling에서 읽고, 없으면(동료) 플레이어의 레벨을 따른다. 어디에도 없으면 1레벨이다.
 /// 11/26: 11/23의 뼈 재화(뼈로 스킬 구매)를 되돌려 다시 레벨 규칙만 쓴다.
 /// </summary>
@@ -40,7 +40,7 @@ public class SkillBook : MonoBehaviour, ISkillBook
     }
 
     /// <summary>Q·E·R 피해에 곱하는 레벨 배율.</summary>
-    public float DamageMultiplier => _rules != null ? _rules.GetDamageMultiplier(Level) : 1f;
+    public float DamageMultiplier => 1f;
 
     /// <summary>슬롯이 해금되는 레벨 (UI 표시용). 규칙이 없으면 1.</summary>
     public int GetUnlockLevel(SkillSlot slot) => _rules != null ? _rules.GetUnlockLevel(slot) : 1;

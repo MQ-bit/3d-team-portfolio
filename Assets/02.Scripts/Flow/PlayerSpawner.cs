@@ -16,6 +16,8 @@ namespace BoneBreaker
         [SerializeField] private ExperienceData _experience;
         [Tooltip("레벨업 이펙트 (VFX_Game_LevelUp)")]
         [SerializeField] private GameObject _levelUpVfx;
+        [Tooltip("능력치 강화 단계당 효과 (06.ScriptableObjects/Flow/HeroUpgradeData, 11/26). 플레이어에 HeroUpgrades를 붙여 넘긴다")]
+        [SerializeField] private HeroUpgradeData _upgrades;
 
         private Health _playerHealth;
 
@@ -35,6 +37,13 @@ namespace BoneBreaker
             }
 
             leveling.Init(_experience, factory.LevelTable, _levelUpVfx);
+            // 능력치 강화 단계 (레벨업 증강이 올린다). 뼈 지갑의 능력치 투자 효과를 옮겨 왔다
+            if (!Player.TryGetComponent(out HeroUpgrades upgrades))
+            {
+                upgrades = Player.AddComponent<HeroUpgrades>();
+            }
+
+            upgrades.Init(_upgrades);
             PartyFactory.Join(Player, classType, true);
 
             _playerHealth = Player.GetComponent<Health>();

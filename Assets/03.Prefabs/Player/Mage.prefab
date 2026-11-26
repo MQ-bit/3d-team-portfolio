@@ -16033,8 +16033,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 12de7a31114a42a884ada6f933f06689, type: 2}
   - {fileID: 11400000, guid: 18de7a31114a42a884ada6f933f06689, type: 2}
   - {fileID: 11400000, guid: 1bde7a31114a42a884ada6f933f06689, type: 2}
-  - {fileID: 11400000, guid: 10de7a31114a42a884ada6f933f06689, type: 2}
-  - {fileID: 11400000, guid: 11de7a31114a42a884ada6f933f06689, type: 2}
 --- !u!114 &7357550633933201779
 MonoBehaviour:
   m_ObjectHideFlags: 0
