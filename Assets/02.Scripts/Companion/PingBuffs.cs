@@ -11,7 +11,7 @@ namespace BoneBreaker
     /// - 공격 핑: 찍힌 적(바닥이면 찍은 지점)과 그 주변 무리가 파티에게 받는 피해 증가 (적 발밑에 노란 고리)
     /// 동료가 핑에 반응하는 행동은 그대로 두고 버프만 더한다. 이동속도는 PlayerMovement 배율(조종 중인 몸)과
     /// NavAgentMotor 배율(동료 몸)에 함께 걸어, 어느 쪽이 움직이든 같게 한다. 피해는 Health 수정자로 건다.
-    /// 수치는 PingBuffData(가안). PingSystem이 켜질 때 붙인다.
+    /// 핑마다 버프가 생기는 범위를 바닥에 그린다 (DrawRanges, 11/26). 수치는 PingBuffData(가안). PingSystem이 켜질 때 붙인다.
     /// </summary>
     public sealed class PingBuffs : MonoBehaviour
     {
@@ -20,6 +20,9 @@ namespace BoneBreaker
         private const float RingRadius = 0.7f;     // 연출값
         private const float RingWidth = 0.07f;     // 연출값
         private const float MovingSpeed = 0.5f;    // 이보다 느리면 움직이지 않는 것으로 본다 (판정 여유값)
+        private const float RangeWidth = 0.09f;    // 연출값: 버프 범위 선 굵기
+        private const float RangeAlpha = 0.55f;    // 연출값: 버프 범위 선 진하기 (숨 쉬듯 0.6~1배로 오간다)
+        private const float GuideWidth = 0.08f;    // 연출값: 이동 핑 안내 선 굵기
 
         private sealed class Member
         {
@@ -61,6 +64,8 @@ namespace BoneBreaker
         private readonly HashSet<Health> _nextMarked = new HashSet<Health>();
         private readonly Dictionary<Health, LineRenderer> _enemyRings = new Dictionary<Health, LineRenderer>();
         private readonly List<Health> _unmark = new List<Health>();
+        private readonly Dictionary<Ping, LineRenderer> _ranges = new Dictionary<Ping, LineRenderer>();
+        private readonly List<Ping> _endedRanges = new List<Ping>();
 
         public void Init(PingBuffData data)
         {
@@ -87,6 +92,7 @@ namespace BoneBreaker
             }
 
             UpdateAttackMarks();
+            DrawRanges();
         }
 
         private void OnDisable()
@@ -236,7 +242,7 @@ namespace BoneBreaker
 
                         break;
                     case PingType.Defend:
-                        float radius = ping.Rule.ShowArea && ping.Rule.Leash > 0f ? ping.Rule.Leash : _data.DefendRadius;
+                        float radius = DefendRadius(ping);
                         if (toPing.sqrMagnitude <= radius * radius)
                         {
                             defended = true;
@@ -388,6 +394,83 @@ namespace BoneBreaker
         }
 
         // ---------------------------------------------------------------- 고리
+
+        private float DefendRadius(Ping ping) => ping.Rule.ShowArea && ping.Rule.Leash > 0f ? ping.Rule.Leash : _data.DefendRadius;
+
+        // ---------------------------------------------------------------- 버프 범위 표시 (11/26)
+
+        // 핑마다 버프가 생기는 범위를 바닥에 그린다: 방어 = 지키는 원, 공격 = 무리로 보는 원, 위험 = 멀어지면 빨라지는 원,
+        // 이동 = 조종 중인 캐릭터에서 핑까지 안내 선 (그 방향으로 가면 빨라진다). 방어 핑이 이미 지키는 범위를 그리면(ShowArea) 겹쳐 그리지 않는다
+        private void DrawRanges()
+        {
+            float pulse = 0.8f + 0.2f * Mathf.Sin(Time.unscaledTime * 3f);
+            IReadOnlyList<Ping> pings = PingBoard.Active;
+            for (int i = 0; i < pings.Count; i++)
+            {
+                Ping ping = pings[i];
+                float radius = ping.Type switch
+                {
+                    PingType.Defend => ping.Rule.ShowArea ? 0f : DefendRadius(ping),
+                    PingType.Attack => IsEnemyOrGround(ping.Kind) ? _data.AttackGroupRadius : 0f,
+                    PingType.Avoid => _data.AvoidRange,
+                    _ => 0f,
+                };
+                bool guide = ping.Type == PingType.Move && Party.HasPlayer && Party.Player.Object != null && !IsTargetOf(ping, Party.Player.Object);
+                if (radius <= 0f && !guide)
+                {
+                    continue;
+                }
+
+                if (!_ranges.TryGetValue(ping, out LineRenderer line) || line == null)
+                {
+                    line = CreateRing("PingBuffRange");
+                    line.widthMultiplier = guide ? GuideWidth : RangeWidth;
+                    _ranges[ping] = line;
+                }
+
+                Color color = PingNames.ColorOf(ping.Type);
+                color.a = RangeAlpha * pulse * Mathf.Lerp(0.4f, 1f, ping.Remaining(Time.time));
+                line.startColor = line.endColor = color;
+                if (guide)
+                {
+                    line.loop = false;
+                    line.positionCount = 2;
+                    line.SetPosition(0, Party.Player.Object.transform.position + Vector3.up * GroundOffset);
+                    line.SetPosition(1, ping.Position + Vector3.up * GroundOffset);
+                }
+                else
+                {
+                    line.loop = true;
+                    line.positionCount = CircleSegments;
+                    SetCircle(line, ping.Position, radius);
+                }
+            }
+
+            _endedRanges.Clear();
+            foreach (KeyValuePair<Ping, LineRenderer> pair in _ranges)
+            {
+                bool alive = false;
+                for (int i = 0; i < pings.Count && !alive; i++)
+                {
+                    alive = pings[i] == pair.Key;
+                }
+
+                if (!alive)
+                {
+                    _endedRanges.Add(pair.Key);
+                }
+            }
+
+            foreach (Ping ended in _endedRanges)
+            {
+                if (_ranges[ended] != null)
+                {
+                    Destroy(_ranges[ended].gameObject);
+                }
+
+                _ranges.Remove(ended);
+            }
+        }
 
         private LineRenderer CreateRing(string ringName)
         {
