@@ -98,6 +98,26 @@ public class TraitBook : MonoBehaviour, ITraitBook
         return true;
     }
 
+    /// <summary>값을 내지 않고 받을 수 있는지 (임시 증강, 11/26): 이 몸의 특성이고, 그 칸을 아직 안 골랐고, 스킬이 열려 있다.</summary>
+    public bool CanGrant(TraitData trait)
+    {
+        return trait != null && Contains(trait) && !IsOwned(trait.Slot) && (_skillBook == null || _skillBook.IsUnlocked(trait.Slot));
+    }
+
+    /// <summary>값을 내지 않고 배운다 (레벨업 증강). 받을 수 없으면 false.</summary>
+    public bool TryGrant(TraitData trait)
+    {
+        if (!CanGrant(trait))
+        {
+            return false;
+        }
+
+        _active[trait.Slot] = trait;
+        _runner?.Activate(trait);
+        Changed?.Invoke();
+        return true;
+    }
+
     /// <summary>산 칸의 특성은 모두 고를 수 있으므로 배운 것으로 본다.</summary>
     public bool IsLearned(TraitData trait)
     {

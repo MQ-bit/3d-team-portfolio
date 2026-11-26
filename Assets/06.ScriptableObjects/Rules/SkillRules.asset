@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: SkillRules
   m_EditorClassIdentifier: Assembly-CSharp::SkillRulesData
   _qUnlockLevel: 2
-  _eUnlockLevel: 4
+  _eUnlockLevel: 3
   _rUnlockLevel: 6
   _skillDamagePerLevel: 0.04

@@ -44,6 +44,16 @@ namespace BoneBreaker
             }
 
             upgrades.Init(_upgrades);
+            // 플레이테스트용 임시 증강: 레벨업마다 특성 카드 (김문규 님 증강이 들어오면 뺀다)
+            if (_experience != null && _experience.TempAugments)
+            {
+                if (!Player.TryGetComponent(out TempAugments augments))
+                {
+                    augments = Player.AddComponent<TempAugments>();
+                }
+
+                augments.Init(_experience, leveling);
+            }
             PartyFactory.Join(Player, classType, true);
 
             _playerHealth = Player.GetComponent<Health>();

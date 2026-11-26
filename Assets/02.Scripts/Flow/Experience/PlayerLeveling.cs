@@ -35,6 +35,9 @@ namespace BoneBreaker
         public int SkillPoints => 0;
         public int TraitPoints { get; private set; }
 
+        /// <summary>레벨업 때 특성 포인트를 줄지. 임시 증강(TempAugments)이 켜지면 false (특성은 증강으로만 얻는다).</summary>
+        public bool GrantTraitPoints { get; set; } = true;
+
         public event Action Changed;
 
         public void Init(ExperienceData data, LevelTableData table, GameObject levelUpVfx)
@@ -63,7 +66,7 @@ namespace BoneBreaker
                 Exp -= ExpToNext;
                 Level++;
                 gained++;
-                TraitPoints += _table != null ? _table.GetEntry(Level).TraitPoints : 0;
+                TraitPoints += GrantTraitPoints && _table != null ? _table.GetEntry(Level).TraitPoints : 0;
             }
 
             if (Level >= MaxLevel)

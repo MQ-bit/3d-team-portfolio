@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BoneBreaker
@@ -51,6 +52,24 @@ namespace BoneBreaker
         [Tooltip("동시에 나와 있을 수 있는 최대 조각 수. 넘으면 가장 가까운 조각에 경험치를 더한다")]
         [SerializeField, Min(1)] private int _maxActiveShards = 150;
 
+        [Header("임시 증강 (11/26 플레이테스트용, 가안)")]
+        [Tooltip("켜면 아래 표의 레벨에 그 칸의 특성 카드를 골라 무료로 배우고, 특성 포인트는 주지 않는다 (TempAugments)")]
+        [SerializeField] private bool _tempAugments = true;
+        [Tooltip("가안. 레벨업 때 띄우는 특성 카드 수 (최대 3)")]
+        [SerializeField, Range(1, 3)] private int _augmentChoices = 3;
+        [Tooltip("가안 (11/26). 이 레벨이 되면 그 칸의 특성 중에서만 고른다. Q·E·R 해금 레벨은 SkillRules")]
+        [SerializeField]
+        private AugmentStep[] _augmentSteps =
+        {
+            new AugmentStep(5, SkillSlot.Basic),
+            new AugmentStep(9, SkillSlot.Heavy),
+            new AugmentStep(11, SkillSlot.Passive),
+            new AugmentStep(13, SkillSlot.Q),
+            new AugmentStep(15, SkillSlot.E),
+            new AugmentStep(17, SkillSlot.Dodge),
+            new AugmentStep(20, SkillSlot.R),
+        };
+
         public int MaxLevel => _expToNextLevel.Length + 1;
         public int MaxShardsPerDrop => _maxShardsPerDrop;
         public int MinExpPerShard => _minExpPerShard;
@@ -64,6 +83,9 @@ namespace BoneBreaker
         public float AutoCollectSeconds => _autoCollectSeconds;
         public int PoolPrewarm => _poolPrewarm;
         public int MaxActiveShards => _maxActiveShards;
+        public bool TempAugments => _tempAugments;
+        public int AugmentChoices => _augmentChoices;
+        public IReadOnlyList<AugmentStep> AugmentSteps => _augmentSteps ?? System.Array.Empty<AugmentStep>();
 
         /// <summary>적 종류별 구슬 수. 표에 없거나 0이면 0 (조각 규칙으로 나눈다).</summary>
         public int GetEnemyOrbs(EnemyType type)
@@ -110,6 +132,20 @@ namespace BoneBreaker
             }
 
             return curve;
+        }
+    }
+
+    /// <summary>임시 증강 표 한 줄: 이 레벨에 이 칸의 특성을 고른다.</summary>
+    [Serializable]
+    public struct AugmentStep
+    {
+        public int Level;
+        public SkillSlot Slot;
+
+        public AugmentStep(int level, SkillSlot slot)
+        {
+            Level = level;
+            Slot = slot;
         }
     }
 

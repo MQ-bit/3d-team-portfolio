@@ -41,3 +41,20 @@ MonoBehaviour:
   _autoCollectSeconds: 0.5
   _poolPrewarm: 60
   _maxActiveShards: 150
+  _tempAugments: 1
+  _augmentChoices: 3
+  _augmentSteps:
+  - Level: 5
+    Slot: 0
+  - Level: 9
+    Slot: 1
+  - Level: 11
+    Slot: 6
+  - Level: 13
+    Slot: 3
+  - Level: 15
+    Slot: 4
+  - Level: 17
+    Slot: 2
+  - Level: 20
+    Slot: 5
