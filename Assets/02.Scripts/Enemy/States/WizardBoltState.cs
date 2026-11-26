@@ -17,6 +17,7 @@ namespace BoneBreaker.Enemy
         private Phase _phase;
         private float _elapsed;
         private float _recoveryNow;
+        private readonly TargetLead _lead = new TargetLead();
 
         public WizardBoltState(EnemyController controller, WizardBehaviour wizard)
         {
@@ -32,6 +33,7 @@ namespace BoneBreaker.Enemy
             EnemyData data = _controller.Data;
             _phase = Phase.Windup;
             _elapsed = 0f;
+            _lead.Reset();
             _recoveryNow = Mathf.Max(0f, data.AttackRecovery) / Mathf.Max(0.01f, _controller.Haste.AttackSpeedMultiplier);
             _wizard.StartBoltCooldown();
             _controller.Motor.Stop();
@@ -46,7 +48,10 @@ namespace BoneBreaker.Enemy
             if (_phase == Phase.Windup)
             {
                 if (_controller.HasTarget)
+                {
                     _controller.Motor.FaceTowards(_controller.Target.Object.transform.position, data.AimTurnSpeed);
+                    _lead.Sample(_controller.Target.Object.transform.position, deltaTime);
+                }
 
                 float windup = Mathf.Max(0f, data.AttackWindup);
                 if (_elapsed < windup)
@@ -55,7 +60,7 @@ namespace BoneBreaker.Enemy
                 _elapsed -= windup;
                 _phase = Phase.Recovery;
                 _controller.Anim.PlayAttackFollowThrough();
-                _wizard.FireBolt(_controller.transform.forward);
+                _wizard.FireBolt(AimDirection(data));
             }
 
             if (_elapsed >= _recoveryNow)
@@ -64,6 +69,23 @@ namespace BoneBreaker.Enemy
 
         public void Exit()
         {
+        }
+
+        // 예측 조준 (11/26 송재현): 탄이 닿을 때 대상이 있을 자리 쪽으로 쏜다. 대상이 없으면 바라보는 쪽
+        private Vector3 AimDirection(EnemyData data)
+        {
+            Vector3 forward = _controller.transform.forward;
+            if (!_controller.HasTarget || data.ProjectileSpeed <= 0f)
+                return forward;
+
+            Vector3 self = _controller.transform.position;
+            Vector3 now = _controller.Target.Object.transform.position;
+            Vector3 gap = now - self;
+            gap.y = 0f;
+            Vector3 aim = _lead.Predict(now, gap.magnitude / data.ProjectileSpeed, data.AimLeadRatio);
+            Vector3 direction = aim - self;
+            direction.y = 0f;
+            return direction.sqrMagnitude > 0.01f ? direction.normalized : forward;
         }
     }
 }

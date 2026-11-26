@@ -32,18 +32,14 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
     /// <summary>지금 시전이 쓰려고 잡아 둔 구슬 수 (아직 날려 보내지 않은 것).</summary>
     public int ReservedCount => _reserved.Count;
     public int Max => Mathf.Min(_orbs != null ? _orbs.Length : 0, Mathf.RoundToInt(Get(SkillKeys.MaxOrbs, 3f)));
-    public float RechargeSeconds => Mathf.Max(0.01f, Get(SkillKeys.OrbRechargeSeconds, 5f) * (1f - UpgradeBonus(BoneUpgrade.SkillRecovery)));
+    public float RechargeSeconds => Mathf.Max(0.01f, Get(SkillKeys.OrbRechargeSeconds, 5f) * (1f - UpgradeBonus(HeroUpgrade.SkillRecovery)));
 
-    public float MaxMana => Mathf.Max(1f, Get(SkillKeys.MaxMana, 100f) + UpgradeBonus(BoneUpgrade.ResourceCapacity));
+    public float MaxMana => Mathf.Max(1f, Get(SkillKeys.MaxMana, 100f) + UpgradeBonus(HeroUpgrade.ResourceCapacity));
     public float ManaRatio => _mana / MaxMana;
-    internal float ManaRegenPerSecond => Mathf.Max(0.01f, Get(SkillKeys.ManaRegenPerSecond, 5f) + UpgradeBonus(BoneUpgrade.ResourceRecovery));
+    internal float ManaRegenPerSecond => Mathf.Max(0.01f, Get(SkillKeys.ManaRegenPerSecond, 5f) + UpgradeBonus(HeroUpgrade.ResourceRecovery));
     private int OrbCapacity => Max - _reserved.Count;
 
-    private static float UpgradeBonus(BoneUpgrade upgrade)
-    {
-        BoneWallet wallet = BoneWallet.Current;
-        return wallet != null ? wallet.UpgradeBonus(ClassType.Mage, upgrade) : 0f;
-    }
+    private static float UpgradeBonus(HeroUpgrade upgrade) => HeroUpgrades.CurrentBonus(ClassType.Mage, upgrade);
 
     private void Awake()
     {

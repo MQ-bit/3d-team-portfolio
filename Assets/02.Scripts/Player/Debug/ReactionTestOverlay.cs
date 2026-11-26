@@ -15,7 +15,7 @@ using UnityEngine.InputSystem;
 /// 대상은 지금 조종 중인 캐릭터다. T로 전환해 직업별로 확인한다. 화면에는 캐릭터마다 체력과 FullBody 레이어 상태를 보여 준다.
 /// X, Z: 진짜 Brute를 소환한다(에디터 전용). X는 동료를 조종 캐릭터 양옆에, Z는 Brute 쪽 일직선에 세운다. 돌진해 넘어뜨리고 민다. 한 번 더 누르면 지운다.
 /// Y, U: 광전사 특성 확인(훈련 표적 세우기, 특성 4개 켜기). TraitTestOverlay가 같이 붙는다.
-/// 에디터에서는 뼈 지갑과 뼈 추가 버튼으로 Q·E·R 자동 해금을 시험할 수 있다.
+/// 에디터에서는 경험치·레벨 업 버튼으로 레벨 해금(Q·E·R)과 특성 포인트를 시험할 수 있다 (11/26 뼈 지갑 → 경험치).
 /// 정식 씬에는 두지 않는다.
 /// </summary>
 public class ReactionTestOverlay : MonoBehaviour
@@ -95,25 +95,37 @@ public class ReactionTestOverlay : MonoBehaviour
     }
 
 #if UNITY_EDITOR
-    private const string EconomyPath = "Assets/06.ScriptableObjects/Flow/BoneEconomy.asset";
+    private const string ExperiencePath = "Assets/06.ScriptableObjects/Flow/ExperienceData.asset";
+    private const string LevelTablePath = "Assets/06.ScriptableObjects/Rules/LevelTable.asset";
+    private const string UpgradePath = "Assets/06.ScriptableObjects/Flow/HeroUpgradeData.asset";
+    private const int TestExpStep = 20;
     private bool _walletInitialized;
 
+    // 시험 씬에는 레벨이 없다. 조종 중인 몸에 레벨과 능력치 강화를 붙이고(PlayerSpawner와 같은 방식) 파티에 다시 등록한다.
+    // 11/26: 뼈 지갑 → 경험치. Q·E·R은 레벨이 오르면 열린다 (아래 경험치·레벨업 버튼으로 시험)
     private void InitializeTestWallet()
     {
-        BoneWallet wallet = BoneWallet.Current;
-        if (wallet == null)
+        PartyMember player = Party.Player;
+        GameObject body = player.Object;
+        if (!body.TryGetComponent(out PlayerLeveling leveling))
         {
-            BoneEconomyData economy = UnityEditor.AssetDatabase.LoadAssetAtPath<BoneEconomyData>(EconomyPath);
-            if (economy == null)
+            ExperienceData experience = UnityEditor.AssetDatabase.LoadAssetAtPath<ExperienceData>(ExperiencePath);
+            LevelTableData table = UnityEditor.AssetDatabase.LoadAssetAtPath<LevelTableData>(LevelTablePath);
+            if (experience == null)
             {
-                Debug.LogWarning($"[ReactionTestOverlay] {EconomyPath}를 찾지 못해 뼈 지갑을 초기화하지 못했습니다.", this);
+                Debug.LogWarning($"[ReactionTestOverlay] {ExperiencePath}를 찾지 못해 레벨을 붙이지 못했습니다.", this);
                 return;
             }
 
-            PartyMember player = Party.Player;
-            wallet = player.Object.AddComponent<BoneWallet>();
-            wallet.Init(economy);
-            Party.Register(new PartyMember(player.Object, player.Class, true, player.Health, player.Status, wallet));
+            leveling = body.AddComponent<PlayerLeveling>();
+            leveling.Init(experience, table, null);
+            Party.Register(new PartyMember(body, player.Class, true, player.Health, player.Status, leveling));
+        }
+
+        if (!body.TryGetComponent(out HeroUpgrades upgrades))
+        {
+            upgrades = body.AddComponent<HeroUpgrades>();
+            upgrades.Init(UnityEditor.AssetDatabase.LoadAssetAtPath<HeroUpgradeData>(UpgradePath));
         }
     }
 #endif
@@ -601,19 +613,18 @@ public class ReactionTestOverlay : MonoBehaviour
         GUI.Label(new Rect(10, y + 78f, 1400, 26), $"Brute 돌진: {_bruteText}");
         DrawSkillHudTest(controlled, y + 108f);
 #if UNITY_EDITOR
-        BoneWallet wallet = BoneWallet.Current;
-        if (wallet != null)
+        if (Party.HasPlayer && Party.Player.Leveling is PlayerLeveling leveling)
         {
             float row = y + 164f;
-            GUI.Label(new Rect(10f, row, 265f, 26f), $"누적 뼈 {wallet.TotalCollected}  ·  보유 {wallet.Bones}");
-            if (GUI.Button(new Rect(280f, row, 100f, 26f), "뼈 +10"))
+            GUI.Label(new Rect(10f, row, 265f, 26f), $"Lv. {leveling.Level}  ·  경험치 {leveling.Exp}/{leveling.ExpToNext}  ·  특성 {leveling.TraitPoints}P");
+            if (GUI.Button(new Rect(280f, row, 100f, 26f), $"경험치 +{TestExpStep}"))
             {
-                wallet.Add(10);
+                leveling.AddExp(TestExpStep);
             }
 
-            if (GUI.Button(new Rect(388f, row, 100f, 26f), "뼈 +1000"))
+            if (GUI.Button(new Rect(388f, row, 100f, 26f), "레벨 업"))
             {
-                wallet.Add(1000);
+                leveling.AddExpToNextLevel();
             }
         }
 #endif

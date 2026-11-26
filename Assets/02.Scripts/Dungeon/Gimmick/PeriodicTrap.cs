@@ -8,6 +8,8 @@ namespace BoneBreaker
     /// 주기 함정 (가시). 쉬기 → 경고 → 작동을 반복하고, 작동하는 동안 판정 상자 안의 대상에게 한 번씩 피해를 준다.
     /// 플레이어·동료·적 모두 맞는다 (대상 팀의 반대 팀 공격으로 넣는다). 적을 함정으로 유인하는 플레이가 된다.
     /// 경고부터 작동이 끝날 때까지 CombatRegistry에 위험 구역을 올린다. 동료는 원래 늦게 알아채고, 회피 핑을 찍으면 바로 피한다.
+    /// 11/26 연출 (송재현): 바닥의 빨간 사각형 대신 가시 자체가 경고한다. 경고가 시작되면 가시 끝이 철컥 솟아 덜덜 떨리고(끝으로 갈수록 세게)
+    /// 구멍에서 먼지가 피어오른다. 작동하면 가시가 튀어나오며 먼지가 크게 터진다. 연출 값은 코드에 둔다.
     /// </summary>
     public sealed class PeriodicTrap : MonoBehaviour
     {
@@ -25,6 +27,18 @@ namespace BoneBreaker
         [SerializeField] private Vector3 _risingHeights = new Vector3(-2.1f, -1.7f, 0f);
         [Tooltip("올라가는 데 걸리는 시간 (초)")]
         [SerializeField] private float _riseSeconds = 0.08f;
+        [Tooltip("경고·작동 때 구멍에서 피어오르는 먼지 재질 (예: 04.Art/VFX/Materials/M_VFX_Dust). 비우면 먼지 없이 떨림만")]
+        [SerializeField] private Material _dustMaterial;
+
+        // 연출 값: 경고 중 가시 떨림 (처음 → 끝 세기, m), 떨림 빠르기
+        private const float ShakeStart = 0.015f;
+        private const float ShakeEnd = 0.05f;
+        private const float ShakeSpeed = 55f;
+        // 연출 값: 먼지 (경고 시작 / 작동 시작 개수, 퍼지는 반경 m)
+        private const int WarnDust = 14;
+        private const int StrikeDust = 30;
+        private const float DustRadius = 1f;
+        private static readonly Color DustColor = new Color(0.55f, 0.5f, 0.45f, 0.75f);
 
         private enum Phase
         {
@@ -39,6 +53,8 @@ namespace BoneBreaker
         private Phase _phase = Phase.Cooldown;
         private float _phaseEnd;
         private int _attackId;
+        private float _warnStart;
+        private ParticleSystem _dust;
 
         private TrapTiming Timing => _data.Spike;
 
@@ -52,6 +68,7 @@ namespace BoneBreaker
             }
 
             _zone = new DangerZone { Source = gameObject };
+            _dust = CreateDust();
         }
 
         private void OnEnable()
@@ -99,6 +116,8 @@ namespace BoneBreaker
                     _phaseEnd = Time.time + timing.WarnSeconds;
                     ShowZone(_phaseEnd + timing.ActiveSeconds);
                     SoundManager.Play(SoundId.Gimmick_TrapWarn, transform.position);
+                    _warnStart = Time.time;
+                    EmitDust(WarnDust, 0.6f, 1.2f);
                     break;
                 case Phase.Warn:
                     _phase = Phase.Active;
@@ -106,6 +125,7 @@ namespace BoneBreaker
                     _hitThisCycle.Clear();
                     _attackId = AttackIds.Next();
                     SoundManager.Play(SoundId.Gimmick_TrapSpike, transform.position);
+                    EmitDust(StrikeDust, 2f, 4f);
                     break;
                 default:
                     _phase = Phase.Cooldown;
@@ -170,7 +190,86 @@ namespace BoneBreaker
             // 내려갈 때는 천천히 (올라갈 때의 1/4 속도)
             float step = (target > position.y ? speed : speed * 0.25f) * Time.deltaTime;
             position.y = Mathf.MoveTowards(position.y, target, step);
+            // 경고 중에는 가시가 덜덜 떨린다 (끝으로 갈수록 세게). 떨림은 매 프레임 기준 높이에서 새로 더한다
+            position.x = 0f;
+            position.z = 0f;
+            if (_phase == Phase.Warn)
+            {
+                float warn = Timing.WarnSeconds;
+                float t = warn > 0f ? Mathf.Clamp01((Time.time - _warnStart) / warn) : 1f;
+                float amount = Mathf.Lerp(ShakeStart, ShakeEnd, t * t);
+                float time = Time.time * ShakeSpeed;
+                position.x = Mathf.Sin(time) * amount;
+                position.z = Mathf.Cos(time * 1.37f) * amount;
+                _rising.localPosition = position + Vector3.up * (Mathf.Sin(time * 0.7f) * amount);
+                return;
+            }
+
             _rising.localPosition = position;
+        }
+
+        // 바닥 구멍(판정 상자 바닥)에서 위로 피어오르는 먼지. 재질이 없으면 만들지 않는다
+        private ParticleSystem CreateDust()
+        {
+            if (_dustMaterial == null)
+            {
+                return null;
+            }
+
+            var go = new GameObject("TrapDust");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = Vector3.up * 0.15f;
+            ParticleSystem ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            ParticleSystem.MainModule main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.9f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.35f, 0.8f);
+            main.startColor = DustColor;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 64;
+            main.gravityModifier = -0.05f;
+
+            ParticleSystem.EmissionModule emission = ps.emission;
+            emission.rateOverTime = 0f;
+
+            ParticleSystem.ShapeModule shape = ps.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = DustRadius;
+            shape.rotation = new Vector3(-90f, 0f, 0f);
+
+            ParticleSystem.ColorOverLifetimeModule fade = ps.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0f, 1f) });
+            fade.color = gradient;
+
+            ParticleSystem.SizeOverLifetimeModule size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 1.4f));
+
+            ParticleSystemRenderer renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = _dustMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            return ps;
+        }
+
+        private void EmitDust(int count, float minSpeed, float maxSpeed)
+        {
+            if (_dust == null)
+            {
+                return;
+            }
+
+            ParticleSystem.MainModule main = _dust.main;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(minSpeed, maxSpeed);
+            _dust.Emit(count);
         }
     }
 }

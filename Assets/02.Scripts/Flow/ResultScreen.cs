@@ -7,7 +7,7 @@ namespace BoneBreaker
     /// 참조는 한쪽 방향이다: 화면이 GameFlow를 알고, GameFlow는 화면을 모른다.
     /// BoneCounter(JH24)·RunStats(JH40)를 연결하면 제목 아래 한 줄에 처치 수·연계 횟수·플레이 시간을 띄운다 (선택).
     /// 탈출 성공이면 이 화면 대신 기록을 RunResult에 남기고 엔딩 컷신 씬(JU38)으로 넘어간다. 결과는 엔딩이 끝난 뒤 EndingResultScreen이 보여 준다.
-    /// 모양은 엔딩 결과와 같은 ResultPanel(11/23)이다. 프리팹의 예전 결과 판(_root)은 숨겨 두기만 한다.
+    /// 모양은 엔딩 결과와 같은 ResultPanel(11/23)이다. 프리팹의 예전 결과 판(제목·다시 시작 버튼)은 11/26에 지웠다.
     /// </summary>
     public class ResultScreen : MonoBehaviour
     {
@@ -15,8 +15,6 @@ namespace BoneBreaker
         private const string GameOverTitle = "게임 오버";
 
         [SerializeField] private GameFlow _flow;
-        [Tooltip("예전 결과 판. 결과는 ResultPanel이 보여 주므로 꺼 두기만 한다")]
-        [SerializeField] private GameObject _root;
         [Tooltip("화면 공통 스타일 (06.ScriptableObjects/UI/UITheme)")]
         [SerializeField] private UIThemeData _theme;
         [Tooltip("선택. 연결하면 기록 줄에 부순 뼈(처치) 수를 띄운다 (JH24). 비우면 빼고 표시한다")]
@@ -32,11 +30,6 @@ namespace BoneBreaker
 
         private void Awake()
         {
-            if (_root != null)
-            {
-                _root.SetActive(false);
-            }
-
             UIKit.Use(_theme);
             if (_flow == null)
             {
@@ -97,7 +90,7 @@ namespace BoneBreaker
             return true;
         }
 
-        // 결과 기록: 처치 · 모은 뼈 · 플레이 시간 · 구출한 동료. 연결된 기록만 채우고, 디버그 로그에도 같은 값을 남긴다 (JH40 완료 기준)
+        // 결과 기록: 처치 · 도달 레벨 · 플레이 시간 · 구출한 동료. 연결된 기록만 채우고, 디버그 로그에도 같은 값을 남긴다 (JH40 완료 기준)
         private RunSummary BuildSummary(RunState result)
         {
             RunSummary summary = RunSummary.Empty;
@@ -111,16 +104,16 @@ namespace BoneBreaker
                 summary.PlayTime = _runStats.PlayTimeText;
             }
 
-            if (BoneWallet.Current != null)
+            if (Party.HasPlayer && Party.Player.Leveling != null)
             {
-                summary.Bones = BoneWallet.Current.TotalCollected;
+                summary.Level = Party.Player.Leveling.Level;
             }
 
             DungeonLayout layout = FindFirstObjectByType<DungeonLayout>();   // 판이 끝날 때 한 번
             summary.RescueTotal = layout != null ? layout.JailPoints.Count : 0;
             summary.Rescued = Mathf.Clamp(Party.Members.Count - 1, 0, summary.RescueTotal);
 
-            Debug.Log($"[ResultScreen] {result}: 처치 {summary.Kills}, 시간 {summary.PlayTime}, 모은 뼈 {summary.Bones}, 구출 {summary.Rescued}/{summary.RescueTotal}", this);
+            Debug.Log($"[ResultScreen] {result}: 처치 {summary.Kills}, 시간 {summary.PlayTime}, 레벨 {summary.Level}, 구출 {summary.Rescued}/{summary.RescueTotal}", this);
             return summary;
         }
     }

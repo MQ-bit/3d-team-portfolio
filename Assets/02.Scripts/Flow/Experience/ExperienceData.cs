@@ -15,6 +15,7 @@ namespace BoneBreaker
         [SerializeField] private int[] _expToNextLevel = CreateDefaultCurve();
 
         [Header("적 처치 경험치 (가안)")]
+        [Tooltip("가안. 적 종류별 경험치와 구슬 수 (11/26: 잡몹 1개, 특수 몹은 3~5개). 구슬 수가 0이면 아래 조각 규칙으로 나눈다")]
         [SerializeField]
         private EnemyExp[] _enemyExp =
         {
@@ -41,7 +42,7 @@ namespace BoneBreaker
         [Tooltip("빨려 가는 가속도 (m/s²)와 최고 속도 (m/s)")]
         [SerializeField] private float _magnetAcceleration = 40f;
         [SerializeField] private float _magnetMaxSpeed = 18f;
-        [Tooltip("아무도 줍지 않으면 이 시간(초) 뒤 플레이어에게 날아간다 (경험치를 잃지 않고 쌓이지 않게)")]
+        [Tooltip("아무도 줍지 않으면 이 시간(초) 뒤 거리와 상관없이 플레이어에게 날아간다 (11/26 가안 0.5: 떨어지자마자 빨려 들어오게)")]
         [SerializeField] private float _autoCollectSeconds = 8f;
 
         [Header("풀 (가안)")]
@@ -63,6 +64,20 @@ namespace BoneBreaker
         public float AutoCollectSeconds => _autoCollectSeconds;
         public int PoolPrewarm => _poolPrewarm;
         public int MaxActiveShards => _maxActiveShards;
+
+        /// <summary>적 종류별 구슬 수. 표에 없거나 0이면 0 (조각 규칙으로 나눈다).</summary>
+        public int GetEnemyOrbs(EnemyType type)
+        {
+            foreach (EnemyExp entry in _enemyExp)
+            {
+                if (entry.Type == type)
+                {
+                    return entry.Orbs;
+                }
+            }
+
+            return 0;
+        }
 
         /// <summary>level에서 다음 레벨까지 필요한 경험치. 최대 레벨이면 0.</summary>
         public int GetExpToNext(int level)
@@ -103,14 +118,18 @@ namespace BoneBreaker
     {
         [SerializeField] private EnemyType _type;
         [SerializeField] private int _exp;
+        [Tooltip("가안. 떨어뜨리는 구슬 수 (경험치를 나눠 담는다). 0이면 조각 규칙(최대 조각 수·조각당 최소 경험치)")]
+        [SerializeField, Min(0)] private int _orbs;
 
         public EnemyExp(EnemyType type, int exp)
         {
             _type = type;
             _exp = exp;
+            _orbs = 0;
         }
 
         public EnemyType Type => _type;
         public int Exp => _exp;
+        public int Orbs => _orbs;
     }
 }

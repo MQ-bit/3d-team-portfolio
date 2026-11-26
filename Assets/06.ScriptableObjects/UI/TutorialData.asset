@@ -12,103 +12,520 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 86e96e992349b01488a1260c7a28e81e, type: 3}
   m_Name: TutorialData
   m_EditorClassIdentifier: Assembly-CSharp::TutorialData
-  _seenKey: Tutorial.Seen
-  _steps:
-  - Title: "\uB358\uC804\uC5D0 \uB4E4\uC5B4\uC654\uC2B5\uB2C8\uB2E4!"
-    Body: "\uCC98\uC74C \uD50C\uB808\uC774\uD558\uC2DC\uB294\uAD70\uC694.\n\uC870\uC791\uBC95\uACFC
-      \uD654\uBA74 \uAD6C\uC131\uC744 \uC9E7\uAC8C \uC548\uB0B4\uD574 \uB4DC\uB9B4\uAC8C\uC694.\n\uBAA9\uD45C:
-      \uB3D9\uB8CC\uB97C \uAD6C\uCD9C\uD558\uACE0 \uD0C8\uCD9C\uAD6C\uB97C \uCC3E\uC544
-      \uB098\uAC00\uAE30"
-    Keys: []
-    Target: 0
-    Placement: 1
-  - Title: "\uC774\uB3D9"
-    Body: "W A S D \uB85C \uCE90\uB9AD\uD130\uB97C \uC6C0\uC9C1\uC785\uB2C8\uB2E4.\n\uBC29\uD5A5\uC740
-      \uCE74\uBA54\uB77C \uAE30\uC900\uC774\uC5D0\uC694."
+  _seenKeyPrefix: Tutorial.Hint.
+  _theme: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
+  _startDelay: 1.2
+  _inputLockSeconds: 0.4
+  _gapSeconds: 1.5
+  _combatRadius: 12
+  _hints:
+  - Id: Berserker.Intro
+    Class: 1
+    Trigger: 0
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "광전사"
+    Body: "도끼를 휘두르는 근접 전사예요."
     Keys:
     - W
     - A
     - S
     - D
-    Target: 1
-    Placement: 5
-  - Title: "\uACF5\uACA9"
-    Body: "\uC88C\uD074\uB9AD: \uAE30\uBCF8 \uACF5\uACA9 (\uB204\uB974\uACE0 \uC788\uC73C\uBA74
-      \uC5F0\uC18D)\n\uC6B0\uD074\uB9AD: \uAC15\uACF5\uACA9\n\uB9C8\uC6B0\uC2A4 \uCEE4\uC11C
-      \uBC29\uD5A5\uC73C\uB85C \uACF5\uACA9\uD569\uB2C8\uB2E4."
+    Target: 0
+    Placement: 0
+  - Id: Crossbow.Intro
+    Class: 2
+    Trigger: 0
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "쌍석궁"
+    Body: "거리를 두고 쏘는 원거리 사수예요."
     Keys:
-    - "\uC88C\uD074\uB9AD"
-    - "\uC6B0\uD074\uB9AD"
+    - W
+    - A
+    - S
+    - D
+    Target: 0
+    Placement: 0
+  - Id: Mage.Intro
+    Class: 3
+    Trigger: 0
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "메이지"
+    Body: "넓은 범위를 다루는 마법사예요."
+    Keys:
+    - W
+    - A
+    - S
+    - D
+    Target: 0
+    Placement: 0
+  - Id: Any.Goal
+    Class: 0
+    Trigger: 0
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "목표"
+    Body: "동료를 구하고 탈출구로!\n초상화 표시가 갇힌 동료예요."
+    Keys: []
+    Target: 0
+    Placement: 0
+  - Id: Any.Bones
+    Class: 0
+    Trigger: 16
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "경험치"
+    Body: "적이 떨어뜨린 구슬을 모아 레벨을 올려요. Q · E · R은 레벨이 오르면 열려요."
+    Keys: []
+    Target: 4
+    Placement: 3
+  - Id: Berserker.Attack
+    Class: 1
+    Trigger: 2
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "공격"
+    Body: "좌클릭 {Basic} · 우클릭 {Heavy}"
+    Keys:
+    - "좌클릭"
+    - "우클릭"
     Target: 9
     Placement: 2
-  - Title: "\uD68C\uD53C"
-    Body: "Space: \uAD6C\uB974\uAE30\uB85C \uACF5\uACA9\uC744 \uD53C\uD569\uB2C8\uB2E4.\n\uAC00\uC6B4\uB370
-      \uD070 \uCE78\uC5D0 \uD68C\uD53C \uCFE8\uD0C0\uC784\uC774 \uD45C\uC2DC\uB3FC\uC694."
+  - Id: Crossbow.Attack
+    Class: 2
+    Trigger: 2
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "공격"
+    Body: "좌클릭 {Basic} · 우클릭 {Heavy}"
+    Keys:
+    - "좌클릭"
+    - "우클릭"
+    Target: 9
+    Placement: 2
+  - Id: Mage.Attack
+    Class: 3
+    Trigger: 2
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "공격"
+    Body: "좌클릭 {Basic} · 우클릭 {Heavy}"
+    Keys:
+    - "좌클릭"
+    - "우클릭"
+    Target: 9
+    Placement: 2
+  - Id: Berserker.Dodge
+    Class: 1
+    Trigger: 3
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "회피"
+    Body: "{Dodge} — 쓰는 동안 무적이에요."
     Keys:
     - Space
     Target: 8
     Placement: 2
-  - Title: "\uC2A4\uD0AC"
-    Body: "Q \xB7 E \xB7 R: \uC9C1\uC5C5 \uACE0\uC720 \uC2A4\uD0AC\n\uC0AC\uC6A9\uD558\uBA74
-      \uC544\uC774\uCF58\uC5D0 \uCFE8\uD0C0\uC784\uC774 \uD45C\uC2DC\uB429\uB2C8\uB2E4.\n\uB9E8
-      \uC624\uB978\uCABD \uCE78\uC740 \uC790\uB3D9\uC73C\uB85C \uC801\uC6A9\uB418\uB294
-      \uD328\uC2DC\uBE0C\uC608\uC694."
+  - Id: Crossbow.Dodge
+    Class: 2
+    Trigger: 3
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "회피"
+    Body: "{Dodge} — 쓰는 동안 무적이에요."
     Keys:
-    - Q
-    - E
-    - R
+    - Space
+    Target: 8
+    Placement: 2
+  - Id: Mage.Dodge
+    Class: 3
+    Trigger: 3
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "회피"
+    Body: "{Dodge} — 쓰는 순간 무적이에요."
+    Keys:
+    - Space
+    Target: 8
+    Placement: 2
+  - Id: Berserker.Passive
+    Class: 1
+    Trigger: 4
+    After:
+    Slot: 7
+    Count: 15
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "{Passive}"
+    Body: "맞힐수록 평타가 세져요."
+    Keys: []
+    Target: 13
+    Placement: 2
+  - Id: Crossbow.Passive
+    Class: 2
+    Trigger: 4
+    After:
+    Slot: 7
+    Count: 15
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "{Passive}"
+    Body: "계속 맞히면 피해와 속도가 올라요."
+    Keys: []
+    Target: 13
+    Placement: 2
+  - Id: Mage.Passive
+    Class: 3
+    Trigger: 4
+    After:
+    Slot: 7
+    Count: 15
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "마법 구슬"
+    Body: "Q · E · R은 구슬을 써요. 구슬은 다시 차요."
+    Keys: []
     Target: 7
     Placement: 2
-  - Title: "\uCCB4\uB825"
-    Body: "\uC870\uC885 \uC911\uC778 \uCE90\uB9AD\uD130\uC758 \uCCB4\uB825\uC774\uC5D0\uC694.\n0\uC774
-      \uB418\uBA74 \uC4F0\uB7EC\uC9D1\uB2C8\uB2E4."
-    Keys: []
-    Target: 2
-    Placement: 3
-  - Title: "\uBD80\uC21C \uBF08"
-    Body: "\uC9C0\uAE08\uAE4C\uC9C0 \uC4F0\uB7EC\uB728\uB9B0 \uC801\uC758 \uC218\uC608\uC694.\n\uACB0\uACFC
-      \uD654\uBA74\uC5D0 \uAE30\uB85D\uB429\uB2C8\uB2E4."
-    Keys: []
-    Target: 3
-    Placement: 3
-  - Title: "\uB808\uBCA8\uACFC \uACBD\uD5D8\uCE58"
-    Body: "\uC801\uC774 \uB5A8\uC5B4\uB728\uB9B0 \uBF1B\uC870\uAC01\uC744 \uBAA8\uC73C\uBA74
-      \uACBD\uD5D8\uCE58\uAC00 \uCC39\uB2C8\uB2E4.\n\uB808\uBCA8\uC774 \uC624\uB974\uBA74
-      \uD2B9\uC131 \uD3EC\uC778\uD2B8\uB97C \uC5BB\uC5B4\uC694."
-    Keys: []
-    Target: 4
-    Placement: 2
-  - Title: "\uBBF8\uB2C8\uB9F5"
-    Body: "\uC8FC\uBCC0 \uBC29 \uAD6C\uC870\uC640 \uB0B4 \uC704\uCE58\uB97C \uBCF4\uC5EC
-      \uC90D\uB2C8\uB2E4."
-    Keys: []
-    Target: 5
-    Placement: 3
-  - Title: "\uB3D9\uB8CC"
-    Body: "\uAD6C\uCD9C\uD55C \uB3D9\uB8CC\uAC00 \uC67C\uCABD \uC704\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4.\n1
-      \xB7 2: \uB3D9\uB8CC\uC5D0\uAC8C \uC2A4\uD0AC \uC9C0\uC2DC\n\uCD08\uC0C1\uD654\uAC00
-      \uBC18\uC9DD\uC774\uBA74 \uC9C0\uC2DC\uD558\uAE30 \uC88B\uC740 \uD0C0\uC774\uBC0D!"
+  - Id: Any.SkillShop
+    Class: 0
+    Trigger: 5
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "특성"
+    Body: "레벨이 올랐어요! 빛나는 칸을 눌러 특성을 골라요."
     Keys:
-    - 1
-    - 2
-    Target: 6
-    Placement: 3
-  - Title: "\uAD6C\uCD9C\uACFC \uD551"
-    Body: "F: \uAC07\uD788\uAC70\uB098 \uBD99\uC7A1\uD78C \uB3D9\uB8CC \uAD6C\uCD9C
-      \xB7 \uC0C1\uD638\uC791\uC6A9\nG: \uC9E7\uAC8C \uB204\uB974\uBA74
-      \uACF5\uACA9 \uD551\n    \uAFB9 \uB204\uB974\uBA74 \uD551 \uD720 (\uACF5\uACA9
-      \xB7 \uD68C\uD53C \xB7 \uC774\uB3D9 \xB7 \uBC29\uC5B4)\n\uB0B4\uAC00 \uBD99\uC7A1\uD788\uBA74
-      Space \uC5F0\uD0C0\uB85C \uBE60\uC838\uB098\uC640\uC694."
+    - Ctrl+Q
+    - Ctrl+E
+    - Ctrl+R
+    Target: 7
+    Placement: 2
+  - Id: Berserker.Q
+    Class: 1
+    Trigger: 6
+    After:
+    Slot: 3
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "{Q}"
+    Body: "뛰어올라 내려찍어요."
+    Keys:
+    - Q
+    Target: 10
+    Placement: 2
+  - Id: Berserker.E
+    Class: 1
+    Trigger: 6
+    After:
+    Slot: 4
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "{E}"
+    Body: "돌며 베고, 피해만큼 회복해요."
+    Keys:
+    - E
+    Target: 11
+    Placement: 2
+  - Id: Berserker.R
+    Class: 1
+    Trigger: 6
+    After:
+    Slot: 5
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "{R}"
+    Body: "거대해져 강해져요. 끝나면 잠시 탈진!"
+    Keys:
+    - R
+    Target: 12
+    Placement: 2
+  - Id: Crossbow.Q
+    Class: 2
+    Trigger: 6
+    After:
+    Slot: 3
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "{Q}"
+    Body: "유도 볼트가 주변 적에게 튕겨요."
+    Keys:
+    - Q
+    Target: 10
+    Placement: 2
+  - Id: Crossbow.E
+    Class: 2
+    Trigger: 6
+    After:
+    Slot: 4
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "{E}"
+    Body: "앞쪽에 화살비를 내려요."
+    Keys:
+    - E
+    Target: 11
+    Placement: 2
+  - Id: Crossbow.R
+    Class: 2
+    Trigger: 6
+    After:
+    Slot: 5
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "{R}"
+    Body: "시간을 늦추고 사방으로 난사! 그동안 무적."
+    Keys:
+    - R
+    Target: 12
+    Placement: 2
+  - Id: Mage.Q
+    Class: 3
+    Trigger: 6
+    After:
+    Slot: 3
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "{Q}"
+    Body: "조준한 곳을 광선이 휩쓸어요."
+    Keys:
+    - Q
+    Target: 10
+    Placement: 2
+  - Id: Mage.E
+    Class: 3
+    Trigger: 6
+    After:
+    Slot: 4
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "{E}"
+    Body: "폭풍이 터지며 적을 날려 보내요."
+    Keys:
+    - E
+    Target: 11
+    Placement: 2
+  - Id: Mage.R
+    Class: 3
+    Trigger: 6
+    After:
+    Slot: 5
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "{R}"
+    Body: "적을 빨아들이는 구체. 멀리 갈수록 강해요."
+    Keys:
+    - R
+    Target: 12
+    Placement: 2
+  - Id: Any.Book
+    Class: 0
+    Trigger: 4
+    After:
+    Slot: 7
+    Count: 60
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "캐릭터 책"
+    Body: "특성을 배워 스킬을 강화해요."
+    Keys:
+    - Tab
+    Target: 0
+    Placement: 0
+  - Id: Any.Jail
+    Class: 0
+    Trigger: 7
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "동료 구출"
+    Body: "F를 눌러 감옥을 열어요."
     Keys:
     - F
-    - G
-    - Space
     Target: 0
-    Placement: 1
-  - Title: "\uC900\uBE44 \uC644\uB8CC!"
-    Body: "\uC774 \uC548\uB0B4\uB294 \uCC98\uC74C \uD50C\uB808\uC774\uD560 \uB54C
-      \uD55C \uBC88\uB9CC \uB098\uC640\uC694.\n\uD589\uC6B4\uC744 \uBE55\uB2C8\uB2E4.
-      \uBF08 \uBD80\uC218\uB7EC \uAC00 \uBCFC\uAE4C\uC694?"
+    Placement: 0
+  - Id: Any.CompanionJoined
+    Class: 0
+    Trigger: 11
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "동료 합류"
+    Body: "동료가 따라오며 함께 싸워요."
+    Keys: []
+    Target: 6
+    Placement: 0
+  - Id: Any.Command
+    Class: 0
+    Trigger: 1
+    After: Any.CompanionJoined
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 1
+    Urgent: 0
+    Title: "동료 지시"
+    Body: "동료 스킬을 써요. 칸이 반짝일 때가 기회!"
+    Keys:
+    - "1"
+    - "2"
+    Target: 6
+    Placement: 0
+  - Id: Any.Ping
+    Class: 0
+    Trigger: 1
+    After: Any.Command
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 1
+    Urgent: 0
+    Title: "핑"
+    Body: "짧게: 공격 지시 · 꾹: 핑 휠"
+    Keys:
+    - G
+    Target: 0
+    Placement: 0
+  - Id: Any.CompanionGrabbed
+    Class: 0
+    Trigger: 12
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 1
+    Title: "동료가 붙잡혔다!"
+    Body: "다가가서 풀어 주세요."
+    Keys:
+    - F
+    Target: 0
+    Placement: 0
+  - Id: Any.CompanionDowned
+    Class: 0
+    Trigger: 13
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "동료가 쓰러졌다"
+    Body: "잠시 뒤 포탈로 돌아와요."
+    Keys: []
+    Target: 6
+    Placement: 0
+  - Id: Any.Wall
+    Class: 0
+    Trigger: 8
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "막힌 벽"
+    Body: "꾹 눌러 열어요. 적이 몰려와요!"
+    Keys:
+    - F
+    Target: 0
+    Placement: 0
+  - Id: Any.Altar
+    Class: 0
+    Trigger: 9
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "회복 제단"
+    Body: "켜면 원 안에서 회복돼요. 한 번만!"
+    Keys:
+    - F
+    Target: 0
+    Placement: 0
+  - Id: Any.Lever
+    Class: 0
+    Trigger: 10
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "탈출구 레버"
+    Body: "당기면 문이 열리기 시작해요."
+    Keys:
+    - F
+    Target: 0
+    Placement: 0
+  - Id: Any.EscapeHold
+    Class: 0
+    Trigger: 14
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "버텨라!"
+    Body: "문이 열릴 때까지 버티세요."
     Keys: []
     Target: 0
-    Placement: 1
+    Placement: 0
+  - Id: Any.Wayfinder
+    Class: 0
+    Trigger: 15
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "길을 잃었나요?"
+    Body: "저를 따라오세요!"
+    Keys: []
+    Target: 14
+    Placement: 0

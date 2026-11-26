@@ -29,6 +29,8 @@ public partial class BerserkerAttack : MonoBehaviour, IInterruptible
     [Tooltip("크랙 텍스처의 균열 픽셀에서 추출한 위치. x는 중심 기준, y는 전방 진행 비율")]
     [SerializeField] private Vector2[] _heavyCrackSamples;
     [SerializeField] private Vector4[] _heavyCrackLightSegments;
+    [Tooltip("대지 베기 때 도끼가 달아오르는 빛 (도끼 자식 AxeGlow). 비워 두면 빛 없이 궤적만 남긴다")]
+    [SerializeField] private BerserkerAxeGlow _axeGlow;
 
     [Tooltip("대지 베기가 벽 뒤 적을 거를 때 가림으로 보는 레이어 (Ground·Environment)")]
     [SerializeField] private LayerMask _sightMask;
@@ -123,7 +125,9 @@ public partial class BerserkerAttack : MonoBehaviour, IInterruptible
         if (_aim.IsStopped || _animator.IsDodging || _movement.IsLeaping)
         {
             _pendingHit = PendingHit.None;
+            _heavyQueuedUntil = 0f;
             _swingTrail.Stop();
+            if (_axeGlow != null) _axeGlow.Stop();
             _heavyRequested = false;
             _aim.CancelFacing();
             if (_isSlowed) SetSlowed(false, 1f);
@@ -140,12 +144,25 @@ public partial class BerserkerAttack : MonoBehaviour, IInterruptible
         if (!_animator.IsCastingSkill && !hitDue)
         {
             bool isHeavyBusy = _isHeavy && Time.time < _actionEndTime;
-            if (heavyPressed && !isHeavyBusy && HeavyReady)
+            // 평타가 베기 전에 누른 우클릭은 버리지 않고 기억했다가, 그 평타가 벤 직후 이어서 내려찍는다 (좌클 → 우클 연계)
+            bool basicSwinging = !_isHeavy && _pendingHit == PendingHit.Basic;
+            if (heavyPressed && basicSwinging && HeavyReady)
             {
+                _heavyQueuedUntil = _actionEndTime;
+                heavyPressed = false;
+            }
+
+            if (_heavyQueuedUntil > 0f && Time.time > _heavyQueuedUntil)
+                _heavyQueuedUntil = 0f;
+            bool queuedHeavy = _heavyQueuedUntil > 0f && !basicSwinging;
+
+            if ((heavyPressed || queuedHeavy) && !isHeavyBusy && HeavyReady)
+            {
+                _heavyQueuedUntil = 0f;
                 _heavyRequested = true;
                 _aim.Face(_aim.AttackDirection, StartHeavy);
             }
-            else if (!_heavyRequested && !_aim.IsTurning && basicHeld && Time.time >= _actionEndTime)
+            else if (!_heavyRequested && !_aim.IsTurning && basicHeld && Time.time >= BasicReadyTime)
             {
                 _aim.Face(_aim.AttackDirection, StartBasic);
             }
@@ -167,7 +184,9 @@ public partial class BerserkerAttack : MonoBehaviour, IInterruptible
         _aim.CancelFacing();
         _pendingHit = PendingHit.None;
         _swingTrail?.Stop();
+        if (_axeGlow != null) _axeGlow.Stop();
         _heavyRequested = false;
+        _heavyQueuedUntil = 0f;
         if (_isSlowed)
             SetSlowed(false, 1f);
     }

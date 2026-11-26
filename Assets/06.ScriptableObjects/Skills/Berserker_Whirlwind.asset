@@ -21,19 +21,19 @@ MonoBehaviour:
   _stats:
   - Key: TickDamage
     Values:
-    - 7
+    - 27.6
   - Key: TickInterval
     Values:
-    - 0.085
+    - 0.03
   - Key: MaxTicks
     Values:
-    - 10
+    - 3
   - Key: Radius
     Values:
     - 2.8
   - Key: Duration
     Values:
-    - 0.85
+    - 0.46
   - Key: MoveSpeedMul
     Values:
     - 0.85
@@ -45,5 +45,8 @@ MonoBehaviour:
     - 0.12
   - Key: Cooldown
     Values:
-    - 12
+    - 3
+  - Key: StepDistance
+    Values:
+    - 0.8
   _effectPrefab: {fileID: 0}

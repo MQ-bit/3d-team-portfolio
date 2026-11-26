@@ -52,8 +52,9 @@ MonoBehaviour:
     m_Bits: 1792
   _hitSize: {x: 2.2, y: 1.5, z: 2.2}
   _rising: {fileID: 4378245890469004522}
-  _risingHeights: {x: -2.1, y: -1.7, z: 0}
+  _risingHeights: {x: -2.1, y: -1.5, z: 0}
   _riseSeconds: 0.08
+  _dustMaterial: {fileID: 2100000, guid: c0a47da9fa01077469903558c411643e, type: 2}
 --- !u!1 &2972328617713745653
 GameObject:
   m_ObjectHideFlags: 0

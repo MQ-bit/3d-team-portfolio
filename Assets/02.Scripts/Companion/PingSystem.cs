@@ -16,12 +16,12 @@ namespace BoneBreaker
 
         [Tooltip("핑 수치(연타 제한, 대상 붙이기 반경, 덮어쓰기 거리, 달성 조건)를 읽는다 (06.ScriptableObjects/Rules/CombatRules)")]
         [SerializeField] private CombatRulesData _rules;
+        [Tooltip("핑 버프 수치 (11/26). 비우면 핑 버프를 주지 않는다 (06.ScriptableObjects/Companion/PingBuffData)")]
+        [SerializeField] private PingBuffData _buffData;
 
         private readonly Dictionary<Ping, LineRenderer> _markers = new Dictionary<Ping, LineRenderer>();
         private readonly Dictionary<Ping, LineRenderer> _areas = new Dictionary<Ping, LineRenderer>();
-        private readonly Dictionary<DangerZone, LineRenderer> _zones = new Dictionary<DangerZone, LineRenderer>();
         private readonly List<Ping> _toEnd = new List<Ping>();
-        private readonly List<DangerZone> _toRemove = new List<DangerZone>();
         private Material _lineMaterial;
 
         /// <summary>연타 제한에 걸리지 않았는지. 걸렸으면 플레이어 말풍선으로 남은 시간을 알린다.</summary>
@@ -41,6 +41,12 @@ namespace BoneBreaker
             {
                 Debug.LogError($"[PingSystem] {name}: CombatRulesData가 연결되지 않아 핑 시스템을 끕니다.", this);
                 enabled = false;
+                return;
+            }
+
+            if (_buffData != null)
+            {
+                gameObject.AddComponent<PingBuffs>().Init(_buffData);
             }
         }
 
@@ -91,7 +97,7 @@ namespace BoneBreaker
             }
 
             DrawMarkers(now);
-            DrawZones();
+            // 11/26: 위험 구역(함정) 빨간 사각형은 그리지 않는다. 함정은 가시 자체가 경고한다 (PeriodicTrap). 동료는 계속 CombatRegistry.Zones를 읽는다
         }
 
         private bool IsCompleted(Ping ping, float now)
@@ -148,7 +154,21 @@ namespace BoneBreaker
         private static void OnIssued(Ping ping)
         {
             if (Party.HasPlayer)
-                SpeechBubbles.Say(Party.Player.Object.transform, ping.PlayerLine, SpeechKind.Player);
+                SpeechBubbles.Say(Party.Player.Object.transform, LineFor(ping), SpeechKind.Player);
+        }
+
+        // 들을 동료가 없으면(아직 구출 전·모두 쓰러짐) 지시 대신 동료가 있었으면 하는 말
+        private static string LineFor(Ping ping) => HasListener() ? ping.PlayerLine : ping.SoloLine;
+
+        private static bool HasListener()
+        {
+            foreach (CompanionBrain companion in CompanionBrain.All)
+            {
+                if (companion.IsAvailable)
+                    return true;
+            }
+
+            return false;
         }
 
         private void OnEnded(Ping ping, bool completed)
@@ -161,7 +181,7 @@ namespace BoneBreaker
         private static void OnRefreshed(Ping ping)
         {
             if (Party.HasPlayer)
-                SpeechBubbles.Say(Party.Player.Object.transform, ping.PlayerLine, SpeechKind.Player);
+                SpeechBubbles.Say(Party.Player.Object.transform, LineFor(ping), SpeechKind.Player);
         }
 
         // 핑을 다 썼을 때 (롤의 핑 연타 제한)
@@ -220,50 +240,6 @@ namespace BoneBreaker
             }
         }
 
-        private void DrawZones()
-        {
-            foreach (DangerZone zone in CombatRegistry.Zones)
-            {
-                if (!_zones.TryGetValue(zone, out LineRenderer line))
-                {
-                    line = CreateLine("DangerZone", new Color(1f, 0.2f, 0.15f, 0.9f), 0.1f);
-                    _zones[zone] = line;
-                }
-
-                float blink = Time.time > zone.HitTime - 0.4f ? Mathf.PingPong(Time.time * 8f, 1f) : 0.6f;
-                var color = new Color(1f, 0.2f, 0.15f, 0.4f + blink * 0.6f);
-                line.startColor = color;
-                line.endColor = color;
-                if (zone.IsCircle)
-                    SetCircle(line, zone.Origin, zone.Radius, zone.Origin.y + GroundOffset);
-                else
-                    SetRectangle(line, zone);
-            }
-
-            _toRemove.Clear();
-            foreach (KeyValuePair<DangerZone, LineRenderer> pair in _zones)
-            {
-                bool alive = false;
-                foreach (DangerZone zone in CombatRegistry.Zones)
-                {
-                    if (zone == pair.Key)
-                    {
-                        alive = true;
-                        break;
-                    }
-                }
-
-                if (!alive)
-                    _toRemove.Add(pair.Key);
-            }
-
-            foreach (DangerZone zone in _toRemove)
-            {
-                Destroy(_zones[zone].gameObject);
-                _zones.Remove(zone);
-            }
-        }
-
         private LineRenderer CreateLine(string lineName, Color color, float width)
         {
             if (_lineMaterial == null)
@@ -297,19 +273,6 @@ namespace BoneBreaker
                 float angle = i * Mathf.PI * 2f / CircleSegments;
                 line.SetPosition(i, new Vector3(center.x + Mathf.Cos(angle) * radius, y, center.z + Mathf.Sin(angle) * radius));
             }
-        }
-
-        // 위험 구역은 Origin 높이(바닥) 기준으로 그린다. 높은 층 바닥의 함정이 Y=0에 그려져 바닥에 묻히던 문제
-        private static void SetRectangle(LineRenderer line, DangerZone zone)
-        {
-            Vector3 side = Vector3.Cross(Vector3.up, zone.Direction) * zone.HalfWidth;
-            var start = new Vector3(zone.Origin.x, zone.Origin.y + GroundOffset, zone.Origin.z);
-            Vector3 end = start + zone.Direction * zone.Length;
-            line.positionCount = 4;
-            line.SetPosition(0, start - side);
-            line.SetPosition(1, end - side);
-            line.SetPosition(2, end + side);
-            line.SetPosition(3, start + side);
         }
 
         private static void RemoveLine(Dictionary<Ping, LineRenderer> lines, Ping ping)

@@ -14,10 +14,13 @@ namespace BoneBreaker
     ///   F3 플레이어 무적 켜기·끄기
     ///   F4 살아 있는 적 전부 처치
     ///   F5 플레이어 주변 3~6m에 잡몹 5마리 몫의 경험치 뼛조각 (적 사망 연결 전 줍기 확인용)
-    ///   F7 뼈 100개를 바로 준다 (11/23 성장 개편 전에는 다음 레벨까지 경험치)
+    ///   F7 다음 레벨까지 남은 경험치를 바로 준다
     ///   F8 다음 목표 앞으로 파티 전원 순간이동 (갇힌 동료 → 닫힌 막힌 벽 → 탈출구 순서. 맵이 넓어 확인할 때 쓴다)
     ///   F9 가장 가까운 회복 제단(HealingAltar) 원 안으로 파티 전원 순간이동 (11/25)
     ///   Shift+F1 / F2 / F3 광전사 / 쌍석궁 / 메이지로 이 씬을 처음부터 다시 시작 (직업 선택 화면을 거치지 않고 던전을 바로 확인할 때)
+    ///   Shift+F5 튜토리얼 본 기록을 지우고 지금 직업으로 처음부터 다시 시작 → 안내가 다시 나온다 (11/26)
+    ///   Shift+F9 가장 가까운 습격 방(RaidRoom) 가운데로 파티 전원 순간이동 → 바로 습격 시작 (11/26).
+    ///            아직 안 쓴 방을 먼저 고르고, 다 썼으면 가장 가까운 방을 되돌려 다시 쓴다. 무리 넘기기는 F4(적 전부 처치)
     /// 판 끝내기(탈출·사망)는 GameFlow 컴포넌트 우클릭 메뉴를 쓴다.
     /// </summary>
     public class DebugCheats : MonoBehaviour
@@ -27,7 +30,6 @@ namespace BoneBreaker
         private const float MaxSpawnDistance = 13f;
         private const float DropMinDistance = 3f;
         private const float DropMaxDistance = 6f;
-        private const int DebugBones = 100;
 
         [Tooltip("비워 두면 씬에서 찾는다")]
         [SerializeField] private EnemyPool _pool;
@@ -73,6 +75,14 @@ namespace BoneBreaker
                 {
                     RestartAs(ClassType.Mage);
                 }
+                else if (keyboard.f5Key.wasPressedThisFrame)
+                {
+                    ReplayTutorial();
+                }
+                else if (keyboard.f9Key.wasPressedThisFrame)
+                {
+                    WarpToRaidRoom();
+                }
 
                 return;
             }
@@ -103,9 +113,9 @@ namespace BoneBreaker
                 DropShards();
             }
 
-            if (keyboard.f7Key.wasPressedThisFrame && BoneWallet.Current != null)
+            if (keyboard.f7Key.wasPressedThisFrame && Party.HasPlayer && Party.Player.Leveling is PlayerLeveling leveling)
             {
-                BoneWallet.Current.Add(DebugBones);
+                leveling.AddExpToNextLevel();
             }
 
             if (keyboard.f8Key.wasPressedThisFrame)
@@ -139,6 +149,22 @@ namespace BoneBreaker
 
             Debug.Log($"[DebugCheats] {classType}로 다시 시작");
             flow.Restart();
+        }
+
+        // ── Shift+F5 튜토리얼 다시 보기 ──
+
+        private static void ReplayTutorial()
+        {
+            UI_Tutorial tutorial = FindFirstObjectByType<UI_Tutorial>();   // 키를 누를 때만
+            if (tutorial == null)
+            {
+                Debug.LogWarning("[DebugCheats] 튜토리얼(UI_Tutorial)이 없어 기록을 지우지 못했습니다.");
+                return;
+            }
+
+            tutorial.ResetSeen();
+            Debug.Log("[DebugCheats] 튜토리얼 본 기록을 지웠습니다. 처음부터 다시 시작합니다");
+            RestartAs(ClassSelection.Selected);
         }
 
         // ── F8 순간이동 ──
@@ -221,6 +247,51 @@ namespace BoneBreaker
             }
 
             WarpParty(nearest.transform.position + Vector3.back * AltarStandOff, "회복 제단");
+        }
+
+        private static void WarpToRaidRoom()
+        {
+            if (!Party.HasPlayer)
+            {
+                return;
+            }
+
+            Vector3 player = Party.Player.Object.transform.position;
+            RaidRoom nearest = null;
+            RaidRoom nearestUnused = null;
+            float best = float.MaxValue;
+            float bestUnused = float.MaxValue;
+            foreach (RaidRoom room in FindObjectsByType<RaidRoom>(FindObjectsSortMode.None))   // 키를 누를 때만
+            {
+                if (room.IsRunning)
+                {
+                    Debug.LogWarning("[DebugCheats] 습격이 이미 진행 중입니다. F4로 무리를 넘기세요.");
+                    return;
+                }
+
+                float sqr = (room.transform.position - player).sqrMagnitude;
+                if (sqr < best)
+                {
+                    best = sqr;
+                    nearest = room;
+                }
+
+                if (!room.IsUsed && sqr < bestUnused)
+                {
+                    bestUnused = sqr;
+                    nearestUnused = room;
+                }
+            }
+
+            RaidRoom target = nearestUnused != null ? nearestUnused : nearest;
+            if (target == null)
+            {
+                Debug.LogWarning("[DebugCheats] 맵에 습격 방이 없습니다.");
+                return;
+            }
+
+            target.ResetForDebug();
+            WarpParty(target.transform.position, "습격 방");
         }
 
         private static bool TryFindObjective(DungeonLayout layout, out Vector3 target, out string label)

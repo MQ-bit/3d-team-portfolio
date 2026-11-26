@@ -161,7 +161,9 @@ namespace BoneBreaker
             DrawIcons(player);
         }
 
-        // 플레이어 주변 반경 안의 타일을 밝히고, 새로 밝힌 타일만 텍스처에 그린다
+        // 플레이어 주변 반경 안에서 실제로 보이는 타일만 밝히고, 새로 밝힌 타일만 텍스처에 그린다.
+        // 11/26: 예전에는 반경 안이면 벽 너머도 밝혔다. 이제 플레이어 칸에서 그 칸까지 직선이 벽(열리지 않은 칸 경계)·막힌 칸에
+        // 가로막히지 않아야 밝힌다 (HasSight). 높낮이·통·상자·창살은 시야를 가리지 않는다
         private void Reveal(Vector3 local)
         {
             float radius = _data.RevealRadiusMeters;
@@ -181,7 +183,7 @@ namespace BoneBreaker
 
                     float dx = (x + 0.5f) * _tileSize - local.x;
                     float dz = (y + 0.5f) * _tileSize - local.z;
-                    if (dx * dx + dz * dz > radius * radius)
+                    if (dx * dx + dz * dz > radius * radius || !HasSight(local, new Vector2Int(x, y)))
                     {
                         continue;
                     }
@@ -196,6 +198,57 @@ namespace BoneBreaker
             {
                 _texture.Apply(false);
             }
+        }
+
+        // 플레이어 위치(생성기 기준)에서 target 칸 가운데까지 격자를 따라가며 칸 경계를 넘을 때마다 열린 경계인지 본다
+        // (Amanatides–Woo 격자 순회). 벽(열리지 않은 경계)이나 단단한 칸(Solid)을 만나면 안 보인다
+        private bool HasSight(Vector3 local, Vector2Int target)
+        {
+            var from = new Vector2(local.x / _tileSize, local.z / _tileSize);
+            var cell = new Vector2Int(Mathf.FloorToInt(from.x), Mathf.FloorToInt(from.y));
+            if (!_plan.InTiles(cell))
+            {
+                return false;
+            }
+
+            var to = new Vector2(target.x + 0.5f, target.y + 0.5f);
+            Vector2 delta = to - from;
+            int stepX = delta.x > 0f ? 1 : -1;
+            int stepY = delta.y > 0f ? 1 : -1;
+            float tDeltaX = Mathf.Abs(delta.x) > 1e-5f ? Mathf.Abs(1f / delta.x) : float.MaxValue;
+            float tDeltaY = Mathf.Abs(delta.y) > 1e-5f ? Mathf.Abs(1f / delta.y) : float.MaxValue;
+            float tMaxX = Mathf.Abs(delta.x) > 1e-5f ? ((stepX > 0 ? cell.x + 1 - from.x : from.x - cell.x) * tDeltaX) : float.MaxValue;
+            float tMaxY = Mathf.Abs(delta.y) > 1e-5f ? ((stepY > 0 ? cell.y + 1 - from.y : from.y - cell.y) * tDeltaY) : float.MaxValue;
+
+            // 칸 수만큼만 돈다 (부동소수 오차로 끝나지 않는 일을 막는 상한)
+            int guard = Mathf.Abs(target.x - cell.x) + Mathf.Abs(target.y - cell.y) + 2;
+            while (cell != target && guard-- > 0)
+            {
+                Dir dir;
+                if (tMaxX < tMaxY)
+                {
+                    dir = stepX > 0 ? Dir.E : Dir.W;
+                    tMaxX += tDeltaX;
+                }
+                else
+                {
+                    dir = stepY > 0 ? Dir.N : Dir.S;
+                    tMaxY += tDeltaY;
+                }
+
+                if (!_plan.IsOpenEdge(cell, dir))
+                {
+                    return false;
+                }
+
+                cell += dir.Offset();
+                if (!_plan.InTiles(cell) || !_plan.Tiles[cell.x, cell.y].Walkable)
+                {
+                    return false;
+                }
+            }
+
+            return cell == target;
         }
 
         // 바닥은 높이에 따라 밝게, 계단은 줄무늬, 걸어서 넘어갈 수 없는 가장자리(벽·낭떠러지·막힌 소품)는 선

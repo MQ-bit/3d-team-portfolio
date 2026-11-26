@@ -47,3 +47,5 @@ MonoBehaviour:
   - {fileID: 7318364659962005346, guid: 9c8aa47ea4a2467f98e536a22d6d901a, type: 3}
   SpikeTrap: {fileID: 856695833839247644, guid: 1b52a755285b3314685bdef2f594f4c8, type: 3}
   HealingAltar: {fileID: 8036394595529906453, guid: d05272d563ae7c44f92d94e7d00c8486, type: 3}
+  RaidRoom: {fileID: 8481639270413529802, guid: 1235eeae8420aa244b7a7fc7799eb48d, type: 3}
+  RaidGate: {fileID: 2617089483882844767, guid: 9a4429cd7d35fec4d84d186fb09dd825, type: 3}

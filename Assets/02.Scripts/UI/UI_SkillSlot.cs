@@ -20,8 +20,8 @@ public class UI_SkillSlot : MonoBehaviour
     private const float ReadyFlashScale = 1.18f;
     private const float UnlockFlashSeconds = 3f;
     private static readonly Color UnlockGold = new(1f, 0.84f, 0.2f);
-    private BoneWallet _unlockWallet;
-    private bool _wasLockedByBones;
+    private ISkillBook _unlockBook;
+    private bool _wasLocked;
     private float _unlockFlashUntil;
     private Image _unlockFrame;
     private Text _unlockLabel;
@@ -386,7 +386,7 @@ public class UI_SkillSlot : MonoBehaviour
     private void Update()
     {
         RefreshCooldown();
-        if (BoneEconomyData.HasUnlockThreshold(_slot))
+        if (_slot == SkillSlot.Q || _slot == SkillSlot.E || _slot == SkillSlot.R)
         {
             RefreshUnlockFlash();
         }
@@ -394,20 +394,21 @@ public class UI_SkillSlot : MonoBehaviour
 
     private void RefreshUnlockFlash()
     {
-        BoneWallet wallet = BoneWallet.Current;
-        bool locked = wallet != null && !wallet.IsUnlocked(_slot);
+        // 11/26: 레벨이 올라 칸이 열리는 순간 금색 테두리를 띄운다 (뼈 누적 해금 → 레벨 해금)
+        ISkillBook book = _book;
+        bool locked = book != null && !book.IsUnlocked(_slot);
         float now = Time.unscaledTime;
-        if (wallet != _unlockWallet || wallet == null)
+        if (book != _unlockBook || book == null)
         {
             _unlockFlashUntil = 0f;
         }
-        else if (_wasLockedByBones && !locked)
+        else if (_wasLocked && !locked)
         {
             _unlockFlashUntil = now + UnlockFlashSeconds;
         }
 
-        _unlockWallet = wallet;
-        _wasLockedByBones = locked;
+        _unlockBook = book;
+        _wasLocked = locked;
         float remaining = _unlockFlashUntil - now;
         if (remaining <= 0f)
         {

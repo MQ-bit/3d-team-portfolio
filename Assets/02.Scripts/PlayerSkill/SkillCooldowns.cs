@@ -398,15 +398,19 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
     {
         float baseValue = state.Data.Get(CooldownKey, GetRank(slot));
         float duration = Mathf.Max(0f, GetStats().Resolve(slot, CooldownKey, baseValue));
-        BoneWallet wallet = BoneWallet.Current;
-        if (wallet != null && _movement != null && _movement.ClassStats != null
-            && _resource is not MageOrbMana && BoneEconomyData.HasUnlockThreshold(slot))
+        if (HeroUpgrades.Current != null && _movement != null && _movement.ClassStats != null
+            && _resource is not MageOrbMana && IsProgressionSlot(slot))
         {
-            duration *= 1f - wallet.UpgradeBonus(_movement.ClassStats.ClassType, BoneUpgrade.SkillRecovery);
+            duration *= 1f - HeroUpgrades.Current.Bonus(_movement.ClassStats.ClassType, HeroUpgrade.SkillRecovery);
         }
 
         return duration;
     }
+
+    // 능력치 강화(스킬 대기 단축)가 걸리는 칸: Q·E·R
+    private static readonly SkillSlot[] ProgressionSlots = { SkillSlot.Q, SkillSlot.E, SkillSlot.R };
+
+    private static bool IsProgressionSlot(SkillSlot slot) => slot == SkillSlot.Q || slot == SkillSlot.E || slot == SkillSlot.R;
 
     internal void ScaleRunningSkillCooldowns(float factor)
     {
@@ -415,7 +419,7 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
             return;
         }
 
-        foreach (SkillSlot slot in BoneEconomyData.ProgressionSlots)
+        foreach (SkillSlot slot in ProgressionSlots)
         {
             if (_slots.TryGetValue(slot, out SlotState state) && state.Remaining > 0f
                 && !UsesResource(slot, state, out _, out _))

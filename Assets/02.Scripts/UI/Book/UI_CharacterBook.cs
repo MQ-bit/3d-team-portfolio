@@ -6,10 +6,11 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 캐릭터 창(책): Tab으로 연다. 펼침면 하나가 파티 영웅 한 명이다.
-/// - 왼쪽 페이지: 이름·직업, 전신, 체력·뼈, 패시브, 능력치.
+/// - 왼쪽 페이지: 이름·직업, 전신, 체력·레벨, 패시브, 능력치.
 /// - 오른쪽 페이지: 전투 스킬 정보와 특성 카드. 카드 버튼으로 배우거나 무료로 교체한다.
 /// - ←/→ 또는 페이지 빈 곳을 클릭해 넘기고 Esc 또는 Tab으로 닫는다.
-/// 합류한 영웅의 특성과 능력치는 파티 뼈로 강화할 수 있다. 스킬은 파티의 누적 획득 뼈로 해금된다.
+/// 합류한 영웅의 특성은 파티 공용 특성 포인트(레벨업)로 산다. 스킬은 레벨이 오르면 열린다 (11/26 뼈 재화 → 경험치).
+/// 능력치 강화 단계(HeroUpgrades)는 보여 주기만 한다. 단계는 레벨업 증강 선택(김문규 님 작업 예정)으로 오른다.
 /// 열려 있는 동안 게임이 멈추고(TimeControl) 조종 중인 몸의 입력이 꺼진다. 고정 레이아웃은 CharacterBook 프리팹에서 읽고 페이지의 캐릭터 데이터는 열 때 채운다.
 /// 첫 씬에서 프리팹을 불러오고, 조종하는 영웅이 있을 때만 열린다.
 /// 책 그림·넘김 효과는 MQ-bit/2d-team-portfolio에서 옮겨 왔다.
@@ -98,7 +99,6 @@ public sealed class UI_CharacterBook : MonoBehaviour
     private readonly List<Image> _glows = new();
     private readonly List<TraitData> _options = new();
     private readonly List<TraitData> _scratch = new();
-    private readonly Dictionary<GameObject, Dictionary<BoneUpgrade, int>> _upgradeDrafts = new();
 
     private bool _open;
     private int _index;
@@ -275,7 +275,6 @@ public sealed class UI_CharacterBook : MonoBehaviour
         }
 
         _open = false;
-        _upgradeDrafts.Clear();
         if (_canvas != null)
         {
             _canvas.gameObject.SetActive(false);
@@ -315,7 +314,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         body.TryGetComponent(out page.Book);
         body.TryGetComponent(out page.Skills);
         body.TryGetComponent(out page.OrbMana);
-        page.Editable = page.Book != null && (member.IsPlayer || BoneWallet.Current != null);
+        page.Editable = page.Book != null && (member.IsPlayer || (Party.HasPlayer && Party.Player.Leveling != null));
         return page;
     }
 
@@ -419,7 +418,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         ClassResource resource = hero != null ? hero.GetComponent<ClassResource>() : null;
         string resourceName = mana != null ? "마나" : resource != null ? resource.DisplayName : "자원";
         bool hasResource = mana != null || resource != null;
-        float bonesRowTop = hasResource ? 638f : 584f;
+        float bonesRowTop = hasResource ? 638f : 584f;   // 레벨·특성 포인트 줄
 
         const float panelBottom = 680f;
         const float vitalsTop = 518f;
@@ -434,9 +433,10 @@ public sealed class UI_CharacterBook : MonoBehaviour
             VitalBar(root, resourceName, resourceCurrent, resourceMax, 580f, portraitW, UI_ResourceOrb.GetRingColor(classType));
         }
 
-        Label(root, "보유 뼈", 12f, bonesRowTop, 100f, 30f, 19, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
-        BoneWallet wallet = BoneWallet.Current;
-        Label(root, wallet != null ? wallet.Bones.ToString() : "—", portraitW - 150f, bonesRowTop, 138f, 30f, 19,
+        // 11/26: 보유 뼈 대신 파티 레벨과 특성 포인트
+        ILeveling partyLevel = Party.HasPlayer ? Party.Player.Leveling : page.Member.Leveling;
+        Label(root, "레벨 · 특성", 12f, bonesRowTop, 160f, 30f, 19, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        Label(root, partyLevel != null ? $"Lv. {partyLevel.Level} · {partyLevel.TraitPoints}P" : "-", portraitW - 172f, bonesRowTop, 160f, 30f, 21,
             PaperInk, TextAnchor.MiddleRight, FontStyle.Bold);
 
         // 가운데 열: 패시브와 능력치.
@@ -466,59 +466,31 @@ public sealed class UI_CharacterBook : MonoBehaviour
         const float statFirstRow = 384f;
         Title(root, "능력치", colX, statFirstRow - 48f, colW);
         ClassType heroClass = page.Member.Class;
-        float baseBasicMultiplier = page.Member.Leveling is PlayerLeveling leveling ? leveling.BasicDamageMultiplier : 1f;
-        float baseSkillMultiplier = page.Skills != null ? page.Skills.DamageMultiplier : 1f;
-        float basicMultiplier = baseBasicMultiplier * (1f + (wallet != null ? wallet.UpgradeBonus(heroClass, BoneUpgrade.BasicDamage) : 0f));
-        float skillMultiplier = baseSkillMultiplier * (1f + (wallet != null ? wallet.UpgradeBonus(heroClass, BoneUpgrade.SkillDamage) : 0f));
-        float recoveryReduction = wallet != null ? wallet.UpgradeBonus(heroClass, BoneUpgrade.SkillRecovery) : 0f;
-        Dictionary<BoneUpgrade, int> draft = null;
-        if (wallet != null && wallet.Economy != null && Party.TryGetMember(hero, out _) &&
-            !_upgradeDrafts.TryGetValue(hero, out draft))
-        {
-            draft = new Dictionary<BoneUpgrade, int>();
-            _upgradeDrafts.Add(hero, draft);
-        }
+        // 11/26: 레벨 자동 피해 성장은 뺐다. 배율은 능력치 강화(HeroUpgrades)에서만 온다
+        HeroUpgrades upgrades = HeroUpgrades.Current;
+        float basicMultiplier = 1f + HeroUpgrades.CurrentBonus(heroClass, HeroUpgrade.BasicDamage);
+        float skillMultiplier = (page.Skills != null ? page.Skills.DamageMultiplier : 1f) * (1f + HeroUpgrades.CurrentBonus(heroClass, HeroUpgrade.SkillDamage));
+        float recoveryReduction = HeroUpgrades.CurrentBonus(heroClass, HeroUpgrade.SkillRecovery);
 
         const float statsTop = statFirstRow - 6f;
         PaperPanel(root, "StatsPanel", colX, statsTop, colW, panelBottom - statsTop);
-        StatRow(root, page, wallet, draft, BoneUpgrade.MaxHealth, "최대 체력", maxHp, "0.##", colX, statFirstRow, colW);
-        StatRow(root, page, wallet, draft, BoneUpgrade.BasicDamage, "기본 공격 피해", basicMultiplier, "×0.00",
-            colX, statFirstRow + statRowStep, colW, baseBasicMultiplier);
-        StatRow(root, page, wallet, draft, BoneUpgrade.SkillDamage, "스킬 피해", skillMultiplier, "×0.00",
-            colX, statFirstRow + statRowStep * 2f, colW, baseSkillMultiplier);
-        StatRow(root, page, wallet, draft, BoneUpgrade.SkillRecovery, mana != null ? "구체 충전 단축" : "스킬 대기 단축",
+        StatRow(root, upgrades, heroClass, HeroUpgrade.MaxHealth, "최대 체력", maxHp, "0.##", colX, statFirstRow, colW);
+        StatRow(root, upgrades, heroClass, HeroUpgrade.BasicDamage, "기본 공격 피해", basicMultiplier, "×0.00",
+            colX, statFirstRow + statRowStep, colW);
+        StatRow(root, upgrades, heroClass, HeroUpgrade.SkillDamage, "스킬 피해", skillMultiplier, "×0.00",
+            colX, statFirstRow + statRowStep * 2f, colW);
+        StatRow(root, upgrades, heroClass, HeroUpgrade.SkillRecovery, mana != null ? "구체 충전 단축" : "스킬 대기 단축",
             recoveryReduction, "0.##%", colX, statFirstRow + statRowStep * 3f, colW);
-        StatRow(root, page, wallet, draft, BoneUpgrade.ResourceRecovery, $"{resourceName} 회복",
+        StatRow(root, upgrades, heroClass, HeroUpgrade.ResourceRecovery, $"{resourceName} 회복",
             mana != null ? mana.ManaRegenPerSecond : resource != null ? resource.RegenPerSecond : null,
             "0.##'/초'", colX, statFirstRow + statRowStep * 4f, colW);
-        StatRow(root, page, wallet, draft, BoneUpgrade.ResourceCapacity, $"최대 {resourceName}",
+        StatRow(root, upgrades, heroClass, HeroUpgrade.ResourceCapacity, $"최대 {resourceName}",
             mana != null ? mana.MaxMana : resource != null ? resource.Max : null, "0.##", colX, statFirstRow + statRowStep * 5f, colW);
 
-        if (draft != null)
-        {
-            bool hasQuote = wallet.TryQuoteUpgrades(heroClass, draft, out int total);
-            bool affordable = hasQuote && wallet.CanAfford(total);
-            const float footerInset = 12f;
-            float ruleY = statFirstRow + statRowStep * 6f + 6f;
-            float y = ruleY + 10f;
-            float confirmX = colX + colW - StatControlsWidth - StatButtonInset;
-            Panel(root, "InvestmentRule", colX + footerInset, ruleY, colW - footerInset * 2f, 1f,
-                new Color(PaperInk.r, PaperInk.g, PaperInk.b, 0.35f), null);
-            Label(root, hasQuote && !affordable ? "투자 비용 · 뼈 부족" : "투자 비용",
-                colX + footerInset, y, 138f, 32f, 15, hasQuote && !affordable ? PaperBad : PaperSubText,
-                TextAnchor.MiddleLeft, FontStyle.Bold);
-            float costX = colX + 150f;
-            Label(root, $"{total} 뼈", costX, y, colX + colW - StatValueRightInset - costX, 34f, 19,
-                hasQuote && !affordable ? PaperBad : PaperInk, TextAnchor.MiddleRight, FontStyle.Bold);
-            SmallButton(root, "확정", confirmX, y + 3f, StatControlsWidth, StatButtonHeight, affordable, () =>
-            {
-                if (wallet.TryApplyUpgrades(hero, draft))
-                {
-                    draft.Clear();
-                    BuildPages();
-                }
-            }, 16);
-        }
+        // 뼈 투자는 없어졌다: 강화는 레벨업 증강 선택으로 오른다 (준비 중)
+        float noteY = statFirstRow + statRowStep * 6f + 10f;
+        Label(root, "레벨업 증강으로 강화 (준비 중)", colX + 12f, noteY, colW - 24f, 32f, 15, PaperSubText,
+            TextAnchor.MiddleLeft, FontStyle.Bold);
     }
 
     private void VitalBar(RectTransform root, string label, float current, float maximum, float y, float width, Color fill)
@@ -530,66 +502,27 @@ public sealed class UI_CharacterBook : MonoBehaviour
         Panel(root, label + "Fill", 15f, y + 33f, (width - 30f) * ratio, 12f, fill, null);
     }
 
-    private void StatRow(RectTransform root, UI_PageData page, BoneWallet wallet, Dictionary<BoneUpgrade, int> draft, BoneUpgrade upgrade,
-        string label, float? value, string format, float x, float y, float width, float bonusScale = 1f)
+    // 능력치 한 줄: 이름 · 지금 값 · 강화 단계 (보기 전용)
+    private void StatRow(RectTransform root, HeroUpgrades upgrades, ClassType heroClass, HeroUpgrade upgrade,
+        string label, float? value, string format, float x, float y, float width)
     {
-        bool canUpgrade = draft != null;
-        int rank = canUpgrade ? wallet.UpgradeRank(page.Member.Class, upgrade) : 0;
-        bool atMax = canUpgrade && rank >= wallet.Economy.UpgradeMaxRank;
-        int pending = canUpgrade && draft.TryGetValue(upgrade, out int count) ? count : 0;
-        bool showNext = pending > 0 && value.HasValue;
-        float contentWidth = canUpgrade ? width - StatValueRightInset + 10f : width;
-        float labelWidth = contentWidth * (canUpgrade ? 0.48f : 0.58f);
+        bool hasRank = upgrades != null && upgrades.MaxRank > 0;
+        float contentWidth = hasRank ? width - StatValueRightInset + 10f : width;
+        float labelWidth = contentWidth * (hasRank ? 0.48f : 0.58f);
         float amountWidth = contentWidth - labelWidth - 10f;
         Label(root, label, x + 12f, y, labelWidth - 12f, 34f, 16, PaperSubText, TextAnchor.MiddleLeft, FontStyle.Normal);
-        string amountText = value?.ToString(format) ?? "—";
-        if (showNext)
-        {
-            BoneEconomyData economy = wallet.Economy;
-            float increase = economy.UpgradeBonus(upgrade, rank + pending) - economy.UpgradeBonus(upgrade, rank);
-            float next = value.Value + increase * bonusScale;
-            amountText += $" → <color=#{ColorUtility.ToHtmlStringRGB(PaperGood)}>{next.ToString(format)}</color>";
-        }
-
-        int amountFontSize = showNext ? 15 : 19;
-        Text amount = Label(root, amountText, x + labelWidth, y + 5f, amountWidth, 24f, amountFontSize,
+        Text amount = Label(root, value?.ToString(format) ?? "—", x + labelWidth, y + 5f, amountWidth, 24f, 19,
             PaperInk, TextAnchor.MiddleRight, FontStyle.Bold);
         amount.resizeTextForBestFit = true;
         amount.resizeTextMinSize = 12;
-        amount.resizeTextMaxSize = amountFontSize;
+        amount.resizeTextMaxSize = 19;
 
-        if (!canUpgrade)
+        if (hasRank)
         {
-            return;
+            float rankX = x + width - StatControlsWidth - StatButtonInset;
+            Label(root, $"{upgrades.Rank(heroClass, upgrade)} / {upgrades.MaxRank}단계", rankX, y, StatControlsWidth, 34f, 14, PaperSubText,
+                TextAnchor.MiddleCenter, FontStyle.Bold);
         }
-
-        float plusX = x + width - StatButtonWidth - StatButtonInset;
-        float minusX = plusX - StatButtonWidth - StatButtonGap;
-        if (atMax)
-        {
-            Label(root, "최대", minusX, y, StatControlsWidth, 34f, 14, PaperSubText, TextAnchor.MiddleCenter, FontStyle.Bold);
-            return;
-        }
-
-        SmallButton(root, "−", minusX, y + 3f, StatButtonWidth, StatButtonHeight, pending > 0,
-            () => ChangeUpgradeDraft(draft, upgrade, pending - 1), 18);
-        SmallButton(root, "+", plusX, y + 3f, StatButtonWidth, StatButtonHeight,
-            value.HasValue && rank + pending < wallet.Economy.UpgradeMaxRank,
-            () => ChangeUpgradeDraft(draft, upgrade, pending + 1), 18);
-    }
-
-    private void ChangeUpgradeDraft(Dictionary<BoneUpgrade, int> draft, BoneUpgrade upgrade, int count)
-    {
-        if (count <= 0)
-        {
-            draft.Remove(upgrade);
-        }
-        else
-        {
-            draft[upgrade] = count;
-        }
-
-        BuildPages();
     }
 
     // ---------------------------------------------------------------- 오른쪽 페이지
@@ -683,17 +616,9 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
     private void BuildLocked(RectTransform root, UI_PageData page, SkillSlot slot, float width)
     {
-        BoneWallet wallet = BoneWallet.Current;
-        BoneEconomyData economy = wallet != null ? wallet.Economy : null;
         PaperPanel(root, "LockedPanel", 0f, CardsTop, width, 200f);
         Label(root, "스킬 잠김", 0f, CardsTop + 26f, width, 40f, 26, PaperInk, TextAnchor.MiddleCenter, FontStyle.Bold);
-        string requirement = page.Skills != null ? $"레벨 {page.Skills.GetUnlockLevel(slot)}에 자동 해금" : "조건 도달 시 자동 해금";
-        if (economy != null)
-        {
-            int threshold = economy.GetSkillUnlockThreshold(slot);
-            requirement = $"누적 획득 뼈 {wallet.TotalCollected} / {threshold}개\n기준에 도달하면 자동 해금";
-        }
-
+        string requirement = page.Skills != null ? $"레벨 {page.Skills.GetUnlockLevel(slot)}에 자동 해금" : "레벨이 오르면 자동 해금";
         Label(root, requirement, 0f, CardsTop + 74f, width, 72f, 20, PaperSubText, TextAnchor.MiddleCenter, FontStyle.Normal);
     }
 
@@ -741,7 +666,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
             return;
         }
 
-        string priceLabel = BoneWallet.Current != null ? $"뼈 {book.PriceOf(trait)}개" : $"{book.PriceOf(trait)}P";
+        string priceLabel = $"{book.PriceOf(trait)}P";
         string action = isSwap ? "무료 교체" : canClick ? $"{priceLabel}로 배우기" : $"{status} · {priceLabel}";
         SmallButton(root, action, x + 8f, y + h - 46f, w - 16f, 36f, canClick, () =>
         {
@@ -811,10 +736,9 @@ public sealed class UI_CharacterBook : MonoBehaviour
             return "아직 못 배웠다";
         }
 
-        ILeveling leveling = BoneWallet.Current != null ? BoneWallet.Current : page.Member.Leveling;
+        ILeveling leveling = Party.HasPlayer && Party.Player.Leveling != null ? Party.Player.Leveling : page.Member.Leveling;
         int price = book.PriceOf(trait);
-        string currency = BoneWallet.Current != null ? "뼈" : "포인트";
-        return leveling != null && leveling.TraitPoints < price ? $"{currency} 부족" : "배울 수 없음";
+        return leveling != null && leveling.TraitPoints < price ? "포인트 부족" : "배울 수 없음";
     }
 
     // ---------------------------------------------------------------- 칸 상태 (UI_TraitBar와 같은 규칙)

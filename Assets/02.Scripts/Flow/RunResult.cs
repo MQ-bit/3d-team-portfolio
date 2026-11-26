@@ -9,14 +9,14 @@ namespace BoneBreaker
         /// <summary>플레이 시간 ("4:07"). 없으면 빈 문자열.</summary>
         public string PlayTime;
 
-        /// <summary>이번 판에 모은 뼈 (쓴 것 포함). 없으면 -1.</summary>
-        public int Bones;
+        /// <summary>이번 판에 도달한 레벨 (11/26 뼈 재화 → 레벨로 되돌림). 없으면 -1.</summary>
+        public int Level;
 
         /// <summary>구출한 동료 수와 전체 감옥 수. 감옥이 없으면 Total 0.</summary>
         public int Rescued;
         public int RescueTotal;
 
-        public static RunSummary Empty => new RunSummary { Kills = -1, PlayTime = string.Empty, Bones = -1 };
+        public static RunSummary Empty => new RunSummary { Kills = -1, PlayTime = string.Empty, Level = -1 };
     }
 
     /// <summary>

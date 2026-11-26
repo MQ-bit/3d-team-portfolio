@@ -1,10 +1,11 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace BoneBreaker.Enemy
 {
     /// <summary>
-    /// 진행률에 맞춰 적을 스폰한다 (씬에 하나). 진행률 = 이번 판에 모은 뼈 ÷ BoneEconomyData.FullDifficultyBones (BoneWallet.Difficulty, 11/23 성장 개편).
+    /// 진행률에 맞춰 적을 스폰한다 (씬에 하나). 진행률 = 맵 진행률(DungeonRoute.MapProgress: 밟은 가장 먼 주 경로 구역, 11/26 뼈 진행률에서 바꿈).
     /// 진행률이 바뀌면 GameEvents.ProgressChanged로 알린다.
     /// Minion: 진행률 구간(SpawnTableData 구간)의 목표 수를 유지하도록 보충한다. 11/25: 묶음으로 한곳에 내면 같은 길로 줄줄이 따라와서
     /// 한 마리씩 따로 자리를 찾는다. 자리 찾기(경로 계산)는 비싸므로 한 프레임에 한 번만 한다 (다시 내기 → 특수 → 폭탄병 → Minion 순).
@@ -23,7 +24,11 @@ namespace BoneBreaker.Enemy
     /// 시작 구역(11/25): 플레이어가 시작 구역을 처음 벗어날 때까지 템포 시계를 멈추고 쉬는 구간 강도로 둔다
     /// (시작 구역엔 스폰 자리가 없어 첫 몰려오기가 그냥 지나가던 문제). 생성기 없는 씬은 멈추지 않는다.
     /// 자연스러운 접근(11/24): 새로 낸 적은 대상을 알아채기 전까지 천천히 다가온다 (EnemyController.BeginApproach).
+    /// 습격 방(11/26, RaidRoom): 넓은 방에 들어서면 RaidRoom이 BeginRaid로 평소 스폰·템포 시계를 멈추고 방 안에 적을 직접 낸다
+    /// (SpawnRaidEnemy). 다 막으면 EndRaid(true)로 이번 몰려오기를 끝낸 것으로 치고 다음 주기의 쉬는 구간부터 다시 시작한다.
     /// 구역 습격(공식 HJ23-1/2)은 나중에 얹는다.
+    /// 11/26 송재현: 화면 밖 규칙을 없앴다 (SpawnCamera = null). 아래 "화면 밖·가장자리" 설명 대신 플레이어에게서 MinDistance~MaxDistance(걸어올 수 있는 곳)에 낸다.
+    /// 무리와 함께 내기(11/26 송재현): 보충 때 잡몹을 먼저 내고, 특수 몬스터·폭탄병은 마지막 잡몹 자리 근처에 섞어 낸다 (SpawnTableData.EscortWindowSeconds).
     /// 뒤처진 적 다시 내기(HJ07 → 11/24 → 11/25): 플레이어에게서 멀고, 진행 방향 앞쪽이 아니고, 화면 밖에 오래 있는 적은
     /// 풀로 돌려보내고 같은 종류를 진행 방향 앞 화면 밖에 새로 낸다 (체력·상태 처음부터 — 플레이어는 다른 곳에서 온 적을 아까 그 적으로 보지 않는다).
     /// 처치가 아니라 재등장 대기·처치 수에 안 센다. 쫓는 중이 아니면(공격·돌진·덮치기·붙잡기 등) 다음 검사 때 다시.
@@ -37,6 +42,11 @@ namespace BoneBreaker.Enemy
         private const float AheadCos = 0.5f;
         // 경로 따라 스폰할 때 목표 구역 거리 (두 구역 앞·뒤)
         private const int RouteGoalZones = 2;
+        // 목표 구역까지 길이 화면 안에서 끝나면(화면 위쪽으로 곧게 뻗은 길) 이만큼 구역을 더 앞(뒤)으로 늘려 본다 (11/26 송재현)
+        private const int RouteGoalExtraZones = 2;
+        // 무리와 함께 낼 때(11/26 송재현) 마지막 잡몹 자리에서 흩뜨리는 반경과 NavMesh를 찾는 반경(m). 위치 찾기 여유값
+        private const float EscortJitter = 1.5f;
+        private const float EscortSampleRadius = 2f;
         private static readonly Vector3 FrontOnly = new Vector3(1f, 0f, 0f);
         private static readonly Vector3 SideOnly = new Vector3(0f, 1f, 0f);
         private static readonly Vector3 BackOnly = new Vector3(0f, 0f, 1f);
@@ -65,6 +75,9 @@ namespace BoneBreaker.Enemy
         private int _minionBudget;
         private bool _specialPending;
         private bool _bomberPending;
+        // 마지막으로 잡몹을 낸 자리·시각. 특수 몬스터·폭탄병을 그 무리에 섞어 낸다 (SpawnTableData.EscortWindowSeconds)
+        private Vector3 _lastMinionPoint;
+        private float _lastMinionTime = float.NegativeInfinity;
         private int _offscreenFailures;
         // 앞·옆·뒤 차례 (가중 라운드 로빈). 평소 스폰과 다시 내기는 비중이 달라 따로 센다
         private readonly float[] _spawnTurns = new float[3];
@@ -75,11 +88,16 @@ namespace BoneBreaker.Enemy
         private int _waveSpawned;
         private bool _waveCleared;
         private float _peakHeldSeconds;
+        // 진행 중인 습격 방 수 (RaidRoom이 BeginRaid/EndRaid로 센다)
+        private int _raidDepth;
+
+        /// <summary>습격 방이 적을 내는 중인지. 이 동안 평소 스폰과 템포 시계는 멈춘다.</summary>
+        public bool IsRaidActive => _raidDepth > 0;
 
         /// <summary>지금 템포 강도 0~1 (쉬는 전투 ↔ 몰려오는 전투).</summary>
         public float Intensity => _rhythm.Intensity;
 
-        /// <summary>스폰 기준 진행률 0~1. 이번 판에 모은 뼈 기준 (BoneWallet이 없으면 0).</summary>
+        /// <summary>스폰 기준 진행률 0~1. 맵 진행률 기준 (맵이 없으면 0).</summary>
         public float Progress => _useDebugProgress ? _debugProgress : Mathf.Max(0f, _progress);
 
         private void Awake()
@@ -132,6 +150,10 @@ namespace BoneBreaker.Enemy
             SpawnTableData table = _config.SpawnTable;
             _route.Tick(Party.Player.Object.transform.position);
             UpdateProgress();
+            // 습격 방이 적을 내는 동안에는 평소 스폰·템포 시계·다시 내기를 멈춘다 (끝나면 EndRaid가 이어 준다)
+            if (_raidDepth > 0)
+                return;
+
             TickRhythm(Time.deltaTime, table);
             TickOffscreenCleanup(Time.deltaTime, table);
 
@@ -156,14 +178,17 @@ namespace BoneBreaker.Enemy
                 return;
 
             float progress = Progress;
-            if (_specialPending)
+            // 무리와 함께 내기(11/26): 이번 보충의 잡몹을 먼저 다 내고, 특수 몬스터·폭탄병은 그 뒤에 마지막 잡몹 자리 근처에 낸다
+            bool minionsFirst = table.EscortWindowSeconds > 0f && _minionBudget > 0
+                && GetMinionTarget() > _pool.AliveCount(EnemyType.Minion);
+            if (_specialPending && !minionsFirst)
             {
                 _specialPending = false;
                 if (TrySpawnSpecial(table, progress))
                     return;
             }
 
-            if (_bomberPending)
+            if (_bomberPending && !minionsFirst)
             {
                 _bomberPending = false;
                 if (TrySpawnBomber(table, progress))
@@ -237,11 +262,10 @@ namespace BoneBreaker.Enemy
             return alive;
         }
 
-        // 모은 뼈가 바뀔 때만 진행률을 다시 알린다 (11/23까지는 임시 TempSpecialSpawner가 하던 일)
+        // 맵 진행률이 바뀔 때만 진행률을 다시 알린다 (11/26: 모은 뼈 → 맵 진행률)
         private void UpdateProgress()
         {
-            BoneWallet wallet = BoneWallet.Current;
-            float progress = wallet != null ? wallet.Difficulty : 0f;
+            float progress = _route.MapProgress;
             if (Mathf.Approximately(progress, _progress))
                 return;
 
@@ -315,6 +339,10 @@ namespace BoneBreaker.Enemy
         // 한 마리를 플레이어를 바라보게 낸다. 자리가 없거나 풀이 가득이면 false
         private bool SpawnSingle(EnemyType type, SpawnTableData table, float progress)
         {
+            // 특수 몬스터·폭탄병은 방금 낸 잡몹 무리 속에 섞는다 (무리 없이 혼자 오면 쉽게 잡힌다)
+            if (type != EnemyType.Minion && TryFindEscortPoint(table, out Vector3 escort))
+                return SpawnAt(type, escort, table, progress) != null;
+
             if (!TryFindPoint(table.SpawnDirectionWeights, _spawnTurns, true, out Vector3 point))
                 return false;
 
@@ -328,8 +356,36 @@ namespace BoneBreaker.Enemy
             float hpScale = table.GetHpMultiplier(table.GetSegmentIndex(progress));
             EnemyController enemy = _pool.Spawn(type, point, facePlayer, hpScale);
             if (enemy != null)
+            {
                 enemy.BeginApproach(table.ApproachSpeedMultiplier, table.ApproachMaxSeconds);
+                if (type == EnemyType.Minion)
+                {
+                    _lastMinionPoint = point;
+                    _lastMinionTime = Time.time;
+                }
+            }
+
             return enemy;
+        }
+
+        // 스폰 자리를 고를 때 넘기는 카메라. null = 화면 안에도 낸다 (11/26 송재현: 땅에서 솟는 등장 연출이 있어 화면 밖 규칙을 없앰).
+        // 뒤처진 적 판정(IsOffscreen)은 스폰이 아니라서 계속 _camera를 쓴다
+        private Camera SpawnCamera => null;
+
+        // 마지막 잡몹이 EscortWindowSeconds 안에 나왔으면 그 근처 NavMesh 자리
+        private bool TryFindEscortPoint(SpawnTableData table, out Vector3 point)
+        {
+            point = default;
+            if (table.EscortWindowSeconds <= 0f || Time.time - _lastMinionTime > table.EscortWindowSeconds)
+                return false;
+
+            Vector2 jitter = Random.insideUnitCircle * EscortJitter;
+            Vector3 candidate = _lastMinionPoint + new Vector3(jitter.x, 0f, jitter.y);
+            if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, EscortSampleRadius, NavMesh.AllAreas))
+                return false;
+
+            point = hit.position;
+            return true;
         }
 
         // 화면 밖 자리. 앞·옆·뒤 중 차례가 가장 많이 쌓인 방향부터 찾고, 막혀 있으면 다음 방향으로 (성공한 방향만 차례를 쓴다).
@@ -379,14 +435,17 @@ namespace BoneBreaker.Enemy
             Transform player = Party.Player.Object.transform;
             if (direction != 1)
             {
-                int zones = direction == 0 ? RouteGoalZones : -RouteGoalZones;
-                if (_route.TryGetRouteGoal(zones, out Vector3 goal) && _finder.TryFindAlongRoute(player.position, goal, _camera, out point))
-                    return true;
+                int sign = direction == 0 ? 1 : -1;
+                for (int extra = 0; extra <= RouteGoalExtraZones; extra++)
+                {
+                    if (_route.TryGetRouteGoal(sign * (RouteGoalZones + extra), out Vector3 goal) && _finder.TryFindAlongRoute(player.position, goal, SpawnCamera, out point))
+                        return true;
+                }
             }
 
             Vector3 forward = _route.GetForward(player.position, player.forward);
             Vector3 weights = direction == 0 ? FrontOnly : direction == 1 ? SideOnly : BackOnly;
-            return _finder.TryFind(player.position, forward, _camera, weights, out point);
+            return _finder.TryFind(player.position, forward, SpawnCamera, weights, out point);
         }
 
         // 특수 몬스터·폭탄병이 처치되면 그 종류의 재등장 대기를 시작한다 (다시 내기로 돌아간 것은 처치가 아니라 대기 없음)
@@ -418,6 +477,106 @@ namespace BoneBreaker.Enemy
             float readyAt = Time.time + Mathf.Max(0f, seconds);
             if (!_respawnReadyTime.TryGetValue(type, out float current) || readyAt > current)
                 _respawnReadyTime[type] = readyAt;
+        }
+
+        // ── 습격 방 (RaidRoom, 송재현 11/26) ──
+        // 습격 방은 자기 방 안에 적을 직접 낸다. 그동안 평소 스폰을 멈추고, 다 막으면 몰려오기를 끝낸 것과 같이 쉬는 구간으로 넘긴다.
+        // 체력 배율·특수 몬스터 해금·동시 최대는 평소 규칙(SpawnTableData)을 그대로 쓴다.
+
+        /// <summary>습격을 시작한다. 평소 스폰·템포 시계·뒤처진 적 다시 내기를 멈춘다.</summary>
+        public void BeginRaid()
+        {
+            _raidDepth++;
+            _minionBudget = 0;
+            _specialPending = false;
+            _bomberPending = false;
+        }
+
+        /// <summary>
+        /// 습격을 끝낸다. cleared(다 막음)면 이번 몰려오기를 끝낸 것으로 치고 다음 주기의 쉬는 구간부터 다시 시작한다.
+        /// 흐지부지 끝났으면(방을 벗어남) 멈췄던 자리부터 그대로 이어 간다.
+        /// </summary>
+        public void EndRaid(bool cleared)
+        {
+            if (_raidDepth <= 0)
+                return;
+
+            _raidDepth--;
+            if (_raidDepth > 0 || _config == null || _config.SpawnTable == null)
+                return;
+
+            SpawnTableData table = _config.SpawnTable;
+            _refillTimer = table.RefillInterval;
+            if (!cleared)
+                return;
+
+            // 몰려오기 끝(PeakEndPosition)은 아직 강도가 높으므로, 다음 주기 처음(쉬는 구간)부터 다시 센다.
+            // 새 주기라서 몰려오기 몫은 TickRhythm이 새로 센다
+            _rhythm.StartNextCycle(table.TensionCycleSeconds);
+        }
+
+        /// <summary>지금 진행 구간의 잡몹 동시 수 (템포 강도를 곱하기 전). 습격 무리 크기의 기준.</summary>
+        public int SegmentMinionCount
+        {
+            get
+            {
+                if (_config == null || _config.SpawnTable == null)
+                    return 0;
+                SpawnTableData table = _config.SpawnTable;
+                return table.GetSegment(table.GetSegmentIndex(Progress)).MinionCount;
+            }
+        }
+
+        /// <summary>
+        /// 습격에 섞을 특수 몬스터 종류를 고른다. 진행률로 해금됐고, 그 종류·특수 전체 동시 최대 미만이고, 풀 칸이 있는 종류 중 무작위.
+        /// 처치 후 재등장 대기와 특수끼리 간격은 보지 않는다 (습격은 따로 정한 사건).
+        /// </summary>
+        public bool TryPickRaidSpecial(out EnemyType type)
+        {
+            type = default;
+            if (_config == null || _config.SpawnTable == null)
+                return false;
+
+            SpawnTableData table = _config.SpawnTable;
+            if (CountAliveSpecials(table) >= table.MaxSpecialAtOnce)
+                return false;
+
+            float progress = Progress;
+            IReadOnlyList<SpecialSpawnRule> rules = table.SpecialRules;
+            _eligibleSpecials.Clear();
+            for (int i = 0; i < rules.Count; i++)
+            {
+                SpecialSpawnRule rule = rules[i];
+                if (progress >= rule.UnlockProgress && _pool.HasPool(rule.Type) && _pool.AliveCount(rule.Type) < rule.MaxAtOnce)
+                    _eligibleSpecials.Add(i);
+            }
+
+            if (_eligibleSpecials.Count == 0)
+                return false;
+
+            type = rules[_eligibleSpecials[Random.Range(0, _eligibleSpecials.Count)]].Type;
+            _eligibleSpecials.Clear();
+            return true;
+        }
+
+        /// <summary>
+        /// 습격 적 한 마리를 그 자리에 낸다 (땅에서 솟아나는 등장은 평소와 같다). 체력 배율은 진행 구간을 따르고,
+        /// 방 안에서 바로 덤비므로 천천히 다가오기(BeginApproach)는 켜지 않는다. 풀이 가득이면 null.
+        /// </summary>
+        public EnemyController SpawnRaidEnemy(EnemyType type, Vector3 point)
+        {
+            if (_pool == null || _config == null || _config.SpawnTable == null || !Party.HasPlayer)
+                return null;
+
+            SpawnTableData table = _config.SpawnTable;
+            var toPlayer = Vector3.ProjectOnPlane(Party.Player.Object.transform.position - point, Vector3.up);
+            Quaternion facePlayer = toPlayer.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(toPlayer) : Quaternion.identity;
+            float hpScale = table.GetHpMultiplier(table.GetSegmentIndex(Progress));
+            EnemyController enemy = _pool.Spawn(type, point, facePlayer, hpScale);
+            // 특수 몬스터를 냈으면 습격이 끝난 직후 평소 특수 몬스터가 곧장 겹쳐 나오지 않게 간격을 다시 센다
+            if (enemy != null && type != EnemyType.Minion && type != EnemyType.Bomber)
+                _lastSpecialSpawnTime = Time.time;
+            return enemy;
         }
 
         [ContextMenu("Spawn Minion Now")]

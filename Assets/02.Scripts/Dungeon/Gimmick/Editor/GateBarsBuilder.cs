@@ -12,12 +12,18 @@ namespace BoneBreaker.EditorTools
     /// - 세로 창살: wall_gated 창살 중 문 구멍 안에 들어가는 것만 남겨 바닥부터 문 구멍 위쪽(아치)까지 늘린다.
     /// - 가로 창살: wall_gated 가로 창살 높이·간격을 그대로 쓰되 바닥 쪽으로 같은 간격만큼 더 채우고, 그 높이의 문 폭에 맞춰 자른다.
     /// 문 구멍은 모델을 앞에서 본 모양(삼각형을 앞쪽으로 눌러 본 것)에서 재므로, 문 모델이 바뀌어도 이 메뉴만 다시 누르면 된다.
+    ///
+    /// 창살 판 (11/26, Gate_PanelBars.asset): 문틀 없이 벽 한 칸(wall_gated 폭·높이) 전체를 바닥부터 벽 꼭대기까지 막는 창살.
+    /// 습격 방 출구(RaidGate)와 막힌 벽(GimmickWall)이 칸마다 이어 붙여 쓴다. wall_gated 그대로는 창살 밑에 턱이 남아 어색해서 새로 만든다.
+    /// 이어 붙였을 때 이음새가 보이지 않게: 세로 창살은 양 끝에서 반 간격 떨어뜨려 고르게 놓고(칸 사이도 같은 간격),
+    /// 가로 창살은 칸 폭 끝까지 정확히 채운다 (옆 칸 가로 창살과 맞닿아 한 줄로 보인다).
     /// </summary>
     public static class GateBarsBuilder
     {
         private const string GatedPath = "Assets/08.Assets/Dungeon_Pack/Assets/fbx(unity)/wall_gated.fbx";
         private const string DoorwayPath = "Assets/08.Assets/Dungeon_Pack/Assets/fbx(unity)/wall_doorway.fbx";
         private const string OutputPath = "Assets/04.Art/Meshes/Gate_DoorBars.asset";
+        private const string PanelPath = "Assets/04.Art/Meshes/Gate_PanelBars.asset";
 
         // 창살 판정: 가늘고(가장 짧은 변이 긴 변의 ThinRatio 미만) 긴(모델 크기의 LongRatio 이상) 조각
         private const float ThinRatio = 0.1f;
@@ -84,8 +90,55 @@ namespace BoneBreaker.EditorTools
             }
 
             Save(builder.ToMesh("Gate_DoorBars"), OutputPath);
+            BuildPanel(gated, verticals, horizontals);
             AssetDatabase.SaveAssets();
             Debug.Log($"[GateBarsBuilder] 문 구멍 폭 {opening.Right - opening.Left:F2}m, 세로 창살 {verticalCount}개·가로 창살 {horizontalCount}개로 만들었습니다: {OutputPath}");
+        }
+
+        // 벽 한 칸 전체를 막는 창살 판. 세로 창살 간격·굵기와 가로 창살 높이 간격은 wall_gated를 따른다
+        private static void BuildPanel(Mesh gated, List<Bounds> verticals, List<Bounds> horizontals)
+        {
+            Bounds model = gated.bounds;
+            float left = model.min.x;
+            float width = model.size.x;
+            float top = model.max.y;
+
+            verticals.Sort((a, b) => a.center.x.CompareTo(b.center.x));
+            float spacing = verticals.Count > 1
+                ? (verticals[verticals.Count - 1].center.x - verticals[0].center.x) / (verticals.Count - 1)
+                : width / 8f;
+            int count = Mathf.Max(1, Mathf.RoundToInt(width / spacing));
+            float step = width / count;
+
+            var builder = new BarMeshBuilder(gated);
+            Bounds vertical = verticals[verticals.Count / 2];
+            float half = vertical.extents.x;
+            for (int i = 0; i < count; i++)
+            {
+                float x = left + step * (i + 0.5f);
+                builder.Add(vertical, new Vector3(x - half, 0f, vertical.min.z), new Vector3(x + half, top, vertical.max.z));
+            }
+
+            var heights = new List<float>();
+            foreach (Bounds bar in horizontals)
+            {
+                heights.Add(bar.center.y);
+            }
+
+            heights.Sort();
+            float gap = heights.Count > 1 ? (heights[heights.Count - 1] - heights[0]) / (heights.Count - 1) : 0.5f;
+            Bounds horizontal = horizontals[0];
+            float thick = horizontal.extents.y;
+            // 바닥 위 한 간격부터 꼭대기 아래까지 같은 간격으로, 맨 위에는 꼭대기에 붙인 가로 창살 하나
+            float start = heights[0] - Mathf.Floor((heights[0] - gap * 0.75f) / gap) * gap;
+            for (float y = start; y < top - gap * 0.5f; y += gap)
+            {
+                builder.Add(horizontal, new Vector3(left, y - thick, horizontal.min.z), new Vector3(left + width, y + thick, horizontal.max.z));
+            }
+
+            builder.Add(horizontal, new Vector3(left, top - thick * 2f, horizontal.min.z), new Vector3(left + width, top, horizontal.max.z));
+            Save(builder.ToMesh("Gate_PanelBars"), PanelPath);
+            Debug.Log($"[GateBarsBuilder] 창살 판 폭 {width:F2}m·높이 {top:F2}m, 세로 창살 {count}개로 만들었습니다: {PanelPath}");
         }
 
         // wall_gated 가로 창살 높이들 + 같은 간격으로 바닥 쪽을 더 채운 높이 (바닥에서 한 칸 이상 떨어진 것만)

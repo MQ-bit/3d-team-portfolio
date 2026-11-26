@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Playables;
+using UnityEngine.UI;
 
 /// <summary>
 /// 컷신 씬(오프닝·엔딩) 공용 진행기. Timeline을 재생하고, 끝나면 다음 씬을 불러온다.
@@ -59,10 +60,32 @@ public sealed class CutscenePlayer : MonoBehaviour
 
     private void Start()
     {
+        // 다른 화면들의 Awake가 테마를 넘긴 뒤에 맞춘다
+        StyleSkipHint();
         if (_autoPlay)
         {
             Play();
         }
+    }
+
+    // 건너뛰기 안내를 화면 공통 스타일(UITheme)의 글꼴·작은 글자·글자색에 맞춘다
+    private void StyleSkipHint()
+    {
+        if (_skipHint == null || !_skipHint.TryGetComponent(out Text text))
+        {
+            return;
+        }
+
+        BoneBreaker.UIThemeData theme = BoneBreaker.UIKit.Theme;
+        text.font = BoneBreaker.UIKit.Font;
+        text.fontSize = theme.SmallSize + 2;
+        text.color = theme.Text;
+        if (!text.TryGetComponent(out Outline outline))
+        {
+            outline = text.gameObject.AddComponent<Outline>();
+        }
+
+        outline.effectColor = theme.TitleOutline;
     }
 
     private void OnEnable()

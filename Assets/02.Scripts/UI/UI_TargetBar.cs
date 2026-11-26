@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 화면 위 가운데 체력 바: 내가 조종하는 영웅이 맞힌 적의 이름과 체력을 보여 준다.
-/// 같은 프레임에 여러 적을 맞히면 특수 몬스터를 우선한다. 마지막으로 맞힌 뒤 잠시 지나면 서서히 사라진다.
+/// 특수 몬스터(브루트·로그·마법사)만 보여 준다 (11/26, 잡몹은 표시 안 함). 마지막으로 맞힌 뒤 잠시 지나면 서서히 사라진다.
 /// 씬에 붙이지 않고 AfterSceneLoad에 스스로 만든다. 맞힘은 CombatEvents.AnyHitLanded로 듣는다 (동료가 맞힌 적은 보이지 않는다).
 /// </summary>
 public class UI_TargetBar : MonoBehaviour
@@ -16,7 +16,6 @@ public class UI_TargetBar : MonoBehaviour
     private const float DeadHoldSeconds = 0.8f;  // 쓰러진 뒤 보여 주는 시간
     private const float FadeSeconds = 0.4f;
     private const float FollowSpeed = 3f;        // 채움이 목표 비율을 따라가는 속도 (초당 비율)
-    private const float NormalWidth = 300f;      // 일반 몬스터(Minion): 좁은 바
     private const float SpecialWidth = 450f;     // 특수 몬스터(Minion 외: Brute·Rogue·Bomber·Wizard): 긴 바
     private const float BarHeight = 24f;
     private const float LiquidReferenceSize = 200f;
@@ -45,8 +44,6 @@ public class UI_TargetBar : MonoBehaviour
     private Text _name;
     private IHealth _target;
     private Component _targetBody;
-    private int _lastHitFrame = -1;
-    private bool _lastHitWasSpecial;
     private float _hideAt;
     private float _alpha;
 
@@ -101,26 +98,23 @@ public class UI_TargetBar : MonoBehaviour
             return;
         }
 
-        bool special = enemy.Type != EnemyType.Minion;
-        int frame = Time.frameCount;
-        if (frame == _lastHitFrame && _lastHitWasSpecial && !special)
+        // 11/26 송재현: 잡몹(미니언·폭탄병)은 체력 바를 띄우지 않는다. 특수 몬스터(브루트·로그·마법사)만
+        if (enemy.Type == EnemyType.Minion || enemy.Type == EnemyType.Bomber)
         {
             return;
         }
 
-        _lastHitFrame = frame;
-        _lastHitWasSpecial = special;
         if (!ReferenceEquals(_target, health))
         {
             _target = health;
             _targetBody = body;
             _name.text = enemy.Type.ToString();
-            _name.color = special ? SpecialTextColor : TextColor;
-            float width = special ? SpecialWidth : NormalWidth;
+            _name.color = SpecialTextColor;
+            float width = SpecialWidth;
             _root.sizeDelta = new Vector2(width, BarHeight + 30f);
             _bar.sizeDelta = new Vector2(width, BarHeight);
             SetLiquidPatternScale(width);
-            _rim.color = special ? SpecialRimColor : RimColor;
+            _rim.color = SpecialRimColor;
             _fill.fillAmount = Mathf.Clamp01(health.Ratio);
         }
 

@@ -39,8 +39,14 @@ MonoBehaviour:
     - 1.6
   - Key: StunTime
     Values:
-    - 2
+    - 0.8
   - Key: Cooldown
     Values:
     - 50
+  - Key: LifestealRate
+    Values:
+    - 0.05
+  - Key: LifestealCap
+    Values:
+    - 0.25
   _effectPrefab: {fileID: 0}

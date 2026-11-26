@@ -12,6 +12,8 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
     private static readonly int ComboIndexHash = Animator.StringToHash("ComboIndex");
     private static readonly int AttackHash = Animator.StringToHash("Attack");
     private static readonly int HeavyHash = Animator.StringToHash("Heavy");
+    private static readonly int HeavyStateHash = Animator.StringToHash("FullBody.Heavy");
+    private static readonly int FullBodyEmptyHash = Animator.StringToHash("FullBody.Empty");
     private static readonly int SkillQHash = Animator.StringToHash("SkillQ");
     private static readonly int SkillEHash = Animator.StringToHash("SkillE");
     private static readonly int SkillRHash = Animator.StringToHash("SkillR");
@@ -221,6 +223,43 @@ public class PlayerAnimator : MonoBehaviour, BoneBreaker.IInterruptible
         if (_hasAttackSpeed)
             _animator.SetFloat(AttackSpeedHash, speed);
         PlayHeavy();
+    }
+
+    /// <summary>
+    /// 강공격 모션을 blendSeconds 동안 섞으며 시작한다 (평타에서 강공격으로 이어 칠 때 자세가 튀지 않게). 트리거 전환(0.1초) 대신 직접 섞는다.
+    /// FullBody 레이어에 Heavy 상태가 없으면 평소처럼 트리거로 재생한다.
+    /// </summary>
+    public void PlayHeavyBlended(float speed, float blendSeconds)
+    {
+        if (IsDodging) return;
+        if (_fullBodyLayer < 0 || blendSeconds <= 0f || !_animator.HasState(_fullBodyLayer, HeavyStateHash))
+        {
+            PlayHeavy(speed);
+            return;
+        }
+
+        if (_attackSpeedController != _animator.runtimeAnimatorController)
+            RefreshAttackSpeedParameter();
+        if (_hasAttackSpeed)
+            _animator.SetFloat(AttackSpeedHash, speed);
+        CancelHitReaction();
+        _animator.ResetTrigger(HeavyHash);
+        _animator.CrossFadeInFixedTime(HeavyStateHash, blendSeconds, _fullBodyLayer, 0f);
+    }
+
+    /// <summary>
+    /// FullBody 레이어에서 재생 중인 공격 모션(강공격, 광전사 3타 회전처럼 Attack 태그)을 seconds 동안 걷어 낸다.
+    /// 그 모션이 끝나기 전에 UpperBody 평타로 이어 칠 때, 아래 평타가 드러나게 한다. FullBody가 공격 중이 아니면 아무것도 하지 않는다.
+    /// </summary>
+    public void FadeOutFullBodyAttack(float seconds)
+    {
+        if (_fullBodyLayer < 0 || !_animator.HasState(_fullBodyLayer, FullBodyEmptyHash))
+            return;
+        bool attacking = _animator.GetCurrentAnimatorStateInfo(_fullBodyLayer).tagHash == AttackTagHash ||
+                         (_animator.IsInTransition(_fullBodyLayer) &&
+                          _animator.GetNextAnimatorStateInfo(_fullBodyLayer).tagHash == AttackTagHash);
+        if (attacking)
+            _animator.CrossFadeInFixedTime(FullBodyEmptyHash, Mathf.Max(0.01f, seconds), _fullBodyLayer, 0f);
     }
 
     public void PlayHeavy()

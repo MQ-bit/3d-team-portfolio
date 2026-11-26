@@ -1083,6 +1083,9 @@ namespace BoneBreaker
                         if (Time.time >= _retreatRepickTime)
                         {
                             _retreatPoint = PickRetreatPoint(me, playerPos, out _retreatUrgent);
+                            // 회피 핑 구역 탈출이 급하지 않으면, 다쳤을 때 가까이 켜진 회복 제단 원 안으로 물러난다
+                            if (!_retreatUrgent && TryAltarSpot(me, playerPos, out Vector3 altarSpot))
+                                _retreatPoint = altarSpot;
                             _retreatRepickTime = Time.time + Data.RetreatRepickSeconds;
                         }
 
@@ -1337,7 +1340,47 @@ namespace BoneBreaker
             Vector3 side = player.right * (index % 2 == 0 ? -Data.FollowSideOffset : Data.FollowSideOffset);
             Vector3 back = _profile.IsRanged ? -player.forward * Data.FollowBackRanged : player.forward * Data.FollowFrontMelee;
             Vector3 desired = playerPos + side + back;
+            if (TryAltarSpot(transform.position, playerPos, out Vector3 altarSpot))
+                return altarSpot;
             return CombatRegistry.FlatSqr(transform.position - desired) < 1f ? transform.position : desired;
+        }
+
+        /// <summary>
+        /// 다친 동료가 갈 회복 제단 원 안 자리 (11/26). 켜진 제단이 동료와 플레이어 둘 다에게서 가까울 때만 (플레이어를 두고 멀리 가지 않게).
+        /// 원 가운데(탁자)와 지금 서 있는 쪽 사이, 반지름의 절반쯤에 선다.
+        /// </summary>
+        private bool TryAltarSpot(Vector3 me, Vector3 playerPos, out Vector3 spot)
+        {
+            spot = me;
+            IReadOnlyList<HealingAltar> altars = HealingAltar.Healing;
+            float bestSqr = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < altars.Count; i++)
+            {
+                HealingAltar altar = altars[i];
+                GimmickData data = altar != null ? altar.Data : null;
+                if (data == null || _health.Ratio >= data.AltarCompanionHpRatio)
+                    continue;
+
+                Vector3 center = altar.transform.position;
+                float rangeSqr = data.AltarCompanionSeekRange * data.AltarCompanionSeekRange;
+                float sqr = CombatRegistry.FlatSqr(me - center);
+                if (sqr > rangeSqr || CombatRegistry.FlatSqr(playerPos - center) > rangeSqr || sqr >= bestSqr)
+                    continue;
+
+                Vector3 away = me - center;
+                away.y = 0f;
+                float inner = data.AltarRadius * 0.5f;
+                if (sqr <= inner * inner)
+                    spot = me;   // 이미 원 안쪽이면 그 자리에 선다
+                else
+                    spot = center + (away.sqrMagnitude > 0.01f ? away.normalized : Vector3.forward) * inner;
+
+                bestSqr = sqr;
+                found = true;
+            }
+
+            return found;
         }
 
         private float PlayerDistance()
