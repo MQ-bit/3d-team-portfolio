@@ -13,8 +13,9 @@ namespace BoneBreaker.Enemy
     /// 대상에게 이미 붙어 있으면(공격 거리의 LungeStopRatio 안) 더 다가가지 않는다 (밀어붙이지 않게).
     /// 미니언은 거리에 따라 두 가지로 친다 (11/26 송재현):
     /// ① 가까우면(대상이 공격 거리 안) 짧은 공격: 예비 동작 AttackWindup, 대상을 따라 돌고 붙어서 친다. 걸어서는 못 피하고 회피해야 한다.
-    /// ② 멀면(공격 거리 밖 ~ + 달려드는 거리) 돌진 공격: 예비 동작 DashWindup(더 김), 시작할 때 방향을 고정하고 그 방향으로만 돌진·달려든다.
-    ///    시간이 더 걸리고 방향이 안 바뀌므로 옆으로 잘 빠지면 피한다. 빙빙 돌기만 하면 가까워졌을 때 짧은 공격에 맞는다.
+    /// ② 멀면(공격 거리 밖 ~ + 달려드는 거리) 돌진 공격: 예비 동작 DashWindup(더 김). 달려오는 동안 DashTurnSpeed로 플레이어 쪽으로 몸을 틀며
+    ///    바라보는 쪽으로 돌진하고, 휘두르기 시작(마지막 AttackWindup초)부터 방향을 고정해 달려든다.
+    ///    도는 속도에 한계가 있고 마지막에 고정되므로 둘레를 돌거나 휘두르는 순간 옆으로 빠지면 피한다.
     ///    모션: 공격 모션을 길게 늘이면 느리고 어색해서, 예비 동작 앞부분은 달려오는 모션으로 뛰어오고
     ///    마지막 AttackWindup초(짧은 공격과 같은 빠르기)에 휘두르기 시작한다.
     /// 다른 적(브루트·로그 등)의 기본 공격은 예전처럼 ①처럼 대상을 따라 돈다 (달려들기는 있음).
@@ -106,9 +107,7 @@ namespace BoneBreaker.Enemy
             _swingStarted = !_dash || _windupNow <= _windup;
             if (_swingStarted)
                 PlaySwing(_windupNow);
-            // 돌진 공격: 시작할 때 대상 쪽으로 한 번 돌고 그 뒤로는 돌지 않는다
-            if (_dash && toTarget.sqrMagnitude > 0.0001f)
-                _controller.transform.rotation = Quaternion.LookRotation(toTarget);
+            // 돌진 공격은 달려오는 동안 플레이어 쪽으로 튼다 (Tick). 휘두르기를 시작하면 고정
             _controller.Behaviour.OnAttackWindup();
         }
 
@@ -135,6 +134,8 @@ namespace BoneBreaker.Enemy
                     {
                         if (!_dash)
                             _controller.Motor.FaceTowards(_controller.Target.Object.transform.position, TurnSpeed);
+                        else if (!_swingStarted)
+                            _controller.Motor.FaceTowards(_controller.Target.Object.transform.position, _controller.Data.DashTurnSpeed);
                         moved = FollowDuringWindup(deltaTime);
                     }
 

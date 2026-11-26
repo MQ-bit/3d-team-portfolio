@@ -40,6 +40,13 @@ namespace BoneBreaker.Enemy
 
         public EnemyType Type => _data.EnemyType;
 
+        /// <summary>이번에 나올 때 왼손잡이(모델 좌우 반전)로 나왔는지 (EnemyData.LeftHandedChance).</summary>
+        public bool IsLeftHanded { get; private set; }
+
+        // 모델(EnemyAnimator가 붙은 오브젝트)의 원래 크기. 왼손잡이는 x만 뒤집는다
+        private Vector3 _modelScale;
+        private bool _hasModelScale;
+
         /// <summary>
         /// 이 거리 안이면 공격을 시작한다 (ChaseState·SlotWaitState): 공격 거리 + 달려드는 거리.
         /// 미니언은 공격 거리 밖에서 시작하면 돌진 공격, 안이면 짧은 공격이 된다 (AttackState).
@@ -184,6 +191,7 @@ namespace BoneBreaker.Enemy
             OffscreenSeconds = 0f;
             ApproachSide = UnityEngine.Random.Range(-1f, 1f);
             _approaching = false;
+            ApplyHandedness();
             _fsm.Change(SpawnState);
         }
 
@@ -467,6 +475,26 @@ namespace BoneBreaker.Enemy
             };
             StartTurn(Quaternion.LookRotation(forward ? direction : -direction));
             return _anim.PlayDisplaced(forward, duration);
+        }
+
+        // 나올 때마다 왼손잡이를 다시 뽑는다 (풀에서 다시 쓰이므로). 모델만 좌우로 뒤집어 무기 손과 휘두르는 방향이 반대가 된다.
+        // 판정(부채꼴)은 좌우 대칭이라 그대로다 (11/26 송재현)
+        private void ApplyHandedness()
+        {
+            Transform model = _anim.transform;
+            if (model == transform)
+                return;   // 모델이 루트에 붙어 있으면 뒤집지 않는다 (에이전트·충돌체까지 뒤집히므로)
+
+            if (!_hasModelScale)
+            {
+                _modelScale = model.localScale;
+                _hasModelScale = true;
+            }
+
+            IsLeftHanded = _data.LeftHandedChance > 0f && UnityEngine.Random.value < _data.LeftHandedChance;
+            Vector3 scale = _modelScale;
+            scale.x = IsLeftHanded ? -Mathf.Abs(scale.x) : Mathf.Abs(scale.x);
+            model.localScale = scale;
         }
 
         // ReactionTurnSeconds 동안 facing 쪽으로 몸을 돌린다 (Update의 TickTurn이 진행)

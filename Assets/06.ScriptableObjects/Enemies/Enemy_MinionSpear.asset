@@ -26,6 +26,8 @@ MonoBehaviour:
   _attackWindupChaseSpeed: 1.1
   _attackLungeDistance: 1.5
   _dashWindup: 0.6
+  _dashTurnSpeed: 180
+  _leftHandedChance: 0.1
   _specialWarning: 0
   _specialRange: 0
   _specialDamage: 0
