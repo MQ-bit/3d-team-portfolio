@@ -7,10 +7,10 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 캐릭터 창(책): T로 연다. 펼침면 하나가 파티 영웅 한 명이다.
-/// - 왼쪽 페이지: 이름·직업, 캐릭터 칸, 체력·뼈, 패시브, 기본 능력치, 동료일 때 (ClassStatsData).
+/// - 왼쪽 페이지: 이름·직업, 캐릭터 칸, 체력·레벨, 패시브, 기본 능력치, 동료일 때 (ClassStatsData).
 /// - 오른쪽 페이지: 전투 스킬 7칸(평타·강공격·회피·Q·E·R·패시브)과 선택한 칸의 특성 카드. 카드를 누르면 사고, 산 칸은 무료로 바꾼다 (UI_TraitBar와 같은 규칙).
 /// - 영웅을 바꾸면 책장이 넘어간다 (UI_BookPageTurn). ←/→, 페이지 바깥 가장자리 클릭, 위쪽 버튼으로 넘기고 Esc·C·X로 닫는다.
-/// 특성 구매·해금은 지금 조종 중인 영웅(뼈 지갑이 그 영웅 것)만 한다. 다른 영웅 장은 보기 전용이다.
+/// 특성 구매·해금은 지금 조종 중인 영웅(특성 포인트가 그 영웅 것)만 한다. 다른 영웅 장은 보기 전용이다.
 /// 열려 있는 동안 게임이 멈추고(TimeControl) 조종 중인 몸의 입력이 꺼진다. 표시물은 모두 코드로 만든다 (책 그림만 Resources/UIBook).
 /// 씬이나 프리팹에 붙이지 않는다: 처음 씬이 열릴 때 스스로 만들어 두고, 조종하는 영웅이 있을 때만 열린다.
 /// 책 그림·넘김 효과는 MQ-bit/2d-team-portfolio에서 옮겨 왔다.
@@ -439,7 +439,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         Label(root, ClassName(classType).Substring(0, 1), portraitW * 0.29f, 160f, portraitW * 0.42f, 300f, 90, new Color(0f, 0f, 0f, 0.32f), TextAnchor.MiddleCenter, FontStyle.Bold);
         Label(root, "3D 캐릭터 (준비 중)", 0f, 112f, portraitW, 26f, 15, new Color(0.7f, 0.62f, 0.5f, 1f), TextAnchor.MiddleCenter, FontStyle.Normal);
 
-        // 체력 · 뼈
+        // 체력 · 레벨
         Panel(root, "Vitals", 0f, 548f, portraitW, 132f, PanelFill, GoldDark);
         float hp = page.Member.Health != null ? page.Member.Health.Current : 0f;
         float maxHp = page.Member.Health != null ? page.Member.Health.Max : (page.Stats != null ? page.Stats.MaxHp : 0f);
@@ -448,11 +448,10 @@ public sealed class UI_CharacterBook : MonoBehaviour
         Panel(root, "HpBack", 12f, 592f, portraitW - 24f, 20f, new Color(0.11f, 0.07f, 0.05f, 1f), GoldDark);
         float ratio = maxHp > 0f ? Mathf.Clamp01(hp / maxHp) : 0f;
         Panel(root, "HpFill", 12f, 592f, (portraitW - 24f) * ratio, 20f, new Color(0.72f, 0.20f, 0.14f, 1f), null);
-        Label(root, "보유 뼈", 12f, 628f, 100f, 30f, 19, Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
-        BoneWallet wallet = BoneWallet.Current;
-        Label(root, wallet != null ? wallet.Bones.ToString() : "-", portraitW - 100f, 628f, 52f, 30f, 21, Ink, TextAnchor.MiddleRight, FontStyle.Bold);
-        Image bone = UIKit.CreateBoneIcon(root, 24f);
-        Anchor(bone.rectTransform, portraitW - 42f, 631f, 24f, 24f);
+        // 11/26: 뼈 재화를 되돌려 레벨·특성 포인트를 보여 준다
+        ILeveling leveling = page.Member.Leveling ?? (Party.HasPlayer ? Party.Player.Leveling : null);
+        Label(root, "레벨 · 특성 포인트", 12f, 628f, 200f, 30f, 19, Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
+        Label(root, leveling != null ? $"Lv. {leveling.Level} · {leveling.TraitPoints}P" : "-", portraitW - 160f, 628f, 148f, 30f, 21, Ink, TextAnchor.MiddleRight, FontStyle.Bold);
 
         // 가운데 열: 패시브 · 기본 능력치 · 동료일 때
         float colX = portraitW + 20f;
@@ -533,7 +532,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         }
 
         string note = page.Editable
-            ? "한 칸에는 특성 하나만 고른다. 고르면 뼈를 쓰고, 고른 칸은 언제든 무료로 바꿀 수 있다."
+            ? "한 칸에는 특성 하나만 고른다. 고르면 특성 포인트를 쓰고, 고른 칸은 언제든 무료로 바꿀 수 있다."
             : "조종 중인 영웅만 특성을 고를 수 있다. (Tab으로 조종을 바꾼 뒤 열면 이 영웅도 고를 수 있다.)";
         Label(root, note, 0f, 532f, width, 70f, 17, Muted, TextAnchor.UpperLeft, FontStyle.Normal);
 
@@ -577,23 +576,11 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
     private void BuildLocked(RectTransform root, UI_PageData page, SkillSlot slot, float width)
     {
-        BoneWallet wallet = BoneWallet.Current;
-        int cost = wallet != null ? wallet.GetUnlockCost(slot) : 0;
-        bool canUnlock = page.Editable && wallet != null && wallet.CanAfford(cost);
         Panel(root, "LockedPanel", 0f, CardsTop, width, 200f, PanelFill, GoldDark);
         Label(root, "잠겨 있다", 0f, CardsTop + 26f, width, 40f, 26, Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
-        string price = wallet != null ? $"뼈 {cost}개로 해금" : "해금 조건을 채우면 열린다";
-        Label(root, price, 0f, CardsTop + 72f, width, 34f, 20, canUnlock ? Ink : Muted, TextAnchor.MiddleCenter, FontStyle.Normal);
-        if (page.Editable && wallet != null)
-        {
-            SmallButton(root, canUnlock ? "해금" : "뼈가 모자라다", width * 0.5f - 90f, CardsTop + 126f, 180f, 46f, canUnlock, () =>
-            {
-                if (wallet.TryUnlock(slot))
-                {
-                    BuildPages();   // 뼈 개수(왼쪽 페이지)도 바뀌므로 양쪽을 다시 만든다
-                }
-            });
-        }
+        // 11/26: 뼈 재화를 되돌려 Q·E·R은 레벨이 오르면 저절로 열린다
+        string condition = page.Skills != null ? $"Lv. {page.Skills.GetUnlockLevel(slot)}에 열린다" : "레벨이 오르면 열린다";
+        Label(root, condition, 0f, CardsTop + 72f, width, 34f, 20, Muted, TextAnchor.MiddleCenter, FontStyle.Normal);
     }
 
     private void BuildCards(RectTransform root, UI_PageData page, Mode mode, float width)
@@ -640,17 +627,8 @@ public sealed class UI_CharacterBook : MonoBehaviour
         {
             // 보기 전용 장(조종하지 않는 영웅)은 살 수 없으니 가격을 띄우지 않는다
             int price = book.PriceOf(trait);
-            bool bones = BoneWallet.Current != null;
             Label(root, price.ToString(), x + w * 0.5f - 40f, y + h - 30f, 52f, 24f, 18, Accent, TextAnchor.MiddleRight, FontStyle.Bold);
-            if (bones)
-            {
-                Image bone = UIKit.CreateBoneIcon(root, 20f);
-                Anchor(bone.rectTransform, x + w * 0.5f + 16f, y + h - 28f, 20f, 20f);
-            }
-            else
-            {
-                Label(root, "P", x + w * 0.5f + 14f, y + h - 30f, 22f, 24f, 17, Accent, TextAnchor.MiddleLeft, FontStyle.Bold);
-            }
+            Label(root, "P", x + w * 0.5f + 14f, y + h - 30f, 22f, 24f, 17, Accent, TextAnchor.MiddleLeft, FontStyle.Bold);
         }
 
         UI_ClickTarget click = card.gameObject.AddComponent<UI_ClickTarget>();
@@ -660,7 +638,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
             bool ok = isSwap ? book.TrySelect(trait) : book.TryLearn(trait);
             if (ok)
             {
-                BuildPages();   // 뼈 개수(왼쪽 페이지)도 바뀌므로 양쪽을 다시 만든다
+                BuildPages();   // 특성 포인트(왼쪽 페이지)도 바뀌므로 양쪽을 다시 만든다
             }
         };
         _items.Add(new UI_ClickItem { Click = click, Image = card, BaseColor = CardFill, HoverColor = canClick ? CardHover : CardFill });
@@ -694,8 +672,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
         ILeveling leveling = page.Member.Leveling;
         int price = book.PriceOf(trait);
-        string currency = BoneWallet.Current != null ? "뼈" : "포인트";
-        return leveling != null && leveling.TraitPoints < price ? $"{currency} 부족" : "배울 수 없음";
+        return leveling != null && leveling.TraitPoints < price ? "포인트 부족" : "배울 수 없음";
     }
 
     // ---------------------------------------------------------------- 칸 상태 (UI_TraitBar와 같은 규칙)
@@ -750,14 +727,11 @@ public sealed class UI_CharacterBook : MonoBehaviour
         return options.Count > 1 ? Mode.Swap : Mode.Done;
     }
 
-    // 지금 눌러서 뭔가 할 수 있는 칸인가 (살 수 있거나, 교체할 수 있거나, 뼈로 해금할 수 있음): 반짝임 표시에 쓴다
+    // 지금 눌러서 뭔가 할 수 있는 칸인가 (살 수 있거나, 교체할 수 있음): 반짝임 표시에 쓴다
     private bool IsActionable(UI_PageData page, SkillSlot slot, Mode mode, List<TraitData> options)
     {
         switch (mode)
         {
-            case Mode.Locked:
-                BoneWallet wallet = BoneWallet.Current;
-                return wallet != null && wallet.CanAfford(wallet.GetUnlockCost(slot));
             case Mode.Buy:
                 foreach (TraitData trait in options)
                 {

@@ -200,7 +200,7 @@ public class UI_Tutorial : MonoBehaviour
 
     private void PollSkills()
     {
-        // 스킬이 열림: 열린 칸을 직전과 비교한다 (뼈로 사는 판과 레벨로 열리는 시험 씬 모두 ISkillBook으로 본다)
+        // 스킬이 열림: 열린 칸을 직전과 비교한다 (레벨 해금, ISkillBook)
         if (_skillBook != null)
         {
             for (int i = 0; i < PurchasableSlots.Length; i++)
@@ -215,27 +215,20 @@ public class UI_Tutorial : MonoBehaviour
             }
         }
 
-        BoneWallet wallet = BoneWallet.Current;
-        if (wallet == null)
+        // 11/26 뼈 재화 → 경험치로 되돌림: 처음 경험치를 얻으면 경험치 안내, 처음 특성 포인트가 생기면 특성 안내
+        if (!Party.HasPlayer || !(Party.Player.Leveling is PlayerLeveling leveling))
         {
             return;
         }
 
-        // 처음 뼈를 주움: 뼈로 스킬을 연다는 것을 초반에 알린다
-        if (wallet.TotalCollected > 0)
+        if (leveling.Exp > 0 || leveling.Level > 1)
         {
             Fire(TutorialTrigger.BonesCollected);
         }
 
-        // 잠긴 스킬을 살 뼈가 모임
-
-        foreach (SkillSlot slot in PurchasableSlots)
+        if (leveling.TraitPoints > 0)
         {
-            if (!wallet.IsUnlocked(slot) && wallet.CanAfford(wallet.GetUnlockCost(slot)))
-            {
-                Fire(TutorialTrigger.SkillAffordable);
-                return;
-            }
+            Fire(TutorialTrigger.SkillAffordable);
         }
     }
 
@@ -683,7 +676,7 @@ public class UI_Tutorial : MonoBehaviour
         BoneCounter bones = FindAnyObjectByType<BoneCounter>();
         _boneRect = bones != null ? bones.HudRect : null;
         ExpBarOverlay exp = FindAnyObjectByType<ExpBarOverlay>();
-        _expRect = exp != null ? exp.transform as RectTransform : null;
+        _expRect = exp != null ? exp.BarRect : null;
     }
 
     private static RectTransform RectOf(Component component) => component != null ? component.transform as RectTransform : null;

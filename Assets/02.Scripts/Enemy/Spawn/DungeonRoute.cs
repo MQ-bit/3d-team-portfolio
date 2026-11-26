@@ -19,12 +19,21 @@ namespace BoneBreaker.Enemy
 
         private DungeonGenerator _generator;
         private int _mainIndex;
+        private int _maxMainIndex;
         private Vector3 _lastSample;
         private bool _hasSample;
         private Vector3 _moveDirection;
 
         /// <summary>시작 구역 밖으로 나간 적이 있는지.</summary>
         public bool LeftStart { get; private set; } = true;
+
+        /// <summary>
+        /// 맵 진행률 0~1 (11/26, 뼈 진행률 대신): 지금까지 밟은 주 경로 구역 중 가장 먼 순번 ÷ (주 경로 구역 수 - 1).
+        /// 되돌아가도 줄지 않는다. 맵이 없으면 0.
+        /// </summary>
+        public float MapProgress => HasPlan && _generator.Plan.MainPath.Count > 1
+            ? Mathf.Clamp01((float)_maxMainIndex / (_generator.Plan.MainPath.Count - 1))
+            : 0f;
 
         public void Bind(DungeonGenerator generator)
         {
@@ -47,6 +56,7 @@ namespace BoneBreaker.Enemy
         {
             LeftStart = !HasPlan;
             _mainIndex = 0;
+            _maxMainIndex = 0;
             _hasSample = false;
             _moveDirection = Vector3.zero;
         }
@@ -62,7 +72,10 @@ namespace BoneBreaker.Enemy
             if (zone.Role != ZoneRole.Start)
                 LeftStart = true;
             if (zone.IsMain)
+            {
                 _mainIndex = zone.MainIndex;
+                _maxMainIndex = Mathf.Max(_maxMainIndex, zone.MainIndex);
+            }
         }
 
         /// <summary>진행 방향 (수평, 단위 벡터). fallback은 플레이어가 바라보는 방향.</summary>
