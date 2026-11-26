@@ -39,7 +39,10 @@ public sealed class FinishingShotTrait : TraitBehaviour
             }
 
             if (_host.Timers.TryProc(_host.Trait, _trait._interval))
+            {
                 _host.Cooldowns.ResetCooldown(SkillSlot.Dodge);
+                TraitFeedback.Boost(_host, SkillSlot.Dodge);
+            }
         }
     }
 }

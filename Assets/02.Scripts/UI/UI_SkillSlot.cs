@@ -18,6 +18,9 @@ public class UI_SkillSlot : MonoBehaviour
     // 쿨타임이 끝난 순간 게이지가 반짝이는 연출 (실제 시간 초, 가장 커졌을 때의 배율)
     private const float ReadyFlashSeconds = 0.35f;
     private const float ReadyFlashScale = 1.18f;
+    // 특성이 대기시간을 줄이거나 초기화한 순간 칸 뒤가 환하게 번쩍이고 그림이 살짝 튄다 (실제 시간 초, 가장 커졌을 때의 배율)
+    private const float BoostFlashSeconds = 0.45f;
+    private const float BoostIconScale = 1.2f;
 
     [SerializeField] private SkillSlot _slot;
     [SerializeField] private Image _icon;
@@ -90,6 +93,7 @@ public class UI_SkillSlot : MonoBehaviour
     private bool _wasCooling;
     private ISkillBook _book;          // 잠긴 스킬(해금 전)이면 아이콘을 회색으로 눌러 둔다. 해금은 캐릭터 창(UI_CharacterBook)에서 한다
     private float _readyFlashEndTime;
+    private float _boostEndTime;
     private Color _accent = new(0.98f, 0.78f, 0.36f, 1f);
     private bool _isFuryPassive;
     private System.Collections.Generic.List<Image> _pips = new();
@@ -922,7 +926,24 @@ public class UI_SkillSlot : MonoBehaviour
         }
 
         float flashLeft = Mathf.Clamp01((_readyFlashEndTime - Time.unscaledTime) / ReadyFlashSeconds);
-        _readyGlow.color = new Color(_ringColor.r, _ringColor.g, _ringColor.b, 0.8f * flashLeft);
+        float boostLeft = Mathf.Clamp01((_boostEndTime - Time.unscaledTime) / BoostFlashSeconds);
+        var glow = Color.Lerp(_ringColor, Color.white, 0.4f * boostLeft);
+        _readyGlow.color = new Color(glow.r, glow.g, glow.b, Mathf.Max(0.8f * flashLeft, 0.9f * boostLeft));
+        if (_icon != null)
+        {
+            // 처음엔 빠르게 커졌다가 원래 크기로 돌아오고, 그동안 쿨타임으로 어두워진 그림도 잠깐 환해진다
+            _icon.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, BoostIconScale, Mathf.Sin(boostLeft * Mathf.PI));
+            if (boostLeft > 0f && _icon.sprite != null)
+            {
+                _icon.color = Color.Lerp(_icon.color, Color.white, boostLeft);
+            }
+        }
+    }
+
+    /// <summary>특성이 이 스킬의 대기시간을 줄이거나 초기화했을 때 칸을 한 번 반짝인다.</summary>
+    public void FlashTraitBoost()
+    {
+        _boostEndTime = Time.unscaledTime + BoostFlashSeconds;
     }
 
     // 쿨타임 중에는 흐른 비율만큼 채우고, 끝난 순간에는 가득 찬 채로 살짝 커지며 사라진다

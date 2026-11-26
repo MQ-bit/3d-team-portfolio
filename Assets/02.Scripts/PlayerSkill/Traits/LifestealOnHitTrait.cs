@@ -56,7 +56,12 @@ public class LifestealOnHitTrait : TraitBehaviour
             float amount = Mathf.Min(report.Result.AppliedAmount * _trait._rate, cap - _healedThisCast);
             if (amount > 0f)
             {
-                _healedThisCast += _host.Health.Heal(amount);
+                float healed = _host.Health.Heal(amount);
+                _healedThisCast += healed;
+                if (healed > 0f)
+                {
+                    TraitFeedback.Heal(_host, report);
+                }
             }
         }
     }

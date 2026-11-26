@@ -34,11 +34,13 @@ public class UI_SkillBar : MonoBehaviour
     private void OnEnable()
     {
         PlayerSkill.CastUnavailable += ShowCastNotice;
+        TraitFeedback.SkillBoosted += OnSkillBoosted;
     }
 
     private void OnDisable()
     {
         PlayerSkill.CastUnavailable -= ShowCastNotice;
+        TraitFeedback.SkillBoosted -= OnSkillBoosted;
         if (_notice != null)
         {
             _notice.gameObject.SetActive(false);
@@ -112,6 +114,23 @@ public class UI_SkillBar : MonoBehaviour
         float seam = Mathf.Clamp01(1f - Mathf.Abs(y + 0.24f) * 8f) * taper;
         float shade = Mathf.Lerp(light, 0.50f, seam * 0.70f);
         return new Color(shade, shade, shade, Mathf.Clamp01(depth * 10f));
+    }
+
+    // 조작 중인 캐릭터의 특성이 대기시간을 줄이거나 초기화하면 그 스킬 칸을 반짝인다
+    private void OnSkillBoosted(GameObject owner, SkillSlot slot)
+    {
+        if (owner == null || owner != _current || _slots == null)
+        {
+            return;
+        }
+
+        foreach (UI_SkillSlot skillSlot in _slots)
+        {
+            if (skillSlot != null && skillSlot.Slot == slot)
+            {
+                skillSlot.FlashTraitBoost();
+            }
+        }
     }
 
     private void OnDestroy()

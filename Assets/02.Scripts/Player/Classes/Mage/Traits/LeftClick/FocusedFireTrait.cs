@@ -8,7 +8,7 @@ namespace BoneBreaker
     {
         [SerializeField, Min(0f)] private float _bonusDamage;
 
-        internal IBoltHitModifier CreateVolley() => new Volley(_bonusDamage);
+        internal IBoltHitModifier CreateVolley(GameObject owner) => new Volley(_bonusDamage, owner);
 
         public override IDisposable Bind(TraitHost host)
         {
@@ -38,16 +38,22 @@ namespace BoneBreaker
         {
             private const int HitsBeforeBonus = 2;
             private readonly float _bonusDamage;
+            private readonly GameObject _owner;
             private readonly Dictionary<IDamageable, int> _hits = new();
 
-            public Volley(float bonusDamage)
+            public Volley(float bonusDamage, GameObject owner)
             {
                 _bonusDamage = bonusDamage;
+                _owner = owner;
             }
 
             public float BonusDamage(IDamageable target)
             {
-                return _hits.TryGetValue(target, out int count) && count == HitsBeforeBonus ? _bonusDamage : 0f;
+                if (!_hits.TryGetValue(target, out int count) || count != HitsBeforeBonus)
+                    return 0f;
+                // 세 번째 탄이 같은 적을 맞히는 순간: 그 적 몸에 강화 섬광
+                TraitFeedback.Proc(_owner, SkillTargeting.GetCenter(target));
+                return _bonusDamage;
             }
 
             public void RecordHit(IDamageable target, DamageResult result)

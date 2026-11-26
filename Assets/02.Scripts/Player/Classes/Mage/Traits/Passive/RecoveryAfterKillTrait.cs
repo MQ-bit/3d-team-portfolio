@@ -34,8 +34,8 @@ namespace BoneBreaker
             {
                 IHealth health = _host.Health;
                 float amount = Mathf.Min((health.Max - health.Current) * _trait._missingHealthRatio, health.Max * _trait._maxHealthRatio);
-                if (health.IsAlive && amount > 0f && _host.Timers.TryProc(_host.Trait, _trait._interval))
-                    health.Heal(amount);
+                if (health.IsAlive && amount > 0f && _host.Timers.TryProc(_host.Trait, _trait._interval) && health.Heal(amount) > 0f)
+                    TraitFeedback.Heal(_host, (Vector3?)null);
             }
 
             public void Dispose()

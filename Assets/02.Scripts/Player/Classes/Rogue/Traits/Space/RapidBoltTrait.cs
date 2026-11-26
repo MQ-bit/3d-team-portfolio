@@ -39,8 +39,8 @@ public sealed class RapidBoltTrait : TraitBehaviour
                 return;
             }
 
-            if (_host.Timers.TryProc(_host.Trait, _trait._interval))
-                _host.Cooldowns.Reduce(SkillSlot.Q, _trait._reduction);
+            if (_host.Timers.TryProc(_host.Trait, _trait._interval) && _host.Cooldowns.Reduce(SkillSlot.Q, _trait._reduction) > 0f)
+                TraitFeedback.Boost(_host, SkillSlot.Q);
         }
     }
 }
