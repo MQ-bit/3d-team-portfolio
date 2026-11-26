@@ -14,6 +14,8 @@ using UnityEngine;
 /// 시전(IsCasting)은 커지는 동안만이다: 시전 중에는 평타가 막히므로 지속·축소·탈진은 별도 코루틴으로 돈다.
 /// 큰 모델은 같은 Animator 아래에 붙여 두고 컨트롤러만 바꿔 끼운다 (PlayerAnimator가 Animator 하나만 알기 때문).
 /// 광폭화 동안 평타·우클릭은 기본 공격(BerserkerAttack) 대신 광폭화 전용 공격(_berserkAttack: 커진 팔 길이에 맞춘 넓은 범위 공격)이 맡는다.
+/// 피흡: 광폭화 동안 준 피해(추가 타격 포함)의 LifestealRate만큼 회복하고, 한 번의 광폭화에서 회복량은 최대 체력 × LifestealCap까지다 (두 수치 모두 가안).
+/// 회복할 때 E 소용돌이처럼 맞은 적에게서 피가 빨려 오고(_drainPrefab) 몸에서 흡혈 기운이 피어오른다(_absorbPrefab).
 /// </summary>
 public class BerserkSkill : SkillBehaviour, IStatusFilter
 {
@@ -28,6 +30,11 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
     private const float AfterimageSeconds = 0.45f;
     // 돌 부스러기·흔들림을 다시 낼 수 있는 최소 간격(초). 여럿을 한꺼번에 베도 한두 번만 튀게 한다 (연출 파라미터)
     private const float ImpactInterval = 0.06f;
+    // 흡혈 줄기를 다시 띄울 수 있는 최소 간격(초). 여럿을 한꺼번에 베도 줄기가 너무 쌓이지 않게 한다 (연출 파라미터)
+    private const float DrainInterval = 0.1f;
+    // 흡혈 줄기를 띄운 뒤 몸에서 흡혈 기운이 피어오르기까지, 기운을 다시 피울 수 있는 최소 간격 (연출 파라미터)
+    private const float AbsorbDelaySeconds = 0.32f;
+    private const float AbsorbInterval = 0.6f;
 
     [Header("모델")]
     [Tooltip("Animator가 붙은 모델 루트 (비우면 Animator가 붙은 자식)")]
@@ -58,6 +65,10 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
     [SerializeField] private BerserkAttack _berserkAttack;
     [Tooltip("광폭화 중 맞은 자리·내려앉은 자리에서 튀는 돌 부스러기 (재생이 끝나면 스스로 사라진다. 비우면 흔들림만)")]
     [SerializeField] private GameObject _impactDebrisPrefab;
+    [Tooltip("피흡으로 회복할 때 맞은 적에게서 피가 캐릭터로 빨려 오는 이펙트 (BloodDrainVfx, E 소용돌이와 같은 것. 비우면 없다)")]
+    [SerializeField] private GameObject _drainPrefab;
+    [Tooltip("흡혈 줄기가 다 빨려 들 즈음 몸에서 피어오르는 흡혈 기운 (비우면 없다)")]
+    [SerializeField] private GameObject _absorbPrefab;
 
     private readonly List<GameObject> _normalParts = new();
     private readonly List<GameObject> _largeParts = new();
@@ -73,6 +84,11 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
     private BerserkTattooVfx _tattoo;
     private BerserkerAttack _baseAttack;
     private float _nextImpactTime;
+    private float _nextDrainTime;
+    private float _nextAbsorbTime;
+    private float _lifestealRate;
+    private float _lifestealCap;   // 이번 광폭화에서 회복할 수 있는 최대량 (최대 체력 × LifestealCap)
+    private float _healed;
     private IStatusReceiver _status;
 
     private bool _isLarge;
@@ -360,6 +376,10 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
             _buffedMaxHp = Health.Max;
         }
 
+        _lifestealRate = context.Value(SkillKeys.LifestealRate);
+        _lifestealCap = Health != null ? Health.Max * context.Value(SkillKeys.LifestealCap) : 0f;
+        _healed = 0f;
+
         if (_capsule != null)
         {
             float hitbox = context.Value(SkillKeys.HitboxMul, 1f);
@@ -403,6 +423,7 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
 
         _buffed = false;
         _damageBonus = 0f;
+        _lifestealRate = 0f;
         StopAura();
         SwapAttacks(false);
 
@@ -563,6 +584,9 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
             Impact(report.Info.HitPoint);
         }
 
+        // 추가 타격도 같은 이벤트로 들어오므로 피흡은 원래 타격·추가 타격 모두에서 받는다
+        Lifesteal(report);
+
         if (_damageBonus <= 0f || SkillDamage.IsDealingBonus || report.Result.IsKilled || report.Result.FinalAmount <= 0f)
         {
             return;
@@ -575,6 +599,64 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
             Vector3 strike = report.Info.HitPoint - transform.position;
             strike.y = 0f;
             CameraShake.Play(ShakeKind.BerserkBonusHit, gameObject, report.Info.HitPoint, strike);
+        }
+    }
+
+    // 광폭화 중 준 피해의 일부를 회복한다 (이번 광폭화 회복 상한까지). 회복하면 흡혈 연출을 띄운다
+    private void Lifesteal(in HitReport report)
+    {
+        if (!_buffed || _exhausted || Health == null || _lifestealRate <= 0f || report.Result.AppliedAmount <= 0f)
+        {
+            return;
+        }
+
+        float amount = Mathf.Min(report.Result.AppliedAmount * _lifestealRate, _lifestealCap - _healed);
+        if (amount <= 0f)
+        {
+            return;
+        }
+
+        float healed = Health.Heal(amount);
+        _healed += healed;
+        // 추가 타격은 같은 대상·같은 자리라 연출은 원래 타격에만 띄운다
+        if (healed > 0f && !SkillDamage.IsDealingBonus)
+        {
+            PlayDrain(report.Target);
+        }
+    }
+
+    // 맞은 적에게서 피가 빨려 오고, 조금 뒤 몸에서 흡혈 기운이 피어오른다 (E 소용돌이와 같은 연출). 너무 쌓이지 않게 간격을 둔다
+    private void PlayDrain(IDamageable target)
+    {
+        if (Time.time < _nextDrainTime || target is not Component component || component == null)
+        {
+            return;
+        }
+
+        _nextDrainTime = Time.time + DrainInterval;
+        if (_drainPrefab != null)
+        {
+            // 몸통 중심은 SkillTargeting이 정한 기준을 쓴다 (자식의 무기 콜라이더를 집지 않게)
+            GameObject drain = Instantiate(_drainPrefab, SkillTargeting.GetCenter(target), Quaternion.identity);
+            if (drain.TryGetComponent(out BloodDrainVfx vfx))
+            {
+                vfx.Play(transform);
+            }
+        }
+
+        if (_absorbPrefab != null && Time.time >= _nextAbsorbTime)
+        {
+            _nextAbsorbTime = Time.time + AbsorbInterval;
+            StartCoroutine(PlayAbsorbAfter(AbsorbDelaySeconds));
+        }
+    }
+
+    private IEnumerator PlayAbsorbAfter(float seconds)
+    {
+        yield return new WaitForSeconds(seconds);
+        if (_buffed)
+        {
+            Instantiate(_absorbPrefab, transform.position, Quaternion.identity, transform);
         }
     }
 
