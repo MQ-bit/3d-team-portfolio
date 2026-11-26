@@ -97,6 +97,14 @@ namespace BoneBreaker.Generation
         [Tooltip("가안. 넓은 방에 놓는 회복 제단 수. 넓은 방을 메인 길 순서로 고르게 나눠 고른다. 0이면 놓지 않는다")]
         [Min(0)] public int AltarCount = 0;
 
+        [Header("습격 방 (가안, 11/26)")]
+        [Tooltip("가안. 들어서면 적이 방 안 여러 곳에서 솟아나는 넓은 방 수. 회복 제단이 없는 넓은 방을 메인 길 순서로 고르게 고른다. 0이면 없음")]
+        [Min(0)] public int RaidRoomCount = 0;
+        [Tooltip("가안. 방 가장자리에서 이 칸 수(1칸 4m)보다 안쪽에 들어서야 습격이 시작된다")]
+        [Min(0)] public int RaidTriggerInset = 1;
+        [Tooltip("가안. 습격 방 하나에 미리 골라 두는 적 등장 자리 수 (방 곳곳에 고르게 퍼뜨린다)")]
+        [Min(2)] public int RaidSpawnPoints = 10;
+
         [Header("표시 (가안)")]
         [Tooltip("가안. 다음 구출 대상이 아닌 갇힌 동료와 탈출구는 플레이어가 이 거리(m) 안에 들어와야 화면에 표시한다 (RescueMarkers)")]
         [Min(0f)] public float MarkerRevealDistance = 28f;

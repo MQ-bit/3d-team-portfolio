@@ -50,6 +50,9 @@ MonoBehaviour:
   PropClusterSpacing: 6
   SpikeTrapSpacing: 24
   AltarCount: 2
+  RaidRoomCount: 2
+  RaidTriggerInset: 1
+  RaidSpawnPoints: 10
   MarkerRevealDistance: 28
   MaxAttempts: 60
   TemplateAttempts: 12

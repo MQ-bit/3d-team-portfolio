@@ -18,6 +18,8 @@ namespace BoneBreaker
     ///   F8 다음 목표 앞으로 파티 전원 순간이동 (갇힌 동료 → 닫힌 막힌 벽 → 탈출구 순서. 맵이 넓어 확인할 때 쓴다)
     ///   F9 가장 가까운 회복 제단(HealingAltar) 원 안으로 파티 전원 순간이동 (11/25)
     ///   Shift+F1 / F2 / F3 광전사 / 쌍석궁 / 메이지로 이 씬을 처음부터 다시 시작 (직업 선택 화면을 거치지 않고 던전을 바로 확인할 때)
+    ///   Shift+F9 가장 가까운 습격 방(RaidRoom) 가운데로 파티 전원 순간이동 → 바로 습격 시작 (11/26).
+    ///            아직 안 쓴 방을 먼저 고르고, 다 썼으면 가장 가까운 방을 되돌려 다시 쓴다. 무리 넘기기는 F4(적 전부 처치)
     /// 판 끝내기(탈출·사망)는 GameFlow 컴포넌트 우클릭 메뉴를 쓴다.
     /// </summary>
     public class DebugCheats : MonoBehaviour
@@ -72,6 +74,10 @@ namespace BoneBreaker
                 else if (keyboard.f3Key.wasPressedThisFrame)
                 {
                     RestartAs(ClassType.Mage);
+                }
+                else if (keyboard.f9Key.wasPressedThisFrame)
+                {
+                    WarpToRaidRoom();
                 }
 
                 return;
@@ -221,6 +227,51 @@ namespace BoneBreaker
             }
 
             WarpParty(nearest.transform.position + Vector3.back * AltarStandOff, "회복 제단");
+        }
+
+        private static void WarpToRaidRoom()
+        {
+            if (!Party.HasPlayer)
+            {
+                return;
+            }
+
+            Vector3 player = Party.Player.Object.transform.position;
+            RaidRoom nearest = null;
+            RaidRoom nearestUnused = null;
+            float best = float.MaxValue;
+            float bestUnused = float.MaxValue;
+            foreach (RaidRoom room in FindObjectsByType<RaidRoom>(FindObjectsSortMode.None))   // 키를 누를 때만
+            {
+                if (room.IsRunning)
+                {
+                    Debug.LogWarning("[DebugCheats] 습격이 이미 진행 중입니다. F4로 무리를 넘기세요.");
+                    return;
+                }
+
+                float sqr = (room.transform.position - player).sqrMagnitude;
+                if (sqr < best)
+                {
+                    best = sqr;
+                    nearest = room;
+                }
+
+                if (!room.IsUsed && sqr < bestUnused)
+                {
+                    bestUnused = sqr;
+                    nearestUnused = room;
+                }
+            }
+
+            RaidRoom target = nearestUnused != null ? nearestUnused : nearest;
+            if (target == null)
+            {
+                Debug.LogWarning("[DebugCheats] 맵에 습격 방이 없습니다.");
+                return;
+            }
+
+            target.ResetForDebug();
+            WarpParty(target.transform.position, "습격 방");
         }
 
         private static bool TryFindObjective(DungeonLayout layout, out Vector3 target, out string label)
