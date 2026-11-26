@@ -14,17 +14,12 @@ namespace BoneBreaker
     /// </summary>
     public class BoneCounter : MonoBehaviour
     {
-        private static readonly Vector2 PotionSlotSize = new Vector2(72f, 72f);
         private static readonly Color BoneTint = new Color(0.76f, 0.76f, 0.76f);
-        private static readonly Vector2 HealthRingCenter = new Vector2(-470f, 116f);
-        private static readonly Vector2 PotionSlotCenter = new Vector2(-318f, 164f);
-        private const float HealthRingOuterRadius = 112f;
-        private const float PotionRingOuterRadius = 35f;
+        private const float HudRingSize = 200f;
+        internal const float RingPlaqueHalfAngle = 0.505f;
+        private static readonly Vector2 HealthRingCenter = new Vector2(-450f, HudRingSize * 0.5f);
         private static Sprite _ringInlaySprite;
         private static Sprite _ringCrestSprite;
-        private static Sprite _potionJoinSprite;
-        private static Sprite _potionSocketSprite;
-        private static Sprite _potionSprite;
 
         // 아래 값은 모두 표시 연출 값이다 (게임플레이 수치 아님)
         [Tooltip("끄면 화면에 숫자를 그리지 않고 세기만 한다 (결과 화면만 쓸 때)")]
@@ -32,9 +27,10 @@ namespace BoneBreaker
         [Tooltip("화면 공통 스타일 (06.ScriptableObjects/UI/UITheme)")]
         [SerializeField] private UIThemeData _theme;
         [SerializeField] private Material _boneIconMaterial;
+        [SerializeField] private Sprite _boneFrame;
         [SerializeField] private int _fontSize = 24;
-        [Tooltip("화면 오른쪽 위 기준 뼈 위치 (1920×1080 기준 px). 미니맵 바로 아래")]
-        [SerializeField] private Vector2 _offset = new Vector2(-145f, -207f);
+        [Tooltip("화면 왼쪽 위 기준 뼈 위치 (1920×1080 기준 px). 동료 표시 위")]
+        [SerializeField] private Vector2 _offset = new Vector2(66f, -66f);
         [Tooltip("HUD(10) 위, 결과 화면(100) 아래")]
         [SerializeField] private int _sortingOrder = 20;
         [Tooltip("숫자가 오를 때 잠깐 커지는 배율")]
@@ -132,87 +128,62 @@ namespace BoneBreaker
             }
         }
 
-        // 클릭을 받지 않는 오버레이 캔버스에 포션과 뼈를 배치한다
+        // 클릭을 받지 않는 오버레이 캔버스에 링과 뼈를 배치한다
         private void CreatePlate()
         {
             Canvas canvas = UIKit.CreateCanvas("BoneCounterCanvas", transform, _sortingOrder, out CanvasGroup group);
             group.blocksRaycasts = false;
             group.interactable = false;
 
-            var bottomCenter = new Vector2(0.5f, 0f);
-            Vector2 topRight = Vector2.one;
+            BuildRingDetails(canvas.transform);
+            var topLeft = new Vector2(0f, 1f);
             var center = new Vector2(0.5f, 0.5f);
-            if (_potionSocketSprite == null)
-            {
-                _potionSocketSprite = UI_StarShine.DrawSprite(128, PotionSocketPixel);
-            }
-
-            if (_ringInlaySprite == null)
-            {
-                _ringInlaySprite = UI_StarShine.DrawSprite(256, RingInlayPixel);
-                _ringCrestSprite = UI_StarShine.DrawSprite(256, RingCrestPixel);
-            }
-
-            PlaceRingDetail(canvas.transform, bottomCenter, HealthRingCenter, Vector2.one * 232f,
-                new Color(0.40f, 0.10f, 0.13f));
-            PlaceRingDetail(canvas.transform, bottomCenter, new Vector2(-HealthRingCenter.x, HealthRingCenter.y),
-                Vector2.one * 232f, new Color(0.27f, 0.23f, 0.21f));
-
-            if (_potionJoinSprite == null)
-            {
-                _potionJoinSprite = UI_StarShine.DrawSprite(64, PotionJoinPixel);
-            }
-
-            Vector2 direction = (PotionSlotCenter - HealthRingCenter).normalized;
-            Vector2 healthEdge = HealthRingCenter + direction * HealthRingOuterRadius;
-            Vector2 potionEdge = PotionSlotCenter - direction * PotionRingOuterRadius;
-            Image potionJoin = UIKit.CreateImage("PotionRingJoin", canvas.transform, _potionJoinSprite, Color.white);
-            // 금속 받침의 끝만 링 가장자리에 닿도록 1px씩 여유를 둔다.
-            var joinSize = new Vector2(Vector2.Distance(healthEdge, potionEdge) + 2f, 27f);
-            UIKit.Place(potionJoin.rectTransform, bottomCenter, (healthEdge + potionEdge) * 0.5f, joinSize);
-            float joinAngle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
-            potionJoin.rectTransform.localRotation = Quaternion.Euler(0f, 0f, joinAngle);
-
-            Image potionSlot = UIKit.CreateImage("PotionSlot", canvas.transform, _potionSocketSprite, Color.white);
-            RectTransform slot = potionSlot.rectTransform;
-            UIKit.Place(slot, bottomCenter, PotionSlotCenter, PotionSlotSize);
-
-            // 인벤토리에 연결되면 보유량 표시를 갱신한다.
-            if (_potionSprite == null)
-            {
-                _potionSprite = UI_StarShine.DrawSprite(48, PotionPixel);
-            }
-            Image potion = UIKit.CreateImage("PotionPlaceholder", slot, _potionSprite, Color.white);
-            UIKit.Place(potion.rectTransform, center, Vector2.zero, Vector2.one * 40f);
-            Text potionCount = UIKit.CreateText("PotionCountPlaceholder", slot, "0", 15, new Color(0.92f, 0.92f, 0.92f), FontStyle.Bold);
-            potionCount.alignment = TextAnchor.MiddleCenter;
-            Outline countOutline = potionCount.gameObject.AddComponent<Outline>();
-            countOutline.effectColor = new Color(0f, 0f, 0f, 0.95f);
-            countOutline.effectDistance = new Vector2(1.5f, -1.5f);
-            UIKit.Place(potionCount.rectTransform, center, new Vector2(0f, -17f), new Vector2(32f, 18f));
 
             RectTransform bone = new GameObject("BoneDisplay", typeof(RectTransform)).GetComponent<RectTransform>();
             bone.SetParent(canvas.transform, false);
-            UIKit.Place(bone, topRight, _offset, new Vector2(122f, 34f));
-            _boneIcon = UIKit.CreateBoneIcon(bone, 30f);
+            UIKit.Place(bone, topLeft, _offset, new Vector2(84f, 84f));
+            Image inset = UIKit.CreateImage("BoneInset", bone, UIKit.Theme.Circle, new Color(0.10f, 0.085f, 0.08f, 0.95f));
+            UIKit.Place(inset.rectTransform, center, Vector2.zero, Vector2.one * 76f);
+            Image frame = UIKit.CreateImage("BoneFrame", bone, _boneFrame, new Color(0.45f, 0.44f, 0.43f));
+            frame.enabled = _boneFrame != null;
+            frame.material = _boneIconMaterial;
+            UIKit.Stretch(frame.rectTransform);
+
+            _boneIcon = UIKit.CreateBoneIcon(bone, 78f);
             _boneIcon.material = _boneIconMaterial;
             _boneIcon.color = BoneTint;
             _boneIcon.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.75f);
-            _boneIcon.rectTransform.anchoredPosition = new Vector2(-26f, 0f);
 
-            _label = UIKit.CreateText("BoneCount", bone, "0", _fontSize, new Color(0.88f, 0.88f, 0.88f), FontStyle.Bold);
-            _label.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+            Image crest = UIKit.CreateImage("StoneCrest", bone, RingCrest, new Color(0.86f, 0.82f, 0.81f));
+            UIKit.Stretch(crest.rectTransform);
+
+            _label = UIKit.CreateText("BoneCount", bone, "0", _fontSize, new Color(0.96f, 0.94f, 0.88f), FontStyle.Bold);
             _label.alignment = TextAnchor.MiddleLeft;
-            _label.horizontalOverflow = HorizontalWrapMode.Overflow;
-            UIKit.Place(_label.rectTransform, center, new Vector2(22f, 0f), new Vector2(64f, 34f));
+            _label.verticalOverflow = VerticalWrapMode.Overflow;
+            Outline textOutline = _label.gameObject.AddComponent<Outline>();
+            textOutline.effectColor = new Color(0.02f, 0.015f, 0.015f, 0.95f);
+            textOutline.effectDistance = new Vector2(1.5f, -1.5f);
+            UIKit.Place(_label.rectTransform, center, new Vector2(102f, 0f), new Vector2(108f, 54f));
             HudRect = bone;
         }
 
-        private static void PlaceRingDetail(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, Color tint)
+        public static void BuildRingDetails(Transform parent)
         {
-            Image inlay = UIKit.CreateImage("RingInlay", parent, _ringInlaySprite, tint);
-            UIKit.Place(inlay.rectTransform, anchor, position, size);
-            Image ornaments = UIKit.CreateImage("RingOrnaments", parent, _ringCrestSprite, Color.white);
+            var bottomCenter = new Vector2(0.5f, 0f);
+            Vector2 ringSize = Vector2.one * HudRingSize;
+            PlaceRingDetail(parent, bottomCenter, HealthRingCenter, ringSize, false);
+            PlaceRingDetail(parent, bottomCenter, new Vector2(-HealthRingCenter.x, HealthRingCenter.y), ringSize, true);
+        }
+
+        internal static Sprite RingInlay => _ringInlaySprite ??= UI_StarShine.DrawSprite(256, RingInlayPixel);
+
+        internal static Sprite RingCrest => _ringCrestSprite ??= UI_StarShine.DrawSprite(256, RingCrestPixel);
+
+        private static void PlaceRingDetail(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, bool resource)
+        {
+            UI_HealthRing.Build(parent, anchor, position, size, RingInlay, resource);
+
+            Image ornaments = UIKit.CreateImage("RingOrnaments", parent, RingCrest, Color.white);
             UIKit.Place(ornaments.rectTransform, anchor, position, size);
         }
 
@@ -222,19 +193,32 @@ namespace BoneBreaker
             float radius = Mathf.Sqrt(x * x + y * y);
             float band = Mathf.Clamp01(Mathf.Min(radius - 0.864f, 0.965f - radius) * 200f);
             float shade = Mathf.Lerp(0.55f, 1f, (y + 1f) * 0.5f);
-            return new Color(shade, shade, shade, band);
+            // 두들겨 편 철판 결: 큰 얼룩과 잔 알갱이, 띠를 따라 도는 솔질 자국
+            float angle = Mathf.Atan2(y, x);
+            float hammered = Mathf.PerlinNoise(31f + x * 9f, 17f + y * 9f) * 0.6f
+                + Mathf.PerlinNoise(53f + x * 34f, 71f + y * 34f) * 0.4f;
+            float grain = Mathf.PerlinNoise(11f + x * 120f, 5f + y * 120f);
+            float brushed = Mathf.PerlinNoise(angle * 38f + 4f, radius * 6f);
+            float texture = 0.98f + (hammered - 0.5f) * 0.55f + (grain - 0.5f) * 0.28f + (brushed - 0.5f) * 0.2f;
+            return new Color(shade * texture, shade * texture, shade * texture, band);
         }
 
         private static Color RingCrestPixel(float x, float y)
         {
-            // 상하좌우에 링 곡선을 따르는 얕은 철제 문양을 만든다.
+            // 상하좌우에 링 곡선을 따르는 얕은 철제 문양을 만든다. 위·아래는 체력 게이지가 닿지 않는 구간을 덮는 긴 판이다.
             float absX = Mathf.Abs(x);
             float absY = Mathf.Abs(y);
+            if (absY >= absX)
+            {
+                return RingPlaquePixel(x, y);
+            }
+
             float angle = Mathf.Atan2(Mathf.Min(absX, absY), Mathf.Max(absX, absY));
             float radius = Mathf.Sqrt(x * x + y * y);
-            float taper = 1f - Mathf.SmoothStep(0.035f, 0.175f, angle);
-            float radial = radius - 0.919f;
-            float edge = Mathf.Min(0.175f - angle, 0.008f + 0.027f * taper - Mathf.Abs(radial));
+            // 좌우도 상하 판처럼 링 띠(0.864~0.965) 전체 두께를 덮고, 끝부분만 가늘게 깎는다.
+            float radial = radius - 0.9145f;
+            float thick = 0.056f - Mathf.Max(0f, angle - 0.13f) * 0.8f;
+            float edge = Mathf.Min((0.175f - angle) * radius, thick - Mathf.Abs(radial));
             float opacity = Mathf.Clamp01(edge * 240f);
             float bevel = 1f - Mathf.SmoothStep(0f, 0.013f, edge);
             float light = Mathf.Lerp(0.19f, 0.54f, Mathf.Clamp01(0.5f + Mathf.Sign(radial) * (0.24f * x + 0.48f * y)));
@@ -242,67 +226,68 @@ namespace BoneBreaker
             float groove = Mathf.Clamp01((0.009f - Mathf.Abs(radial + 0.012f)) * 135f)
                 * (1f - Mathf.SmoothStep(0.048f, 0.13f, angle));
             float shade = Mathf.Lerp(Mathf.Lerp(face, light, bevel), 0.15f, groove * 0.7f);
+
+            // 문양 면: 깎아 낸 돌 결과 알갱이, 가로로 새긴 세 줄 홈, 가운데 박힌 쇠못
+            float chiseled = Mathf.PerlinNoise(7f + x * 22f, 13f + y * 22f) * 0.65f
+                + Mathf.PerlinNoise(41f + x * 70f, 3f + y * 70f) * 0.35f;
+            float grain = Mathf.PerlinNoise(19f + x * 120f, 29f + y * 120f);
+            float tangent = Mathf.Min(absX, absY);
+            float ribs = 0f;
+            for (int i = 1; i <= 3; i++)
+            {
+                ribs = Mathf.Max(ribs, Mathf.Clamp01((0.0035f - Mathf.Abs(tangent - 0.034f * i)) * 260f));
+            }
+
+            ribs *= Mathf.Clamp01(0.6f - Mathf.Abs(radial) * 14f) * (1f - bevel);
+            float stud = Mathf.Clamp01((0.021f - Mathf.Sqrt(tangent * tangent + radial * radial)) * 180f);
+            float studLight = Mathf.Clamp01(0.5f + (0.021f - Mathf.Sqrt(
+                (tangent + 0.006f) * (tangent + 0.006f) + (radial - 0.006f) * (radial - 0.006f))) * 40f);
+            shade *= 0.86f + (chiseled - 0.5f) * 0.5f + (grain - 0.5f) * 0.26f;
+            shade = Mathf.Lerp(shade, shade * 0.45f, ribs);
+            shade = Mathf.Lerp(shade, Mathf.Lerp(0.30f, 0.78f, studLight), stud);
             return new Color(shade, shade, shade, opacity);
         }
 
-        private static Color PotionSocketPixel(float x, float y)
+        // 링 위·아래를 덮는 판. 구슬(반높이 82)이 링 띠(반지름 91.45)보다 작아서, 구슬 액체선이 닿지 않는
+        // 위아래 각 약 26.3도(0.459rad)는 게이지가 보이면 안 된다. 띠 전체 두께를 덮고 그 각도를 넘어서까지 이어진다.
+        private static Color RingPlaquePixel(float x, float y)
         {
+            float absX = Mathf.Abs(x);
             float radius = Mathf.Sqrt(x * x + y * y);
-            float rim = Mathf.SmoothStep(0f, 1f, (radius - 0.79f) / 0.05f);
-            float bevel = Mathf.SmoothStep(0f, 1f, (radius - 0.86f) / 0.09f);
-            float upperLight = Mathf.Clamp01(0.5f + 0.43f * y - 0.12f * x);
-            float face = Mathf.Lerp(0.24f, 0.46f, upperLight);
-            float metal = Mathf.Lerp(face, face * 0.64f, bevel);
-            var well = new Color(0.11f, 0.10f, 0.10f);
-            var pixel = Color.Lerp(well, new Color(metal, metal, metal), rim);
-            pixel.a = Mathf.Clamp01((0.977f - radius) * 64f);
-            return pixel;
-        }
+            float angle = Mathf.Atan2(absX, Mathf.Abs(y));         // 세로 축에서 벌어진 각
+            float radial = radius - 0.9145f;                        // 띠 가운데(BoneCounter의 RingInlay 0.864~0.965) 기준
+            float thick = 0.056f - Mathf.Max(0f, angle - 0.47f) * 0.8f;
+            float edge = Mathf.Min((RingPlaqueHalfAngle - angle) * radius, thick - Mathf.Abs(radial));
+            float opacity = Mathf.Clamp01(edge * 240f);
+            float bevel = 1f - Mathf.SmoothStep(0f, 0.013f, edge);
+            float light = Mathf.Lerp(0.19f, 0.54f, Mathf.Clamp01(0.5f + Mathf.Sign(radial) * (0.24f * x + 0.48f * y)));
+            float face = Mathf.Lerp(0.27f, 0.39f, Mathf.Clamp01((y + 1f) * 0.5f));
+            float shade = Mathf.Lerp(face, light, bevel);
 
-        private static Color PotionJoinPixel(float x, float y)
-        {
-            // 링 양쪽에서 넓어지고 중앙에서 좁아지는 금속 받침의 단면.
-            float end = Mathf.Abs(x);
-            float halfHeight = Mathf.Lerp(0.60f, 0.94f, end * end);
-            float edge = halfHeight - Mathf.Abs(y);
-            var metal = Color.Lerp(new Color(0.12f, 0.12f, 0.12f), new Color(0.23f, 0.23f, 0.23f), (y + 1f) * 0.5f);
-            Color bevel = y > 0f ? new Color(0.38f, 0.38f, 0.38f) : new Color(0.19f, 0.19f, 0.19f);
-            var pixel = Color.Lerp(metal, bevel, 1f - Mathf.SmoothStep(0f, 1f, (edge - 0.10f) / 0.21f));
-            // 소켓과 붙는 쪽의 작은 마름모 홈 하나.
-            float clasp = Mathf.Abs(x - 0.22f) / 0.52f + Mathf.Abs(y) / 0.27f;
-            float engraving = Mathf.Clamp01((1f - clasp) * 12f);
-            float rim = Mathf.SmoothStep(0.62f, 0.94f, clasp);
-            var stamp = Color.Lerp(new Color(0.10f, 0.10f, 0.10f), new Color(0.43f, 0.43f, 0.43f), rim);
-            pixel = Color.Lerp(pixel, stamp, engraving);
-            pixel.a = Mathf.Clamp01(edge * 24f);
-            return pixel;
-        }
+            // 판 면: 안쪽 오목한 홈 판, 그 테두리의 가는 빛, 세로 홈 세 쌍, 가운데 쇠못, 돌 결과 알갱이
+            float panelEdge = Mathf.Min((0.43f - angle) * radius, 0.034f - Mathf.Abs(radial));
+            float panel = Mathf.Clamp01(panelEdge * 180f);
+            float panelRim = Mathf.Clamp01(1f - Mathf.Abs(panelEdge - 0.004f) * 260f);
+            float chiseled = Mathf.PerlinNoise(7f + x * 22f, 13f + y * 22f) * 0.65f
+                + Mathf.PerlinNoise(41f + x * 70f, 3f + y * 70f) * 0.35f;
+            float grain = Mathf.PerlinNoise(19f + x * 120f, 29f + y * 120f);
+            shade *= 0.86f + (chiseled - 0.5f) * 0.5f + (grain - 0.5f) * 0.26f;
+            shade = Mathf.Lerp(shade, shade * 0.55f, panel);
+            shade += panelRim * 0.16f * (1f - bevel);
 
-        private static Color PotionPixel(float x, float y)
-        {
-            float width = Mathf.Abs(x);
-            if (width <= 0.24f && y >= 0.55f && y <= 0.78f)
+            float ribs = 0f;
+            for (int i = 1; i <= 3; i++)
             {
-                return new Color(0.71f, 0.52f, 0.29f);
+                ribs = Mathf.Max(ribs, Mathf.Clamp01((0.0035f - Mathf.Abs(absX - 0.085f * i)) * 260f));
             }
 
-            float bodyY = (y + 0.23f) / 0.52f;
-            float bodyX = x / 0.64f;
-            float radius = bodyX * bodyX + bodyY * bodyY;
-            bool neck = width <= 0.19f && y > 0.17f && y < 0.57f;
-            if (radius > 1f && !neck)
-            {
-                return Color.clear;
-            }
-
-            if (radius > 0.72f || y > 0.04f)
-            {
-                return new Color(0.92f, 0.79f, 0.58f);
-            }
-
-            var darkRed = new Color(0.40f, 0.10f, 0.09f);
-            var litRed = new Color(0.83f, 0.30f, 0.22f);
-            return Color.Lerp(darkRed, litRed, Mathf.Clamp01((bodyY + 0.9f) * 0.8f - x * 0.35f));
+            ribs *= panel;
+            shade = Mathf.Lerp(shade, shade * 0.5f, ribs);
+            float stud = Mathf.Clamp01((0.026f - Mathf.Sqrt(x * x + radial * radial)) * 180f);
+            float studLight = Mathf.Clamp01(0.5f + (0.026f - Mathf.Sqrt(
+                (x + 0.008f) * (x + 0.008f) + (radial - 0.008f) * (radial - 0.008f))) * 40f);
+            shade = Mathf.Lerp(shade, Mathf.Lerp(0.30f, 0.78f, studLight), stud);
+            return new Color(shade, shade, shade, opacity);
         }
     }
 }

@@ -23,5 +23,8 @@ MonoBehaviour:
     _activeSeconds: 0.5
     _cooldownSeconds: 2.5
     _damage: 25
+  _altarRadius: 6.8
+  _altarHealPerSecond: 20
+  _altarActiveSeconds: 5
   _smallPropHp: 1
   _largePropHp: 20

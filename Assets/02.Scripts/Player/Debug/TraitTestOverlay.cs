@@ -8,7 +8,7 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// 테스트 전용(에디터에서만 동작): Test_PlayerReaction·Test_PlayerCombined에서 직업 특성을 실제 입력으로 확인하게 한다.
-/// ReactionTestOverlay가 붙여 준다. 정식 씬에는 두지 않는다. 조종 캐릭터(Tab)의 직업에 맞춰 다루는 특성·화면이 바뀐다.
+/// ReactionTestOverlay가 붙여 준다. 정식 씬에는 두지 않는다. 조종 캐릭터(T)의 직업에 맞춰 다루는 특성·화면이 바뀐다.
 /// Y: 훈련용 표적 3개를 조종 캐릭터 앞에 세우거나 치운다 (마우스 좌·우클릭이 실제로 맞는다).
 /// U: 그 직업의 특성을 한 번에 켜고 끈다. 구매 규칙은 무시한다.
 ///   쌍석궁 회피 특성은 오버레이에서 개별 적용과 최근 발동도 확인할 수 있다.
@@ -167,7 +167,7 @@ public partial class TraitTestOverlay : MonoBehaviour
         _checking = false;
     }
 
-    // 조종 캐릭터가 바뀌면(Tab) 그 캐릭터의 이벤트로 옮겨 건다
+    // 조종 캐릭터가 바뀌면(T) 그 캐릭터의 이벤트로 옮겨 건다
     private void Rebind(GameObject controlled)
     {
         if (_combat != null)

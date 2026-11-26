@@ -68,6 +68,8 @@ namespace BoneBreaker
         [SerializeField] private float _pounceBackoffDistance;
         [Tooltip("Rogue가 덮치기 전에 걸어서 물러나는 속도(m/s). 가안 2.5")]
         [SerializeField] private float _pounceBackoffSpeed;
+        [Tooltip("Rogue가 덮치기 전에 물러날 자리로 고르지 않는 대상 정면 범위(정면에서 좌우 각도, 도). 0이면 정면도 고른다. 가안 45")]
+        [SerializeField] private float _pounceBackoffFrontAngle;
         [Tooltip("Rogue 덮치기: 경고 시작 후 착지 지점을 고정하는 시점(초). 경고 시간은 SpecialWarning. 가안 0.5")]
         [SerializeField] private float _pounceAimLockSeconds;
         [Tooltip("Rogue 덮치기 도약 시간(초). 가장 멀리(SpecialRange) 뛸 때 기준이고 가까우면 짧아진다. 가안 0.55")]
@@ -188,6 +190,35 @@ namespace BoneBreaker
         [Tooltip("공격 거리 밖에서 이 시간(초) 넘게 막혀 있으면 슬롯을 내놓고 기다린다 (가안)")]
         [SerializeField] private float _slotGiveUpSeconds = 2f;
 
+        [Header("접근 경로 비틀기 (가안, 11/25)")]
+        [Tooltip("멀리서 다가올 때 대상 둘레로 비트는 최대 각도(°). 적마다 왼쪽·오른쪽 성향이 달라 나선을 그리며 부채꼴로 다가온다 " +
+                 "(같은 곳에서 나와도 줄줄이 오지 않음). 0이면 곧장 (가안)")]
+        [SerializeField, Range(0f, 80f)] private float _approachSpreadAngle;
+        [Tooltip("대상과 거리가 x m 이하면 비틀지 않고(곧장), y m 이상이면 최대로 비튼다 (가안)")]
+        [SerializeField] private Vector2 _approachSpreadFadeRange = new Vector2(6f, 14f);
+        [Tooltip("비틀 때 노리는 지점의 대상 거리 = 지금 거리 × 이 값 (한 번에 이만큼 안쪽으로 파고들며 옆으로 돈다). 작을수록 가파르게 휜다 (가안)")]
+        [SerializeField, Range(0.3f, 1f)] private float _approachLeadRatio = 0.6f;
+
+        [Header("대기 자리 나누기 (가안, 11/25)")]
+        [Tooltip("슬롯을 기다리는 적이 새 대기 자리를 고를 때, 지금 서 있는 쪽에서 좌우로 이 각도(°) 안을 후보로 삼는다 (대상을 가로질러 반대편으로 가지 않게)")]
+        [SerializeField, Range(10f, 180f)] private float _waitSpotSpreadDegrees = 100f;
+        [Tooltip("대기 자리를 고를 때 비교하는 후보 수. 많을수록 다른 대기자와 더 벌어진 자리를 찾는다")]
+        [SerializeField, Range(1, 30)] private int _waitSpotCandidates = 10;
+        [Tooltip("후보를 고를 때 옮기는 각도 1°당 빼는 점수 (다른 대기자와 벌어진 각도° 단위). 클수록 제자리 근처를, 작을수록 멀리 벌어진 자리를 고른다")]
+        [SerializeField, Min(0f)] private float _waitSpotMovePenalty = 0.25f;
+        [Tooltip("서 있는 대기자가 새 대기 자리로 옮기기까지 걸리는 시간 (최소, 최대 초). 가끔 자리를 옮겨 살아 있는 느낌을 준다 (가안)")]
+        [SerializeField] private Vector2 _waitSpotRepickSeconds = new Vector2(1.5f, 3f);
+
+        [Header("슬롯 접근 (가안, 11/25 코드 상수에서 이전)")]
+        [Tooltip("공격 거리 안이고 슬롯 자리에서 이 거리(m) 안이면 때린다. 대상이 걸으면 슬롯도 움직여 0.25m 안에 들기 어렵기 때문 (가안)")]
+        [SerializeField, Min(0f)] private float _slotAttackDistance = 0.8f;
+        [Tooltip("슬롯이 지금 자리에서 이 각도(°)보다 많이 돌아가 있으면 대상을 가로지르지 않고 둘레를 이 각도씩 돌아서 간다 (가안)")]
+        [SerializeField, Range(10f, 90f)] private float _slotOrbitStepDegrees = 45f;
+        [Tooltip("둘레를 돌 때 대상과 두는 최소 거리 = 슬롯 반지름 + 이 값(m) (가안)")]
+        [SerializeField, Min(0f)] private float _slotOrbitMargin = 0.4f;
+        [Tooltip("슬롯을 받은 거리부터 둘레를 돌며 다가올 때 한 걸음(돌리는 각도)마다 대상 쪽으로 좁히는 거리(m). 클수록 빨리 파고든다 (가안)")]
+        [SerializeField, Min(0f)] private float _slotSpiralInStep = 1f;
+
         public EnemyType EnemyType => _enemyType;
         public float MaxHp => _maxHp;
         public float MoveSpeed => _moveSpeed;
@@ -223,6 +254,7 @@ namespace BoneBreaker
         public float PounceMinRange => _pounceMinRange;
         public float PounceBackoffDistance => _pounceBackoffDistance;
         public float PounceBackoffSpeed => _pounceBackoffSpeed;
+        public float PounceBackoffFrontAngle => _pounceBackoffFrontAngle;
         public float PounceAimLockSeconds => _pounceAimLockSeconds;
         public float PounceLeapSeconds => _pounceLeapSeconds;
         public float PounceCatchRadius => _pounceCatchRadius;
@@ -278,6 +310,17 @@ namespace BoneBreaker
         public float SlotWaitSpeedMultiplier => _slotWaitSpeedMultiplier;
         public float SlotBlockedSeconds => _slotBlockedSeconds;
         public float SlotGiveUpSeconds => _slotGiveUpSeconds;
+        public float ApproachSpreadAngle => _approachSpreadAngle;
+        public Vector2 ApproachSpreadFadeRange => _approachSpreadFadeRange;
+        public float ApproachLeadRatio => _approachLeadRatio;
+        public float WaitSpotSpreadDegrees => _waitSpotSpreadDegrees;
+        public int WaitSpotCandidates => _waitSpotCandidates;
+        public float WaitSpotMovePenalty => _waitSpotMovePenalty;
+        public Vector2 WaitSpotRepickSeconds => _waitSpotRepickSeconds;
+        public float SlotAttackDistance => _slotAttackDistance;
+        public float SlotOrbitStepDegrees => _slotOrbitStepDegrees;
+        public float SlotOrbitMargin => _slotOrbitMargin;
+        public float SlotSpiralInStep => _slotSpiralInStep;
 
         /// <summary>공격 종류에 따른 경직 내성. SkillTick은 경직 자체를 만들지 않으므로 1을 돌려준다.</summary>
         public float GetStaggerResistance(DamageKind kind)

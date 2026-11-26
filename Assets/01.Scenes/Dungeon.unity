@@ -185,8 +185,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a48c9afd4254dc24fa24881365e59a2e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PartyCameraPullback
-  _distancePerCompanion: 1.5
-  _speed: 2
+  _baseDistance: 0
+  _distancePerCompanion: 2
+  _spreadFreeRadius: 6
+  _distancePerSpread: 1.2
+  _maxDistance: 6
+  _smoothTime: 0.8
 --- !u!1001 &1083001689
 PrefabInstance:
   m_ObjectHideFlags: 0

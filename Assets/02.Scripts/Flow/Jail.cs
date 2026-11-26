@@ -19,8 +19,11 @@ namespace BoneBreaker
         public const float UnlockSeconds = 0.58f;
 
         // 구출된 동료가 먼저 걸어 나갈 자리 (감옥 앞 = +X, 창살 문에서 이만큼 밖)와 최대 시간. 판정 여유값
+        // (11/25: 길이 열린 뒤부터 센다. 넉넉히 3 → 6초)
         private const float ExitDistance = 2.5f;
-        private const float ExitSeconds = 3f;
+        private const float ExitSeconds = 6f;
+        // 창살이 열리기를 기다리는 최대 시간. 창살 연출이 끊겨도 동료가 감옥 안에 계속 서 있지 않게 한다 (판정 여유값)
+        private const float MaxWaitSeconds = 5f;
 
         /// <summary>F를 눌러 구출을 시작한 감옥. 창살은 UnlockSeconds 뒤에 열린다 → 자물쇠 파괴 연출.</summary>
         public static event Action<Jail> Unlocking;
@@ -52,6 +55,12 @@ namespace BoneBreaker
         {
             get
             {
+                // 연 뒤에는 뼈를 이미 냈으므로 가격을 다시 따지지 않는다. 안내 UI는 대상이 바뀌기 전 한 프레임 더 이 글자를 읽는다
+                if (_isOpened)
+                {
+                    return RescuePrompt;
+                }
+
                 BoneWallet wallet = BoneWallet.Current;
                 int cost = RescueCost;
                 if (wallet == null || cost <= 0)
@@ -153,17 +162,25 @@ namespace BoneBreaker
             {
                 _prisoner.Rescue(_joinVfx);
 
-                // 주변에 적이 있어도 감옥 안에 머물지 않고 먼저 문 밖으로 나온다 (11/24)
+                // 창살이 올라가 길이 열릴 때까지는 감옥 안에서 기다린다 (11/25). 길이 열리면 OpenPath에서 나오게 한다
                 if (_prisoner.TryGetComponent(out CompanionBrain brain))
                 {
-                    var exit = new Vector3(_gateBounds.center.x + ExitDistance, 0f, _gateBounds.center.z);
-                    brain.LeaveCell(transform.TransformPoint(exit), ExitSeconds);
+                    brain.WaitInCell(MaxWaitSeconds);
                 }
             }
         }
 
-        // 창살이 지나갈 만큼 올라가면 길막이와 NavMesh 구멍을 끈다 (문틀은 그대로 둔다)
-        private void OpenPath() => SetPathOpen(true);
+        // 창살이 지나갈 만큼 올라가면 길막이와 NavMesh 구멍을 끄고, 기다리던 동료를 문 밖으로 내보낸다 (문틀은 그대로 둔다).
+        // 주변에 적이 있어도 감옥 안에 머물지 않고 먼저 문 밖으로 나온다 (11/24)
+        private void OpenPath()
+        {
+            SetPathOpen(true);
+            if (_prisoner != null && _prisoner.TryGetComponent(out CompanionBrain brain))
+            {
+                var exit = new Vector3(_gateBounds.center.x + ExitDistance, 0f, _gateBounds.center.z);
+                brain.LeaveCell(transform.TransformPoint(exit), ExitSeconds);
+            }
+        }
 
         // target 메시의 크기를 감옥 기준으로 잰다. 없으면 크기 0
         private Bounds MeasureLocal(GameObject target)

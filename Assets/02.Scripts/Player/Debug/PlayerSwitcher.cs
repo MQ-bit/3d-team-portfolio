@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// 테스트 전용: Tab 키로 씬에 있는 광전사·쌍석궁·메이지를 차례로 조작한다. 플레이 시작 때 스스로 붙으므로 씬에 넣지 않는다.
+/// 테스트 전용: T 키로 씬에 있는 광전사·쌍석궁·메이지를 차례로 조작한다. 플레이 시작 때 스스로 붙으므로 씬에 넣지 않는다.
 /// 전환은 PartyControl.SwitchTo가 한다. 조작하지 않는 캐릭터는 AI 모드라 입력이 비어 그 자리에 서 있고, 컴포넌트는 켜 둔다.
 /// 직업 선택(정식 기능)이 생기면 지운다.
 /// </summary>
@@ -27,7 +27,8 @@ public class PlayerSwitcher : MonoBehaviour
         if (keyboard == null)
             return;
 
-        if (keyboard.tabKey.wasPressedThisFrame)
+        if (keyboard.tKey.wasPressedThisFrame && !UI_TraitBar.IsShopHeld(keyboard)
+            && !keyboard.leftShiftKey.isPressed && !keyboard.rightShiftKey.isPressed)
         {
             string[] names = { BerserkerName, RogueName, MageName };
             int current = System.Array.IndexOf(names, _current);

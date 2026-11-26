@@ -80,7 +80,7 @@ namespace BoneBreaker.Generation.Editor
             }
 
             EditorGUILayout.HelpBox(
-                $"시드 {generator.UsedSeed}  |  메인 길 {plan.MainPath.Count}구역  |  잔가지 {plan.Branches.Count}개  |  높이 변화 {report.LevelChanges}번\n" +
+                $"시드 {generator.UsedSeed}  |  메인 길 {plan.MainPath.Count}구역  |  잔가지 {plan.Branches.Count}개  |  넓은 방 {plan.Halls.Count}개  |  높이 변화 {report.LevelChanges}번\n" +
                 $"메인 길(역할+높이): {roles}\n" +
                 "S 시작 · J 감옥 · B 막힌 벽 · A 전투장 · E 탈출 · N 보통",
                 MessageType.None);

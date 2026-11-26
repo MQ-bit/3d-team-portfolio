@@ -7,12 +7,12 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// 테스트 전용: 피격·사망·부활 모션을 키로 바로 확인하게 하는 도구. 테스트 씬(Test_PlayerReaction)에 하나 둔다.
-/// H 피격 / J 연속 피격(0.15초 간격 3번, 연속 피격 간격 제한 확인) / K 사망 / L 쓰러진 캐릭터 전원 부활 / T 슬로모션.
+/// H 피격 / J 연속 피격(0.15초 간격 3번, 연속 피격 간격 제한 확인) / K 사망 / L 쓰러진 캐릭터 전원 부활 / Shift+T 슬로모션.
 /// N 넘어짐, B 붙잡힘: 누를 때마다 켜고 끈다(켜면 쓰러져 누워 있고, 끄면 일어난다). 둘 다 꺼져야 일어난다.
 /// 붙잡힘 중에는 조종 중인 캐릭터가 Space를 연타해(횟수는 화면에 표시) 스스로 풀 수 있다. 넘어짐은 N을 다시 눌러야 풀린다.
 /// V: 동료 전원을 붙잡힘으로 만들고 구출 지점을 만든다. 조종 캐릭터가 가까이(2m) 가서 F를 누르면 발차기로 구출된다 (한 번 더 V로 모두 푼다).
 /// 동료(AI 조종)를 붙잡으면 화면 아래 "구출 대상"에 올라온다. 가까이 있는 상호작용 대상은 "상호작용" 줄에 나온다 (둘 다 UI 연결점 값).
-/// 대상은 지금 조종 중인 캐릭터다. Tab으로 전환해 직업별로 확인한다. 화면에는 캐릭터마다 체력과 FullBody 레이어 상태를 보여 준다.
+/// 대상은 지금 조종 중인 캐릭터다. T로 전환해 직업별로 확인한다. 화면에는 캐릭터마다 체력과 FullBody 레이어 상태를 보여 준다.
 /// X, Z: 진짜 Brute를 소환한다(에디터 전용). X는 동료를 조종 캐릭터 양옆에, Z는 Brute 쪽 일직선에 세운다. 돌진해 넘어뜨리고 민다. 한 번 더 누르면 지운다.
 /// Y, U: 광전사 특성 확인(훈련 표적 세우기, 특성 4개 켜기). TraitTestOverlay가 같이 붙는다.
 /// 시작하면 뼈 지갑을 붙여 잠긴 Q·E·R을 모두 열어 둔다(에디터 전용): 스킬을 바로 써 볼 수 있다. 본 게임에서는 뼈로 해금한다.
@@ -23,6 +23,7 @@ public class ReactionTestOverlay : MonoBehaviour
     // 확인용 피해량 (테스트 도구 값이라 게임 수치가 아니다)
     [SerializeField, Min(1f)] private float _hitDamage = 10f;
     [SerializeField, Min(0.01f)] private float _slowScale = 0.3f;
+    [SerializeField] private bool _showHudRings;
 
     private static readonly string[] StateNames =
     {
@@ -76,6 +77,17 @@ public class ReactionTestOverlay : MonoBehaviour
     }
 #endif
 
+    private void Start()
+    {
+        if (_showHudRings)
+        {
+            Canvas canvas = UIKit.CreateCanvas("ReactionHudRings", transform, 20, out CanvasGroup group);
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            BoneCounter.BuildRingDetails(canvas.transform);
+        }
+    }
+
     private void OnDisable()
     {
         Time.timeScale = 1f;
@@ -88,7 +100,7 @@ public class ReactionTestOverlay : MonoBehaviour
     private bool _skillsUnlocked;
 
     // 시험 씬에는 뼈 지갑이 없어 Q·E·R이 잠겨 있다. 조종 중인 몸에 지갑을 붙이고(PlayerSpawner와 같은 방식) 세 칸을 모두 연다.
-    // 해금은 BoneWallet.Current 하나를 모든 영웅(동료 포함)이 같이 읽으므로 Tab으로 바꿔도 그대로다
+    // 해금은 BoneWallet.Current 하나를 모든 영웅(동료 포함)이 같이 읽으므로 T로 바꿔도 그대로다
     private void UnlockAllSkills()
     {
         BoneWallet wallet = BoneWallet.Current;
@@ -204,7 +216,7 @@ public class ReactionTestOverlay : MonoBehaviour
             }
         }
 
-        if (keyboard.tKey.wasPressedThisFrame)
+        if (keyboard.tKey.wasPressedThisFrame && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed))
         {
             _slow = !_slow;
             Time.timeScale = _slow ? _slowScale : 1f;
@@ -569,7 +581,7 @@ public class ReactionTestOverlay : MonoBehaviour
 
         GameObject controlled = PartyControl.Controlled;
         GUI.Label(new Rect(10, 150, 1400, 26),
-            $"모션 확인 — 대상: {(controlled != null ? controlled.name : "없음")}   (Tab 캐릭터 전환 / H 피격 / J 연속 피격 / K 사망 / L 부활 / N 넘어짐 / B 붙잡힘(Space 연타로 풀기) / V 동료 붙잡기(가까이 가서 F로 구출) / P 돌진 맞고 밀림(동료 앞에: 연쇄) / O 돌진 맞고 밀림(동료 양옆: 주변) / X 진짜 Brute 소환(동료 양옆) / Z 진짜 Brute 소환(동료 일직선) / T 슬로모션{(_slow ? " ON" : "")})");
+            $"모션 확인 — 대상: {(controlled != null ? controlled.name : "없음")}   (T 캐릭터 전환 / H 피격 / J 연속 피격 / K 사망 / L 부활 / N 넘어짐 / B 붙잡힘(Space 연타로 풀기) / V 동료 붙잡기(가까이 가서 F로 구출) / P 돌진 맞고 밀림(동료 앞에: 연쇄) / O 돌진 맞고 밀림(동료 양옆: 주변) / X 진짜 Brute 소환(동료 양옆) / Z 진짜 Brute 소환(동료 일직선) / Shift+T 슬로모션{(_slow ? " ON" : "")})");
 
         float y = 178f;
         foreach (CharacterControl character in CharacterControl.All)
@@ -590,6 +602,61 @@ public class ReactionTestOverlay : MonoBehaviour
         GUI.Label(new Rect(10, y + 26f, 1400, 26), $"상호작용: {InteractText(controlled)}");
         GUI.Label(new Rect(10, y + 52f, 1400, 26), $"밀림 이동거리: {PushText()}");
         GUI.Label(new Rect(10, y + 78f, 1400, 26), $"Brute 돌진: {_bruteText}");
+        DrawSkillHudTest(controlled, y + 108f);
+    }
+
+    private static void DrawSkillHudTest(GameObject controlled, float y)
+    {
+        if (controlled == null || !controlled.TryGetComponent(out SkillCooldowns cooldowns))
+        {
+            return;
+        }
+
+        bool hasMana = controlled.TryGetComponent(out MageOrbMana mage);
+        bool hasClassResource = controlled.TryGetComponent(out ClassResource resource);
+        GUI.Label(new Rect(10f, y, 190f, 26f), "스킬 HUD 확인");
+        if ((hasMana || hasClassResource) && GUI.Button(new Rect(200f, y, 125f, 26f), (hasClassResource ? resource.DisplayName : "마나") + " 비우기"))
+        {
+            if (hasMana)
+            {
+                SetMageResources(controlled, mage, orbTarget: mage.Max, drainMana: true);
+            }
+            else
+            {
+                resource.TrySpend(resource.Current);
+            }
+        }
+
+        if (hasMana && GUI.Button(new Rect(333f, y, 125f, 26f), "비전 구체 비우기"))
+        {
+            SetMageResources(controlled, mage, orbTarget: 0, drainMana: false);
+        }
+
+        if (hasMana && GUI.Button(new Rect(466f, y, 145f, 26f), "비전 구체 1개 남기기"))
+        {
+            SetMageResources(controlled, mage, orbTarget: 1, drainMana: false);
+        }
+
+        if (!hasMana && GUI.Button(new Rect(333f, y, 125f, 26f), "R 쿨타임 시작"))
+        {
+            cooldowns.ResetCooldown(SkillSlot.R);
+            cooldowns.StartCooldown(SkillSlot.R);
+        }
+    }
+
+    private static void SetMageResources(GameObject controlled, MageOrbMana mage, int orbTarget, bool drainMana)
+    {
+        foreach (SkillBehaviour skill in controlled.GetComponents<SkillBehaviour>())
+        {
+            if (skill.IsCasting)
+            {
+                return;
+            }
+        }
+
+        mage.Refill();
+        mage.Spend(Mathf.Max(0, mage.Max - orbTarget), drainMana ? Mathf.FloorToInt(mage.MaxMana) : 0);
+        mage.ConsumeReserved();
     }
 
     private static string RescueText()

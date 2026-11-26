@@ -179,6 +179,7 @@ MonoBehaviour:
   - ClassType: 2
     Sprite: {fileID: 21300000, guid: 73b3e45d82c0c1841af4a633512cc377, type: 3}
   _frame: {fileID: 21300000, guid: 3af5024e4d3a2314eb290a591ff5dcd5, type: 3}
+  _portraitFrame: {fileID: 21300000, guid: 89539356c5e04494ebdce46355786324, type: 3}
   _arrow: {fileID: 0}
   _color: {r: 1, g: 0.65, b: 0.2, a: 1}
   _iconSize: 64
@@ -234,8 +235,9 @@ MonoBehaviour:
   _showHud: 1
   _theme: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
   _fontSize: 24
-  _offset: {x: -145, y: -207}
+  _offset: {x: 66, y: -66}
   _boneIconMaterial: {fileID: 2100000, guid: 3bdef2ba14fe4e43acda714c5b9013ae, type: 2}
+  _boneFrame: {fileID: 21300000, guid: 89539356c5e04494ebdce46355786324, type: 3}
   _sortingOrder: 20
   _punchScale: 1.25
   _punchSeconds: 0.15

@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f36b9eab591d1a44b4c34b6f1cfd7b4, type: 3}
+  m_Name: GrabEscapeData
+  m_EditorClassIdentifier: Assembly-CSharp::GrabEscapeData
+  DecayPerSecond: 0.25
+  RecoverSeconds: 0.6
+  EscapeClip: {fileID: 650242174318006946, guid: 9dd03bae9a30e0a4aa86742d3c4618ec, type: 3}

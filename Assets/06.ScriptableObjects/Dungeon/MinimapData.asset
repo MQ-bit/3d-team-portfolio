@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fda5c3788df752f49a5b80887245850b, type: 3}
   m_Name: MinimapData
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.MinimapData
-  _viewWidthMeters: 72
-  _revealRadiusMeters: 14
+  _viewWidthMeters: 120
+  _revealRadiusMeters: 20
   _hideUnexploredObjectives: 1
   _showEnemies: 1
   _pixelsPerTile: 8
@@ -21,7 +21,7 @@ MonoBehaviour:
   _floorColor: {r: 0.34, g: 0.31, b: 0.28, a: 0.92}
   _highFloorColor: {r: 0.52, g: 0.48, b: 0.42, a: 0.95}
   _stairsColor: {r: 0.62, g: 0.56, b: 0.46, a: 0.95}
-  _wallColor: {r: 0.86, g: 0.78, b: 0.6, a: 1}
+  _wallColor: {r: 1, g: 1, b: 1, a: 1}
   _iconSprite: {fileID: 0}
   _playerSprite: {fileID: 0}
   _player:

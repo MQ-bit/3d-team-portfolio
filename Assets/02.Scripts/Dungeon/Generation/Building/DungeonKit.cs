@@ -63,5 +63,8 @@ namespace BoneBreaker.Generation
         [Header("기믹")]
         [Tooltip("가시 함정 (PeriodicTrap). 빈 바닥 칸 가운데에 MapRules.SpikeTrapSpacing 간격으로 놓는다. 비우면 놓지 않는다")]
         public GameObject SpikeTrap;
+
+        [Tooltip("넓은 방에 놓는 회복 제단 (HealingAltar). 비우면 놓지 않는다")]
+        public GameObject HealingAltar;
     }
 }

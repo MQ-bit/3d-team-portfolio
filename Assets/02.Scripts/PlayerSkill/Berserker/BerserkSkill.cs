@@ -91,7 +91,7 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
     /// <summary>변신 중이거나(지속·축소) 탈진 중이면 다시 쓸 수 없다.</summary>
     public override bool CanExecute => base.CanExecute && _state == null;
 
-    // 탈진 중에도 회피를 막는다. PlayerAnimator를 끄는 것만으로는 Tab 전환이 다시 켜면 풀리므로 회피 코드가 묻는 이 값으로도 막는다
+    // 탈진 중에도 회피를 막는다. PlayerAnimator를 끄는 것만으로는 T 전환이 다시 켜면 풀리므로 회피 코드가 묻는 이 값으로도 막는다
     public override bool BlocksDodge => base.BlocksDodge || _exhausted;
 
     protected override void Awake()
@@ -646,7 +646,7 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
             _aim.Resume();
         }
 
-        // Tab 전환은 조작하지 않는 캐릭터의 PlayerAnimator를 꺼 둔다: 조작 중일 때만 다시 켠다 (PlayerSwitcher는 이동 컴포넌트로 조작 여부를 정한다)
+        // T 전환은 조작하지 않는 캐릭터의 PlayerAnimator를 꺼 둔다: 조작 중일 때만 다시 켠다 (PlayerSwitcher는 이동 컴포넌트로 조작 여부를 정한다)
         if (_playerAnimator != null)
         {
             _playerAnimator.enabled = Movement == null || Movement.enabled;

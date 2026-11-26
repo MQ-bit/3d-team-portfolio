@@ -38,19 +38,35 @@ namespace BoneBreaker.Generation
         public Vector2Int BranchCount = new Vector2Int(2, 3);
         public Vector2Int BranchLength = new Vector2Int(1, 2);
 
+        [Header("넓은 방 (가안, 11/25)")]
+        [Tooltip("가안. 이웃 구역 여러 개를 경계 없이 한 방으로 묶은 넓은 방 수 (최소, 최대). 0이면 만들지 않는다")]
+        public Vector2Int HallCount = new Vector2Int(0, 0);
+        [Tooltip("가안. 넓은 방 한 변의 최대 구역 수 (2 이상). 한 변은 최소 2구역")]
+        [Min(2)] public int HallMaxSide = 3;
+        [Tooltip("가안. 넓은 방 하나에 묶는 최대 구역 수")]
+        [Min(4)] public int HallMaxZones = 6;
+        [Tooltip("가안. 넓은 방끼리 메인 길 순서로 최소 이만큼 떨어진다 (방이 한곳에 몰리지 않고 중간중간 나오게)")]
+        [Min(0)] public int HallMinGap = 3;
+        [Tooltip("가안. 넓은 방 직사각형에서 모서리 구역 하나를 빼서 L자 등으로 만들 확률 (메인 길 밖 구역만 뺀다)")]
+        [Range(0f, 1f)] public float HallCornerDropChance = 0.5f;
+        [Tooltip("가안. 넓은 방 바깥 모서리를 비스듬히 깎는 크기 (타일, 최소·최대). 방이 반듯한 네모로 보이지 않게 한다")]
+        public Vector2Int HallCornerCut = new Vector2Int(1, 3);
+
+        [Header("통로 (가안, 11/25)")]
+        [Tooltip("가안. 넓은 방이 아닌 보통 메인 구역을 통로로 좁힐 확률. 통로는 열린 면끼리 잇는 길만 남긴다")]
+        [Range(0f, 1f)] public float CorridorChance = 0f;
+        [Tooltip("가안. 통로 폭. 길 양옆으로 이만큼(타일) 더 남긴다 (1이면 3타일 = 12m)")]
+        [Min(0)] public int CorridorRadius = 1;
+
         [Header("높이 (3.5)")]
         [Tooltip("메인 길에서 높이가 바뀌는 횟수")]
         public Vector2Int LevelChanges = new Vector2Int(2, 4);
-        [Range(0f, 1f)] public float BranchLevelChangeChance = 0.3f;
-
         [Header("경계 (3.7)")]
         [Tooltip("이웃 구역 사이 열린 폭 (타일)")]
         public Vector2Int OpeningWidth = new Vector2Int(2, 5);
         [Min(1)] public int GimmickOpeningWidth = 2;
 
         [Header("구역 안 (3.6)")]
-        [Tooltip("단상마다 계단을 이만큼 놓으려 한다. 이보다 적게 놓이면 단상을 바닥으로 낮춘다")]
-        [Min(1)] public int PlatformStairs = 2;
         [Tooltip("구역 안 걸을 수 있는 칸 비율 최소")]
         [Range(0f, 1f)] public float MinOpenRatio = 0.6f;
         [Tooltip("구역 가장자리 칸을 막힘으로 깎을 확률. 구역이 반듯한 사각형(방)으로 보이지 않게 한다. 모서리는 CornerErosionMultiplier배")]
@@ -75,6 +91,10 @@ namespace BoneBreaker.Generation
         [Header("함정 (가안)")]
         [Tooltip("가안. 가시 함정끼리 떨어져야 하는 최소 거리(m). 0이면 놓지 않는다")]
         [Min(0f)] public float SpikeTrapSpacing = 24f;
+
+        [Header("회복 제단 (가안, 11/25)")]
+        [Tooltip("가안. 넓은 방에 놓는 회복 제단 수. 넓은 방을 메인 길 순서로 고르게 나눠 고른다. 0이면 놓지 않는다")]
+        [Min(0)] public int AltarCount = 0;
 
         [Header("표시 (가안)")]
         [Tooltip("가안. 다음 구출 대상이 아닌 갇힌 동료와 탈출구는 플레이어가 이 거리(m) 안에 들어와야 화면에 표시한다 (RescueMarkers)")]

@@ -9,7 +9,10 @@ namespace BoneBreaker.Enemy
     /// 접근(HJ14): ChaseState 대신 FlankState. 대상의 옆·뒤 지점으로 먼저 돌아간 뒤 다가가 공격한다.
     /// 덮치기(HJ15): 대상이 PounceMinRange~SpecialRange 사이이고, 옆·뒤로 돌아가는 중이 아니고, 대기시간이 끝났고, 대상이 무력화(넘어짐·붙잡힘) 상태가 아니고,
     /// 대상까지 NavMesh 직선이 열려 있으면 PounceState → 붙잡으면 GrabState, 빗나가거나 풀리면 RogueRecoverState.
-    /// 대기시간이 끝났는데 최소 거리보다 가까우면 PounceBackoffDistance까지 물러난 뒤 바로 덮친다 (11/16, 멀리서 덮치게).
+    /// 대기시간이 끝났는데 최소 거리보다 가까우면 덮칠 수 있는 자리로 물러난 뒤 바로 덮친다 (11/16, 멀리서 덮치게).
+    /// 물러날 자리는 대상 둘레 여러 방향에서 찾는다: 대상까지 PounceMinRange~PounceBackoffDistance, 직선이 트였고, 대상의 대놓고 정면이 아닌 곳 중
+    /// 걸어갈 길이 짧은 곳 (11/25: 좁은 곳에서 일직선으로만 물러나면 벽에 막혀 덮치기가 계속 취소됐다).
+    /// 은신 일격(11/25): 그런 자리가 없으면 숨은 채 다가가 기본 공격을 한 번 하고, 베는 순간 드러나며 대기시간을 다시 센다.
     /// 은신(11/21): 덮치기 대기시간이 끝나 있는 동안 숨는다(RogueStealthView). 그래서 숨은 채로 나타나 덮칠 거리까지 다가가고,
     /// 덮치기 경고가 시작되면 드러난다. 붙잡는 동안과 기본 공격 중에도 드러나 있다.
     /// 덮치기가 끝나면(빗나감·붙잡기 풀림) 대기시간 동안 드러난 채로 기본 공격을 하다가 다시 숨는다.
@@ -26,7 +29,24 @@ namespace BoneBreaker.Enemy
         [Tooltip("발차기 클립에서 발이 가장 멀리 뻗는 지점(0~1). 이 순간 동료가 풀린다. Melee_Unarmed_Attack_Kick은 0.48")]
         [SerializeField, Range(0f, 1f)] private float _rescueKickImpact = 0.48f;
 
+        // 물러날 자리 후보: 대상 둘레 방향 수, 거리 단계 수 (탐색 해상도, 덮치기 대기시간마다 한 번)
+        private const int BackoffDirectionCount = 16;
+        private const int BackoffDistanceSteps = 3;
+        // 덮치기 최소 거리 바로 위에서 멈추면 NavMesh 보정으로 최소 거리 아래가 될 수 있어 두는 여유 (판정 여유값)
+        private const float BackoffRangeMargin = 0.3f;
+        private const float BackoffSampleRadius = 1f;
+        // 물러날 자리 점수 가중치 (AI 튜닝 상수): 덮칠 거리 1m = 걷기 1.2m, 정면 쪽→등 뒤 = 걷기 2m만큼 낫다고 본다
+        private const float BackoffRangeWeight = 1.2f;
+        private const float BackoffBehindWeight = 2f;
+
         private EnemyController _controller;
+        // NavMeshPath는 네이티브 객체라 필드 초기화(생성자)에서 만들지 않고 처음 쓸 때 만든다
+        private NavMeshPath _backoffPath;
+        private readonly Vector3[] _cornerBuffer = new Vector3[32];
+        // 은신 일격: 덮칠 자리가 없어 숨은 채 한 번 베기로 정했는지 / 그 공격을 하는 중인지 / 그때의 대상
+        private bool _stealthStrikeReady;
+        private bool _stealthStrikeActive;
+        private GameObject _stealthStrikeTarget;
         private FlankState _flankState;
         // 이번에 파고들어 더 때릴 수 있는 횟수. 0이면 다음 공격 대신 빠진다
         private int _strikesLeft;
@@ -79,14 +99,29 @@ namespace BoneBreaker.Enemy
         {
             _nextPounceTime = 0f;
             _strikesLeft = RollStrikes();
+            ClearStealthStrike();
         }
 
         /// <summary>
         /// 치고 빠지기: 정한 횟수만큼 때린 뒤에는 공격 대신 빠져서 대상 둘레를 돌아 등 쪽으로 다시 들어온다 (RogueSkirmishState).
         /// 물러날 자리가 없으면(구석) 제자리에서 계속 때린다.
+        /// 숨어 있는 동안(덮치기 대기시간이 끝남)은 기본 공격을 하지 않는다: 덮치기가 우선이라, 옆·뒤를 잡을 때까지 숨은 채 돈다.
+        /// 공격 상태에 들어가면 은신이 풀리므로, 막지 않으면 돌다가 공격 거리에 들어온 순간 드러나 칼을 휘두른다 (11/25).
+        /// 대상이 넘어졌거나 붙잡혀 덮칠 수 없으면 숨어 있어도 때린다 (안 그러면 옆에 숨은 채 서 있기만 한다).
+        /// 덮칠 자리가 없어 은신 일격으로 정했으면 숨은 채 한 번 벤다 (베는 순간 드러남, OnAttackStruck).
         /// </summary>
         public override IEnemyState PickAttackState()
         {
+            _stealthStrikeActive = false;
+            if (WantsStealth && !TargetSelector.IsIncapacitated(_controller.Target))
+            {
+                if (!IsStealthStrikeReady())
+                    return null;
+
+                _stealthStrikeActive = true;
+                return AttackState;
+            }
+
             EnemyData data = _controller.Data;
             if (_strikesLeft > 0)
             {
@@ -132,9 +167,12 @@ namespace BoneBreaker.Enemy
             _backstabView.StartGlint();
         }
 
-        // 등 뒤 공격이 맞았으면 대상 등에 칼자국
+        // 등 뒤 공격이 맞았으면 대상 등에 칼자국. 은신 일격이었으면 이 순간 드러나고 덮치기 대기시간을 다시 센다 (빗나가도)
         public override void OnAttackStruck(int hitCount)
         {
+            if (_stealthStrikeActive)
+                StartPounceCooldown();
+
             if (_backstabView == null)
                 return;
 
@@ -189,8 +227,10 @@ namespace BoneBreaker.Enemy
             // 너무 가까우면 뛸 거리가 없어 제자리에서 튀어 보이므로, 물러나서 거리를 벌린 뒤 덮친다
             float distance = offset.magnitude;
             if (distance < _controller.Data.PounceMinRange)
-                return PrepareBackoff(distance);
+                return PrepareBackoff();
 
+            // 덮칠 거리가 다시 생겼으면 은신 일격 대신 덮친다
+            ClearStealthStrike();
             return CanPounceFrom(offset) ? PounceState : null;
         }
 
@@ -237,16 +277,123 @@ namespace BoneBreaker.Enemy
             return !EnemyMotor.RaycastWall(from, from + offset, NavMesh.AllAreas, out _);
         }
 
-        // 물러날 거리를 정해 물러나기 상태를 준비한다. 물러날 필요가 없으면 null
-        private IEnemyState PrepareBackoff(float distance)
+        // 덮칠 수 있는 자리를 찾아 물러나기 상태를 준비한다. 자리가 없으면 은신 일격으로 정하고 null (추격이 다가가 숨은 채 벤다)
+        private IEnemyState PrepareBackoff()
         {
-            EnemyData data = _controller.Data;
-            float wanted = Mathf.Clamp(data.PounceBackoffDistance, data.PounceMinRange, data.SpecialRange);
-            if (wanted <= distance)
+            // 이미 은신 일격으로 정했으면 매 프레임 다시 찾지 않는다
+            if (IsStealthStrikeReady())
                 return null;
 
-            RecoverState.PrepareBackoff(wanted - distance);
-            return RecoverState;
+            if (TryFindBackoffPoint(out Vector3 point, out float pathLength))
+            {
+                RecoverState.PrepareBackoff(point, pathLength);
+                return RecoverState;
+            }
+
+            _stealthStrikeReady = true;
+            _stealthStrikeTarget = _controller.Target.Object;
+            return null;
+        }
+
+        /// <summary>
+        /// 대상 둘레(BackoffDirectionCount 방향 × BackoffDistanceSteps 거리)에서 덮치기 전에 물러날 자리를 찾는다.
+        /// 조건: 걸을 수 있고, 대상까지 PounceMinRange(+여유)~PounceBackoffDistance, 대상까지 벽 없이 트였고,
+        /// 대상 정면 EnemyData.PounceBackoffFrontAngle 안이 아니고, 걸어갈 길이 SpecialRange 이하.
+        /// 점수(낮을수록 좋음) = 걸어갈 길이 − 덮칠 거리 × BackoffRangeWeight − 등 쪽 정도(0~1) × BackoffBehindWeight.
+        /// 넓은 곳에서는 등 뒤 먼 자리(예전처럼 6m 안팎), 좁은 곳에서는 대상 옆을 돌아가지 않는 가까운 등 쪽 자리가 골라진다 (11/25 시험으로 맞춤).
+        /// shortcut: 덮치기 대기시간마다(약 10초) 한 번, 경로 계산은 앞 조건을 통과한 후보만 한다 (최대 48개).
+        /// </summary>
+        private bool TryFindBackoffPoint(out Vector3 best, out float bestPathLength)
+        {
+            best = Vector3.zero;
+            bestPathLength = 0f;
+            EnemyData data = _controller.Data;
+            Transform target = _controller.Target.Object.transform;
+            Vector3 targetPosition = target.position;
+            Vector3 self = _controller.transform.position;
+            Vector3 forward = target.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.0001f)
+                forward = Vector3.forward;
+            forward.Normalize();
+
+            float minRange = data.PounceMinRange + BackoffRangeMargin;
+            float maxRange = Mathf.Clamp(data.PounceBackoffDistance, minRange, data.SpecialRange);
+            float maxWalk = data.SpecialRange;
+            float bestScore = float.MaxValue;
+            bool found = false;
+            _backoffPath ??= new NavMeshPath();
+
+            for (int d = 0; d < BackoffDistanceSteps; d++)
+            {
+                float t = BackoffDistanceSteps > 1 ? d / (float)(BackoffDistanceSteps - 1) : 0f;
+                float range = Mathf.Lerp(maxRange, minRange, t);
+                for (int i = 0; i < BackoffDirectionCount; i++)
+                {
+                    Vector3 direction = Quaternion.AngleAxis(360f * i / BackoffDirectionCount, Vector3.up) * forward;
+                    if (!NavMesh.SamplePosition(targetPosition + direction * range, out NavMeshHit hit, BackoffSampleRadius, NavMesh.AllAreas))
+                        continue;
+
+                    Vector3 point = hit.position;
+                    Vector3 fromTarget = point - targetPosition;
+                    fromTarget.y = 0f;
+                    float distance = fromTarget.magnitude;
+                    if (distance < minRange || distance > data.SpecialRange)
+                        continue;
+
+                    // 대놓고 정면에서는 뛰지 않는다 (보고 피하기 쉬움). 정면만 남으면 은신 일격
+                    float angle = Vector3.Angle(forward, fromTarget);
+                    if (angle < data.PounceBackoffFrontAngle)
+                        continue;
+
+                    // 그 자리에서 대상까지 벽이 없어야 덮칠 수 있다
+                    if (EnemyMotor.RaycastWall(point, targetPosition, NavMesh.AllAreas, out _))
+                        continue;
+
+                    if (!NavMesh.CalculatePath(self, point, NavMesh.AllAreas, _backoffPath) || _backoffPath.status != NavMeshPathStatus.PathComplete)
+                        continue;
+
+                    float walk = PathLength(_backoffPath);
+                    if (walk > maxWalk)
+                        continue;
+
+                    float score = walk - distance * BackoffRangeWeight - angle / 180f * BackoffBehindWeight;
+                    if (score >= bestScore)
+                        continue;
+
+                    bestScore = score;
+                    best = point;
+                    bestPathLength = walk;
+                    found = true;
+                }
+            }
+
+            return found;
+        }
+
+        // 경로 길이. 꼭짓점이 버퍼보다 많으면(아주 꼬인 길) 버퍼만큼만 재므로 짧게 나올 수 있다 — 그만큼 멀면 SpecialRange를 넘어 어차피 걸러진다
+        private float PathLength(NavMeshPath path)
+        {
+            int count = path.GetCornersNonAlloc(_cornerBuffer);
+            float length = 0f;
+            for (int i = 1; i < count; i++)
+                length += Vector3.Distance(_cornerBuffer[i - 1], _cornerBuffer[i]);
+            return length;
+        }
+
+        // 은신 일격으로 정해 두었고 대상이 그대로인지
+        private bool IsStealthStrikeReady()
+        {
+            if (_stealthStrikeReady && (!_controller.HasTarget || _controller.Target.Object != _stealthStrikeTarget))
+                ClearStealthStrike();
+            return _stealthStrikeReady;
+        }
+
+        private void ClearStealthStrike()
+        {
+            _stealthStrikeReady = false;
+            _stealthStrikeActive = false;
+            _stealthStrikeTarget = null;
         }
 
         // 대상 정면 기준으로 내가 최소 측면 각도(FlankAngleRange 최소값) 밖에 있는지
@@ -264,12 +411,14 @@ namespace BoneBreaker.Enemy
         /// <summary>덮치기가 끝날 때(빗나감·끊김)와 붙잡기가 풀릴 때 부른다. 이때부터 SpecialCooldown을 센다.</summary>
         public void StartPounceCooldown()
         {
+            ClearStealthStrike();
             _nextPounceTime = Time.time + Mathf.Max(0f, _controller.Data.SpecialCooldown);
         }
 
         // 지금 숨어 있어야 하는지: 살아 있고, 덮치기 대기시간이 끝났고, 덮치는 중(경고·도약)·붙잡는 중·기본 공격 중이 아님.
         // 붙잡기는 시간 제한이 없어(구출·연타로만 풀림) 붙잡는 동안 대기시간이 끝날 수 있으므로 따로 막는다.
-        // 기본 공격 도중에 대기시간이 끝나면 휘두르는 도중에 사라지지 않게 공격이 끝난 뒤 숨는다
+        // 기본 공격 도중에 대기시간이 끝나면 휘두르는 도중에 사라지지 않게 공격이 끝난 뒤 숨는다.
+        // 은신 일격은 숨은 채 휘두르고, 베는 순간(OnAttackStruck) 대기시간을 다시 세며 드러난다
         private bool WantsStealth
         {
             get
@@ -278,7 +427,9 @@ namespace BoneBreaker.Enemy
                     return false;
 
                 IEnemyState state = _controller.CurrentState;
-                return state != PounceState && state != GrabState && state != AttackState;
+                if (state == AttackState)
+                    return _stealthStrikeActive;
+                return state != PounceState && state != GrabState;
             }
         }
 

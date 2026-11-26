@@ -75,6 +75,9 @@ public static class SkillKeys
     public const string TurnSpeed = "TurnSpeed";
     // 마법 구슬 (쿨타임 대신 구슬을 쓴다). OrbCost는 스킬마다, MaxOrbs·OrbRechargeSeconds는 구슬 에셋(Mage_ArcaneOrbs)에 둔다
     public const string OrbCost = "OrbCost";
+    public const string ManaCost = "ManaCost";
+    public const string MaxMana = "MaxMana";
+    public const string ManaRegenPerSecond = "ManaRegenPerSecond";
     public const string MaxOrbs = "MaxOrbs";
     public const string OrbRechargeSeconds = "OrbRechargeSeconds";
 

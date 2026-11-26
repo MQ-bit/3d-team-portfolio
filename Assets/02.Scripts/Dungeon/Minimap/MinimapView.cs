@@ -26,6 +26,9 @@ namespace BoneBreaker
         [Tooltip("아이콘을 올릴 칸. 지도 이미지와 같은 크기·가운데여야 한다 (HUD MiniMap/Mask)")]
         [SerializeField] private RectTransform _iconLayer;
 
+        [SerializeField] private Image _stoneBacking;
+        private static Sprite _stoneSprite;
+
         private readonly List<Image> _icons = new List<Image>();
         private readonly List<GimmickWall> _gates = new List<GimmickWall>();
         private DungeonGenerator _generator;
@@ -49,6 +52,16 @@ namespace BoneBreaker
                 return;
             }
 
+            if (_stoneBacking != null)
+            {
+                if (_stoneSprite == null)
+                {
+                    _stoneSprite = UI_StarShine.DrawSprite(256, StonePixel);
+                }
+
+                _stoneBacking.sprite = _stoneSprite;
+            }
+
             // 씬에 하나뿐인 생성기를 시작할 때 한 번만 찾는다. 다시 만들면 Generated로 알림을 받는다
             _generator = FindFirstObjectByType<DungeonGenerator>();
             if (_generator != null)
@@ -57,6 +70,16 @@ namespace BoneBreaker
             }
 
             Build();
+        }
+
+        private static Color StonePixel(float x, float y)
+        {
+            float depth = 1f - Mathf.Max(Mathf.Abs(x), Mathf.Abs(y));
+            float bevel = Mathf.Clamp01((0.065f - depth) * 22f);
+            float grain = UIKit.StoneGrain(x, y);
+            float face = Mathf.Lerp(0.31f, 0.80f, grain);
+            float shade = Mathf.Lerp(face, y >= 0f ? 0.90f : 0.29f, bevel);
+            return new Color(shade, shade * 0.97f, shade * 0.95f);
         }
 
         private void OnDestroy()
