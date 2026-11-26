@@ -38,7 +38,10 @@ namespace BoneBreaker
             }
         }
 
-        public static Font Font => _font != null ? _font : _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        /// <summary>테마 글꼴. 테마에 없으면 Unity 기본 글꼴.</summary>
+        public static Font Font => Theme.Font != null ? Theme.Font : BuiltinFont;
+
+        private static Font BuiltinFont => _font != null ? _font : _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
         private const int BoneIconSize = 128;
         private static Sprite _boneIcon;
@@ -256,6 +259,38 @@ namespace BoneBreaker
             text.raycastTarget = false;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
             return text;
+        }
+
+        /// <summary>화면 제목: 강조색 굵은 글자 + 어두운 테두리. size가 0이면 테마 제목 크기.</summary>
+        public static Text CreateTitle(string name, Transform parent, string content, int size = 0)
+        {
+            UIThemeData theme = Theme;
+            Text title = CreateText(name, parent, content, size > 0 ? size : theme.TitleSize, theme.Accent, FontStyle.Bold);
+            title.gameObject.AddComponent<Outline>().effectColor = theme.TitleOutline;
+            return title;
+        }
+
+        /// <summary>제목 아래 가는 강조색 줄.</summary>
+        public static Image CreateDivider(Transform parent, float width, float alpha = 0.45f)
+        {
+            Color accent = Theme.Accent;
+            Image divider = CreateImage("Divider", parent, null, new Color(accent.r, accent.g, accent.b, alpha));
+            divider.rectTransform.sizeDelta = new Vector2(width, 2f);
+            return divider;
+        }
+
+        /// <summary>화면 위(top) 또는 아래를 가로로 덮는 어두운 띠. 3D 화면 위 글자를 읽기 쉽게 한다.</summary>
+        public static Image CreateShadeBand(string name, Transform parent, bool top, float height)
+        {
+            Image band = CreateImage(name, parent, null, Theme.Shade);
+            RectTransform rect = band.rectTransform;
+            float y = top ? 1f : 0f;
+            rect.anchorMin = new Vector2(0f, y);
+            rect.anchorMax = new Vector2(1f, y);
+            rect.pivot = new Vector2(0.5f, y);
+            rect.sizeDelta = new Vector2(0f, height);
+            rect.anchoredPosition = Vector2.zero;
+            return band;
         }
 
         /// <summary>돌 테두리 + 어두운 판. 반환값은 테두리(바깥) 이미지.</summary>
