@@ -4,13 +4,14 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 스킬 조준 (11/26 송재현). 조종 중인 영웅의 Q·E·R 중 자리·방향을 고르는 스킬은 키를 누르는 동안 게임 전체가 느려지고(_aimTimeScale)
+    /// 스킬 조준 (11/26 송재현). 조종 중인 영웅의 Q·E·R 중 자리·방향을 고르는 스킬은 키를 누르는 동안
     /// 바닥에 사거리·범위가 보이며, 키를 떼는 순간 그 커서 자리로 시전한다. 범위가 필요 없는 스킬(제자리·자기 강화)은 누르자마자 시전한다.
     /// 누르는 순간 쓸 수 없는 스킬(쿨타임·자원 부족·다른 스킬 시전 중)이면 조준하지 않고 예전처럼 바로 넘겨 거부 표시를 받는다.
     /// 조준 중에 쓸 수 없게 되거나(경직·붙잡힘 등) 조종 영웅이 바뀌면 시전하지 않고 취소한다. Ctrl(구매)을 누른 채면 조준하지 않는다.
     ///
     /// PlayerDeviceInput이 Q·E·R 키를 이 컴포넌트에 물어 "이번 프레임에 시전할지"를 정한다. 씬에 이 컴포넌트가 없으면(테스트 씬) 예전처럼 누르면 시전.
-    /// 동료 AI의 스킬 사용은 이 경로를 타지 않으므로 느려지지 않는다.
+    /// 11/26: 조준 중 게임이 느려지던 연출(0.3배)은 뺐다. 바닥 표시는 키를 _showDelay(0.1초) 넘게 누르고 있을 때만 나타난다
+    /// (짧게 누르면 표시 없이 떼는 순간 커서 자리로 시전). 쌍석궁 Q·메이지 R은 조준 없이 누르자마자 시전한다.
     /// 사거리·범위는 각 스킬의 SkillData(Range·Radius 등)에서 읽고, 모양은 아래 표(Shape)로 정한다. 색은 직업별 IndicatorStyle.
     /// </summary>
     public sealed class SkillAimView : MonoBehaviour
@@ -32,8 +33,8 @@ namespace BoneBreaker
 
         [Tooltip("직업별 바닥 표시 색 (06.ScriptableObjects/Indicator/ClassIndicatorStyles)")]
         [SerializeField] private ClassIndicatorStyles _styles;
-        [Tooltip("조준하는 동안 게임 속도 배율 (조작감 연출 값). 낮을수록 천천히 흐른다")]
-        [SerializeField, Range(0.05f, 1f)] private float _aimTimeScale = 0.3f;
+        [Tooltip("키를 이만큼(초, 실제 시간) 넘게 누르고 있어야 바닥 표시가 나타난다 (조작감 연출 값)")]
+        [SerializeField, Min(0f)] private float _showDelay = 0.1f;
 
         private SkillSlot _slot = SkillSlot.None;
         private PlayerSkill _skill;
@@ -42,6 +43,8 @@ namespace BoneBreaker
         private float _radius;
         private GroundIndicator _rangeRing;
         private GroundIndicator _area;
+        private float _pressedAt;
+        private bool _shown;
 
         /// <summary>조준 중인지.</summary>
         public bool IsAiming => _slot != SkillSlot.None;
@@ -109,6 +112,17 @@ namespace BoneBreaker
                 return;
             }
 
+            // 충분히 오래 누르고 있을 때만 바닥 표시를 띄운다
+            if (!_shown)
+            {
+                if (Time.unscaledTime - _pressedAt < _showDelay)
+                {
+                    return;
+                }
+
+                Show();
+            }
+
             Draw();
         }
 
@@ -119,27 +133,36 @@ namespace BoneBreaker
             _shape = shape;
             _range = range;
             _radius = radius;
-            IndicatorStyle style = _styles != null ? _styles.Get(skill.ClassType) : null;
+            _pressedAt = Time.unscaledTime;
+            _shown = false;
+            if (_showDelay <= 0f)
+            {
+                Show();
+                Draw();
+            }
+        }
+
+        private void Show()
+        {
+            _shown = true;
+            IndicatorStyle style = _styles != null ? _styles.Get(_skill.ClassType) : null;
             if (style != null)
             {
                 _area = GroundIndicator.Get(style, gameObject);
-                if (shape == Shape.TargetCircle)
+                if (_shape == Shape.TargetCircle)
                 {
                     _rangeRing = GroundIndicator.Get(style, gameObject);
                 }
             }
-
-            TimeControl.Set(this, _aimTimeScale);
-            Draw();
         }
 
         private void End()
         {
             _slot = SkillSlot.None;
             _skill = null;
+            _shown = false;
             GroundIndicator.Release(ref _area);
             GroundIndicator.Release(ref _rangeRing);
-            TimeControl.Release(this);
         }
 
         private void Cancel()
@@ -207,12 +230,10 @@ namespace BoneBreaker
             shape = (skill.ClassType, slot) switch
             {
                 (ClassType.Berserker, SkillSlot.Q) => Shape.TargetCircle,   // 도약 강타: 착지 원
-                (ClassType.Crossbow, SkillSlot.Q) => Shape.Line,            // 굶주린 볼트: 쏘는 방향
                 (ClassType.Crossbow, SkillSlot.E) => Shape.Rect,            // 복수의 화살비: 앞 직사각형
                 (ClassType.Mage, SkillSlot.Q) => Shape.TargetCircle,        // 중독의 구슬: 떨어질 자리
                 (ClassType.Mage, SkillSlot.E) => Shape.TargetCircle,        // 마력 폭풍: 터질 자리
-                (ClassType.Mage, SkillSlot.R) => Shape.Line,                // 마력 구체: 날아갈 방향
-                _ => Shape.None                                              // 소용돌이·광폭화·난사: 바로 시전
+                _ => Shape.None                                              // 소용돌이·광폭화·난사·굶주린 볼트·마력 구체: 바로 시전 (11/26)
             };
 
             if (shape == Shape.None)
