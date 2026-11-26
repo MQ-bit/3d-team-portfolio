@@ -95,7 +95,7 @@ namespace BoneBreaker.Enemy
             // 대상이 공격 거리 안으로 들어오면(포위를 뚫고 옆을 지나가는 등) 토큰이 남은 한 슬롯 없이도 때린다.
             // 다 때리면 쫓기 → 대기로 돌아와 대기 자리로 물러난다 (치고 빠지기, 11/25)
             // 달려드는 적(11/26)은 공격 거리 + 달려드는 거리 안이면 시작한다
-            float attackRange = _controller.Data.AttackRange + _controller.Data.AttackLungeDistance;
+            float attackRange = _controller.AttackStartRange;
             if (toTarget.sqrMagnitude <= attackRange * attackRange && _controller.TryStartAttack())
                 return;
 

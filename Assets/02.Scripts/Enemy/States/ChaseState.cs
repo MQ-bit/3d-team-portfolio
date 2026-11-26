@@ -25,7 +25,7 @@ namespace BoneBreaker.Enemy
         // 슬롯을 가진 채 대상과 이만큼 멀어지면(대상이 달아남·순간이동) 슬롯을 돌려준다. 가까이 있는 다른 적이 쓰게. 값은 EnemyData
         private float SlotReleaseDistance => EngageDistance + _controller.Data.SlotReleaseMargin;
         // 이 거리 안이면 슬롯 자리와 상관없이 공격을 시작한다 (달려들기가 없으면 공격 거리 그대로)
-        private float AttackStartRange => _controller.Data.AttackRange + _controller.Data.AttackLungeDistance;
+        private float AttackStartRange => _controller.AttackStartRange;
         // 예비 동작 중 따라붙거나 달려드는 적은 슬롯 자리에 닿지 않아도 공격 거리 안이면 시작한다
         private bool FollowsIntoAttack => _controller.Data.AttackLungeDistance > 0f || _controller.Data.AttackWindupChaseSpeed > 0f;
         private const float NavMeshCheckRadius = 0.3f;

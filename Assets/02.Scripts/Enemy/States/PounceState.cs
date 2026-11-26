@@ -87,16 +87,22 @@ namespace BoneBreaker.Enemy
             _controller.Motor.Stop();
             // 웅크리고 팔을 뒤로 당긴 자세로 경고 시간 동안 버틴다 (Enemy_Pounce_Windup). 없으면 돌진 웅크림으로 대신한다
             _controller.Anim.PlayPounceWindup(_warning);
-            Aim();
+            _lead.Reset();
+            Aim(0f);
 
             if (_aimLockAt <= 0f)
                 _phase = Phase.Locked;
             ShowTelegraph();
         }
 
+        // 예측 조준 (11/26 송재현): 조준하는 동안 대상 속도를 재서 착지할 때 있을 자리에 원을 둔다
+        private readonly TargetLead _lead = new TargetLead();
+
         public void Tick(float deltaTime)
         {
             _elapsed += deltaTime;
+            if (_phase == Phase.Aim && _controller.HasTarget)
+                _lead.Sample(_controller.Target.Object.transform.position, deltaTime);
             // 경고부터 착지까지 붙잡히는 원을 보여 준다 (HJ16). 고정 전에는 대상을 따라가고, 고정 뒤에는 그 자리에서 깜빡인다
             ShowTelegraph();
 
@@ -105,7 +111,7 @@ namespace BoneBreaker.Enemy
                 case Phase.Aim:
                     if (_elapsed < _aimLockAt)
                     {
-                        Aim();
+                        Aim(deltaTime);
                         return;
                     }
 
@@ -144,13 +150,17 @@ namespace BoneBreaker.Enemy
         }
 
         // 착지 원을 대상 발밑에 맞추고 내려설 지점을 정한다. 대상이 없어졌으면 마지막 지점을 그대로 둔다
-        private void Aim()
+        private void Aim(float deltaTime)
         {
             if (!_controller.HasTarget)
                 return;
 
             Vector3 self = _controller.transform.position;
-            Vector3 center = _controller.Target.Object.transform.position;
+            // 11/26: 남은 경고 시간 + 도약 시간 뒤 대상이 있을 자리 (움직이던 속도대로). 원이 그 자리를 따라가므로 보고 피할 수 있다
+            // 예측이 바뀌어도 원이 순간이동하지 않게 조준점이 부드럽게 따라간다
+            Vector3 center = _lead.Track(_lead.Predict(_controller.Target.Object.transform.position,
+                                                       Mathf.Max(0f, _warning - _elapsed) + _leapSeconds, _controller.Data.AimLeadRatio),
+                                         deltaTime);
             _controller.Motor.FaceTowards(center, AimTurnSpeed);
 
             Vector3 toCenter = center - self;

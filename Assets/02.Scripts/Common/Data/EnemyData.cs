@@ -26,10 +26,12 @@ namespace BoneBreaker
         [SerializeField] private float _attackRecovery = 0.5f;
         [Tooltip("기본 공격 판정 부채꼴 각도(도) (Minion 90, Brute 100, Rogue 90 — 기획 7.1 범위는 제안)")]
         [SerializeField, Range(0f, 360f)] private float _attackAngle = 90f;
-        [Tooltip("가안 (11/26). 기본 공격 예비 동작 중에도 대상 쪽으로 따라붙는 속도 (이동 속도 배율). 0이면 제자리에서 휘두른다. 칼 Minion 0.8, 창병 0.6")]
+        [Tooltip("가안 (11/26). 기본 공격 예비 동작 중에도 대상 쪽으로 따라붙는 속도 (이동 속도 배율). 0이면 제자리에서 휘두른다. 11/26: 미니언은 방향을 고정하고 이 속도로 돌진하므로 1 안팎(칼 1.2, 창 1.1)으로 둬서 뒤로 걷기만 하면 따라잡히게 한다")]
         [SerializeField, Min(0f)] private float _attackWindupChaseSpeed;
-        [Tooltip("가안 (11/26). 판정 순간 대상 쪽으로 달려드는 최대 거리 (m). 이미 가까우면 덜 달려든다. 0이면 없음. 칼 Minion 0.5(반 걸음), 창병 1.4")]
+        [Tooltip("가안 (11/26). 판정 순간 대상 쪽으로 달려드는 최대 거리 (m). 이미 가까우면 덜 달려든다. 0이면 없음. 칼 1.2, 창 1.5")]
         [SerializeField, Min(0f)] private float _attackLungeDistance;
+        [Tooltip("가안 (11/26 송재현). 미니언이 공격 거리 밖에서 시작하는 돌진 공격의 예비 동작(초). 방향을 고정하고 돌진하므로 짧은 공격(AttackWindup)보다 길게 둬서 잘 움직이면 피하게 한다. 0이면 AttackWindup")]
+        [SerializeField, Min(0f)] private float _dashWindup;
 
         [Header("특수 스킬 (Brute 돌진 / Rogue 덮치기)")]
         [SerializeField] private float _specialWarning;
@@ -175,6 +177,18 @@ namespace BoneBreaker
         [Tooltip("새 후보가 지금 대상보다 이 거리(m) 넘게 더 가까울 때만 대상을 바꾼다 (가안)")]
         [SerializeField] private float _retargetSwitchMargin = 2f;
 
+        [Header("특수 몬스터 연계 (가안, 11/26 송재현)")]
+        [Tooltip("이 거리(m) 안에 넘어지거나 붙잡힌 파티원이 있으면 그쪽을 먼저 노린다 (로그·브루트가 무력화한 대상에 몰려든다). 0이면 끔. 가안: 미니언 8, 폭탄병 14")]
+        [SerializeField, Min(0f)] private float _preferIncapacitatedRange;
+        [Tooltip("넘어지거나 붙잡힌 대상을 기본 공격으로 때릴 때 피해 배율. 가안: 미니언 1.5, 나머지 1")]
+        [SerializeField, Min(0f)] private float _incapacitatedDamageMultiplier = 1f;
+        [Tooltip("Brute 돌진에 밀려난 대상이 벽에 부딪히면 주는 추가 피해. 0이면 없음. 가안 15")]
+        [SerializeField, Min(0f)] private float _chargeWallSlamDamage;
+        [Tooltip("핵심 스킬(브루트 돌진·로그 덮치기·마법사 마법탄) 예측 조준. 대상이 움직이던 속도로 맞을 때까지 간다고 보고 그 자리를 노린다. 0 = 지금 자리, 1 = 완전히 예측. 가안 1")]
+        [SerializeField, Min(0f)] private float _aimLeadRatio;
+        [Tooltip("폭탄병 심지가 타는 동안 대상 쪽으로 따라가는 속도(m/s). 경고 원이 진하게 깜빡이기 시작하면 멈춘다. 0이면 제자리. 가안 4 (플레이어 5보다 느리게)")]
+        [SerializeField, Min(0f)] private float _fuseChaseSpeed;
+
         [Header("공격 슬롯")]
         [SerializeField] private bool _usesAttackSlot = true;
         [Tooltip("슬롯이 다 찼을 때 대상 둘레에서 서성이며 기다리는 원의 반지름 (최소, 최대 m) (가안)")]
@@ -235,6 +249,7 @@ namespace BoneBreaker
         public float AttackRecovery => _attackRecovery;
         public float AttackAngle => _attackAngle;
         public float AttackWindupChaseSpeed => _attackWindupChaseSpeed;
+        public float DashWindup => _dashWindup;
         public float AttackLungeDistance => _attackLungeDistance;
         public float SpecialWarning => _specialWarning;
         public float SpecialRange => _specialRange;
@@ -307,6 +322,11 @@ namespace BoneBreaker
         public float LongStaggerSeconds => _longStaggerSeconds;
         public float RetargetInterval => _retargetInterval;
         public float RetargetSwitchMargin => _retargetSwitchMargin;
+        public float PreferIncapacitatedRange => _preferIncapacitatedRange;
+        public float IncapacitatedDamageMultiplier => _incapacitatedDamageMultiplier;
+        public float ChargeWallSlamDamage => _chargeWallSlamDamage;
+        public float AimLeadRatio => _aimLeadRatio;
+        public float FuseChaseSpeed => _fuseChaseSpeed;
         public bool UsesAttackSlot => _usesAttackSlot;
         public Vector2 SlotWaitRadiusRange => _slotWaitRadiusRange;
         public float SlotEngageMargin => _slotEngageMargin;

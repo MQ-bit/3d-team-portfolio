@@ -8,6 +8,8 @@ namespace BoneBreaker.Enemy
     /// 매 프레임 고르지 않고 EnemyData.RetargetInterval마다, 새 후보가 EnemyData.RetargetSwitchMargin 이상 더 가까울 때만 바꿔서 대상이 흔들리지 않게 한다.
     /// avoidIncapacitated(Brute, 기획 7.4)면 넘어짐·붙잡힘 상태가 아닌 대상을 먼저 고르고, 지금 대상이 무력화되면
     /// 거리 여유 없이 다른 대상으로 바꾼다. 무력화되지 않은 대상이 없으면 무력화된 대상을 그대로 노린다(공격 여부는 Behaviour가 정한다).
+    /// preferIncapacitatedRange(11/26 송재현, 미니언·폭탄병)가 0보다 크면 그 거리 안의 넘어지거나 붙잡힌 대상을 거리 여유 없이 먼저 노린다
+    /// (로그가 붙잡고 브루트가 넘어뜨린 대상에 잡몹이 몰려든다).
     /// EnemyController가 하나씩 갖는다.
     /// </summary>
     public sealed class TargetSelector
@@ -23,7 +25,9 @@ namespace BoneBreaker.Enemy
 
         /// <param name="retargetInterval">다시 고르는 간격(초). EnemyData.RetargetInterval</param>
         /// <param name="switchMargin">새 후보가 이만큼(m) 더 가까워야 바꾼다. EnemyData.RetargetSwitchMargin</param>
-        public void Tick(Vector3 self, float deltaTime, bool avoidIncapacitated, float retargetInterval, float switchMargin)
+        /// <param name="preferIncapacitatedRange">이 거리(m) 안의 무력화된 대상을 먼저 노린다. 0이면 끔. EnemyData.PreferIncapacitatedRange</param>
+        public void Tick(Vector3 self, float deltaTime, bool avoidIncapacitated, float retargetInterval, float switchMargin,
+                         float preferIncapacitatedRange = 0f)
         {
             // 대상이 쓰러지거나 사라지면 기다리지 않고 바로 다시 고른다
             if (HasCurrent && !IsValid(Current))
@@ -39,6 +43,13 @@ namespace BoneBreaker.Enemy
             if (!TryFindNearest(self, avoidIncapacitated, out PartyMember best, out float bestSqr))
             {
                 Drop();     // Clear()를 쓰면 타이머가 0이 되어 대상이 없을 때 매 프레임 스캔한다
+                return;
+            }
+
+            if (preferIncapacitatedRange > 0f && TryFindIncapacitated(self, preferIncapacitatedRange, out PartyMember downed))
+            {
+                Current = downed;
+                HasCurrent = true;
                 return;
             }
 
@@ -116,6 +127,33 @@ namespace BoneBreaker.Enemy
             }
 
             return found;
+        }
+
+        // range 안에서 가장 가까운, 넘어지거나 붙잡힌 대상
+        private static bool TryFindIncapacitated(Vector3 self, float range, out PartyMember found)
+        {
+            found = default;
+            float bestSqr = range * range;
+            bool any = false;
+            IReadOnlyList<PartyMember> members = Party.Members;
+            for (int i = 0; i < members.Count; i++)
+            {
+                PartyMember member = members[i];
+                if (!IsValid(member) || !IsIncapacitated(member))
+                    continue;
+
+                Vector3 offset = member.Object.transform.position - self;
+                offset.y = 0f;
+                float sqr = offset.sqrMagnitude;
+                if (sqr <= bestSqr)
+                {
+                    found = member;
+                    bestSqr = sqr;
+                    any = true;
+                }
+            }
+
+            return any;
         }
 
         // 쓰러진 동료도 목록에 남아 있으므로 체력으로 거른다.

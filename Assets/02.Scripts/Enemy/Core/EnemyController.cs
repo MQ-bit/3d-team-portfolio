@@ -39,6 +39,12 @@ namespace BoneBreaker.Enemy
         private EnemyHaste _haste;
 
         public EnemyType Type => _data.EnemyType;
+
+        /// <summary>
+        /// 이 거리 안이면 공격을 시작한다 (ChaseState·SlotWaitState): 공격 거리 + 달려드는 거리.
+        /// 미니언은 공격 거리 밖에서 시작하면 돌진 공격, 안이면 짧은 공격이 된다 (AttackState).
+        /// </summary>
+        public float AttackStartRange => _data.AttackRange + _data.AttackLungeDistance;
         public EnemyData Data => _data;
         public Health Health => _health;
         public EnemyMotor Motor => _motor;
@@ -144,7 +150,7 @@ namespace BoneBreaker.Enemy
             if (_health.IsAlive)
             {
                 _targets.Tick(transform.position, deltaTime, _behaviour.AvoidsIncapacitatedTargets,
-                              _data.RetargetInterval, _data.RetargetSwitchMargin);
+                              _data.RetargetInterval, _data.RetargetSwitchMargin, _data.PreferIncapacitatedRange);
                 // 대상이 바뀌거나 사라지면 이전 대상의 슬롯을 돌려준다
                 if (HasSlot && (!_targets.HasCurrent || _targets.Current.Object != _slotTarget))
                     ReleaseSlot();
