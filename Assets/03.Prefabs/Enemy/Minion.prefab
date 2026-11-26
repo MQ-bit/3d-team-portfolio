@@ -776,7 +776,7 @@ Animator:
   m_GameObject: {fileID: 3868967261479664581}
   m_Enabled: 1
   m_Avatar: {fileID: 9000000, guid: 8d2c2d208b7289943926b51862d83671, type: 3}
-  m_Controller: {fileID: 9100000, guid: 8f0c5e00183c1104cb65def67b91b1a8, type: 2}
+  m_Controller: {fileID: 22100000, guid: ed5d5fc9a1464eb4888fda471426c062, type: 2}
   m_CullingMode: 1
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
@@ -820,9 +820,9 @@ MonoBehaviour:
   _pounceWindupStateName: PounceWindup
   _grabPinStateName: GrabPin
   _speedParamName: Speed
-  _attackClipName: Melee_1H_Attack_Stab
-  _fallbackAttackClipLength: 1
-  _attackImpactNormalized: 0.3
+  _attackClipName: Melee_1H_Attack_Slice_Horizontal
+  _fallbackAttackClipLength: 1.37
+  _attackImpactNormalized: 0.17
   _hitClipName: Hit_B
   _fallbackHitClipLength: 0.9
   _hitPlaybackSpeed: 1.5

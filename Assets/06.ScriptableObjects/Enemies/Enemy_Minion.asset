@@ -19,10 +19,12 @@ MonoBehaviour:
   _spawnSeconds: 0.8
   _attackDamage: 6
   _attackInterval: 1
-  _attackRange: 1.5
-  _attackWindup: 0.4
+  _attackRange: 1.8
+  _attackWindup: 0.35
   _attackRecovery: 0.5
-  _attackAngle: 90
+  _attackAngle: 150
+  _attackWindupChaseSpeed: 0.8
+  _attackLungeDistance: 0.5
   _specialWarning: 0
   _specialRange: 0
   _specialDamage: 0
@@ -47,6 +49,7 @@ MonoBehaviour:
   _pounceMinRange: 0
   _pounceBackoffDistance: 0
   _pounceBackoffSpeed: 0
+  _pounceBackoffFrontAngle: 0
   _pounceAimLockSeconds: 0
   _pounceLeapSeconds: 0
   _pounceCatchRadius: 0
@@ -55,6 +58,35 @@ MonoBehaviour:
   _grabReleaseStunSeconds: 0
   _grabRetreatDistance: 0
   _grabTickSeconds: 1
+  _armorStage2HpRatio: 0
+  _armorStage3HpRatio: 0
+  _armorBreakSeconds: 0
+  _stage2MoveMultiplier: 1
+  _stage2AttackSpeedMultiplier: 1
+  _stage3MoveMultiplier: 1
+  _stage3AttackSpeedMultiplier: 1
+  _stage3ChargeChain: 1
+  _chargeChainDelay: 0
+  _chainChargeMinRange: 0
+  _stage3ChargeCooldownMultiplier: 1
+  _comboGapSeconds: 0
+  _comboSecondWindup: 0.35
+  _skirmishStrikeRange: {x: 0, y: 0}
+  _skirmishRadius: 0
+  _skirmishTimeout: 0
+  _backstabAngle: 110
+  _backstabMultiplier: 1
+  _rangedKeepDistance: {x: 0, y: 0}
+  _projectileSpeed: 0
+  _buffAttackSpeedBonus: 0
+  _buffMoveSpeedBonus: 0
+  _buffSeconds: 0
+  _buffMinAllies: 1
+  _buffMaxTargets: 5
+  _rangedRepositionInterval: 0.5
+  _rangedArriveDistance: 0.75
+  _rangedStuckSeconds: 0.5
+  _rangedStuckSpeed: 0.3
   _staggerResistanceBasic: 0
   _staggerResistanceSkill: 0
   _pullImmune: 0
