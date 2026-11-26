@@ -7,6 +7,7 @@ namespace BoneBreaker
     /// <summary>
     /// 결과 화면 공통 모양 (11/23). 게임 오버(던전 씬, ResultScreen)와 탈출 성공(엔딩 씬, EndingResultScreen)이 같은 판을 쓴다.
     /// 어두운 막 위에 돌 테두리 판: 제목 · 한 줄 평 · 기록 네 칸(처치, 도달 레벨, 플레이 시간, 구출한 동료) · [다시 하기] [직업 선택].
+    /// 재료는 인게임 HUD와 같다 (테마의 HUD 톤: 돌 테두리·돌결 판·스킬 칸 테두리). 게임 오버 제목은 체력 구슬의 붉은색.
     /// 기록 칸은 차례로 떠오르며 숫자가 0부터 올라간다. 기록이 없는 칸은 "-"로 둔다.
     /// 모양은 UIKit 테마를 따르고, 실제 시간으로 움직인다 (시간이 멈춰 있어도 돈다). 값은 모두 연출 값이다.
     /// </summary>
@@ -16,11 +17,14 @@ namespace BoneBreaker
         private const int TileCount = 4;
         private const float TileStagger = 0.12f;
         private const float CountUpSeconds = 0.8f;
-        private static readonly Vector2 PanelSize = new Vector2(1060f, 620f);
-        private static readonly Vector2 TileSize = new Vector2(210f, 150f);
+        private static readonly Vector2 PanelSize = new Vector2(1000f, 600f);
+        private const float PanelScale = 1.3f;      // 화면에 띄우는 배율 (1300×780)
+        private static readonly Vector2 TileSize = new Vector2(190f, 110f);
         private static readonly string[] TileLabels = { "처치", "도달 레벨", "플레이 시간", "구출한 동료" };
 
         private CanvasGroup _group;
+        private Image _titleGlow;
+        private Image _divider;
         private Text _title;
         private Text _subtitle;
         private readonly CanvasGroup[] _tiles = new CanvasGroup[TileCount];
@@ -31,8 +35,9 @@ namespace BoneBreaker
         /// <summary>parent 아래에 결과 판을 만든다 (처음엔 숨김). 버튼 동작은 부르는 쪽이 정한다.</summary>
         public static ResultPanel Create(Transform parent, UnityAction onRestart, UnityAction onClassSelect)
         {
-            var go = new GameObject(nameof(ResultPanel));
+            var go = new GameObject(nameof(ResultPanel), typeof(RectTransform));
             go.transform.SetParent(parent, false);
+            UIKit.Stretch((RectTransform)go.transform);   // 결과 화면 프리팹(캔버스) 안에 들어가도 화면을 꽉 채운다
             ResultPanel panel = go.AddComponent<ResultPanel>();
             panel.Build(onRestart, onClassSelect);
             return panel;
@@ -43,7 +48,11 @@ namespace BoneBreaker
             UIThemeData theme = UIKit.Theme;
             _summary = summary;
             _title.text = title;
-            _title.color = cleared ? theme.Accent : theme.Text;
+            // 탈출 성공은 금빛, 게임 오버는 체력 구슬의 붉은색. 제목 뒤 빛과 구분선도 같은 색
+            Color tone = cleared ? theme.Accent : theme.HudRed;
+            _title.color = tone;
+            _titleGlow.color = new Color(tone.r, tone.g, tone.b, 0.22f);
+            _divider.color = new Color(tone.r, tone.g, tone.b, 0.5f);
             _subtitle.text = Comment(summary, cleared);
             UIKit.EnsureEventSystem();
             _group.gameObject.SetActive(true);
@@ -108,35 +117,46 @@ namespace BoneBreaker
             return summary.Rescued > 0 ? "동료를 남겨 둔 채 쓰러졌다…" : "홀로 던전의 어둠에 쓰러졌다…";
         }
 
+        // 인게임 HUD와 같은 재료로 만든다: 미니맵의 돌 테두리 + 스킬바의 돌결 판,
+        // 기록 칸과 버튼은 스킬 칸 테두리(마우스를 올리면 체력 구슬의 붉은색), 칸 이름은 스킬 칸 아래 키 표시처럼 칸 밑에 둔다
         private void Build(UnityAction onRestart, UnityAction onClassSelect)
         {
             UIThemeData theme = UIKit.Theme;
-            UIKit.CreateCanvas("ResultCanvas", transform, SortingOrder, out _group);
+            Canvas canvas = UIKit.CreateCanvas("ResultCanvas", transform, SortingOrder, out _group);
+            if (!canvas.isRootCanvas)
+            {
+                // 다른 캔버스 안에 만들어지면 100×100으로 줄고 정렬도 부모를 따른다: 부모를 꽉 채우고 정렬 순서는 따로 갖는다
+                canvas.overrideSorting = true;
+                canvas.sortingOrder = SortingOrder;
+                UIKit.Stretch((RectTransform)canvas.transform);
+            }
+
             Transform root = _group.transform;
 
             Image dim = UIKit.CreateImage("Dim", root, null, theme.Dim);
             dim.raycastTarget = true;   // 뒤의 게임 화면을 누르지 않게 막는다
             UIKit.Stretch(dim.rectTransform);
 
-            Image frame = UIKit.CreateFramedPanel("Frame", root, Vector2.zero, PanelSize);
-            RectTransform box = frame.rectTransform;
+            RectTransform box = UIKit.CreateFramedPanel("Frame", root, Vector2.zero, PanelSize).rectTransform;
+            box.localScale = Vector3.one * PanelScale;   // 판 전체(안의 글·칸·버튼 포함)를 같은 비율로 키운다
 
-            _title = UIKit.CreateText("Title", box, string.Empty, theme.TitleSize + 20, theme.Text, FontStyle.Bold);
-            _title.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.7f);
-            UIKit.Place(_title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 205f), new Vector2(PanelSize.x - 60f, 110f));
+            _titleGlow = UIKit.CreateImage("TitleGlow", box, UIKit.SoftGlow, Color.clear);
+            UIKit.Place(_titleGlow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 200f), new Vector2(PanelSize.x * 0.7f, 200f));
+            _title = UIKit.CreateTitle("Title", box, string.Empty, theme.TitleSize + 20);   // 색은 Show에서 결과에 맞춰 바꾼다
+            UIKit.Place(_title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 200f), new Vector2(PanelSize.x - 60f, 110f));
 
             _subtitle = UIKit.CreateText("Comment", box, string.Empty, theme.BodySize - 2, theme.SubText);
-            UIKit.Place(_subtitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 135f), new Vector2(PanelSize.x - 60f, 44f));
+            UIKit.Place(_subtitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 128f), new Vector2(PanelSize.x - 60f, 44f));
 
-            Image divider = UIKit.CreateImage("Divider", box, null, new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.4f));
-            UIKit.Place(divider.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 105f), new Vector2(PanelSize.x * 0.6f, 2f));
+            _divider = UIKit.CreateDivider(box, PanelSize.x * 0.6f, 0.4f);
+            UIKit.Place(_divider.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 98f), _divider.rectTransform.sizeDelta);
 
-            float gap = 22f;
+            float gap = 26f;
             float total = TileCount * TileSize.x + (TileCount - 1) * gap;
             for (int i = 0; i < TileCount; i++)
             {
                 float x = -total * 0.5f + TileSize.x * 0.5f + i * (TileSize.x + gap);
-                BuildTile(box, i, new Vector2(x, -5f));
+                BuildTile(box, i, new Vector2(x, 10f));
             }
 
             float buttonGap = theme.ButtonSize2.x * 0.5f + 24f;
@@ -146,18 +166,20 @@ namespace BoneBreaker
             _group.gameObject.SetActive(false);
         }
 
+        // 스킬 칸처럼 어두운 바탕 + 칸 테두리. 값은 칸 안, 이름은 칸 밑 (스킬 칸 아래 키 표시처럼)
         private void BuildTile(RectTransform box, int index, Vector2 position)
         {
             UIThemeData theme = UIKit.Theme;
-            Image tile = UIKit.CreateFramedPanel("Stat_" + TileLabels[index], box, position, TileSize);
+            Image tile = UIKit.CreateSlot("Stat_" + TileLabels[index], box, position, TileSize);
             _tiles[index] = tile.gameObject.AddComponent<CanvasGroup>();
 
-            Text value = UIKit.CreateText("Value", tile.rectTransform, "-", theme.HeadingSize, theme.Accent, FontStyle.Bold);
-            UIKit.Place(value.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 16f), new Vector2(TileSize.x - 16f, 64f));
+            Text value = UIKit.CreateText("Value", tile.rectTransform, "-", theme.HeadingSize, theme.Text, FontStyle.Bold);
+            value.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.7f);
+            UIKit.Stretch(value.rectTransform);
             _values[index] = value;
 
             Text label = UIKit.CreateText("Label", tile.rectTransform, TileLabels[index], theme.BodySize - 6, theme.SubText);
-            UIKit.Place(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -40f), new Vector2(TileSize.x - 16f, 34f));
+            UIKit.Place(label.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -26f), new Vector2(TileSize.x + 20f, 34f));
         }
     }
 }

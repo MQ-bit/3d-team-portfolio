@@ -115,7 +115,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ResultScreen
   _flow: {fileID: 0}
-  _root: {fileID: 0}
   _theme: {fileID: 0}
   _boneCounter: {fileID: 0}
   _runStats: {fileID: 0}
