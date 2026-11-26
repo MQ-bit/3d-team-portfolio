@@ -613,8 +613,9 @@ public class UI_Tutorial : MonoBehaviour
         }
     }
 
+    /// <summary>본 안내 기록을 지운다. 다음 판부터 다시 나온다 (DebugCheats Shift+F5도 부른다, 11/26 송재현).</summary>
     [ContextMenu("안내 본 기록 지우기 (다음 플레이에 다시 나옴)")]
-    private void ResetSeen()
+    public void ResetSeen()
     {
         if (_data == null)
         {
