@@ -1367,6 +1367,8 @@ MonoBehaviour:
   _tattooPrefab: {fileID: 7768975769695273049, guid: 2ba43d3d24f5faf4a8455870f7251e52, type: 3}
   _berserkAttack: {fileID: 1569453610375996468}
   _impactDebrisPrefab: {fileID: 6731977475243585933, guid: 0955f17b0391a2b4ba1df72c47fcfd0e, type: 3}
+  _drainPrefab: {fileID: 3936610821585323533, guid: 8a80a96750130734ea8547333a4be38f, type: 3}
+  _absorbPrefab: {fileID: 5831559863516686083, guid: d2372411e63144f4ea8974a0c220cafa, type: 3}
 --- !u!114 &6244503256819322138
 MonoBehaviour:
   m_ObjectHideFlags: 0
