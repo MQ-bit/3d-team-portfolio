@@ -487,7 +487,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
         // 뼈 투자는 없어졌다: 강화는 레벨업 증강 선택으로 오른다 (준비 중)
         float noteY = statFirstRow + statRowStep * 6f + 10f;
-        Label(root, "능력치는 레벨업 증강으로 강화한다 (준비 중)", colX + 12f, noteY, colW - 24f, 32f, 15, PaperSubText,
+        Label(root, "레벨업 증강으로 강화 (준비 중)", colX + 12f, noteY, colW - 24f, 32f, 15, PaperSubText,
             TextAnchor.MiddleLeft, FontStyle.Bold);
     }
 
