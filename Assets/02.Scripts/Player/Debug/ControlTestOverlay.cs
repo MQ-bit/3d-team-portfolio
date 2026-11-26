@@ -19,6 +19,12 @@ public class ControlTestOverlay : MonoBehaviour
 
     private void OnGUI()
     {
+        if (UI_CharacterBook.IsVisible)
+        {
+            return;
+        }
+
+
         // 기본 글씨가 작아서 키운다
         GUI.skin.label.fontSize = 18;
         GUI.skin.label.fontStyle = FontStyle.Bold;

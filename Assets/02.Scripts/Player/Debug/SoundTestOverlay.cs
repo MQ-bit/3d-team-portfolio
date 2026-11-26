@@ -185,6 +185,12 @@ public class SoundTestOverlay : MonoBehaviour
 
     private void OnGUI()
     {
+        if (UI_CharacterBook.IsVisible)
+        {
+            return;
+        }
+
+
         // 다른 오버레이가 GUI.skin.label 글꼴을 바꾸므로 자기 스타일을 쓴다
         _label ??= new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, wordWrap = false };
         const float x = 10f;

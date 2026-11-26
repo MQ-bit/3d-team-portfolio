@@ -85,6 +85,12 @@ public class TraitDebugPanel : MonoBehaviour
 
     private void OnGUI()
     {
+        if (UI_CharacterBook.IsVisible)
+        {
+            return;
+        }
+
+
         // 다른 OnGUI 도구와 글꼴 설정을 서로 덮어쓰지 않도록 자기 스타일을 쓴다
         _label ??= new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold };
         _toggle ??= new GUIStyle(GUI.skin.toggle) { fontSize = 15 };

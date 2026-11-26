@@ -157,6 +157,22 @@ public class UI_SkillSlot : MonoBehaviour
     // 테마는 다른 화면이 Awake에서 넣으므로 Start에서 꾸민다
     private void Start()
     {
+        if (transform.Find("Border") is RectTransform borderRect
+            && borderRect.TryGetComponent(out Image border))
+        {
+            Sprite frame = Resources.Load<Sprite>("UILevelUpCard");
+            if (frame != null)
+            {
+                border.sprite = frame;
+                border.material = null;
+                border.type = Image.Type.Sliced;
+                border.fillCenter = false;
+                border.pixelsPerUnitMultiplier = _slot == SkillSlot.Passive ? 17f : 14f;
+                border.color = _slot == SkillSlot.R ? Color.white : new Color(0.92f, 0.92f, 0.92f);
+            }
+        }
+
+
         BuildReadyGlow();
         BuildKeyCap();
         BuildChargeBadge();

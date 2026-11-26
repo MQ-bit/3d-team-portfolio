@@ -90,7 +90,6 @@ public class UI_TraitBar : MonoBehaviour
         public Image Frame;
         public GameObject LockCover;
         public Text LockText;
-        public Image LockIcon;
         public Text KeyHint;
         public RectTransform PipRoot;
         public GameObject DoneBadge;
@@ -203,8 +202,8 @@ public class UI_TraitBar : MonoBehaviour
         {
             // 포인트를 쓸 칸(안 산 특성)에만 단축키를 띄운다: 지금 살 수 있으면 금색, 모자라면 회색 (잠긴 칸은 레벨 해금이라 빼다).
             // 이미 산 칸(무료 교체)·다 찬 칸은 띄우지 않는다
-            bool needsBones = view.Mode == Mode.Buy;
-            bool showHint = held && needsBones;
+            bool canBuyTrait = view.Mode == Mode.Buy;
+            bool showHint = held && canBuyTrait;
             if (view.KeyHint == null)
             {
                 continue;
@@ -471,7 +470,6 @@ public class UI_TraitBar : MonoBehaviour
         view.LockCover.SetActive(view.Mode == Mode.Locked);
         if (view.Mode == Mode.Locked && _skillBook != null)
         {
-            view.LockIcon.gameObject.SetActive(false);
             view.LockText.rectTransform.anchoredPosition = Vector2.zero;
             view.LockText.text = $"Lv. {_skillBook.GetUnlockLevel(view.Slot.Slot)}\n해금";
         }
@@ -1034,10 +1032,6 @@ public class UI_TraitBar : MonoBehaviour
         view.LockText = CreateText("Label", cover.rectTransform, SmallSize, TextAnchor.MiddleCenter, Cream);
         view.LockText.fontStyle = FontStyle.Bold;
         Stretch(view.LockText.rectTransform, 0f, 0f, 0f, 0f);
-        // 잠긴 칸 위 아이콘 자리 (11/26부터 쓰지 않아 늘 꺼 둔다)
-        view.LockIcon = UIKit.CreateBoneIcon(cover.rectTransform, 17f);
-        view.LockIcon.rectTransform.anchoredPosition = new Vector2(0f, 14f);
-        view.LockIcon.gameObject.SetActive(false);
         view.LockCover.SetActive(false);
 
         // Ctrl을 누르고 있는 동안 칸 위에 뜨는 단축키 (Ctrl+Q). 칸 위에 놓는다

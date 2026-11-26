@@ -4,12 +4,12 @@ using BoneBreaker;
 using UnityEngine;
 using UnityEngine.UI;
 
+[RequireComponent(typeof(PlayerLeveling))]
 internal sealed class UI_LevelUpReward : MonoBehaviour
 {
     internal enum RewardKind
     {
         Stat,
-        Skill,
         Trait
     }
 
@@ -20,14 +20,16 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         public readonly string Title;
         public readonly string Change;
         public readonly string Description;
+        public readonly Action Apply;
 
-        public Option(RewardKind kind, Sprite icon, string title, string change, string description)
+        public Option(RewardKind kind, Sprite icon, string title, string change, string description, Action apply)
         {
             Kind = kind;
             Icon = icon;
             Title = title;
             Change = change;
             Description = description;
+            Apply = apply;
         }
     }
 
@@ -55,11 +57,108 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     private float _pickedAt;
     private UI_Card _picked;
     private Color _accent;
-    private Action<Option> _onSelected;
+    private PlayerLeveling _leveling;
+    private int _observedLevel;
+    private int _pendingRewards;
 
-    internal bool IsOpen => _canvas != null;
+    private bool IsOpen => _canvas != null;
 
-    internal bool Show(string heroName, ClassType heroClass, IReadOnlyList<Option> options, Action<Option> onSelected)
+    private void OnEnable()
+    {
+        _leveling = GetComponent<PlayerLeveling>();
+        _observedLevel = _leveling.Level;
+        _leveling.Changed += OnLevelingChanged;
+    }
+
+    private void OnLevelingChanged()
+    {
+        _pendingRewards += Mathf.Max(0, _leveling.Level - _observedLevel);
+        _observedLevel = _leveling.Level;
+    }
+
+    private void ShowPendingReward()
+    {
+        if (_pendingRewards == 0 || TimeControl.IsPaused || Time.timeScale <= 0f || !Party.HasPlayer)
+        {
+            return;
+        }
+
+        PartyMember hero = Party.Player;
+        if (!ReferenceEquals(hero.Leveling, _leveling) || hero.Object == null || hero.Health?.IsAlive == false)
+        {
+            return;
+        }
+
+        var options = new List<Option>(3);
+        if (hero.Object.TryGetComponent(out TraitBook book) && hero.Object.TryGetComponent(out SkillBook skills))
+        {
+            foreach (TraitData trait in book.Traits)
+            {
+                if (trait == null || !skills.IsUnlocked(trait.Slot) || !book.CanLearn(trait))
+                {
+                    continue;
+                }
+
+                Sprite icon = hero.Object.GetComponent<PlayerMovement>()?.ClassStats?.GetSkill(trait.Slot)?.Icon;
+                options.Add(new Option(RewardKind.Trait, icon, trait.DisplayName,
+                    $"{book.PriceOf(trait)}P", trait.Description, () => book.TryLearn(trait)));
+                break;
+            }
+        }
+
+        HeroUpgrades upgrades = HeroUpgrades.Current;
+        if (upgrades != null && upgrades.Data != null)
+        {
+            AddStatOption(options, hero, upgrades, HeroUpgrade.MaxHealth, "최대 체력", "최대 체력이 증가합니다.", "0", hero.Health?.Max ?? 0f);
+            AddStatOption(options, hero, upgrades, HeroUpgrade.BasicDamage, "기본 공격", "기본 공격 피해 배율이 증가합니다.", "×0.00", 1f);
+            if (hero.Class == ClassType.Mage)
+            {
+                AddStatOption(options, hero, upgrades, HeroUpgrade.SkillRecovery, "구슬 회복 시간 감소", "마법 구슬이 더 빨리 회복됩니다.", "0%");
+            }
+            else
+            {
+                AddStatOption(options, hero, upgrades, HeroUpgrade.SkillRecovery, "스킬 대기시간 감소", "스킬 대기시간이 줄어듭니다.", "0%");
+            }
+            AddStatOption(options, hero, upgrades, HeroUpgrade.ResourceRecovery, "자원 회복", "직업 자원 회복량이 증가합니다.", "+0.##");
+            AddStatOption(options, hero, upgrades, HeroUpgrade.ResourceCapacity, "최대 자원", "직업 자원 최대치가 증가합니다.", "+0");
+        }
+
+        string heroName = hero.Class switch
+        {
+            ClassType.Berserker => "Berserker",
+            ClassType.Crossbow => "Rogue",
+            _ => "Mage",
+        };
+        if (options.Count == 0)
+        {
+            _pendingRewards = 0;
+        }
+        else if (Show(heroName, hero.Class, options))
+        {
+            _pendingRewards--;
+        }
+    }
+
+    private static void AddStatOption(List<Option> options, PartyMember hero, HeroUpgrades upgrades,
+        HeroUpgrade upgrade, string title, string description, string format, float baseline = 0f)
+    {
+        if (options.Count >= 3 || !upgrades.CanAdd(hero.Class, upgrade))
+        {
+            return;
+        }
+
+        int rank = upgrades.Rank(hero.Class, upgrade);
+        float oldBonus = upgrades.Data.Bonus(upgrade, rank);
+        float newBonus = upgrades.Data.Bonus(upgrade, rank + 1);
+        float current = upgrade == HeroUpgrade.MaxHealth ? baseline : baseline + oldBonus;
+        float next = current + newBonus - oldBonus;
+        options.Add(new Option(RewardKind.Stat, null, title,
+            $"{current.ToString(format)} → {next.ToString(format)}", description,
+            () => upgrades.TryAddRanks(hero.Object, upgrade)));
+    }
+
+
+    private bool Show(string heroName, ClassType heroClass, IReadOnlyList<Option> options)
     {
         if (IsOpen || options.Count == 0 || TimeControl.IsPaused || Time.timeScale <= 0f)
         {
@@ -108,7 +207,6 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
             CharacterInput.SetEnabled(_body, false);
         }
 
-        _onSelected = onSelected;
         _openedAt = Time.unscaledTime;
         TimeControl.Set(this, 0f);
         return true;
@@ -128,7 +226,6 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         category.text = option.Kind switch
         {
             RewardKind.Stat => "능력치 증가",
-            RewardKind.Skill => "스킬 레벨업",
             _ => "특성 획득",
         };
         category.color = _accent;
@@ -163,6 +260,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     {
         if (!IsOpen)
         {
+            ShowPendingReward();
             return;
         }
 
@@ -181,9 +279,8 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
             if (exit >= 1f)
             {
                 Option option = _picked.Option;
-                Action<Option> onSelected = _onSelected;
                 Close();
-                onSelected?.Invoke(option);
+                option.Apply();
             }
 
             return;
@@ -204,7 +301,11 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         }
     }
 
-    private void OnDisable() => Close();
+    private void OnDisable()
+    {
+        _leveling.Changed -= OnLevelingChanged;
+        Close();
+    }
 
     private void Close()
     {
@@ -223,7 +324,6 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
 
         _restoreInput = false;
         _body = null;
-        _onSelected = null;
         _picked = null;
         _cards.Clear();
     }
