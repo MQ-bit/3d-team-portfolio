@@ -1727,20 +1727,27 @@ MonoBehaviour:
   _outerExtend: 0.3
   _lifetime: 0.4
   _taper: 0.85
-  _textureLength: 2.5
-  _wobbleFrequency: 1.6
-  _wobbleAmount: 0.3
+  _textureLength: 3
+  _wobbleFrequency: 0.8
+  _wobbleAmount: 0
   _glowMaterial: {fileID: 2100000, guid: 2808d0c637ba48848902ec28cc1f11be, type: 2}
-  _head: {r: 1.6, g: 1.25, b: 1.05, a: 1}
-  _mid: {r: 1.45, g: 0.28, b: 0.08, a: 0.95}
-  _tail: {r: 0.7, g: 0.04, b: 0.02, a: 0}
-  _glowCenter: 0.72
-  _glowWidth: {x: 0.95, y: 0.48, z: 0.08}
+  _head: {r: 1.5, g: 1.5, b: 1.5, a: 1}
+  _mid: {r: 1.2, g: 1.2, b: 1.2, a: 1}
+  _tail: {r: 1, g: 1, b: 1, a: 0}
+  _glowCenter: 1
+  _glowAnchor: 1
+  _stretchGlowTexture: 1
+  _glowWidth: {x: 1, y: 1, z: 0.7}
+  _coreEdge: 1
+  _coreHead: {r: 2.6, g: 1.8, b: 1.3, a: 1}
+  _coreTail: {r: 1.8, g: 0.45, b: 0.15, a: 0}
+  _coreWidth: {x: 0, y: 0, z: 0}
+  _coreLifeScale: 0.7
   _darkMaterial: {fileID: 2100000, guid: 57c42a910805a0249894f69713674eb0, type: 2}
-  _darkColor: {r: 0.05, g: 0, b: 0.01, a: 0.95}
-  _darkCenter: 0.6
-  _darkWidth: {x: 1.25, y: 2}
-  _darkLifeScale: 1.5
+  _darkColor: {r: 0.01, g: 0, b: 0, a: 0.6}
+  _darkCenter: 1.06
+  _darkWidth: {x: 1.15, y: 1}
+  _darkLifeScale: 1.3
   _distortMaterial: {fileID: 2100000, guid: e7967c19fc84e1745be2c7b25acf43de, type: 2}
   _distortExtra: 0.3
   _distortLifeScale: 1.1
