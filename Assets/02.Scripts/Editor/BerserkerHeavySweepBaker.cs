@@ -56,6 +56,7 @@ public static class BerserkerHeavySweepBaker
 
         var ribbon = new BerserkerSwingTrail.BladeRibbon(go.transform, source, source.transform.localPosition);
         ribbon.SetLifetime(BerserkerSwingTrail.HeavyLifetime);
+        ribbon.SetBand(BerserkerSwingTrail.HeavyBandInner, BerserkerSwingTrail.HeavyBandOuter);
         Gradient gradient = BerserkerSwingTrail.CreateGradient();
         var frames = new List<Mesh>();
         float step = 1f / Fps;

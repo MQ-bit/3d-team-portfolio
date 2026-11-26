@@ -30,7 +30,7 @@ public abstract class ChannelSkillBehaviour : SkillBehaviour
         int maxTicks = Mathf.RoundToInt(context.Value(SkillKeys.MaxTicks));
 
         float elapsed = 0f;
-        float nextTickTime = 0f;
+        float nextTickTime = Mathf.Max(0f, FirstTickDelay(context));
         int tickIndex = 0;
 
         while (elapsed < duration)
@@ -45,6 +45,12 @@ public abstract class ChannelSkillBehaviour : SkillBehaviour
             yield return null;
             elapsed += Time.deltaTime;
         }
+    }
+
+    /// <summary>첫 틱까지 기다리는 시간(초). 준비 동작이 있는 스킬은 그 동안 피해를 주지 않게 늘린다.</summary>
+    protected virtual float FirstTickDelay(in SkillCastContext context)
+    {
+        return 0f;
     }
 
     /// <summary>유지 시작 (연출 시작 등).</summary>
