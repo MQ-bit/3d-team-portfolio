@@ -57,7 +57,7 @@ MonoBehaviour:
   RaidSpawnPoints: 10
   MarkerRevealDistance: 28
   RescueCallDistance: 24
-  RescueCallInterval: 6
-  RescueFarCallInterval: 12
+  RescueCallInterval: 18
+  RescueFarCallInterval: 9
   MaxAttempts: 60
   TemplateAttempts: 12
