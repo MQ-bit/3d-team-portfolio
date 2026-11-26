@@ -178,9 +178,6 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: 2100aeeef1bf9f849984477261f61604, type: 3}
   - ClassType: 2
     Sprite: {fileID: 21300000, guid: 73b3e45d82c0c1841af4a633512cc377, type: 3}
-  _frame: {fileID: 21300000, guid: 3af5024e4d3a2314eb290a591ff5dcd5, type: 3}
-  _portraitFrame: {fileID: 21300000, guid: 89539356c5e04494ebdce46355786324, type: 3}
-  _arrow: {fileID: 0}
   _callLines:
   - ClassType: 0
     Lines:
@@ -200,11 +197,26 @@ MonoBehaviour:
     - "\uC0AC\uC2AC\uB9CC \uD480\uC5B4 \uC8FC\uBA74 \uD568\uAED8 \uC2F8\uC6B8\uAC8C."
     - "\uB9C8\uB825\uC774 \uB9C9\uD614\uC5B4\u2026 \uB3C4\uC640\uC918!"
     - "\uC5EC\uAE30\uC57C, \uBAA9\uC18C\uB9AC \uB098\uB294 \uCABD\uC73C\uB85C!"
+  _farCallLines:
+  - ClassType: 0
+    Lines:
+    - "\uC5B4\uC774! \uB098\uB3C4 \uB370\uB824\uAC00\uB77C!"
+    - "\uADF8\uB0E5 \uAC00\uB294 \uAC70\uB0D0?! \uB3CC\uC544\uC640!"
+    - "\uB098 \uC5C6\uC774 \uBC84\uD2F8 \uC218 \uC788\uACA0\uC5B4?!"
+    - "\uC5EC\uAE30 \uB450\uACE0 \uAC00\uC9C0 \uB9C8\uB77C!"
+  - ClassType: 1
+    Lines:
+    - "\uC7A0\uAE50, \uB098\uB3C4 \uB370\uB824\uAC00!"
+    - "\uC124\uB9C8 \uADF8\uB0E5 \uAC00\uB294 \uAC70\uC57C?"
+    - "\uB3CC\uC544\uC640! \uD654\uC0B4 \uD55C \uBC1C\uC774\uB77C\uB3C4 \uBCF4\uD0E4\uAC8C!"
+    - "\uB098 \uC5EC\uAE30 \uC788\uB2E4\uB2C8\uAE4C!"
+  - ClassType: 2
+    Lines:
+    - "\u2026\uB098\uB3C4 \uB370\uB824\uAC00 \uC918."
+    - "\uB450\uACE0 \uAC00\uC9C0 \uB9C8\u2026 \uC544\uC9C1 \uC2F8\uC6B8 \uC218 \uC788\uC5B4."
+    - "\uB3CC\uC544\uC640 \uC918, \uD63C\uC790\uB294 \uC704\uD5D8\uD574."
+    - "\uC5EC\uAE30 \uC788\uC5B4\u2026 \uC78A\uC9C0 \uB9C8."
   _color: {r: 1, g: 0.65, b: 0.2, a: 1}
-  _iconSize: 64
-  _arrowSize: 30
-  _headHeight: 2.4
-  _edgePadding: 80
   _mapRules: {fileID: 11400000, guid: b2819adb0170f9b4fae58fae47a00736, type: 2}
 --- !u!1 &1679997912260778611
 GameObject:

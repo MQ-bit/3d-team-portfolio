@@ -554,7 +554,9 @@ namespace BoneBreaker.Generation
 
             Vector3 outside = TileCenter(tile + dir.Offset(), level);
             Place(_kit.Floors[0], "Floors", outside, dir.Yaw(), collider: false);
-            AddBox("Floors", "FloorCollider", outside + Vector3.down * 0.1f, Quaternion.identity, new Vector3(T, 0.2f, T));
+            GameObject outsideFloor = AddBox("Floors", "FloorCollider", outside + Vector3.down * 0.1f, Quaternion.identity, new Vector3(T, 0.2f, T));
+            // 문 밖 칸은 플레이어만 간다 (11/26): NavMesh에서 빼서 적·동료가 길을 잡지 않게 한다. 바닥 충돌체는 플레이어가 밟도록 남긴다
+            outsideFloor.AddComponent<Unity.AI.Navigation.NavMeshModifier>().ignoreFromBuild = true;
         }
 
         private void PlaceGimmicks()
@@ -908,13 +910,36 @@ namespace BoneBreaker.Generation
                 return;
             }
 
-            var halls = new List<List<Zone>>(_plan.Halls);
+            // 주 경로에 걸친 넓은 방만 후보로 둔다 (잔가지에만 있는 방은 길 순서를 잴 수 없어 간격을 보장할 수 없다)
+            var halls = new List<List<Zone>>();
+            foreach (List<Zone> candidate in _plan.Halls)
+            {
+                if (FirstMainIndex(candidate) != int.MaxValue)
+                {
+                    halls.Add(candidate);
+                }
+            }
+
+            if (halls.Count == 0)
+            {
+                return;
+            }
+
             halls.Sort((a, b) => FirstMainIndex(a).CompareTo(FirstMainIndex(b)));
             int count = Mathf.Min(_rules.AltarCount, halls.Count);
+            var chosen = new List<List<Zone>>();
             for (int i = 0; i < count; i++)
             {
-                // 길 앞뒤 끝에 몰리지 않게 (i + 1) / (count + 1) 지점의 방을 고른다
-                List<Zone> hall = halls[Mathf.Clamp(Mathf.RoundToInt((i + 1f) * halls.Count / (count + 1f) - 0.5f), 0, halls.Count - 1)];
+                // 길 앞뒤 끝에 몰리지 않게 (i + 1) / (count + 1) 지점의 방을 고른다.
+                // 그 방이 이미 고른 제단과 주 경로로 AltarMinMainGap구역보다 가까우면 앞뒤로 가장 가까운 먼 방으로 옮기고, 없으면 놓지 않는다
+                int target = Mathf.Clamp(Mathf.RoundToInt((i + 1f) * halls.Count / (count + 1f) - 0.5f), 0, halls.Count - 1);
+                List<Zone> hall = PickSpacedHall(halls, target, chosen);
+                if (hall == null)
+                {
+                    continue;
+                }
+
+                chosen.Add(hall);
                 int reach = AltarClearReach;
                 bool found = TryFindAltarTile(hall, reach, out Vector2Int tile);
                 if (!found)
@@ -940,7 +965,7 @@ namespace BoneBreaker.Generation
 
         /// <summary>
         /// 습격 방을 넓은 방에 놓는다 (11/26). 회복 제단이 없고 시작·감옥·막힌 벽·탈출 구역이 섞이지 않은 넓은 방을
-        /// 메인 길 순서로 줄 세워 MapRules.RaidRoomCount개를 고르게 고른다.
+        /// 메인 길 순서로 줄 세워 MapRules.RaidRoomCount개를 고르게 고른다. 11/26: 마지막 감옥보다 뒤(동료를 다 구한 후반부)에서 시작하는 방만 고른다.
         /// 방마다 ① 들어섰다고 볼 칸(방 가장자리에서 RaidTriggerInset칸 안쪽) ② 적 등장 자리(빈 바닥 칸 중 서로 가장 멀리 떨어지게
         /// RaidSpawnPoints개, 방 구석부터)를 정해 RaidRoom에 넘긴다. 실제 습격은 RaidRoom이 플레이할 때 한다.
         /// </summary>
@@ -951,10 +976,13 @@ namespace BoneBreaker.Generation
                 return;
             }
 
+            // 11/26: 동료를 다 구한 뒤인 후반부에만 둔다 = 주 경로에서 마지막 감옥보다 뒤에서 시작하는 넓은 방
+            int lastJail = LastJailMainIndex();
             var halls = new List<List<Zone>>();
             foreach (List<Zone> hall in _plan.Halls)
             {
-                if (!_altarHalls.Contains(hall) && IsPlainHall(hall))
+                int first = FirstMainIndex(hall);
+                if (!_altarHalls.Contains(hall) && IsPlainHall(hall) && first != int.MaxValue && first > lastJail)
                 {
                     halls.Add(hall);
                 }
@@ -968,6 +996,21 @@ namespace BoneBreaker.Generation
                 List<Zone> hall = halls[Mathf.Clamp(Mathf.RoundToInt((i + 1f) * halls.Count / (count + 1f) - 0.5f), 0, halls.Count - 1)];
                 BuildRaidRoom(hall, rng);
             }
+        }
+
+        // 주 경로에서 가장 뒤에 있는 감옥 구역 순번. 감옥이 없으면 -1
+        private int LastJailMainIndex()
+        {
+            int last = -1;
+            foreach (Zone zone in _plan.MainPath)
+            {
+                if (zone.Role == ZoneRole.Jail)
+                {
+                    last = Mathf.Max(last, zone.MainIndex);
+                }
+            }
+
+            return last;
         }
 
         private static bool IsPlainHall(List<Zone> hall)
@@ -1165,6 +1208,58 @@ namespace BoneBreaker.Generation
             }
 
             return picks;
+        }
+
+        // target에서 가까운 순서(target, +1, -1, +2, ...)로 보며, 이미 고른 방들과 주 경로 간격이 AltarMinMainGap 이상인 첫 방
+        private List<Zone> PickSpacedHall(List<List<Zone>> halls, int target, List<List<Zone>> chosen)
+        {
+            for (int step = 0; step < halls.Count * 2; step++)
+            {
+                int index = target + (step % 2 == 0 ? step / 2 : -(step / 2 + 1));
+                if (index < 0 || index >= halls.Count || chosen.Contains(halls[index]))
+                {
+                    continue;
+                }
+
+                bool spaced = true;
+                foreach (List<Zone> other in chosen)
+                {
+                    if (MainGap(halls[index], other) < _rules.AltarMinMainGap)
+                    {
+                        spaced = false;
+                        break;
+                    }
+                }
+
+                if (spaced)
+                {
+                    return halls[index];
+                }
+            }
+
+            return null;
+        }
+
+        // 두 방이 주 경로에서 떨어진 구역 수. 걸친 구간이 겹치면 0
+        private static int MainGap(List<Zone> a, List<Zone> b)
+        {
+            int aFirst = FirstMainIndex(a), aLast = LastMainIndex(a);
+            int bFirst = FirstMainIndex(b), bLast = LastMainIndex(b);
+            return Mathf.Max(0, Mathf.Max(bFirst - aLast, aFirst - bLast));
+        }
+
+        private static int LastMainIndex(List<Zone> hall)
+        {
+            int last = -1;
+            foreach (Zone zone in hall)
+            {
+                if (zone.IsMain)
+                {
+                    last = Mathf.Max(last, zone.MainIndex);
+                }
+            }
+
+            return last;
         }
 
         private static int FirstMainIndex(List<Zone> hall)
