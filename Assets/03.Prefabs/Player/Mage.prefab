@@ -15528,6 +15528,7 @@ GameObject:
   - component: {fileID: 221198958285835355}
   - component: {fileID: 930000000000000002}
   - component: {fileID: 3955718455633359692}
+  - component: {fileID: 8432682891075047929}
   m_Layer: 0
   m_Name: Mage
   m_TagString: Untagged
@@ -15645,6 +15646,7 @@ MonoBehaviour:
   _animator: {fileID: 9019450617219077935}
   _trail: {fileID: 0}
   _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+  _afterDodgeSkillBlend: 0.15
 --- !u!114 &6774266603294510774
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -15881,6 +15883,7 @@ MonoBehaviour:
   _skillQ: {fileID: 0}
   _skillE: {fileID: 0}
   _skillR: {fileID: 0}
+  _dodgeBufferSeconds: 0.4
 --- !u!114 &3314960861731378460
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16109,6 +16112,23 @@ MonoBehaviour:
     m_Bits: 40960
   _intervalSeconds: {x: 30, y: 75}
   _burstSeconds: {x: 2, y: 3.5}
+--- !u!114 &8432682891075047929
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8010647671318529109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6562203afcc9b5e4d80bca7baf2f2e98, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TraitFeedbackPlayer
+  _color: {r: 0.78, g: 0.5, b: 1, a: 1}
+  _procPrefab: {fileID: 2430713136992647828, guid: 59dcfbcd1e3de03459a407739e844481, type: 3}
+  _drainPrefab: {fileID: 3230347469598753096, guid: 3fdfc7ba2af9a88438f568da95720af5, type: 3}
+  _absorbPrefab: {fileID: 5089475087664277812, guid: cb3ddc7599800b8498a8dc64eb7726a9, type: 3}
+  _pulsePrefab: {fileID: 6438971944119134891, guid: 361abfa7add075d41aadda7e9379b340, type: 3}
 --- !u!1 &8355108980175622080
 GameObject:
   m_ObjectHideFlags: 0
