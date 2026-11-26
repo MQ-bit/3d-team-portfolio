@@ -126,6 +126,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     private PlayerMovement _movement;
     private bool _stepped;
     private bool _clipSeen;
+    private float _slashOpacity = 1f;   // 이번 시전 궤적의 진하기 (동료가 쓰면 옅게)
     private float _stepDistance;   // 이번 시전에서 베며 앞으로 디디는 거리(m, SkillData StepDistance)
     private float _finishMotionSpeed;
     private float _finishMotionTarget;
@@ -218,6 +219,12 @@ public class WhirlwindSkill : ChannelSkillBehaviour
             if (_afterimage != null)
             {
                 _afterimage.SetEmitting(true);
+            }
+
+            // 궤적은 베기 시작부터 그린다 (준비 자세에서 도끼가 몸 가까이 있을 때부터 그리면 몸에서 뻗는 막대가 생긴다)
+            if (_slashTrail != null)
+            {
+                _slashTrail.Begin(_slashOpacity);
             }
 
             if (_movement != null && _stepDistance > 0f)
@@ -459,9 +466,10 @@ public class WhirlwindSkill : ChannelSkillBehaviour
             _axeTrail.Begin(IsCompanion() ? _companionTornadoOpacity : 1f);
         }
 
-        if (_slashTrail != null)
+        _slashOpacity = IsCompanion() ? _companionTornadoOpacity : 1f;
+        if (_slashTrail != null && !_clipDriven)
         {
-            _slashTrail.Begin(IsCompanion() ? _companionTornadoOpacity : 1f);
+            _slashTrail.Begin(_slashOpacity);
         }
 
         // 마무리 중에 다시 쓰면 마무리를 끝내고 정면에서 새로 시작한다

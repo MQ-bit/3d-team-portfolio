@@ -2,10 +2,11 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 광전사 E 베기 궤적 (다크 트레일): 캐릭터를 중심으로 휘두른 도끼날이 지나간 자리에 세 겹의 띠를 남긴다 (아래부터).
+/// 광전사 E 베기 궤적 (초승달 베기): 캐릭터를 중심으로 휘두른 도끼날이 지나간 자리에 여러 겹의 띠를 남긴다 (아래부터).
 /// 1. 공간 굴곡: 날 구간 전체를 덮는 넓은 초승달. 뒤 화면을 휘게 한다.
-/// 2. 검붉은 연기: 빛줄기 아래에 깔리는 어두운 띠. 빛줄기보다 넓고 오래 남으며, 나이 들수록 퍼지고 굽이친다.
-/// 3. 빛줄기: 날 바깥쪽을 따라가는 가는 빛. 머리는 하얗게 달아오른 굵은 섬광이고, 꼬리로 갈수록 붉게 식으며 가늘어지고 굽이친다.
+/// 2. 검붉은 그림자: 빛 띠 아래에 얇게 깔리는 어두운 그라데이션 (어두운 바닥에서도 빛과 대비되게).
+/// 3. 빛 띠: 바깥 테두리에서 안쪽으로 결을 남기며 옅어지는 반투명 채움. 머리는 하얗게 달아오르고, 꼬리로 갈수록 붉게 식으며 바깥 테두리 쪽으로 가늘어진다.
+/// 4. 심지: 바깥 테두리를 따라 하얗게 타는 가는 선.
 /// 연기·빛줄기 텍스처는 궤적 길이(m)로 감아 궤적에 붙어 있고, 굽이침도 궤적 위치로 정해 흐르지 않는다.
 /// 위치는 캐릭터 위치 기준 각도·반지름으로 기록해 이동해도 궤적이 캐릭터를 따라 원호를 그린다. 빠르게 돌아도 프레임 사이를 원호로 메운다.
 /// WhirlwindSkill이 Begin·End·AddBlood를 부른다. 판정은 하지 않는다.
@@ -16,6 +17,8 @@ public sealed class CrescentSlashTrail : MonoBehaviour
     private const float MaxStepDegrees = 4f;
     private const float MinStepDegrees = 1f;
     private const int MaxSamples = 256;
+    // 궤적 시작에서 폭이 다 차오르기까지의 길이(m) (연출 파라미터)
+    private const float StartTaperLength = 0.5f;
 
     [Tooltip("도끼날 안쪽 끝 (도끼의 자식). 띠 안쪽 반지름의 기준")]
     [SerializeField] private Transform _bladeInner;
@@ -40,16 +43,30 @@ public sealed class CrescentSlashTrail : MonoBehaviour
     [SerializeField] private Color _head = new(1.6f, 1.25f, 1.05f, 1f);
     [SerializeField] private Color _mid = new(1.3f, 0.36f, 0.12f, 0.95f);
     [SerializeField] private Color _tail = new(0.7f, 0.04f, 0.02f, 0f);
-    [Tooltip("빛줄기 중심의 위치 (0 = 날 안쪽 끝, 1 = 바깥 끝)")]
-    [SerializeField, Range(0f, 1f)] private float _glowCenter = 0.72f;
+    [Tooltip("빛줄기를 붙이는 위치 (0 = 날 안쪽 끝, 1 = 바깥 끝)")]
+    [SerializeField, Range(0f, 1.2f)] private float _glowCenter = 0.72f;
+    [Tooltip("붙이는 방식: 0 = 그 위치를 띠 가운데로 / 1 = 그 위치를 띠 바깥 테두리로 두고 안쪽으로 채운다 (빛줄기·심지·연기 공통)")]
+    [SerializeField, Range(0f, 1f)] private float _glowAnchor;
+    [Tooltip("켜면 빛 띠 텍스처 한 장(꼬리→머리 초승달)을 궤적 처음부터 끝까지 늘려 입힌다. 끄면 궤적 길이로 반복해 감는다")]
+    [SerializeField] private bool _stretchGlowTexture;
     [Tooltip("빛줄기 폭 (날 구간 대비): x = 머리 섬광, y = 몸통, z = 꼬리 끝")]
     [SerializeField] private Vector3 _glowWidth = new(0.75f, 0.32f, 0.06f);
+
+    [Header("심지 (하얗게 타는 가는 선)")]
+    [Tooltip("심지를 붙이는 위치 (날 구간 비율)")]
+    [SerializeField, Range(0f, 1.2f)] private float _coreEdge = 0.72f;
+    [SerializeField] private Color _coreHead = new(2.4f, 1.9f, 1.4f, 1f);
+    [SerializeField] private Color _coreTail = new(1.6f, 0.5f, 0.12f, 0f);
+    [Tooltip("심지 폭 (날 구간 대비): x = 머리, y = 몸통, z = 꼬리 끝")]
+    [SerializeField] private Vector3 _coreWidth = new(0.3f, 0.12f, 0.02f);
+    [Tooltip("심지가 남는 시간 (빛줄기 수명 대비)")]
+    [SerializeField, Range(0.1f, 1f)] private float _coreLifeScale = 0.6f;
 
     [Header("검붉은 연기 (대비)")]
     [SerializeField] private Material _darkMaterial;
     [SerializeField] private Color _darkColor = new(0.07f, 0f, 0.01f, 0.85f);
     [Tooltip("연기 중심의 위치 (날 구간 비율), 폭 (날 구간 대비: x = 처음, y = 사라질 때)")]
-    [SerializeField, Range(0f, 1f)] private float _darkCenter = 0.6f;
+    [SerializeField, Range(0f, 1.2f)] private float _darkCenter = 0.6f;
     [SerializeField] private Vector2 _darkWidth = new(0.9f, 1.5f);
     [Tooltip("연기가 빛줄기보다 더 오래 남는 비율")]
     [SerializeField, Min(1f)] private float _darkLifeScale = 1.6f;
@@ -222,6 +239,18 @@ public sealed class CrescentSlashTrail : MonoBehaviour
         return Mathf.Lerp(body, _glowWidth.x, head);
     }
 
+    private Color Core(float age)
+    {
+        var c = Color.Lerp(_coreHead, _coreTail, age);
+        float glow = 1f + _flash;
+        return new Color(c.r * glow, c.g * glow, c.b * glow, c.a * _opacity);
+    }
+
+    private float CoreWidth(float age)
+    {
+        return Mathf.Lerp(Mathf.Lerp(_coreWidth.y, _coreWidth.z, age), _coreWidth.x, Mathf.Exp(-age * 16f));
+    }
+
     private void Build(float now)
     {
         _vertices.Clear();
@@ -234,11 +263,15 @@ public sealed class CrescentSlashTrail : MonoBehaviour
             AddCrescent(now, _lifetime * _distortLifeScale, _distortExtra, _distortTriangles);
         if (_darkSub >= 0)
         {
-            AddRibbon(now, _lifetime * _darkLifeScale, _darkCenter, age => Mathf.Lerp(_darkWidth.x, _darkWidth.y, age), 0.7f, 0.37f,
+            // 연기는 빛줄기와 같은 선을 따라가 붉은 빛 양옆을 검게 감싼다 (굽이침도 같은 모양)
+            AddRibbon(now, _lifetime * _darkLifeScale, _darkCenter, _glowAnchor, age => Mathf.Lerp(_darkWidth.x, _darkWidth.y, age),
                 age => new Color(_darkColor.r, _darkColor.g, _darkColor.b, _darkColor.a * Mathf.Pow(1f - age, 1.4f) * _opacity), _darkTriangles);
         }
 
-        AddRibbon(now, _lifetime, _glowCenter, GlowWidth, 1f, 0f, Glow, _glowTriangles);
+        AddRibbon(now, _lifetime, _glowCenter, _glowAnchor, GlowWidth, Glow, _glowTriangles, _stretchGlowTexture);
+        // 바깥 테두리를 따라 하얗게 타는 가는 선을 한 겹 더 (같은 가산 재질이라 겹칠수록 밝다). 폭이 0이면 그리지 않는다
+        if (_coreWidth.x > 0f)
+            AddRibbon(now, _lifetime * _coreLifeScale, _coreEdge, _glowAnchor, CoreWidth, Core, _glowTriangles);
 
         _mesh.Clear();
         _renderer.enabled = _glowTriangles.Count > 0 || _darkTriangles.Count > 0;
@@ -272,11 +305,14 @@ public sealed class CrescentSlashTrail : MonoBehaviour
         }
     }
 
-    // 리본 한 겹: 날 구간의 centerRatio 지점을 중심으로 width(age)×날 구간 폭. 나이 들수록 궤적 위치에 따라 굽이친다
-    private void AddRibbon(float now, float life, float centerRatio, System.Func<float, float> width, float wobbleScale, float wobbleShift,
-        System.Func<float, Color> color, List<int> triangles)
+    // 리본 한 겹: 날 구간의 edgeRatio 지점에 width(age)×날 구간 폭으로 붙인다. 나이 들수록 궤적 위치에 따라 굽이친다.
+    // anchor 0 = 그 지점을 가운데로 / 1 = 그 지점을 바깥 테두리로 두고 안쪽으로 채운다 (가늘어져도 바깥 테두리는 제자리)
+    // stretch: 텍스처 한 장을 이번 궤적의 처음(꼬리, u=0)부터 지금 날 위치(머리, u=1)까지 늘려 입힌다. 아니면 궤적 길이(m)로 반복해 감는다
+    private void AddRibbon(float now, float life, float edgeRatio, float anchor, System.Func<float, float> width,
+        System.Func<float, Color> color, List<int> triangles, bool stretch = false)
     {
         Vector3 center = transform.position;
+        float headLength = _samples.Count > 0 ? Mathf.Max(0.01f, _samples[^1].Length) : 1f;
         int start = _vertices.Count;
         int rows = 0;
         foreach (Sample sample in _samples)
@@ -285,10 +321,15 @@ public sealed class CrescentSlashTrail : MonoBehaviour
             if (age >= 1f)
                 continue;
             float span = sample.Outer - sample.Inner;
-            float wave = Mathf.PerlinNoise(sample.Length * _wobbleFrequency + _phase + wobbleShift, _phase) * 2f - 1f;
-            float mid = sample.Inner + span * centerRatio + wave * _wobbleAmount * wobbleScale * span * Mathf.Sqrt(age);
-            float half = width(age) * span * 0.5f;
-            AddRow(center, sample, Mathf.Max(0.05f, mid - half), mid + half, color(age), sample.Length / _textureLength, triangles, start, ref rows);
+            float wave = Mathf.PerlinNoise(sample.Length * _wobbleFrequency + _phase, _phase) * 2f - 1f;
+            float edge = sample.Inner + span * edgeRatio + wave * _wobbleAmount * span * Mathf.Sqrt(age);
+            // 궤적 시작 부분은 폭을 0에서 키운다: 베기 첫 순간 도끼가 거의 제자리일 때 넓은 머리 섬광이 한곳에 쌓여 몸에서 뻗는 막대처럼 보이지 않게
+            float grow = Mathf.SmoothStep(0.1f, 1f, sample.Length / StartTaperLength);
+            float half = width(age) * span * 0.5f * grow;
+            float rOut = edge + half * (1f - anchor);
+            float rIn = edge - half * (1f + anchor);
+            float u = stretch ? Mathf.Clamp01(sample.Length / headLength) : sample.Length / _textureLength;
+            AddRow(center, sample, Mathf.Max(0.05f, rIn), rOut, color(age), u, triangles, start, ref rows);
         }
     }
 
