@@ -31,6 +31,7 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
     private ISkillBook _skillBook;
     private ITraitRunner _traitRunner;
     private ISkillResource _resource;
+    private ClassResource _classResource;
 
     public event Action<SkillSlot> CooldownChanged;
 
@@ -39,6 +40,7 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
         _skillBook = GetComponent<ISkillBook>();
         _traitRunner = GetComponent<ITraitRunner>();
         _resource = GetComponent<ISkillResource>();
+        _classResource = GetComponent<ClassResource>();
     }
 
     private void OnEnable()
@@ -64,7 +66,7 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
         foreach (KeyValuePair<SkillSlot, SlotState> pair in _slots)
         {
             SlotState state = pair.Value;
-            if (UsesResource(pair.Key, state, out _))
+            if (UsesResource(pair.Key, state, out _, out _))
             {
                 continue;
             }
@@ -117,7 +119,7 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
             return 0f;
         }
 
-        return UsesResource(slot, state, out int cost) ? _resource.GetDuration(cost) : GetDuration(slot, state);
+        return UsesResource(slot, state, out int cost, out int manaCost) ? _resource.GetDuration(cost, manaCost) : GetDuration(slot, state);
     }
 
     public float GetRemaining(SkillSlot slot)
@@ -127,13 +129,13 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
             return 0f;
         }
 
-        return UsesResource(slot, state, out int cost) ? _resource.GetRemaining(cost) : Mathf.Max(0f, state.Remaining);
+        return UsesResource(slot, state, out int cost, out int manaCost) ? _resource.GetRemaining(cost, manaCost) : Mathf.Max(0f, state.Remaining);
     }
 
     /// <summary>최대 충전 수 (특성 반영). 자원을 쓰는 칸·등록 안 된 칸은 1. HUD가 충전 수를 보여 줄지 정한다.</summary>
     public int GetMaxCharges(SkillSlot slot)
     {
-        if (!_slots.TryGetValue(slot, out SlotState state) || UsesResource(slot, state, out _))
+        if (!_slots.TryGetValue(slot, out SlotState state) || UsesResource(slot, state, out _, out _))
         {
             return 1;
         }
@@ -148,7 +150,30 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
             return 0;
         }
 
-        return UsesResource(slot, state, out int cost) ? _resource.GetUses(cost) : state.Charges;
+        return UsesResource(slot, state, out int cost, out int manaCost) ? _resource.GetUses(cost, manaCost) : state.Charges;
+    }
+
+    public string ResourceName => _classResource != null ? _classResource.DisplayName : "마나";
+
+    public bool HasEnoughClassResource(SkillSlot slot)
+    {
+        return _classResource == null || _classResource.CanAfford(_classResource.GetCost(slot, GetRank(slot)));
+    }
+
+    public void GetResourceShortage(SkillSlot slot, out bool lacksMana, out bool lacksOrbs)
+    {
+        lacksMana = !HasEnoughClassResource(slot);
+        lacksOrbs = false;
+        if (_slots.TryGetValue(slot, out SlotState state) && UsesResource(slot, state, out int cost, out int manaCost))
+        {
+            lacksOrbs = _resource.GetUses(cost, 0) == 0;
+            lacksMana |= _resource.GetUses(0, manaCost) == 0;
+        }
+    }
+
+    public bool TrySpendClassResource(SkillSlot slot)
+    {
+        return _classResource == null || _classResource.TrySpend(_classResource.GetCost(slot, GetRank(slot)));
     }
 
     public void StartCooldown(SkillSlot slot)
@@ -161,10 +186,9 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
         state.ReducedThisCast = 0f;
         state.ReducedByKey.Clear();
         // 자원(마법 구슬)은 쿨타임이 아니라 스킬을 쓰는 재료라서 쿨타임 적용을 꺼도 항상 쓴다 (구슬 연출도 이 소모에 맞춰 돈다)
-        if (UsesResource(slot, state, out int cost))
+        if (UsesResource(slot, state, out int cost, out int manaCost))
         {
-            _resource.Spend(cost);
-            CooldownChanged?.Invoke(slot);
+            _resource.Spend(cost, manaCost);
             return;
         }
 
@@ -197,8 +221,8 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
             return 0f;
         }
 
-        bool usesResource = UsesResource(slot, state, out int cost);
-        float remaining = usesResource ? _resource.GetRemaining(cost) : state.Remaining;
+        bool usesResource = UsesResource(slot, state, out int cost, out int manaCost);
+        float remaining = usesResource ? _resource.GetRemaining(cost, manaCost) : state.Remaining;
         if (remaining <= 0f)
         {
             return 0f;
@@ -263,7 +287,7 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
             return;
         }
 
-        if (UsesResource(slot, state, out _))
+        if (UsesResource(slot, state, out _, out _))
         {
             _resource.Refill();
             return;
@@ -302,7 +326,7 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
         foreach (KeyValuePair<SkillSlot, SlotState> pair in _slots)
         {
             // 자원 슬롯은 쿨타임이 아니라서 채우지 않는다
-            if (!UsesResource(pair.Key, pair.Value, out _))
+            if (!UsesResource(pair.Key, pair.Value, out _, out _))
             {
                 ResetCooldown(pair.Key);
             }
@@ -310,16 +334,33 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
     }
 
     // 비용 키가 있는 슬롯은 자원으로 막는다. 비용에도 특성 수정이 적용된다
-    private bool UsesResource(SkillSlot slot, SlotState state, out int cost)
+    public int AvailableOrbCount => _resource is MageOrbMana mage ? mage.Count : 0;
+
+    public int GetOrbCost(SkillSlot slot)
+    {
+        return _slots.TryGetValue(slot, out SlotState state) && UsesResource(slot, state, out int cost, out _) ? cost : 0;
+    }
+
+    public bool UsesResource(SkillSlot slot)
+    {
+        return _slots.TryGetValue(slot, out SlotState state) && UsesResource(slot, state, out _, out _);
+    }
+
+    private bool UsesResource(SkillSlot slot, SlotState state, out int cost, out int manaCost)
     {
         cost = 0;
+        manaCost = 0;
         if (_resource == null || state.Data == null || !state.Data.Has(_resource.CostKey))
         {
             return false;
         }
 
-        float baseValue = state.Data.Get(_resource.CostKey, GetRank(slot));
-        cost = Mathf.Max(0, Mathf.RoundToInt(GetStats().Resolve(slot, _resource.CostKey, baseValue)));
+        int rank = GetRank(slot);
+        StatSnapshot stats = GetStats();
+        float baseValue = state.Data.Get(_resource.CostKey, rank);
+        cost = Mathf.Max(0, Mathf.RoundToInt(stats.Resolve(slot, _resource.CostKey, baseValue)));
+        float baseMana = state.Data.Get(SkillKeys.ManaCost, rank);
+        manaCost = Mathf.Max(0, Mathf.RoundToInt(stats.Resolve(slot, SkillKeys.ManaCost, baseMana)));
         return true;
     }
 
@@ -327,7 +368,7 @@ public class SkillCooldowns : MonoBehaviour, ISkillCooldowns
     {
         foreach (KeyValuePair<SkillSlot, SlotState> pair in _slots)
         {
-            if (UsesResource(pair.Key, pair.Value, out _))
+            if (UsesResource(pair.Key, pair.Value, out _, out _))
             {
                 CooldownChanged?.Invoke(pair.Key);
             }

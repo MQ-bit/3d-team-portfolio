@@ -17,15 +17,15 @@ public class UI_TargetBar : MonoBehaviour
     private const float FadeSeconds = 0.4f;
     private const float FollowSpeed = 3f;        // 채움이 목표 비율을 따라가는 속도 (초당 비율)
     private const float NormalWidth = 300f;      // 일반 몬스터(Minion): 좁은 바
-    private const float SpecialWidth = 620f;     // 특수 몬스터(Minion 외: Brute·Rogue·Bomber·Wizard): 긴 바
+    private const float SpecialWidth = 450f;     // 특수 몬스터(Minion 외: Brute·Rogue·Bomber·Wizard): 긴 바
     private const float BarHeight = 24f;
     private const float LiquidReferenceSize = 200f;
     private static readonly int LiquidPatternScale = Shader.PropertyToID("_LiquidPatternScale");
     private static readonly Color BackColor = new(0.10f, 0.10f, 0.10f, 0.92f);
     private static readonly Color RimColor = new(0.45f, 0.45f, 0.45f, 1f);
-    private static readonly Color SpecialRimColor = new(0.72f, 0.49f, 0.43f, 1f);
+    private static readonly Color SpecialRimColor = new(0.57f, 0.43f, 0.40f, 1f);
     private static readonly Color TextColor = new(0.92f, 0.92f, 0.92f, 1f);
-    private static readonly Color SpecialTextColor = new(1f, 0.77f, 0.68f, 1f);
+    private static readonly Color SpecialTextColor = new(0.97f, 0.82f, 0.76f, 1f);
 
     // 왼쪽 장식의 외곽. 안쪽으로 뻗는 두 갈래가 바의 위아래를 감싼다.
     private static readonly Vector2[] BracketOutline =
@@ -41,7 +41,7 @@ public class UI_TargetBar : MonoBehaviour
     private RectTransform _bar;
     private Image _fill;
     private Material _liquidMaterial;
-    private Outline _rim;
+    private Image _rim;
     private Text _name;
     private IHealth _target;
     private Component _targetBody;
@@ -120,8 +120,7 @@ public class UI_TargetBar : MonoBehaviour
             _root.sizeDelta = new Vector2(width, BarHeight + 30f);
             _bar.sizeDelta = new Vector2(width, BarHeight);
             SetLiquidPatternScale(width);
-            _rim.effectColor = special ? SpecialRimColor : RimColor;
-            _rim.effectDistance = Vector2.one * (special ? 3f : 2f);
+            _rim.color = special ? SpecialRimColor : RimColor;
             _fill.fillAmount = Mathf.Clamp01(health.Ratio);
         }
 
@@ -179,13 +178,11 @@ public class UI_TargetBar : MonoBehaviour
         bar.anchoredPosition = Vector2.zero;
         bar.sizeDelta = new Vector2(SpecialWidth, BarHeight);
 
-        Sprite white = UI_StarShine.DrawSprite(4, (u, v) => Color.white);
-        Image back = UI_StarShine.CreateImage("Back", bar, white);
-        back.color = BackColor;
+        Sprite stone = UI_StarShine.DrawSprite(256, BarStonePixel);
+        _rim = UIKit.CreateImage("StoneFrame", bar, stone, RimColor);
+        UIKit.Stretch(_rim.rectTransform, -3f);
+        Image back = UIKit.CreateImage("Back", bar, stone, BackColor);
         Stretch(back.rectTransform);
-        _rim = back.gameObject.AddComponent<Outline>();
-        _rim.effectColor = RimColor;
-        _rim.effectDistance = Vector2.one * 2f;
 
         Sprite liquid = UI_StarShine.DrawSprite(32, (x, y) => BarLiquidColor(y));
         _fill = UI_StarShine.CreateImage("Fill", bar, liquid);
@@ -227,6 +224,15 @@ public class UI_TargetBar : MonoBehaviour
         return y >= 0f ? Color.Lerp(center, top, y) : Color.Lerp(center, bottom, -y);
     }
 
+    private static Color BarStonePixel(float x, float y)
+    {
+        float bevel = Mathf.Clamp01((Mathf.Abs(y) - 0.91f) * 11f);
+        float grain = UIKit.StoneGrain(x * 4f, y * 0.5f);
+        float face = Mathf.Lerp(0.45f, 0.83f, grain);
+        float shade = Mathf.Lerp(face, y > 0f ? 0.98f : 0.31f, bevel);
+        return new Color(shade, shade, shade);
+    }
+
     private static Color BracketPixel(float x, float y)
     {
         var position = new Vector2(x, y);
@@ -252,10 +258,16 @@ public class UI_TargetBar : MonoBehaviour
         float opacity = Mathf.Clamp01(0.5f + (inside ? distance : -distance) * 40f);
         float bevel = 1f - Mathf.SmoothStep(0.022f, 0.17f, distance);
         float light = Mathf.InverseLerp(-1f, 1f, y);
-        float face = Mathf.Lerp(0.13f, 0.23f, light);
-        float edgeLight = Mathf.Lerp(0.22f, 0.45f, light);
-        float shade = Mathf.Lerp(face, edgeLight, bevel);
-        return new Color(shade, shade, shade, opacity);
+        // 화면에서 보이는 크기(20x38)에 맞춘 돌 결: 큰 얼룩, 깎인 자국, 파인 점. 고운 알갱이는 뭉개져 안 보인다.
+        float blotch = Mathf.PerlinNoise(7f + x * 2.6f, 2f + y * 2.6f);
+        float chip = Mathf.PerlinNoise(4f + x * 8f, 11f + y * 8f);
+        float pit = Mathf.PerlinNoise(19f + x * 19f, 5f + y * 19f);
+        float grain = blotch * 0.46f + chip * 0.34f + pit * 0.20f;
+        float pitDark = Mathf.Clamp01((0.34f - pit) * 7f);
+        float face = Mathf.Lerp(0.22f, 0.44f, light) * Mathf.Lerp(0.40f, 1.75f, grain) * (1f - 0.45f * pitDark);
+        float edgeLight = Mathf.Lerp(0.30f, 0.62f, light);
+        float shade = Mathf.Lerp(face, edgeLight, bevel * Mathf.Lerp(0.60f, 1f, grain));
+        return new Color(shade, shade * 0.985f, shade * 0.96f, opacity);
     }
 
     private static Text CreateText(string objectName, Transform parent, int size, TextAnchor anchor)

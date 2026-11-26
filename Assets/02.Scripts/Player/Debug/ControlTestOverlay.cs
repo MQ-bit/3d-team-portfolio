@@ -25,7 +25,7 @@ public class ControlTestOverlay : MonoBehaviour
 
         GameObject controlled = PartyControl.Controlled;
         GUI.Label(new Rect(10, 10, 1100, 26),
-            $"조종 중: {(controlled != null ? controlled.name : "없음")}   (Tab: 캐릭터 전환 / G: 핑 — 톡 누르면 공격, 누르고 있으면 휠)");
+            $"조종 중: {(controlled != null ? controlled.name : "없음")}   (T: 캐릭터 전환 / G: 핑 — 톡 누르면 공격, 누르고 있으면 휠)");
 
         Camera cam = Camera.main;
         float y = 38f;
