@@ -90,6 +90,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
     [SerializeField] private Text _pageNumber;
     [SerializeField] private UIThemeData _theme;
     [SerializeField] private Sprite _stoneFrame;
+    [SerializeField] private Sprite _metalFrame;
     private UIThemeData Theme => _theme != null ? _theme : UIKit.Theme;
 
     private readonly List<PartyMember> _members = new();
@@ -1087,7 +1088,39 @@ public sealed class UI_CharacterBook : MonoBehaviour
             UIKit.Stretch(frame.rectTransform);
         }
 
+        if (border.HasValue && _metalFrame != null && Mathf.Min(w, h) >= 56f)
+        {
+            AddMetalCorners(image.rectTransform, Mathf.Min(w, h) < 100f ? 20f : 30f);
+        }
+
         return image;
+    }
+
+    private void AddMetalCorners(RectTransform parent, float width)
+    {
+        Texture2D texture = _metalFrame.texture;
+        Rect spriteRect = _metalFrame.textureRect;
+        Vector4 border = _metalFrame.border;
+
+        for (int index = 0; index < 4; index++)
+        {
+            bool right = (index & 1) != 0;
+            bool top = (index & 2) != 0;
+            float cropWidth = right ? border.z : border.x;
+            float cropHeight = top ? border.w : border.y;
+            RawImage corner = new GameObject("MetalCorner", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            corner.rectTransform.SetParent(parent, false);
+            corner.raycastTarget = false;
+            corner.texture = texture;
+            corner.uvRect = new Rect(
+                (right ? spriteRect.xMax - cropWidth : spriteRect.xMin) / texture.width,
+                (top ? spriteRect.yMax - cropHeight : spriteRect.yMin) / texture.height,
+                cropWidth / texture.width, cropHeight / texture.height);
+            var anchor = new Vector2(right ? 1f : 0f, top ? 1f : 0f);
+            UIKit.Place(corner.rectTransform, anchor, Vector2.zero, new Vector2(width, width * cropHeight / cropWidth));
+            corner.rectTransform.pivot = anchor;
+            corner.rectTransform.anchoredPosition = Vector2.zero;
+        }
     }
 
     private void PaperPanel(Transform parent, string objectName, float x, float y, float width, float height)

@@ -41,10 +41,6 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         public Option Option;
     }
 
-    private static readonly Vector2 Center = new(0.5f, 0.5f);
-    private static readonly Vector2 CardSize = new(300f, 468f);
-    private static readonly Color Paper = new(0.74f, 0.66f, 0.53f);
-    private static readonly Color PaperInk = new(0.14f, 0.11f, 0.08f);
     private const float EnterSeconds = 0.24f;
     private const float StaggerSeconds = 0.045f;
     private const float ExitSeconds = 0.24f;
@@ -52,7 +48,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     private readonly List<UI_Card> _cards = new();
     private Canvas _canvas;
     private CanvasGroup _group;
-    private Sprite _cardSprite;
+    private GameObject _panelPrefab;
     private GameObject _body;
     private bool _restoreInput;
     private float _openedAt;
@@ -71,7 +67,13 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         }
 
         UIKit.EnsureEventSystem();
-        _cardSprite ??= Resources.Load<Sprite>("UILevelUpCard");
+        _panelPrefab ??= Resources.Load<GameObject>("LevelUpPanel");
+        if (_panelPrefab == null)
+        {
+            Debug.LogError("LevelUpPanel prefab could not be loaded.", this);
+            return false;
+        }
+
         _accent = heroClass switch
         {
             ClassType.Berserker => new Color(0.88f, 0.51f, 0.40f),
@@ -82,17 +84,22 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         _canvas = UIKit.CreateCanvas("LevelUpRewardCanvas", transform, 80, out _group);
         _group.alpha = 0f;
         _group.interactable = false;
-        Image backdrop = UIKit.CreateImage("Backdrop", _canvas.transform, null, new Color(0.025f, 0.019f, 0.019f, 0.80f));
-        UIKit.Stretch(backdrop.rectTransform);
-        backdrop.raycastTarget = true;
-        TextAt(_canvas.transform, "레벨업 보상", new Vector2(0f, 306f), new Vector2(650f, 68f), 45, UIKit.Theme.Text, FontStyle.Bold);
-        TextAt(_canvas.transform, $"{heroName}  ·  보상 하나를 선택하세요", new Vector2(0f, 248f), new Vector2(650f, 38f), 22, _accent, FontStyle.Normal);
+        Transform panel = Instantiate(_panelPrefab, _canvas.transform, false).transform;
+        Text subtitle = panel.Find("Subtitle").GetComponent<Text>();
+        subtitle.text = $"{heroName}  ·  {subtitle.text}";
+        subtitle.color = _accent;
 
+        var template = (RectTransform)panel.Find("CardTemplate");
+        template.gameObject.SetActive(false);
+        Vector2 center = template.anchoredPosition;
+        float step = template.rect.width + 32f;
         int cardCount = Mathf.Min(3, options.Count);
         for (int index = 0; index < cardCount; index++)
         {
-            BuildCard(options[index], new Vector2((index - (cardCount - 1) * 0.5f) * 332f, -34f));
+            float offset = (index - (cardCount - 1) * 0.5f) * step;
+            BuildCard(template, options[index], center + Vector2.right * offset);
         }
+
 
         _body = PartyControl.Controlled;
         _restoreInput = _body != null && _body.TryGetComponent(out PlayerMovement movement) && movement.enabled;
@@ -107,43 +114,37 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         return true;
     }
 
-    private void BuildCard(Option option, Vector2 position)
+    private void BuildCard(RectTransform template, Option option, Vector2 position)
     {
-        Image background = UIKit.CreateImage("RewardCard", _canvas.transform, _cardSprite,
-            _cardSprite != null ? Color.white : new Color(0.12f, 0.10f, 0.09f));
-        RectTransform root = background.rectTransform;
-        UIKit.Place(root, Center, position, CardSize);
-        background.raycastTarget = true;
-        CanvasGroup group = background.gameObject.AddComponent<CanvasGroup>();
+        RectTransform root = Instantiate(template, template.parent, false);
+        root.anchoredPosition = position;
+        CanvasGroup group = root.GetComponent<CanvasGroup>();
         group.alpha = 0f;
-        UI_ClickTarget click = background.gameObject.AddComponent<UI_ClickTarget>();
-        Image trim = UIKit.CreateImage("AccentLine", root, null, _accent);
-        UIKit.Place(trim.rectTransform, Center, new Vector2(0f, 167f), new Vector2(224f, 2f));
-        string category = option.Kind switch
+        UI_ClickTarget click = root.GetComponent<UI_ClickTarget>();
+        Image trim = root.Find("AccentLine").GetComponent<Image>();
+        trim.color = _accent;
+
+        Text category = root.Find("Category").GetComponent<Text>();
+        category.text = option.Kind switch
         {
             RewardKind.Stat => "능력치 증가",
             RewardKind.Skill => "스킬 레벨업",
             _ => "특성 획득",
         };
-        TextAt(root, category, new Vector2(0f, 186f), new Vector2(248f, 30f), 19, _accent, FontStyle.Bold);
+        category.color = _accent;
 
-        if (option.Icon != null)
-        {
-            Image icon = UIKit.CreateImage("RewardIcon", root, option.Icon, Color.white);
-            icon.preserveAspect = true;
-            UIKit.Place(icon.rectTransform, Center, new Vector2(0f, 100f), new Vector2(88f, 88f));
-        }
-        else
-        {
-            TextAt(root, "+", new Vector2(0f, 100f), new Vector2(88f, 88f), 65, _accent, FontStyle.Bold);
-        }
+        Image icon = root.Find("RewardIcon").GetComponent<Image>();
+        icon.sprite = option.Icon;
+        icon.gameObject.SetActive(option.Icon != null);
+        Text fallback = root.Find("FallbackIcon").GetComponent<Text>();
+        fallback.color = _accent;
+        fallback.gameObject.SetActive(option.Icon == null);
 
-        TextAt(root, option.Title, new Vector2(0f, 25f), new Vector2(254f, 46f), 24, UIKit.Theme.Text, FontStyle.Bold);
-        Image paper = UIKit.CreateImage("Paper", root, null, Paper);
-        UIKit.Place(paper.rectTransform, Center, new Vector2(0f, -101f), new Vector2(248f, 168f));
-        TextAt(root, option.Change, new Vector2(0f, -53f), new Vector2(224f, 44f), 22, PaperInk, FontStyle.Bold);
-        TextAt(root, option.Description, new Vector2(0f, -125f), new Vector2(212f, 88f), 17, PaperInk, FontStyle.Normal);
-        TextAt(root, "선택", new Vector2(0f, -204f), new Vector2(194f, 28f), 17, UIKit.Theme.Text, FontStyle.Bold);
+        root.Find("RewardTitle").GetComponent<Text>().text = option.Title;
+        root.Find("Change").GetComponent<Text>().text = option.Change;
+        root.Find("Description").GetComponent<Text>().text = option.Description;
+        root.gameObject.SetActive(true);
+
 
         var card = new UI_Card { Root = root, Group = group, Click = click, Trim = trim, Position = position, Option = option };
         _cards.Add(card);
@@ -156,16 +157,6 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
                 _group.interactable = false;
             }
         };
-    }
-
-    private static void TextAt(Transform parent, string content, Vector2 position, Vector2 size, int fontSize, Color color, FontStyle style)
-    {
-        Text text = UIKit.CreateText("Label", parent, content, fontSize, color, style);
-        UIKit.Place(text.rectTransform, Center, position, size);
-        text.horizontalOverflow = HorizontalWrapMode.Wrap;
-        text.resizeTextForBestFit = true;
-        text.resizeTextMinSize = Mathf.Max(13, fontSize - 6);
-        text.resizeTextMaxSize = fontSize;
     }
 
     private void Update()

@@ -62,6 +62,7 @@ MonoBehaviour:
   _pageNumber: {fileID: 933}
   _theme: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
   _stoneFrame: {fileID: 21300000, guid: a5f4eacb90d3443e893609fb52c95f5d, type: 3}
+  _metalFrame: {fileID: 21300000, guid: f5dfd023c3064c50a8c8b5cd0f06eea2, type: 3}
   _berserkerPreviewModel: {fileID: 2731619382034262831, guid: d33b8c970a982c84eb10c3bc65835a6e, type: 3}
   _roguePreviewModel: {fileID: 2731619382034262831, guid: d7ddc32b4c3aae24ab294efdad345aac, type: 3}
   _magePreviewModel: {fileID: 8010647671318529109, guid: 78699664bdf2590418b7a98e8a531213, type: 3}
