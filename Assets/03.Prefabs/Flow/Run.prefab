@@ -539,7 +539,6 @@ GameObject:
   - component: {fileID: 8824279886259199816}
   - component: {fileID: 512193717869464208}
   - component: {fileID: 5361791747375484917}
-  - component: {fileID: 9109347374248725069}
   m_Layer: 0
   m_Name: Enemies
   m_TagString: Untagged
@@ -616,20 +615,6 @@ MonoBehaviour:
   _pool: {fileID: 512193717869464208}
   _useDebugProgress: 0
   _debugProgress: 0
---- !u!114 &9109347374248725069
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7564791473428457915}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5ca153248a41ae44d877e96703314cd4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.TempSpecialSpawner
-  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
-  _pool: {fileID: 512193717869464208}
 --- !u!1 &9165460297674383075
 GameObject:
   m_ObjectHideFlags: 0
@@ -640,7 +625,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1932105197812688007}
   - component: {fileID: 4439531067075691629}
-  - component: {fileID: 4984151498266881247}
   m_Layer: 0
   m_Name: Experience
   m_TagString: Untagged
@@ -683,27 +667,6 @@ MonoBehaviour:
   _bobSpeed: 3
   _spinSpeed: 180
   _targetHeight: 1
---- !u!114 &4984151498266881247
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9165460297674383075}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 59121b20469723c459dfcd9d6bf24950, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ExpBarOverlay
-  _offset: {x: 0, y: 128}
-  _size: {x: 780, y: 10}
-  _backColor: {r: 0, g: 0, b: 0, a: 0.55}
-  _fillColor: {r: 0.95, g: 0.88, b: 0.62, a: 1}
-  _textColor: {r: 0.95, g: 0.88, b: 0.62, a: 1}
-  _font: {fileID: 0}
-  _fontSize: 22
-  _sortingOrder: 15
-  _fillSpeed: 3
 --- !u!1001 &3869899416541792359
 PrefabInstance:
   m_ObjectHideFlags: 0

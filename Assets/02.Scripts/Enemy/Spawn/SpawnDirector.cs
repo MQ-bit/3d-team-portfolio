@@ -262,7 +262,7 @@ namespace BoneBreaker.Enemy
             return alive;
         }
 
-        // 모은 뼈가 바뀔 때만 진행률을 다시 알린다 (11/23까지는 임시 TempSpecialSpawner가 하던 일)
+        // 모은 뼈가 바뀔 때만 진행률을 다시 알린다 (11/23까지는 임시 특수 몬스터 스폰이 하던 일, 11/26 삭제)
         private void UpdateProgress()
         {
             BoneWallet wallet = BoneWallet.Current;
