@@ -28,6 +28,9 @@ namespace BoneBreaker
 
         public string PlayerLine => string.Format(Rule.PlayerLine, TargetName);
 
+        /// <summary>반응할 동료가 없을 때 플레이어 혼잣말. 따로 정하지 않았으면 PlayerLine.</summary>
+        public string SoloLine => string.Format(Rule.SoloLine ?? Rule.PlayerLine, TargetName);
+
         public float Age(float now) => now - CreatedTime;
 
         /// <summary>

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BoneBreaker
@@ -77,6 +78,13 @@ namespace BoneBreaker
         private float _baseIntensity;
         private float _flash;
 
+        private static readonly List<HealingAltar> HealingNow = new List<HealingAltar>();
+
+        /// <summary>지금 켜져서 회복 중인 제단 (동료 AI가 원 안으로 들어갈 때 읽는다).</summary>
+        public static IReadOnlyList<HealingAltar> Healing => HealingNow;
+
+        public GimmickData Data => _data;
+
         public string Prompt => PromptText;
 
         public float HoldSeconds => 0f;
@@ -133,6 +141,7 @@ namespace BoneBreaker
             float t = 0f;
             float active = _data.AltarActiveSeconds;
             float total = IgniteSeconds + active;
+            HealingNow.Add(this);
             while (t < total)
             {
                 float ignite = Mathf.Clamp01(t / IgniteSeconds);
@@ -156,6 +165,8 @@ namespace BoneBreaker
                 yield return null;
             }
 
+            HealingNow.Remove(this);
+
             // 촛불이 차례로 꺼지고 원이 흐려지며 사라진다
             for (float f = 0f; f < FadeSeconds; f += Time.deltaTime)
             {
@@ -177,6 +188,8 @@ namespace BoneBreaker
                 _light.enabled = false;
             }
         }
+
+        private void OnDisable() => HealingNow.Remove(this);
 
         // 원 안의 살아 있는 파티원을 회복한다. 누군가 실제로 회복됐으면 true
         private bool HealParty(float amount)

@@ -18,13 +18,16 @@ MonoBehaviour:
   _detectRange: 10
   _spawnSeconds: 0.8
   _attackDamage: 6
-  _attackInterval: 1
+  _attackInterval: 0.9
   _attackRange: 1.8
-  _attackWindup: 0.35
+  _attackWindup: 0.2
   _attackRecovery: 0.5
-  _attackAngle: 150
-  _attackWindupChaseSpeed: 0.8
-  _attackLungeDistance: 0.5
+  _attackAngle: 120
+  _attackWindupChaseSpeed: 1.2
+  _attackLungeDistance: 1.2
+  _dashWindup: 0.55
+  _dashTurnSpeed: 180
+  _leftHandedChance: 0.1
   _specialWarning: 0
   _specialRange: 0
   _specialDamage: 0
@@ -96,6 +99,11 @@ MonoBehaviour:
   _longStaggerSeconds: 3
   _retargetInterval: 0.5
   _retargetSwitchMargin: 2
+  _preferIncapacitatedRange: 8
+  _incapacitatedDamageMultiplier: 1.5
+  _chargeWallSlamDamage: 0
+  _aimLeadRatio: 0
+  _fuseChaseSpeed: 0
   _usesAttackSlot: 1
   _slotWaitRadiusRange: {x: 3, y: 5}
   _slotEngageMargin: 2

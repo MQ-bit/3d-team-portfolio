@@ -376,6 +376,7 @@ GameObject:
   - component: {fileID: 3792526845473476120}
   - component: {fileID: 8145073662971137413}
   - component: {fileID: 8042163064061817777}
+  - component: {fileID: 2490844140152107017}
   m_Layer: 0
   m_Name: EscapeZone
   m_TagString: Untagged
@@ -492,6 +493,29 @@ MonoBehaviour:
   _doorCollider: {fileID: 3425097480596722959}
   _openEffect: {fileID: 358465992443004224}
   _openAngle: -105
+--- !u!114 &2490844140152107017
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5944763291269408430}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e056a9e9dd23f8d4ea41ebe2d77f4b18, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.EscapeBeacon
+  _glowMaterial: {fileID: 2100000, guid: f04969a04ba21524ca98d973cb5ad128, type: 2}
+  _color: {r: 1, g: 0.82, b: 0.45, a: 1}
+  _pillarHeight: 14
+  _pillarWidth: 2.2
+  _pillarOffset: 2
+  _closedAlpha: 0.35
+  _openAlpha: 0.8
+  _lightRange: 9
+  _closedLight: 2.5
+  _openLight: 5
+  _pulseSpeed: 1.6
 --- !u!1 &6797012129667882076
 GameObject:
   m_ObjectHideFlags: 0

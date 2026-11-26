@@ -64,6 +64,11 @@ MonoBehaviour:
   _longStaggerSeconds: 3
   _retargetInterval: 0.5
   _retargetSwitchMargin: 2
+  _preferIncapacitatedRange: 14
+  _incapacitatedDamageMultiplier: 1
+  _chargeWallSlamDamage: 0
+  _aimLeadRatio: 0
+  _fuseChaseSpeed: 4
   _usesAttackSlot: 0
   _slotWaitRadiusRange: {x: 2.5, y: 3.5}
   _slotEngageMargin: 1.5

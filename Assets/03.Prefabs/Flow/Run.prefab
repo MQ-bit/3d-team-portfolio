@@ -178,9 +178,6 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: 2100aeeef1bf9f849984477261f61604, type: 3}
   - ClassType: 2
     Sprite: {fileID: 21300000, guid: 73b3e45d82c0c1841af4a633512cc377, type: 3}
-  _frame: {fileID: 21300000, guid: 3af5024e4d3a2314eb290a591ff5dcd5, type: 3}
-  _portraitFrame: {fileID: 21300000, guid: 89539356c5e04494ebdce46355786324, type: 3}
-  _arrow: {fileID: 0}
   _callLines:
   - ClassType: 0
     Lines:
@@ -200,11 +197,26 @@ MonoBehaviour:
     - "\uC0AC\uC2AC\uB9CC \uD480\uC5B4 \uC8FC\uBA74 \uD568\uAED8 \uC2F8\uC6B8\uAC8C."
     - "\uB9C8\uB825\uC774 \uB9C9\uD614\uC5B4\u2026 \uB3C4\uC640\uC918!"
     - "\uC5EC\uAE30\uC57C, \uBAA9\uC18C\uB9AC \uB098\uB294 \uCABD\uC73C\uB85C!"
+  _farCallLines:
+  - ClassType: 0
+    Lines:
+    - "\uC5B4\uC774! \uB098\uB3C4 \uB370\uB824\uAC00\uB77C!"
+    - "\uADF8\uB0E5 \uAC00\uB294 \uAC70\uB0D0?! \uB3CC\uC544\uC640!"
+    - "\uB098 \uC5C6\uC774 \uBC84\uD2F8 \uC218 \uC788\uACA0\uC5B4?!"
+    - "\uC5EC\uAE30 \uB450\uACE0 \uAC00\uC9C0 \uB9C8\uB77C!"
+  - ClassType: 1
+    Lines:
+    - "\uC7A0\uAE50, \uB098\uB3C4 \uB370\uB824\uAC00!"
+    - "\uC124\uB9C8 \uADF8\uB0E5 \uAC00\uB294 \uAC70\uC57C?"
+    - "\uB3CC\uC544\uC640! \uD654\uC0B4 \uD55C \uBC1C\uC774\uB77C\uB3C4 \uBCF4\uD0E4\uAC8C!"
+    - "\uB098 \uC5EC\uAE30 \uC788\uB2E4\uB2C8\uAE4C!"
+  - ClassType: 2
+    Lines:
+    - "\u2026\uB098\uB3C4 \uB370\uB824\uAC00 \uC918."
+    - "\uB450\uACE0 \uAC00\uC9C0 \uB9C8\u2026 \uC544\uC9C1 \uC2F8\uC6B8 \uC218 \uC788\uC5B4."
+    - "\uB3CC\uC544\uC640 \uC918, \uD63C\uC790\uB294 \uC704\uD5D8\uD574."
+    - "\uC5EC\uAE30 \uC788\uC5B4\u2026 \uC78A\uC9C0 \uB9C8."
   _color: {r: 1, g: 0.65, b: 0.2, a: 1}
-  _iconSize: 64
-  _arrowSize: 30
-  _headHeight: 2.4
-  _edgePadding: 80
   _mapRules: {fileID: 11400000, guid: b2819adb0170f9b4fae58fae47a00736, type: 2}
 --- !u!1 &1679997912260778611
 GameObject:
@@ -527,7 +539,6 @@ GameObject:
   - component: {fileID: 8824279886259199816}
   - component: {fileID: 512193717869464208}
   - component: {fileID: 5361791747375484917}
-  - component: {fileID: 9109347374248725069}
   m_Layer: 0
   m_Name: Enemies
   m_TagString: Untagged
@@ -604,20 +615,6 @@ MonoBehaviour:
   _pool: {fileID: 512193717869464208}
   _useDebugProgress: 0
   _debugProgress: 0
---- !u!114 &9109347374248725069
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7564791473428457915}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5ca153248a41ae44d877e96703314cd4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Enemy.TempSpecialSpawner
-  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
-  _pool: {fileID: 512193717869464208}
 --- !u!1 &9165460297674383075
 GameObject:
   m_ObjectHideFlags: 0
@@ -628,7 +625,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1932105197812688007}
   - component: {fileID: 4439531067075691629}
-  - component: {fileID: 4984151498266881247}
   m_Layer: 0
   m_Name: Experience
   m_TagString: Untagged
@@ -671,27 +667,6 @@ MonoBehaviour:
   _bobSpeed: 3
   _spinSpeed: 180
   _targetHeight: 1
---- !u!114 &4984151498266881247
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9165460297674383075}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 59121b20469723c459dfcd9d6bf24950, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ExpBarOverlay
-  _offset: {x: 0, y: 128}
-  _size: {x: 780, y: 10}
-  _backColor: {r: 0, g: 0, b: 0, a: 0.55}
-  _fillColor: {r: 0.95, g: 0.88, b: 0.62, a: 1}
-  _textColor: {r: 0.95, g: 0.88, b: 0.62, a: 1}
-  _font: {fileID: 0}
-  _fontSize: 22
-  _sortingOrder: 15
-  _fillSpeed: 3
 --- !u!1001 &3869899416541792359
 PrefabInstance:
   m_ObjectHideFlags: 0

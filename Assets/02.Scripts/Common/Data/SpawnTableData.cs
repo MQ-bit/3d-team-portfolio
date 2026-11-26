@@ -81,6 +81,8 @@ namespace BoneBreaker
         [SerializeField, Range(0f, 1f)] private float _specialMinIntensity = 0.7f;
         [Tooltip("강도가 이 이상일 때만 폭탄병을 새로 낸다. 가안 0.5")]
         [SerializeField, Range(0f, 1f)] private float _bomberMinIntensity = 0.5f;
+        [Tooltip("특수 몬스터·폭탄병을 잡몹 무리와 함께 낸다 (11/26 송재현): 잡몹을 먼저 내고, 마지막 잡몹이 이 시간(초) 안에 나왔으면 그 자리 근처에 낸다. 0이면 끔. 가안 3")]
+        [SerializeField, Min(0f)] private float _escortWindowSeconds = 3f;
         [Tooltip("강도 그래프에서 몰려오기가 끝나는 위치(x, 0~1). 이번 몰려오기의 특수 몬스터를 다 잡기 전에는 여기서 더 내려가지 않고 버틴다. " +
                  "다 잡으면 그 순간 여기로 건너뛰어 내려가기 → 쉬기가 온다. 기본 그래프 0.76")]
         [SerializeField, Range(0f, 1f)] private float _peakEndPosition = 0.76f;
@@ -168,6 +170,7 @@ namespace BoneBreaker
         public float TensionCycleSeconds => _tensionCycleSeconds;
         public float SpecialMinIntensity => _specialMinIntensity;
         public float BomberMinIntensity => _bomberMinIntensity;
+        public float EscortWindowSeconds => _escortWindowSeconds;
         public float PeakEndPosition => _peakEndPosition;
         public float PeakHoldMaxSeconds => _peakHoldMaxSeconds;
         public float ApproachSpeedMultiplier => _approachSpeedMultiplier;
