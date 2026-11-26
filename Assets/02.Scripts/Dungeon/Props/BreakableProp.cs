@@ -29,6 +29,7 @@ namespace BoneBreaker
     /// NavMesh 굽기에서는 빠지고(NavMeshModifier) NavMeshObstacle(carve)로 길을 막는다. 구운 NavMesh에 구멍이 남지 않게 하려는 것이다.
     /// 둘 다 Awake에서 없으면 붙이므로 프리팹에는 충돌체와 이 컴포넌트, 모델 자식만 두면 된다.
     /// 레이어는 Breakable이다 (충돌체가 붙은 오브젝트 기준, Awake에서 맞춘다).
+    /// 벽 너머에서는 맞지 않는다 (11/26): 가까이 있는 공격자와 소품 사이에 벽·바닥 턱(TerrainMask)이 있으면 피해를 거절한다.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class BreakableProp : MonoBehaviour, IDamageable
@@ -65,6 +66,31 @@ namespace BoneBreaker
         public Team Team => Team.Neutral;
         public TargetKind Kind => TargetKind.Prop;
         public bool IsAlive => !_broken;
+
+        // 공격자와 소품 사이에 벽·바닥 턱이 있으면 맞지 않는다 (11/26: 광전사 평타 같은 범위 공격이 벽 너머 상자를 부수던 문제).
+        // 가까이서 때리는 공격(근접·몸 주변 범위)만 본다. 멀리서 날아오거나 떨어진 자리에 터지는 공격은 공격자 위치가
+        // 맞은 자리와 상관없어서 막지 않는다 (판정 여유값)
+        private const float WallCheckRange = 8f;
+        private const float AttackerChestHeight = 1f;
+
+        private bool IsBehindWall(in DamageInfo info)
+        {
+            if (info.Attacker == null)
+            {
+                return false;
+            }
+
+            Vector3 from = info.Attacker.transform.position + Vector3.up * AttackerChestHeight;
+            Vector3 to = Bounds.center;
+            Vector3 flat = to - from;
+            flat.y = 0f;
+            if (flat.sqrMagnitude > WallCheckRange * WallCheckRange)
+            {
+                return false;
+            }
+
+            return Physics.Linecast(from, to, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
+        }
 
         private void Awake()
         {
@@ -104,6 +130,11 @@ namespace BoneBreaker
         public DamageResult TakeDamage(in DamageInfo info)
         {
             if (_broken)
+            {
+                return DamageResult.Rejected;
+            }
+
+            if (IsBehindWall(in info))
             {
                 return DamageResult.Rejected;
             }

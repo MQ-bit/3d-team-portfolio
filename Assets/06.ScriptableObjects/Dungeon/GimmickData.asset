@@ -26,5 +26,16 @@ MonoBehaviour:
   _altarRadius: 6.8
   _altarHealPerSecond: 20
   _altarActiveSeconds: 5
+  _raidWaveCount: 3
+  _raidMinionRatio: 0.5
+  _raidGroupsPerWave: {x: 2, y: 3}
+  _raidGroupSpread: 2.5
+  _raidTelegraphSeconds: 1.2
+  _raidSpawnMinDistance: 7
+  _raidNextWaveAlive: 2
+  _raidWaveMaxSeconds: 20
+  _raidSpecialOnLastWave: 1
+  _raidLeaveDistance: 35
+  _raidRewardBones: 40
   _smallPropHp: 1
   _largePropHp: 20

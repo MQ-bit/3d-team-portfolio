@@ -181,6 +181,25 @@ MonoBehaviour:
   _frame: {fileID: 21300000, guid: 3af5024e4d3a2314eb290a591ff5dcd5, type: 3}
   _portraitFrame: {fileID: 21300000, guid: 89539356c5e04494ebdce46355786324, type: 3}
   _arrow: {fileID: 0}
+  _callLines:
+  - ClassType: 0
+    Lines:
+    - "\uC5B4\uC774! \uC5EC\uAE30\uB2E4, \uC774\uCABD!"
+    - "\uC774 \uCC3D\uC0B4\uB9CC \uC544\uB2C8\uC5C8\uC5B4\uB3C4 \uB2E4 \uBD80\uC248\uB2E4!"
+    - "\uAEBC\uB0B4 \uC918! \uAC19\uC774 \uBD80\uC234 \uC8FC\uB9C8!"
+    - "\uC5EC\uAE30 \uAC07\uD614\uB2E4! \uBE68\uB9AC \uC640\uB77C!"
+  - ClassType: 1
+    Lines:
+    - "\uC27F, \uC5EC\uAE30\uC57C \uC5EC\uAE30!"
+    - "\uC774\uCABD\uC774\uC57C! \uAEBC\uB0B4 \uC8FC\uBA74 \uC740\uD61C\uB294 \uAC1A\uC744\uAC8C!"
+    - "\uC5EC\uAE30 \uAC07\uD614\uC5B4! \uC11D\uAD81\uB9CC \uC788\uC5C8\uC5B4\uB3C4\u2026"
+    - "\uC5B4\uC774, \uC774\uCABD \uC880 \uBD10!"
+  - ClassType: 2
+    Lines:
+    - "\uC774\uCABD\uC774\uC57C\u2026 \uBD09\uC778 \uB54C\uBB38\uC5D0 \uBABB \uB098\uAC00."
+    - "\uC0AC\uC2AC\uB9CC \uD480\uC5B4 \uC8FC\uBA74 \uD568\uAED8 \uC2F8\uC6B8\uAC8C."
+    - "\uB9C8\uB825\uC774 \uB9C9\uD614\uC5B4\u2026 \uB3C4\uC640\uC918!"
+    - "\uC5EC\uAE30\uC57C, \uBAA9\uC18C\uB9AC \uB098\uB294 \uCABD\uC73C\uB85C!"
   _color: {r: 1, g: 0.65, b: 0.2, a: 1}
   _iconSize: 64
   _arrowSize: 30
@@ -329,6 +348,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SpeechBubbleView
   _headHeight: 2.4
+  _panel: {fileID: 21300000, guid: 940e7ce9da13a08459832f67eabb81de, type: 3}
+  _frame: {fileID: 21300000, guid: 4a025bc0fbcee7d4083d5fdf0ec7fb1a, type: 3}
+  _circle: {fileID: 21300000, guid: d34bfb8deadc08c478aa8d8e2b417bf0, type: 3}
 --- !u!114 &5048274868808171615
 MonoBehaviour:
   m_ObjectHideFlags: 0

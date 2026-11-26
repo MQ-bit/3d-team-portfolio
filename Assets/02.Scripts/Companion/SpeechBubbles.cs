@@ -7,6 +7,8 @@ namespace BoneBreaker
     /// 머리 위 말풍선. 말하는 쪽은 Say만 부르고, 실제로 말하는 순간 공통 이벤트 GameEvents.Spoke를 올린다.
     /// 화면 표시(SpeechBubbleView 등)는 Spoke를 구독해서 Show로 이 목록에 넣고 그린다 (공통 인터페이스 13장).
     /// 시간은 실제 시간으로 센다 (핑 휠의 0.3배 슬로우와 무관하게 읽을 수 있게).
+    /// 말하는 대상마다 모양(SpeakerStyle)을 정해 둘 수 있다 (11/26): 테두리 색·초상화·화면 밖이면 가장자리에 붙이기·표시 시간.
+    /// 감옥에 갇힌 동료가 구출을 부르는 말(RescueMarkers)이 쓴다. 정해 두지 않은 대상은 말 종류별 기본 모양.
     /// </summary>
     public static class SpeechBubbles
     {
@@ -18,6 +20,41 @@ namespace BoneBreaker
             public Color Tint;
             public float ShowAt;
             public float HideAt;
+            /// <summary>말풍선 왼쪽에 넣을 초상화 (없으면 null).</summary>
+            public Sprite Portrait;
+            /// <summary>말하는 대상이 화면 밖이면 화면 가장자리(그쪽 방향)에 붙여 보여 준다.</summary>
+            public bool PinToEdge;
+        }
+
+        /// <summary>말하는 대상의 말풍선 모양.</summary>
+        public struct SpeakerStyle
+        {
+            public Color Tint;
+            public Sprite Portrait;
+            public bool PinToEdge;
+            /// <summary>표시 시간 (초, 실제 시간). 0이면 말 종류별 기본.</summary>
+            public float Seconds;
+        }
+
+        private static readonly Dictionary<Transform, SpeakerStyle> Styles = new Dictionary<Transform, SpeakerStyle>();
+
+        /// <summary>이 대상이 하는 말의 모양을 정한다 (ClearStyle 전까지 유지).</summary>
+        public static void SetStyle(Transform speaker, SpeakerStyle style)
+        {
+            if (speaker != null)
+                Styles[speaker] = style;
+        }
+
+        public static void ClearStyle(Transform speaker)
+        {
+            if (speaker != null)
+                Styles.Remove(speaker);
+        }
+
+        public static bool TryGetStyle(Transform speaker, out SpeakerStyle style)
+        {
+            style = default;
+            return speaker != null && Styles.TryGetValue(speaker, out style);
         }
 
         private sealed class Pending
@@ -59,15 +96,18 @@ namespace BoneBreaker
                 return;
 
             float now = Time.unscaledTime;
+            bool styled = Styles.TryGetValue(anchor, out SpeakerStyle style);
             Shown.RemoveAll(b => b.Anchor == anchor);
             Shown.Add(new Bubble
             {
                 Anchor = anchor,
                 Text = text,
                 Kind = kind,
-                Tint = tint,
+                Tint = styled ? style.Tint : tint,
                 ShowAt = now,
-                HideAt = now + SecondsFor(kind),
+                HideAt = now + (styled && style.Seconds > 0f ? style.Seconds : SecondsFor(kind)),
+                Portrait = styled ? style.Portrait : null,
+                PinToEdge = styled && style.PinToEdge,
             });
         }
 
@@ -98,6 +138,7 @@ namespace BoneBreaker
         {
             Shown.Clear();
             Waiting.Clear();
+            Styles.Clear();
         }
 
         /// <summary>종류별 표시 시간 (초, 실제 시간).</summary>

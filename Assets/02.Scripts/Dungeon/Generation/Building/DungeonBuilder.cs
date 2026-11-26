@@ -42,6 +42,8 @@ namespace BoneBreaker.Generation
         private readonly List<Vector3> _braziers = new List<Vector3>();
         // 통·상자 무더기를 놓은 칸. 함정은 이 칸을 피한다
         private readonly HashSet<Vector2Int> _propTiles = new HashSet<Vector2Int>();
+        // 회복 제단을 놓은 넓은 방. 습격 방은 이 방을 피한다
+        private readonly HashSet<List<Zone>> _altarHalls = new HashSet<List<Zone>>();
         // 탈출문을 낼 바깥벽 (탈출 구역 칸, 바깥 방향). 못 찾으면 탈출구를 구역 가운데에 둔다
         private bool _hasEscapeWall;
         private Vector2Int _escapeTile;
@@ -98,6 +100,8 @@ namespace BoneBreaker.Generation
             PlaceBreakables();
             // 화로·통·상자 다음에 놓는다: 그 칸은 피하고, 기존 시드의 화로 배치도 그대로 둔다
             PlaceTraps();
+            // 통·상자 다음에 놓는다: 적 등장 자리는 그 칸을 피한다. 난수를 따로 써서 기존 시드의 배치를 바꾸지 않는다
+            PlaceRaidRooms();
             AssignLayers();
         }
 
@@ -922,6 +926,7 @@ namespace BoneBreaker.Generation
                 if (found)
                 {
                     Place(_kit.HealingAltar, "Altars", TileCenter(tile, _plan.Tiles[tile.x, tile.y].Level), 0f, collider: false);
+                    _altarHalls.Add(hall);
                     for (int dx = -reach; dx <= reach; dx++)
                     {
                         for (int dy = -reach; dy <= reach; dy++)
@@ -931,6 +936,235 @@ namespace BoneBreaker.Generation
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// 습격 방을 넓은 방에 놓는다 (11/26). 회복 제단이 없고 시작·감옥·막힌 벽·탈출 구역이 섞이지 않은 넓은 방을
+        /// 메인 길 순서로 줄 세워 MapRules.RaidRoomCount개를 고르게 고른다.
+        /// 방마다 ① 들어섰다고 볼 칸(방 가장자리에서 RaidTriggerInset칸 안쪽) ② 적 등장 자리(빈 바닥 칸 중 서로 가장 멀리 떨어지게
+        /// RaidSpawnPoints개, 방 구석부터)를 정해 RaidRoom에 넘긴다. 실제 습격은 RaidRoom이 플레이할 때 한다.
+        /// </summary>
+        private void PlaceRaidRooms()
+        {
+            if (_kit.RaidRoom == null || _rules.RaidRoomCount <= 0 || _plan.Halls.Count == 0)
+            {
+                return;
+            }
+
+            var halls = new List<List<Zone>>();
+            foreach (List<Zone> hall in _plan.Halls)
+            {
+                if (!_altarHalls.Contains(hall) && IsPlainHall(hall))
+                {
+                    halls.Add(hall);
+                }
+            }
+
+            halls.Sort((a, b) => FirstMainIndex(a).CompareTo(FirstMainIndex(b)));
+            int count = Mathf.Min(_rules.RaidRoomCount, halls.Count);
+            var rng = new System.Random(_plan.Seed * 31 + 7);
+            for (int i = 0; i < count; i++)
+            {
+                List<Zone> hall = halls[Mathf.Clamp(Mathf.RoundToInt((i + 1f) * halls.Count / (count + 1f) - 0.5f), 0, halls.Count - 1)];
+                BuildRaidRoom(hall, rng);
+            }
+        }
+
+        private static bool IsPlainHall(List<Zone> hall)
+        {
+            foreach (Zone zone in hall)
+            {
+                if (zone.Role != ZoneRole.Normal && zone.Role != ZoneRole.Arena && zone.Role != ZoneRole.Branch)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private void BuildRaidRoom(List<Zone> hall, System.Random rng)
+        {
+            var inHall = new HashSet<Vector2Int>();
+            var min = new Vector2Int(int.MaxValue, int.MaxValue);
+            var max = new Vector2Int(int.MinValue, int.MinValue);
+            foreach (Zone zone in hall)
+            {
+                min = Vector2Int.Min(min, zone.Cell);
+                max = Vector2Int.Max(max, zone.Cell);
+                inHall.Add(zone.Cell);
+            }
+
+            int n = _plan.ZoneTiles;
+            Vector2Int tileMin = min * n;
+            int width = (max.x - min.x + 1) * n;
+            int height = (max.y - min.y + 1) * n;
+            int inset = _rules.RaidTriggerInset;
+            bool[] core = new bool[width * height];
+            bool[] inside = new bool[width * height];
+            var floors = new List<Vector2Int>();
+            int levelSum = 0;
+            for (int x = 0; x < width; x++)
+            {
+                for (int y = 0; y < height; y++)
+                {
+                    Vector2Int tile = tileMin + new Vector2Int(x, y);
+                    if (!inHall.Contains(new Vector2Int(tile.x / n, tile.y / n)))
+                    {
+                        continue;
+                    }
+
+                    // 둘레 inset칸이 모두 이 방 안이면 들어선 것으로 본다 (방 모양이 ㄱ자여도 안쪽 경계는 따지지 않는다)
+                    core[x + y * width] = IsInsideHall(tile, inset, inHall);
+                    inside[x + y * width] = true;
+                    Tile t = _plan.Tiles[tile.x, tile.y];
+                    if (t.Kind == TileKind.Floor && t.Prop == Prop.None && !_propTiles.Contains(tile))
+                    {
+                        floors.Add(tile);
+                        levelSum += t.Level;
+                    }
+                }
+            }
+
+            if (floors.Count < 2)
+            {
+                return;
+            }
+
+            // 방 가운데 (구역 가운데의 평균) 높이는 빈 바닥 칸 평균 높이로
+            Vector2 center = Vector2.zero;
+            foreach (Zone zone in hall)
+            {
+                center += (Vector2)zone.Cell * n + Vector2.one * (n * 0.5f);
+            }
+
+            center /= hall.Count;
+            float level = Mathf.Round((float)levelSum / floors.Count);
+            var centerLocal = new Vector3(center.x * T, level * H, center.y * T);
+
+            List<Vector2Int> picks = PickSpreadTiles(floors, center, _rules.RaidSpawnPoints, rng);
+            var points = new List<Vector3>(picks.Count);
+            foreach (Vector2Int tile in picks)
+            {
+                points.Add(TileCenter(tile, _plan.Tiles[tile.x, tile.y].Level) - centerLocal);
+            }
+
+            GameObject instance = Place(_kit.RaidRoom, "RaidRooms", centerLocal, 0f, collider: false);
+            if (instance != null && instance.TryGetComponent(out RaidRoom room))
+            {
+                Vector3 gridOrigin = new Vector3(tileMin.x * T, 0f, tileMin.y * T) - centerLocal;
+                room.Init(gridOrigin, T, width, height, core, inside, points, PlaceRaidGates(inHall, tileMin, width, height));
+            }
+        }
+
+        // 넓은 방 경계에서 방 밖으로 걸어 나갈 수 있는 칸 가장자리마다 철창 벽(RaidGate)을 하나씩 놓는다.
+        // 벽과 같은 자리·방향에 놓고, 바닥 아래에 숨긴 채 시작한다 (RaidGate). 가리면 반투명해지게 FadeableWall을 단다
+        private List<RaidGate> PlaceRaidGates(HashSet<Vector2Int> hallZones, Vector2Int tileMin, int width, int height)
+        {
+            var gates = new List<RaidGate>();
+            if (_kit.RaidGate == null)
+            {
+                return gates;
+            }
+
+            int n = _plan.ZoneTiles;
+            for (int x = 0; x < width; x++)
+            {
+                for (int y = 0; y < height; y++)
+                {
+                    Vector2Int tile = tileMin + new Vector2Int(x, y);
+                    if (!hallZones.Contains(new Vector2Int(tile.x / n, tile.y / n)) || !_plan.Tiles[tile.x, tile.y].Walkable)
+                    {
+                        continue;
+                    }
+
+                    foreach (Dir dir in Dirs.All)
+                    {
+                        Vector2Int next = tile + dir.Offset();
+                        if (!_plan.InTiles(next) || hallZones.Contains(new Vector2Int(next.x / n, next.y / n)))
+                        {
+                            continue;
+                        }
+
+                        // 걸어서 오갈 수 있는 면만 (난간·벽으로 이미 막힌 면은 건너뛴다)
+                        if (!_plan.CanWalk(tile, dir) && !_plan.CanWalk(next, dir.Opposite()))
+                        {
+                            continue;
+                        }
+
+                        int level = Mathf.Min(_plan.Tiles[tile.x, tile.y].Level, _plan.Tiles[next.x, next.y].Level);
+                        GameObject gate = Place(_kit.RaidGate, "RaidGates", EdgePosition(tile, dir, level), (dir.Yaw() + 180f) % 360f, collider: false);
+                        if (gate != null && gate.TryGetComponent(out RaidGate raidGate))
+                        {
+                            Fadeable(gate);
+                            gates.Add(raidGate);
+                        }
+                    }
+                }
+            }
+
+            return gates;
+        }
+
+        private bool IsInsideHall(Vector2Int tile, int inset, HashSet<Vector2Int> inHall)
+        {
+            int n = _plan.ZoneTiles;
+            for (int dx = -inset; dx <= inset; dx++)
+            {
+                for (int dy = -inset; dy <= inset; dy++)
+                {
+                    Vector2Int next = tile + new Vector2Int(dx, dy);
+                    if (!_plan.InTiles(next) || !inHall.Contains(new Vector2Int(next.x / n, next.y / n)))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        // 가장 먼 점 뽑기: 방 가운데에서 가장 먼 칸(구석)부터, 이미 고른 칸들과의 최소 거리가 가장 큰 칸을 차례로 고른다.
+        // 거리가 같으면 무작위로 (같은 시드면 같은 결과)
+        private static List<Vector2Int> PickSpreadTiles(List<Vector2Int> tiles, Vector2 center, int count, System.Random rng)
+        {
+            var picks = new List<Vector2Int>();
+            float[] nearest = new float[tiles.Count];
+            int first = 0;
+            float far = -1f;
+            for (int i = 0; i < tiles.Count; i++)
+            {
+                float d = (tiles[i] + Vector2.one * 0.5f - center).sqrMagnitude + (float)rng.NextDouble() * 0.01f;
+                if (d > far)
+                {
+                    far = d;
+                    first = i;
+                }
+
+                nearest[i] = float.MaxValue;
+            }
+
+            int pick = first;
+            while (picks.Count < count && pick >= 0)
+            {
+                picks.Add(tiles[pick]);
+                int next = -1;
+                float best = 0f;
+                for (int i = 0; i < tiles.Count; i++)
+                {
+                    nearest[i] = Mathf.Min(nearest[i], (tiles[i] - tiles[pick]).sqrMagnitude);
+                    float score = nearest[i] + (float)rng.NextDouble() * 0.01f;
+                    if (nearest[i] > 0f && score > best)
+                    {
+                        best = score;
+                        next = i;
+                    }
+                }
+
+                pick = next;
+            }
+
+            return picks;
         }
 
         private static int FirstMainIndex(List<Zone> hall)
