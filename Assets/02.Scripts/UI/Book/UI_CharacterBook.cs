@@ -410,7 +410,8 @@ public sealed class UI_CharacterBook : MonoBehaviour
             Anchor(preview.rectTransform, 8f, 112f, 284f, 355f);
         }
 
-        Label(root, page.Member.IsPlayer ? "플레이어" : "동료", 0f, 463f, portraitW, 36f, 18, Theme.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+        Label(root, page.Member.IsPlayer ? "플레이어" : "동료", 12f, 472f, portraitW - 24f, 24f, 17,
+            Theme.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
 
         GameObject hero = page.Member.Object;
         MageOrbMana mana = page.OrbMana;
@@ -434,9 +435,8 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
         Label(root, "보유 뼈", 12f, bonesRowTop, 100f, 30f, 19, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
         BoneWallet wallet = BoneWallet.Current;
-        Label(root, wallet != null ? wallet.Bones.ToString() : "-", portraitW - 100f, bonesRowTop, 52f, 30f, 21, PaperInk, TextAnchor.MiddleRight, FontStyle.Bold);
-        Image bone = UIKit.CreateBoneIcon(root, 24f);
-        Anchor(bone.rectTransform, portraitW - 42f, bonesRowTop + 3f, 24f, 24f);
+        Label(root, wallet != null ? wallet.Bones.ToString() : "—", portraitW - 150f, bonesRowTop, 138f, 30f, 19,
+            PaperInk, TextAnchor.MiddleRight, FontStyle.Bold);
 
         // 가운데 열: 패시브와 능력치.
         float colX = portraitW + 20f;

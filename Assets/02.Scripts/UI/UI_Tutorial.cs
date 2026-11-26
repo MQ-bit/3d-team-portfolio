@@ -99,7 +99,6 @@ public class UI_Tutorial : MonoBehaviour
     private readonly List<RectTransform> _qerRects = new List<RectTransform>();
     private readonly List<RectTransform> _dodgeRects = new List<RectTransform>();
     private readonly List<RectTransform> _mouseRects = new List<RectTransform>();
-    private Graphic[] _boneGraphics;
     private Graphic[] _expGraphics;
 
     private bool _running;
@@ -274,9 +273,7 @@ public class UI_Tutorial : MonoBehaviour
             }
         }
 
-        // 부순 뼈·경험치 바는 HUD 프리팹 밖에서 스스로 만든 캔버스에 그린다. 안내를 열 때 한 번만 찾는다
-        BoneCounter bones = FindAnyObjectByType<BoneCounter>();
-        _boneGraphics = bones != null && bones.HudRect != null ? bones.HudRect.GetComponentsInChildren<Graphic>() : null;
+        // 경험치 바는 HUD 프리팹 밖에서 스스로 만든 캔버스에 그린다. 안내를 열 때 한 번만 찾는다
         ExpBarOverlay exp = FindAnyObjectByType<ExpBarOverlay>();
         _expGraphics = exp != null ? exp.GetComponentsInChildren<Graphic>() : null;
     }
@@ -297,9 +294,6 @@ public class UI_Tutorial : MonoBehaviour
                 break;
             case TutorialTarget.Health:
                 bounds.Add(_healthRect);
-                break;
-            case TutorialTarget.BoneCounter:
-                bounds.Add(_boneGraphics);
                 break;
             case TutorialTarget.ExpBar:
                 bounds.Add(_expGraphics);
