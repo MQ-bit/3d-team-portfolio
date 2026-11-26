@@ -37,6 +37,10 @@ namespace BoneBreaker
         [SerializeField, Min(0f)] private float _altarHealPerSecond = 20f;
         [Tooltip("가안. F로 켠 뒤 회복하는 시간 (초). 한 번 쓰면 다시 켤 수 없다")]
         [SerializeField, Min(0f)] private float _altarActiveSeconds = 5f;
+        [Tooltip("가안 (11/26). 켜진 제단이 동료와 플레이어 둘 다에게서 이 거리(m) 안이면, 다친 동료가 따라가기·물러나기 때 원 안으로 간다")]
+        [SerializeField, Min(0f)] private float _altarCompanionSeekRange = 14f;
+        [Tooltip("가안 (11/26). 동료 체력 비율이 이보다 낮을 때만 켜진 제단 원 안으로 간다")]
+        [SerializeField, Range(0f, 1f)] private float _altarCompanionHpRatio = 0.9f;
 
         [Header("습격 방 (가안, 11/26)")]
         [Tooltip("가안. 한 번 습격에 몰려오는 무리 횟수")]
@@ -78,6 +82,8 @@ namespace BoneBreaker
         public float AltarRadius => _altarRadius;
         public float AltarHealPerSecond => _altarHealPerSecond;
         public float AltarActiveSeconds => _altarActiveSeconds;
+        public float AltarCompanionSeekRange => _altarCompanionSeekRange;
+        public float AltarCompanionHpRatio => _altarCompanionHpRatio;
         public int RaidWaveCount => _raidWaveCount;
         public float RaidMinionRatio => _raidMinionRatio;
         public Vector2Int RaidGroupsPerWave => _raidGroupsPerWave;

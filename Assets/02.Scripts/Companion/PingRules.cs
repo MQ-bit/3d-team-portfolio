@@ -42,6 +42,7 @@ namespace BoneBreaker
     {
         public bool Meaningful = true;
         public string PlayerLine;       // {0} = 대상 이름
+        public string SoloLine;         // 반응할 동료가 없을 때 플레이어 대사 — 동료가 있었으면 하는 아쉬움 ({0} = 대상 이름). 비우면 PlayerLine
         public string InvalidReply;     // 의미 없음일 때 동료가 되묻는 말
 
         // 무엇을 · 누구를
@@ -96,6 +97,7 @@ namespace BoneBreaker
             t[(PingType.Attack, PingTargetKind.Ground)] = new PingRule
             {
                 PlayerLine = "저기서 싸워!",
+                SoloLine = "저기서 같이 싸워 줄 동료가 있으면 좋을 텐데…",
                 Anchor = PingAnchor.Point,
                 AnchorBonus = 0.8f,
                 Leash = 8f,
@@ -110,6 +112,7 @@ namespace BoneBreaker
             t[(PingType.Attack, PingTargetKind.Minion)] = new PingRule
             {
                 PlayerLine = "저 무리 쓸어!",
+                SoloLine = "저 무리를 혼자 쓸기엔 벅찬데…",
                 Focus = PingFocus.Area,
                 AreaRadius = 4f,
                 FocusBonus = 0.8f,
@@ -121,6 +124,7 @@ namespace BoneBreaker
             t[(PingType.Attack, PingTargetKind.Brute)] = new PingRule
             {
                 PlayerLine = "{0} 잡아!",
+                SoloLine = "{0}… 같이 붙어 줄 동료가 있었으면.",
                 Focus = PingFocus.Single,
                 FocusBonus = 0.8f,
                 End = PingEnd.TargetDead,
@@ -131,6 +135,7 @@ namespace BoneBreaker
             t[(PingType.Attack, PingTargetKind.Rogue)] = new PingRule
             {
                 PlayerLine = "{0} 먼저!",
+                SoloLine = "{0}를 같이 잡아 줄 동료가 있었으면…",
                 Focus = PingFocus.Single,
                 FocusBonus = 0.9f,
                 End = PingEnd.TargetDead,
@@ -141,6 +146,7 @@ namespace BoneBreaker
             t[(PingType.Attack, PingTargetKind.Ally)] = new PingRule
             {
                 PlayerLine = "{0}이랑 같이 쳐!",
+                SoloLine = "{0}… 같이 칠 동료가 아직 없네.",
                 Focus = PingFocus.AllyTarget,
                 FocusBonus = 0.8f,
                 SuppressOthers = 0.5f,   // 대가: 그 대상만 보느라 나를 때리는 적에게 덜 대응한다
@@ -152,6 +158,7 @@ namespace BoneBreaker
             t[(PingType.Attack, PingTargetKind.Self)] = new PingRule
             {
                 PlayerLine = "내가 치는 거 같이 쳐!",
+                SoloLine = "같이 쳐 줄 동료가 있으면 좋겠는데…",
                 Focus = PingFocus.PlayerTarget,
                 FocusBonus = 0.8f,
                 SuppressOthers = 0.5f,   // 대가: 연계를 노리는 대신 다른 적(나를 때리는 적, 측면 Rogue)에 덜 대응한다
@@ -162,6 +169,7 @@ namespace BoneBreaker
             t[(PingType.Attack, PingTargetKind.Gimmick)] = new PingRule
             {
                 PlayerLine = "{0} 주변 정리해!",
+                SoloLine = "{0} 주변, 누가 같이 정리해 주면 좋을 텐데.",
                 Focus = PingFocus.Area,
                 AreaRadius = 6f,
                 FocusBonus = 0.7f,
@@ -178,6 +186,7 @@ namespace BoneBreaker
             t[(PingType.Avoid, PingTargetKind.Ground)] = new PingRule
             {
                 PlayerLine = "거기 피해!",
+                SoloLine = "저기 조심하라고 알려 줄 동료라도 있었으면…",
                 AvoidRadius = 3f,
                 Hold = 2f,
                 Duration = 5f,
@@ -186,6 +195,7 @@ namespace BoneBreaker
             t[(PingType.Avoid, PingTargetKind.Minion)] = new PingRule
             {
                 PlayerLine = "저 무리 피해!",
+                SoloLine = "저 무리, 혼자 상대하긴 싫은데…",
                 AvoidRadius = 4f,
                 Hold = 2f,
                 Duration = 5f,
@@ -194,6 +204,7 @@ namespace BoneBreaker
             t[(PingType.Avoid, PingTargetKind.Brute)] = new PingRule
             {
                 PlayerLine = "{0} 피해!",
+                SoloLine = "{0}… 누가 대신 맡아 주면 좋을 텐데.",
                 AvoidRadius = 5f,
                 ExcludeTarget = true,
                 Alert = true,
@@ -205,6 +216,7 @@ namespace BoneBreaker
             t[(PingType.Avoid, PingTargetKind.Rogue)] = new PingRule
             {
                 PlayerLine = "{0} 붙지 마!",
+                SoloLine = "{0}… 등 뒤를 봐 줄 동료가 있었으면.",
                 AvoidRadius = 4f,
                 Alert = true,
                 End = PingEnd.TargetDead,
@@ -215,6 +227,7 @@ namespace BoneBreaker
             t[(PingType.Avoid, PingTargetKind.Self)] = new PingRule
             {
                 PlayerLine = "나한테서 떨어져!",
+                SoloLine = "곁에 아무도 없으니 허전하네…",
                 AvoidRadius = 5f,
                 Hold = 2f,
                 Duration = 5f,
@@ -224,6 +237,7 @@ namespace BoneBreaker
             t[(PingType.Avoid, PingTargetKind.Ally)] = new PingRule
             {
                 PlayerLine = "{0} 조심해!",
+                SoloLine = "{0}… 챙겨 줄 동료가 아직 없네.",
                 Caution = true,
                 SelfOnly = true,
                 Hold = 3f,
@@ -236,6 +250,7 @@ namespace BoneBreaker
             t[(PingType.Move, PingTargetKind.Ground)] = new PingRule
             {
                 PlayerLine = "저기로 가!",
+                SoloLine = "저기 먼저 가 줄 동료가 있으면 좋을 텐데…",
                 Anchor = PingAnchor.Point,
                 AnchorBonus = 1.0f,
                 Leash = 2f,
@@ -251,6 +266,7 @@ namespace BoneBreaker
             t[(PingType.Move, PingTargetKind.Ally)] = new PingRule
             {
                 PlayerLine = "{0}한테 가!",
+                SoloLine = "{0}… 같이 갈 동료가 아직 없네.",
                 Anchor = PingAnchor.Point,
                 AnchorBonus = 1.0f,
                 Leash = 2.5f,
@@ -264,6 +280,7 @@ namespace BoneBreaker
             t[(PingType.Move, PingTargetKind.Self)] = new PingRule
             {
                 PlayerLine = "내 곁으로!",
+                SoloLine = "불러도 올 동료가 없네… 빨리 구해야겠어.",
                 Anchor = PingAnchor.Point,
                 AnchorBonus = 1.2f,
                 Leash = 2f,
@@ -276,6 +293,7 @@ namespace BoneBreaker
             t[(PingType.Move, PingTargetKind.Gimmick)] = new PingRule
             {
                 PlayerLine = "{0} 앞으로 가!",
+                SoloLine = "{0} 앞, 누가 먼저 가 봐 주면 좋을 텐데.",
                 Anchor = PingAnchor.Point,
                 AnchorBonus = 1.0f,
                 Leash = 3f,
@@ -290,6 +308,7 @@ namespace BoneBreaker
             t[(PingType.Defend, PingTargetKind.Ground)] = new PingRule
             {
                 PlayerLine = "여기 지켜!",
+                SoloLine = "여기 같이 지켜 줄 동료가 있었으면…",
                 Anchor = PingAnchor.Point,
                 AnchorBonus = 0.9f,
                 Leash = 4f,
@@ -304,6 +323,7 @@ namespace BoneBreaker
             t[(PingType.Defend, PingTargetKind.Minion)] = new PingRule
             {
                 PlayerLine = "저 무리 막아!",
+                SoloLine = "저 무리를 막아 줄 동료가 있으면 좋겠는데…",
                 Anchor = PingAnchor.Front,
                 AnchorBonus = 0.8f,
                 Leash = 2f,
@@ -317,6 +337,7 @@ namespace BoneBreaker
             t[(PingType.Defend, PingTargetKind.Brute)] = new PingRule
             {
                 PlayerLine = "{0} 막아!",
+                SoloLine = "{0}… 같이 막아 줄 동료가 있었으면.",
                 Anchor = PingAnchor.Front,
                 AnchorBonus = 0.8f,
                 Leash = 2f,
@@ -331,6 +352,7 @@ namespace BoneBreaker
             t[(PingType.Defend, PingTargetKind.Ally)] = new PingRule
             {
                 PlayerLine = "{0} 지켜!",
+                SoloLine = "{0}… 지켜 줄 동료가 아직 없네.",
                 GuardBonus = 0.9f,
                 Focus = PingFocus.Area,
                 AreaRadius = 4f,
@@ -344,6 +366,7 @@ namespace BoneBreaker
             t[(PingType.Defend, PingTargetKind.Self)] = new PingRule
             {
                 PlayerLine = "나 지켜!",
+                SoloLine = "날 지켜 줄 동료가 있으면 좋겠는데…",
                 GuardBonus = 0.9f,
                 Focus = PingFocus.Area,
                 AreaRadius = 4f,
@@ -356,6 +379,7 @@ namespace BoneBreaker
             t[(PingType.Defend, PingTargetKind.Gimmick)] = new PingRule
             {
                 PlayerLine = "{0} 지켜!",
+                SoloLine = "{0}, 같이 지켜 줄 동료가 있었으면…",
                 Anchor = PingAnchor.Point,
                 AnchorBonus = 0.9f,
                 Leash = 6f,
