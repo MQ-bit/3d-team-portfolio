@@ -15,7 +15,6 @@ using UnityEngine;
 /// StrafeArmAim이 붙어 있으면 발마다 팔 자세를 바꾼다: 한 팔로 비스듬히 쏘기, 가슴 앞을 가로질러 쏘기, 몇 발마다(그리고 마지막 발) 양팔을 벌려 양옆으로 쏘기.
 /// 화살은 팔이 겨눈 방향으로 나간다. 화살은 연출이라 피해 범위(캐릭터 둘레)는 그대로다.
 /// shortcut: 잔상(Afterimage)은 발마다 메시를 새로 굽는다. 20발 안팎이라 충분하고, 발 수를 크게 늘리면 풀링한다.
-/// shortcut: StatusReceiver는 IStatusFilter를 하나만 찾는다. 광폭화(BerserkSkill)와 같은 오브젝트에 붙이면 둘 중 하나만 적용된다.
 /// shortcut: 벽 뒤의 적도 범위 안이면 맞는다 (화살비·강공격과 같다).
 /// </summary>
 public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
