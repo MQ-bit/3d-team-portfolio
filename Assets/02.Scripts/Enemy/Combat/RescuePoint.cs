@@ -75,7 +75,9 @@ namespace BoneBreaker.Enemy
 
         public bool CanInteract(GameObject user)
         {
-            return _isWatching && !_isKicking && Party.HasPlayer && user == Party.Player.Object
+            // 발차기가 발 닿기 전에 끊겼으면(차는 쪽이 꺼짐) _isKicking이 남아 있어도 다시 찰 수 있게 한다
+            bool kicking = _isKicking && user != null && user.TryGetComponent(out RescueKickPose pose) && pose.IsPlaying;
+            return _isWatching && !kicking && Party.HasPlayer && user == Party.Player.Object
                 && _victim.Health != null && _victim.Health.IsAlive && IsIncapacitated();
         }
 
