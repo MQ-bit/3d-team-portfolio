@@ -95,5 +95,7 @@ public static class SkillKeys
     public const string ShardDamage = "ShardDamage";           // 조각 하나의 피해
     public const string PoisonDuration = "PoisonDuration";     // 마법 중독 지속 시간(초)
     public const string BurstDamage = "BurstDamage";           // 중독된 적을 다른 마법이 맞혔을 때 터지는 추가 피해
+    public const string PoisonMaxStacks = "PoisonMaxStacks";   // 마법 중독 최대 중첩 수 (다시 걸릴 때마다 1씩 쌓인다, 가안 3)
+    public const string PoisonStackBonus = "PoisonStackBonus"; // 중첩 1개가 더해질 때마다 조각·폭발 피해에 더하는 비율 (가안 0.5 = 2중첩 1.5배, 3중첩 2배)
     public const string ZoneAmplify = "ZoneAmplify";           // 구슬의 마나 증폭 공간 안에서 터진 마력 폭풍(E)의 피해·폭발 범위 배율
 }
