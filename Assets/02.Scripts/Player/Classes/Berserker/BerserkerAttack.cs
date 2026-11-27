@@ -160,11 +160,11 @@ public partial class BerserkerAttack : MonoBehaviour, IInterruptible
             {
                 _heavyQueuedUntil = 0f;
                 _heavyRequested = true;
-                _aim.Face(_aim.AttackDirection, StartHeavy);
+                _aim.Face(AssistedDirection(_heavy.Get(Stat.Range, 1)), StartHeavy);
             }
             else if (!_heavyRequested && !_aim.IsTurning && basicHeld && Time.time >= BasicReadyTime)
             {
-                _aim.Face(_aim.AttackDirection, StartBasic);
+                _aim.Face(AssistedDirection(_basic.Get(Stat.Range, _comboIndex + 1)), StartBasic);
             }
         }
 
@@ -198,6 +198,13 @@ public partial class BerserkerAttack : MonoBehaviour, IInterruptible
             _movement.SetSpeedScale(this, scale);
         else
             _movement.ClearSpeedScale(this);
+    }
+
+    // 플레이어가 조종할 때만 조준 방향 근처의 적 쪽으로 살짝 돌려 준다 (AI는 스스로 대상을 고른다)
+    private Vector3 AssistedDirection(float range)
+    {
+        Vector3 direction = _aim.AttackDirection;
+        return _control.Mode == ControlMode.Player ? MeleeAimAssist.Adjust(transform.position, direction, range) : direction;
     }
 
     private Vector3 FlatForward()
