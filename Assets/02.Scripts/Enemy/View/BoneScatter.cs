@@ -329,6 +329,8 @@ namespace BoneBreaker.Enemy
 
             var center = Vector3.Scale(bounds.center, visualScale);
             var extents = Vector3.Scale(bounds.extents, visualScale);
+            // 왼손잡이(모델 x 반전)면 크기가 음수라 반지름이 늘 최소값이 된다 → 절댓값
+            extents = new Vector3(Mathf.Abs(extents.x), Mathf.Abs(extents.y), Mathf.Abs(extents.z));
             piece.Root.SetPositionAndRotation(source.position + source.rotation * center, source.rotation);
             piece.Visual.localPosition = -center;
             piece.Visual.localScale = visualScale;
