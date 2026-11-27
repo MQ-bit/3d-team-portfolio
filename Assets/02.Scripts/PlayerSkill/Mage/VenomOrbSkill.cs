@@ -102,6 +102,26 @@ public class VenomOrbSkill : SkillBehaviour
         return best;
     }
 
+    /// <summary>
+    /// caster가 연 마나 증폭 공간 하나 (가장 최근 것). 동료 메이지가 마력 폭풍(E)을 그 안에 터뜨려 연계할 때 쓴다 (11/26 송재현).
+    /// </summary>
+    public static bool TryGetZone(GameObject caster, out Vector3 center, out float radius)
+    {
+        for (int i = Zones.Count - 1; i >= 0; i--)
+        {
+            if (Zones[i].Owner == caster)
+            {
+                center = Zones[i].Center;
+                radius = Zones[i].Radius;
+                return true;
+            }
+        }
+
+        center = default;
+        radius = 0f;
+        return false;
+    }
+
     // 마법 준비가 있으면 발사 모션은 준비를 마친 뒤에 재생한다
     protected override bool DeferMotion => _preparation != null;
 

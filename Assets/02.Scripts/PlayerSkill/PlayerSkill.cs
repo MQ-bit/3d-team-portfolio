@@ -330,6 +330,9 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
         _cooldowns.Register(slot, skill != null ? skill.Data : null);
     }
 
+    /// <summary>그 칸 스킬의 수치 (조준 표시가 사거리·범위를 읽는다, 11/26). 없으면 null.</summary>
+    public SkillData GetData(SkillSlot slot) => GetSkill(slot) != null ? GetSkill(slot).Data : null;
+
     private SkillBehaviour GetSkill(SkillSlot slot)
     {
         return slot switch

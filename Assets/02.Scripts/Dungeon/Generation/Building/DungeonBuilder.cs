@@ -96,6 +96,8 @@ namespace BoneBreaker.Generation
             PlaceBraziers();
             // 통·상자·함정보다 먼저 놓는다: 제단 둘레(3×3칸)는 그쪽에서 비운다. 난수를 따로 써서 기존 시드의 배치를 바꾸지 않는다
             PlaceAltars();
+            // 제단 다음, 통·상자·함정·습격 방보다 먼저: 기둥 칸은 그쪽에서 피한다. 난수를 따로 써서 기존 시드의 배치를 바꾸지 않는다
+            PlaceHallPillars();
             // 화로 다음에 놓는다: 화로가 놓인 칸은 피한다. 난수를 따로 써서 기존 시드의 함정 배치는 바꾸지 않는다
             PlaceBreakables();
             // 화로·통·상자 다음에 놓는다: 그 칸은 피하고, 기존 시드의 화로 배치도 그대로 둔다
@@ -1274,6 +1276,55 @@ namespace BoneBreaker.Generation
             }
 
             return first;
+        }
+
+        /// <summary>
+        /// 넓은 방에 가끔 기둥 하나를 세운다 (11/26). 방마다 MapRules.HallPillarChance 확률로, 둘레 5×5칸이 모두 같은 높이의
+        /// 빈 바닥인 칸 중 하나를 무작위로 고른다. 둘레가 다 바닥이라 기둥 하나로 길이 끊기지 않는다. 제단 둘레는 이미 비워 둔 칸이라 피한다.
+        /// </summary>
+        private void PlaceHallPillars()
+        {
+            if (_kit.Pillar == null || _rules.HallPillarChance <= 0f)
+            {
+                return;
+            }
+
+            var rng = new System.Random(_plan.Seed * 53 + 11);
+            var spots = new List<Vector2Int>();
+            foreach (List<Zone> hall in _plan.Halls)
+            {
+                if (rng.NextDouble() >= _rules.HallPillarChance)
+                {
+                    continue;
+                }
+
+                spots.Clear();
+                foreach (Zone zone in hall)
+                {
+                    Vector2Int origin = zone.Cell * _plan.ZoneTiles;
+                    for (int x = 0; x < _plan.ZoneTiles; x++)
+                    {
+                        for (int y = 0; y < _plan.ZoneTiles; y++)
+                        {
+                            Vector2Int tile = origin + new Vector2Int(x, y);
+                            if (IsOpenAltarSpot(tile, AltarClearReach))
+                            {
+                                spots.Add(tile);
+                            }
+                        }
+                    }
+                }
+
+                if (spots.Count == 0)
+                {
+                    continue;
+                }
+
+                Vector2Int pick = spots[rng.Next(spots.Count)];
+                _plan.Tiles[pick.x, pick.y].Prop = Prop.Pillar;
+                _propTiles.Add(pick);
+                Fadeable(PlacePillar(TileCenter(pick, _plan.Tiles[pick.x, pick.y].Level)));
+            }
         }
 
         private bool TryFindAltarTile(List<Zone> hall, int reach, out Vector2Int best)

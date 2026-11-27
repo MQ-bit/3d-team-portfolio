@@ -14,11 +14,10 @@ using UnityEngine.UI;
 /// - 11/23 특성 개편: 칸마다 특성은 하나다. 누르면 칸 위로 그 칸의 특성(2~3개)이 모두 갈라져 뜨고, 하나를 고르면 사고 닫힌다.
 ///   여는 동안 게임이 멈춘다. 아이콘은 TraitIconSet에서 읽고, 없으면 스킬 아이콘에 A·B·C 표시를 얹는다. 설명은 마우스를 올리면 뜬다.
 /// - 산 칸은 칸 위 점과 "완료" 표시로 보여 주고, 다시 누르면 그 칸의 다른 특성으로 무료로 바꾼다 (반짝임 없음). 남은 쿨타임은 그대로다.
-/// 11/23 성장 개편: 플레이어에 뼈 지갑(BoneWallet)이 있으면 포인트 대신 뼈로 산다. 잠긴 Q·E·R 칸은 "뼈 N 해금"을 덮어 보여 주고,
-/// 뼈가 되면 반짝이며 눌러서 바로 연다. 특성 가격도 뼈(BoneEconomyData)다.
-/// 바로 구매 (11/23): Ctrl을 누른 채 그 칸의 키(Q·E·R, 패시브 T, 회피 Space, 평타 좌클릭, 우클릭)를 누르거나, 뼈가 될 때 빛나는 칸을 마우스로 누르면 그 칸을 바로 처리한다.
+/// 11/26: 11/23의 뼈 재화를 되돌려 특성은 다시 레벨업 특성 포인트로 산다. 잠긴 Q·E·R 칸은 "Lv. N 해금"을 덮어 보여 준다.
+/// 바로 구매 (11/23): Ctrl을 누른 채 그 칸의 키(Q·E·R, 패시브 T, 회피 Space, 평타 좌클릭, 우클릭)를 누르거나, 포인트가 될 때 빛나는 칸을 마우스로 누르면 그 칸을 바로 처리한다.
 ///   잠김 → 해금, 특성이 하나뿐인 칸 → 바로 배움. 고를 특성이 여럿이거나 교체면 선택 팝업이 뜬다.
-///   Ctrl을 누르고 있는 동안 뼈를 쓸 칸에만 단축키가 뜨고(살 수 있으면 금색, 모자라면 회색), 그동안 스킬·공격은 나가지 않는다 (PlayerDeviceInput).
+///   Ctrl을 누르고 있는 동안 포인트를 쓸 칸에만 단축키가 뜨고(살 수 있으면 금색, 모자라면 회색), 그동안 스킬·공격은 나가지 않는다 (PlayerDeviceInput).
 /// 특성은 플레이어 전용이다. 조작 중인 플레이어 몸의 TraitBook·SkillBook·ILeveling을 읽고, 없으면 아무것도 보이지 않는다.
 /// HUD_Canvas 바로 아래(화면 전체 크기)에 붙인다. 표시물은 코드로 만든다 (따로 넣을 에셋 없음). 수치는 TraitData·SkillRulesData에서 읽는다.
 /// </summary>
@@ -118,6 +117,7 @@ public class UI_TraitBar : MonoBehaviour
 
     private static Sprite _roundSprite;
     private static Sprite _frameSprite;
+    internal static Sprite GoldFrameSprite => _frameSprite ??= UI_StarShine.DrawSprite(SpriteSize, FramePixel, SpriteBorder);
 
     private readonly List<CardView> _cards = new();
 
@@ -201,9 +201,9 @@ public class UI_TraitBar : MonoBehaviour
         bool held = keyboard != null && IsShopHeld(keyboard) && HasPlayer && !TimeControl.IsPaused;
         foreach (UI_SlotView view in _views)
         {
-            // 뼈를 쓸 칸(잠김·안 산 특성)에만 단축키를 띄운다: 지금 살 수 있으면 금색, 뼈가 모자라면 회색.
+            // 포인트를 쓸 칸(안 산 특성)에만 단축키를 띄운다: 지금 살 수 있으면 금색, 모자라면 회색 (잠긴 칸은 레벨 해금이라 빼다).
             // 이미 산 칸(무료 교체)·다 찬 칸은 띄우지 않는다
-            bool needsBones = view.Mode == Mode.Buy || view.Mode == Mode.Locked;
+            bool needsBones = view.Mode == Mode.Buy;
             bool showHint = held && needsBones;
             if (view.KeyHint == null)
             {
@@ -271,20 +271,13 @@ public class UI_TraitBar : MonoBehaviour
     public static bool IsShopHeld(Keyboard keyboard) => keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
 
 
-    // 그 칸을 처리한다: 잠김 → 해금, 안 산 칸 → 특성이 하나면 바로 사고 여럿이면 팝업, 산 칸 → 교체 팝업
+    // 특성이 하나면 바로 배우고, 선택이나 교체가 필요하면 팝업을 연다.
     private void BuyNext(UI_SlotView view)
     {
         RefreshAll();
         switch (view.Mode)
         {
             case Mode.Locked:
-                if (view.CanBuy && Wallet != null && Wallet.TryUnlock(view.Slot.Slot))
-                {
-                    PlayFlash(view, "해금!");
-                    RefreshAll();
-                    return;
-                }
-
                 Deny(view);
                 return;
 
@@ -318,7 +311,7 @@ public class UI_TraitBar : MonoBehaviour
 
     private void Deny(UI_SlotView view)
     {
-        view.Flash.text = "뼈가 모자라다";
+        view.Flash.text = "포인트가 모자라다";
         view.Flash.color = Muted;
         view.FlashEndTime = Time.unscaledTime + FlashSeconds;
         SoundManager.Play(SoundId.UI_Denied);
@@ -375,22 +368,12 @@ public class UI_TraitBar : MonoBehaviour
     {
         bool hasPlayer = HasPlayer;
         // 팝업이 열려 있으면 카드 밑에 깔리므로 숨긴다 (팝업 머리글에 남은 포인트가 있다)
-        // 뼈 지갑이면 스킬 칸 위 안내 글자를 띄우지 않는다 (11/23, 뼈 수는 화면 위 판에 있다)
-        _pointsText.gameObject.SetActive(hasPlayer && _openView == null && Wallet == null);
+        _pointsText.gameObject.SetActive(hasPlayer && _openView == null);
         if (hasPlayer)
         {
             string pointColor = _leveling.TraitPoints > 0 ? "#FFD54A" : "#A09686";
-            if (Wallet != null)
-            {
-                _pointsText.text = string.Empty;
-            }
-            else
-            {
-                float multiplier = _skillBook != null ? _skillBook.DamageMultiplier : 1f;
-                string level = _showLevel ? $"<color=#F2E09E><b>Lv. {_leveling.Level}</b></color>    " : string.Empty;
-                _pointsText.text = level + $"특성 포인트 <color={pointColor}><b>{_leveling.TraitPoints}</b></color>" +
-                                   $"    스킬 피해 <color=#F0E2C0>×{multiplier:0.00}</color>";
-            }
+            string level = _showLevel ? $"<color=#F2E09E><b>Lv. {_leveling.Level}</b></color>    " : string.Empty;
+            _pointsText.text = level + $"특성 포인트 <color={pointColor}><b>{_leveling.TraitPoints}</b></color>";
         }
 
         foreach (UI_SlotView view in _views)
@@ -417,6 +400,13 @@ public class UI_TraitBar : MonoBehaviour
         }
 
         SkillSlot slot = view.Slot.Slot;
+        // 잠긴 칸은 레벨이 오르면 저절로 열린다 (살 수 없다)
+        if (_skillBook != null && !_skillBook.IsUnlocked(slot))
+        {
+            view.Mode = Mode.Locked;
+            return;
+        }
+
         _scratch.Clear();
         foreach (TraitData trait in _book.Traits)
         {
@@ -428,14 +418,6 @@ public class UI_TraitBar : MonoBehaviour
 
         if (_scratch.Count == 0)
         {
-            return;
-        }
-
-        if (_skillBook != null && !_skillBook.IsUnlocked(slot))
-        {
-            view.Mode = Mode.Locked;
-            // 뼈 지갑이면 잠긴 칸을 뼈로 바로 연다
-            view.CanBuy = Wallet != null && Wallet.CanAfford(Wallet.GetUnlockCost(slot));
             return;
         }
 
@@ -474,13 +456,10 @@ public class UI_TraitBar : MonoBehaviour
         into.Sort(start, into.Count - start, Comparer<TraitData>.Create((a, b) => a.ChoiceIndex.CompareTo(b.ChoiceIndex)));
     }
 
-    private static bool IsInteractable(UI_SlotView view) => ((view.Mode == Mode.Buy || view.Mode == Mode.Locked) && view.CanBuy) || view.Mode == Mode.Swap;
+    private static bool IsInteractable(UI_SlotView view) => (view.Mode == Mode.Buy && view.CanBuy) || view.Mode == Mode.Swap;
 
-    /// <summary>플레이어의 뼈 지갑 (11/23 성장 개편). 예전 레벨 씬이면 null.</summary>
-    private BoneWallet Wallet => _leveling as BoneWallet;
-
-    // 가격 글자: 뼈면 "30 뼈", 예전 포인트면 "1P"
-    private string PriceText(int price) => Wallet != null ? $"{price} 뼈" : $"{price}P";
+    // 가격 글자: 특성 포인트 "1P"
+    private static string PriceText(int price) => $"{price}P";
 
     // ---------------------------------------------------------------- 칸 표시
 
@@ -492,12 +471,9 @@ public class UI_TraitBar : MonoBehaviour
         view.LockCover.SetActive(view.Mode == Mode.Locked);
         if (view.Mode == Mode.Locked && _skillBook != null)
         {
-            bool bones = Wallet != null;
-            view.LockIcon.gameObject.SetActive(bones);
-            view.LockText.rectTransform.anchoredPosition = bones ? new Vector2(0f, -7f) : Vector2.zero;
-            view.LockText.text = bones
-                ? $"{Wallet.GetUnlockCost(view.Slot.Slot)}\n<size={SmallSize - 4}>해금</size>"
-                : $"Lv. {_skillBook.GetUnlockLevel(view.Slot.Slot)}\n해금";
+            view.LockIcon.gameObject.SetActive(false);
+            view.LockText.rectTransform.anchoredPosition = Vector2.zero;
+            view.LockText.text = $"Lv. {_skillBook.GetUnlockLevel(view.Slot.Slot)}\n해금";
         }
 
         // 11/23: 칸마다 특성이 하나라 산 단계 점은 쓰지 않는다 (샀는지는 "완료" 표시로 보인다)
@@ -510,7 +486,7 @@ public class UI_TraitBar : MonoBehaviour
     {
         foreach (UI_SlotView view in _views)
         {
-            bool shine = (view.Mode == Mode.Buy || view.Mode == Mode.Locked) && view.CanBuy && view != _openView;
+            bool shine = view.Mode == Mode.Buy && view.CanBuy && view != _openView;
             view.Shine.Tick(shine);
 
             // 노란 테두리: 빛과 같이 나타나 숨쉬듯 밝아진다
@@ -573,7 +549,7 @@ public class UI_TraitBar : MonoBehaviour
             return;
         }
 
-        // 해금·고를 것이 하나뿐인 특성은 팝업 없이 바로 산다 (Ctrl+키와 같다). 고를 게 여럿이거나 교체면 팝업
+        // 고를 것이 하나뿐인 특성은 팝업 없이 바로 산다. 고를 게 여럿이거나 교체면 팝업을 연다.
         if (view.Mode == Mode.Swap)
         {
             OpenPopup(view);
@@ -728,7 +704,7 @@ public class UI_TraitBar : MonoBehaviour
         Text header = CreateText("Header", _popupContent, TitleSize, TextAnchor.LowerCenter, Cream);
         header.rectTransform.sizeDelta = new Vector2(Mathf.Max(totalWidth, 520f), 80f);
         header.rectTransform.anchoredPosition = new Vector2(centerX, cardBottom + CardHeight + 48f);
-        header.text = $"<b>{key} 특성</b>   <size={SmallSize + 2}><color=#C4A870>{(Wallet != null ? "가진 뼈" : "남은 포인트")} {_leveling.TraitPoints}</color></size>\n" +
+        header.text = $"<b>{key} 특성</b>   <size={SmallSize + 2}><color=#C4A870>남은 포인트 {_leveling.TraitPoints}</color></size>\n" +
                       $"<size={SmallSize}><color=#A09686>{rule}</color></size>\n" +
                       $"<size={SmallSize - 1}><color=#7E766A>바깥 클릭 · 우클릭 · Esc  닫기</color></size>";
     }
@@ -756,19 +732,9 @@ public class UI_TraitBar : MonoBehaviour
         border.color = active || (learned && !isSwap) ? DoneGreen : canClick ? FrameYellow : new Color(Gold.r, Gold.g, Gold.b, 0.45f);
 
         const float pad = 12f;
-        const float iconHeight = 17f;
-        bool boneIcon = Wallet != null && !isSwap;
         Text cost = CreateText("Cost", rect, SmallSize + 1, TextAnchor.UpperRight, Accent);
-        Stretch(cost.rectTransform, pad, pad - 4f, pad + (boneIcon ? iconHeight + 3f : 0f), pad);
-        cost.text = isSwap ? "무료" : boneIcon ? _book.PriceOf(trait).ToString() : PriceText(_book.PriceOf(trait));
-        if (boneIcon)
-        {
-            // 가격 오른쪽에 뼈 아이콘
-            Image boneImage = UIKit.CreateBoneIcon(rect, iconHeight);
-            boneImage.rectTransform.anchorMin = boneImage.rectTransform.anchorMax = new Vector2(1f, 1f);
-            boneImage.rectTransform.pivot = new Vector2(1f, 1f);
-            boneImage.rectTransform.anchoredPosition = new Vector2(-pad, -pad + 3f);
-        }
+        Stretch(cost.rectTransform, pad, pad - 4f, pad, pad);
+        cost.text = isSwap ? "무료" : PriceText(_book.PriceOf(trait));
 
         // 특성 아이콘 (설명은 마우스를 올리면 위에 뜬다)
         Image iconFrame = UI_StarShine.CreateImage("IconFrame", rect, _roundSprite);
@@ -1003,7 +969,7 @@ public class UI_TraitBar : MonoBehaviour
 
         color = Muted;
         int price = _book.PriceOf(trait);
-        return _leveling.TraitPoints < price ? $"{(Wallet != null ? "뼈" : "포인트")} 부족 (필요 {price})" : "배울 수 없음";
+        return _leveling.TraitPoints < price ? $"포인트 부족 (필요 {price})" : "배울 수 없음";
     }
 
     private void AddLine(Vector2 from, Vector2 to)
@@ -1068,7 +1034,7 @@ public class UI_TraitBar : MonoBehaviour
         view.LockText = CreateText("Label", cover.rectTransform, SmallSize, TextAnchor.MiddleCenter, Cream);
         view.LockText.fontStyle = FontStyle.Bold;
         Stretch(view.LockText.rectTransform, 0f, 0f, 0f, 0f);
-        // 뼈 지갑일 때 가격 위에 뼈 아이콘 (11/23)
+        // 잠긴 칸 위 아이콘 자리 (11/26부터 쓰지 않아 늘 꺼 둔다)
         view.LockIcon = UIKit.CreateBoneIcon(cover.rectTransform, 17f);
         view.LockIcon.rectTransform.anchoredPosition = new Vector2(0f, 14f);
         view.LockIcon.gameObject.SetActive(false);
@@ -1188,10 +1154,7 @@ public class UI_TraitBar : MonoBehaviour
             _roundSprite = UI_StarShine.DrawSprite(SpriteSize, (u, v) => new Color(1f, 1f, 1f, RoundAlpha(u, v)), SpriteBorder);
         }
 
-        if (_frameSprite == null)
-        {
-            _frameSprite = UI_StarShine.DrawSprite(SpriteSize, FramePixel, SpriteBorder);
-        }
+        _frameSprite = GoldFrameSprite;
     }
 
     // 모서리 반지름 0.5(uv)인 둥근 사각형 안쪽이면 1

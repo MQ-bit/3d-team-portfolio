@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f51529f157f24220b3f28058999a0194, type: 3}
+  m_Name: HeroUpgradeData
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.HeroUpgradeData
+  _maxRank: 5
+  _healthPerRank: 15
+  _basicDamagePerRank: 0.05
+  _skillDamagePerRank: 0.05
+  _skillRecoveryPerRank: 0.04
+  _resourceRecoveryPerRank: 0.5
+  _resourceCapacityPerRank: 10

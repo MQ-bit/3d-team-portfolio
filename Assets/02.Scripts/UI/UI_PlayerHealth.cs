@@ -20,6 +20,7 @@ public class UI_PlayerHealth : MonoBehaviour
     private const float LowPulseSpeed = 5f;
     private static readonly Color GhostColor = new(1f, 0.72f, 0.55f, 0.9f);
     private static readonly Color HitRimColor = new(1f, 0.30f, 0.26f, 1f);
+    private static readonly Color RecoverySurfaceColor = new(0.86f, 0.14f, 0.19f);
 
     [SerializeField] private UI_HealthGauge _gauge;
 
@@ -27,6 +28,7 @@ public class UI_PlayerHealth : MonoBehaviour
     private float _nextRefreshTime;
     private Image _fill;
     private Image _ghost;
+    private UI_OrbRefill _refill;
     private Image _rim;
     private Color _rimColor;
     private float _lastFill = -1f;
@@ -47,6 +49,8 @@ public class UI_PlayerHealth : MonoBehaviour
             _ghost.name = "Ghost";
             _ghost.color = GhostColor;
             _ghost.transform.SetAsFirstSibling();
+            _refill = new UI_OrbRefill(_fill);
+            _gauge.SmoothRecovery = true;
         }
     }
 
@@ -68,6 +72,12 @@ public class UI_PlayerHealth : MonoBehaviour
         {
             _current = controlled;
             _gauge.Bind(controlled.GetComponent<IHealth>());
+            _lastFill = -1f;
+            if (_refill != null)
+            {
+                _refill.Reset();
+                _ghost.fillAmount = _fill.fillAmount;
+            }
         }
     }
 
@@ -87,6 +97,7 @@ public class UI_PlayerHealth : MonoBehaviour
             _flashUntil = now + HitFlashSeconds;
         }
 
+        _refill.Update(_lastFill >= 0f ? _lastFill : fill, RecoverySurfaceColor);
         _lastFill = fill;
         if (_ghost.fillAmount < fill)
         {

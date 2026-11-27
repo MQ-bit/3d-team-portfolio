@@ -123,9 +123,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aa505c433a5b4c8499f4b1f627a002e1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerSpawner
-  _economy: {fileID: 11400000, guid: 28c6a6e6fc4172544b66de58a30175ba, type: 2}
   _experience: {fileID: 11400000, guid: 44bc9d8acac9905499ca89f11d653680, type: 2}
   _levelUpVfx: {fileID: 7769015798347483282, guid: ce205a48160c550459661c115ebd80e7, type: 3}
+  _upgrades: {fileID: 11400000, guid: 8baa4272e5cd4e329b4279084e63a450, type: 2}
 --- !u!1 &1491467474370696554
 GameObject:
   m_ObjectHideFlags: 0
@@ -265,13 +265,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.BoneCounter
   _showHud: 1
   _theme: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
-  _boneIconMaterial: {fileID: 2100000, guid: 3bdef2ba14fe4e43acda714c5b9013ae, type: 2}
-  _boneFrame: {fileID: 21300000, guid: 89539356c5e04494ebdce46355786324, type: 3}
-  _fontSize: 24
-  _offset: {x: 66, y: -66}
   _sortingOrder: 20
-  _punchScale: 1.25
-  _punchSeconds: 0.15
 --- !u!114 &5913566017675900166
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -334,6 +328,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PingSystem
   _rules: {fileID: 11400000, guid: 97540363dcf5a424a973e80883cabbce, type: 2}
+  _buffData: {fileID: 11400000, guid: c90a2dc8cda507e4a88f5cafeb7a25ae, type: 2}
 --- !u!114 &7079512479509919471
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -436,7 +431,8 @@ MonoBehaviour:
   _useDebugClass: 0
   _debugClass: 2
   _revive: {fileID: 11400000, guid: bb8dd0a577fa0fc42af22b406ee6b5a5, type: 2}
-  _ultimateHint: {fileID: 11400000, guid: 78d3dc8ce8459134a9b60aa1ff907101, type: 2}
+  _outlineMaterial: {fileID: 2100000, guid: 193bf2a05b627334581a46a52d45e10f, type: 2}
+  _outlineIntensity: 2
 --- !u!1 &5962849639450297539
 GameObject:
   m_ObjectHideFlags: 0
@@ -477,6 +473,7 @@ Transform:
   - {fileID: 7496815942908544480}
   - {fileID: 1932105197812688007}
   - {fileID: 580493318692808181}
+  - {fileID: 6584215219604004977}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6862088882407598083
@@ -615,6 +612,52 @@ MonoBehaviour:
   _pool: {fileID: 512193717869464208}
   _useDebugProgress: 0
   _debugProgress: 0
+--- !u!1 &8461394764053105233
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6584215219604004977}
+  - component: {fileID: 1982940237828456000}
+  m_Layer: 0
+  m_Name: SkillAim
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6584215219604004977
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8461394764053105233}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3970184104871906769}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1982940237828456000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8461394764053105233}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61e75091380e1884da30750182dc969b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillAimView
+  _styles: {fileID: 11400000, guid: c0479fdfe7d576f4fa229dfa26c28010, type: 2}
+  _aimTimeScale: 0.3
 --- !u!1 &9165460297674383075
 GameObject:
   m_ObjectHideFlags: 0
@@ -625,6 +668,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1932105197812688007}
   - component: {fileID: 4439531067075691629}
+  - component: {fileID: 4984151498266881247}
   m_Layer: 0
   m_Name: Experience
   m_TagString: Untagged
@@ -661,12 +705,36 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ExperienceDrops
   _data: {fileID: 11400000, guid: 44bc9d8acac9905499ca89f11d653680, type: 2}
   _prefab: {fileID: 3320833268296759281, guid: 8f509c13ccc9c134783eb51608bdbab8, type: 3}
-  _hoverHeight: 0.15
+  _hoverHeight: 0.5
   _scatterArcHeight: 1.2
-  _bobAmplitude: 0.04
+  _bobAmplitude: 0.08
   _bobSpeed: 3
-  _spinSpeed: 180
   _targetHeight: 1
+  _swirl: 1.2
+  _pickupFlash: {fileID: 21300000, guid: 4f3b9846c2b566648aed4c957abf951d, type: 3}
+  _flashSeconds: 0.25
+  _flashSize: {x: 0.3, y: 1.1}
+--- !u!114 &4984151498266881247
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9165460297674383075}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59121b20469723c459dfcd9d6bf24950, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ExpBarOverlay
+  _offset: {x: 0, y: 128}
+  _size: {x: 560, y: 8}
+  _backColor: {r: 0, g: 0, b: 0, a: 0.55}
+  _fillColor: {r: 0.95, g: 0.88, b: 0.62, a: 1}
+  _textColor: {r: 0.95, g: 0.88, b: 0.62, a: 1}
+  _font: {fileID: 0}
+  _fontSize: 22
+  _sortingOrder: 15
+  _fillSpeed: 3
 --- !u!1001 &3869899416541792359
 PrefabInstance:
   m_ObjectHideFlags: 0

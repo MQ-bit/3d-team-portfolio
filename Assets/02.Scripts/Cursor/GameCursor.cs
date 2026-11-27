@@ -10,6 +10,7 @@ namespace BoneBreaker
     /// - 상황별 커서: 적 위 = 공격, 감옥·벽 같은 상호작용 대상 위 = 상호작용, 동료 위 = 아군, 그 밖 = 기본.
     /// - 커서 아래 적은 발밑 고리로 강조한다. 좌클릭하면 커서가 살짝 눌렸다 돌아온다.
     /// - 조종 중인 캐릭터의 공격이 적중하면 커서에 적중 표시, 처치하면 더 큰 표시 (HitFeedbackHub.Hit).
+    /// - 책과 일시정지 메뉴에서는 화살표 포인터를 쓴다.
     /// - 게임 중에는 OS 커서를 숨기고 창 밖으로 나가지 않게 가둔다. 플레이어가 없거나 판이 끝나면(직업 선택·결과 화면) 일반 커서로 돌린다.
     /// 씬을 고치지 않도록 게임을 시작할 때 스스로 하나 만든다. 커서 그림은 에셋 없이 코드로 그린다 (모양·색·시간은 연출 값).
     /// </summary>
@@ -32,6 +33,13 @@ namespace BoneBreaker
         // 연출 값
         private const int TextureSize = 64;
         private const float CursorSize = 40f;
+        private const float MenuCursorSize = 34f;
+        private static readonly Vector2 MenuTip = new(-0.73f, 0.82f);
+        private static readonly Vector2[] MenuOutline =
+        {
+            MenuTip, new(0.56f, 0.02f), new(0.04f, -0.10f), new(0.32f, -0.64f),
+            new(0.06f, -0.77f), new(-0.23f, -0.17f), new(-0.61f, -0.47f)
+        };
         private const float MarkerSize = 34f;
         private const float KillMarkerSize = 52f;
         private const float PressScale = 0.78f;
@@ -72,9 +80,11 @@ namespace BoneBreaker
         private Sprite _allySprite;
         private Sprite _interactSprite;
         private Sprite _markerSprite;
+        private Sprite _menuSprite;
 
         private GameFlow _flow;
         private bool _active;
+        private bool _menuMode;
         private float _pressTime = float.NegativeInfinity;
         private float _markerTime = float.NegativeInfinity;
         private float _markerSeconds;
@@ -97,6 +107,7 @@ namespace BoneBreaker
             _allySprite = MakeSprite(Ring);
             _interactSprite = MakeSprite(Diamond);
             _markerSprite = MakeSprite(HitMarker);
+            _menuSprite = UI_StarShine.DrawSprite(TextureSize, MenuPointerPixel);
             BuildCanvas();
             BuildHighlight();
             FindFlow();
@@ -126,12 +137,13 @@ namespace BoneBreaker
             _flow = FindFirstObjectByType<GameFlow>();
         }
 
-        private void Update()
+        private void LateUpdate()
         {
             SetActive(IsGameplay());
             if (!_active)
                 return;
 
+            SetMenuMode(TimeControl.IsPaused || Time.timeScale <= 0f);
             Mouse mouse = Mouse.current;
             if (mouse == null)
                 return;
@@ -141,9 +153,35 @@ namespace BoneBreaker
             if (mouse.leftButton.wasPressedThisFrame)
                 _pressTime = Time.unscaledTime;
 
-            UpdateHover(screen);
+            if (!_menuMode)
+            {
+                UpdateHover(screen);
+                UpdateMarker();
+            }
+
             UpdatePress();
-            UpdateMarker();
+        }
+
+        private void SetMenuMode(bool menuMode)
+        {
+            if (_menuMode == menuMode)
+            {
+                return;
+            }
+
+            _menuMode = menuMode;
+            _pressTime = float.NegativeInfinity;
+            _cursor.pivot = menuMode ? (MenuTip + Vector2.one) * 0.5f : Vector2.one * 0.5f;
+            _cursor.sizeDelta = Vector2.one * (menuMode ? MenuCursorSize : CursorSize);
+            if (menuMode)
+            {
+                _cursorImage.sprite = _menuSprite;
+                _cursorImage.color = Color.white;
+                _hoveredEnemy = null;
+                _highlight.gameObject.SetActive(false);
+                _markerTime = float.NegativeInfinity;
+                _markerImage.enabled = false;
+            }
         }
 
         // 조종 중인 캐릭터가 살아 있고 판이 끝나지 않았을 때만 게임 커서를 쓴다 (직업 선택·결과 화면은 일반 커서)
@@ -269,7 +307,7 @@ namespace BoneBreaker
 
         private void OnHit(HitReport report)
         {
-            if (!_active || report.Info.Attacker == null || report.Info.Attacker != PartyControl.Controlled)
+            if (!_active || _menuMode || TimeControl.IsPaused || report.Info.Attacker == null || report.Info.Attacker != PartyControl.Controlled)
                 return;
 
             bool killed = report.Result.IsKilled;
@@ -392,6 +430,34 @@ namespace BoneBreaker
         private static float Diamond(float u, float v)
         {
             return Mathf.Max(Line(Mathf.Abs(u) + Mathf.Abs(v) - 0.75f, 0.09f), Line(Mathf.Sqrt(u * u + v * v), 0.12f));
+        }
+
+        private static Color MenuPointerPixel(float u, float v)
+        {
+            Vector2 point = new(u, v);
+            bool inside = false;
+            float edgeDistance = float.PositiveInfinity;
+            Vector2 start = MenuOutline[MenuOutline.Length - 1];
+            foreach (Vector2 end in MenuOutline)
+            {
+                Vector2 edge = end - start;
+                float along = Mathf.Clamp01(Vector2.Dot(point - start, edge) / edge.sqrMagnitude);
+                edgeDistance = Mathf.Min(edgeDistance, (point - (start + edge * along)).magnitude);
+                if ((start.y > v) != (end.y > v) && u < start.x + (v - start.y) * edge.x / edge.y)
+                {
+                    inside = !inside;
+                }
+
+                start = end;
+            }
+
+            float signedDepth = inside ? edgeDistance : -edgeDistance;
+            float bevel = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.055f, 0.12f, signedDepth));
+            float shine = Mathf.Clamp01(0.55f + v * 0.38f - u * 0.28f);
+            var metal = Color.Lerp(new Color(0.51f, 0.44f, 0.35f), new Color(0.91f, 0.85f, 0.72f), shine);
+            var pixel = Color.Lerp(new Color(0.12f, 0.105f, 0.09f), metal, bevel);
+            pixel.a = Mathf.Clamp01((signedDepth + 0.025f) * TextureSize * 0.5f);
+            return pixel;
         }
 
         // 가운데를 비운 대각선 네 개

@@ -7,9 +7,33 @@ using UnityEngine.UI;
 /// 책 페이지 가장자리 버튼: 다른 눌릴 수 있는 UI가 같은 자리에 없을 때만 클릭을 받는다.
 /// MQ-bit/2d-team-portfolio(PotionInformation)의 BookPageClickArea를 그대로 옮겼다.
 /// </summary>
-public sealed class BookPageClickArea : Button
+public sealed class BookPageClickArea : Button, ICanvasRaycastFilter
 {
+    [SerializeField, Tooltip("책장 전체 사각형 안의 클릭 범위 (왼쪽 아래 기준 0~1)")]
+    private Rect _clickBounds = new(0f, 0f, 1f, 1f);
+    [SerializeField, Tooltip("페이지 아래쪽의 추가 클릭 범위 (왼쪽 아래 기준 0~1)")]
+    private Rect _bottomClickBounds;
+
     private readonly List<RaycastResult> _hits = new();
+
+    public bool IsRaycastLocationValid(Vector2 screenPoint, Camera eventCamera)
+    {
+        var paper = (RectTransform)transform;
+        if (!IsInteractable() ||
+            !RectTransformUtility.ScreenPointToLocalPointInRectangle(paper, screenPoint, eventCamera, out Vector2 point))
+        {
+            return false;
+        }
+
+        Rect rect = paper.rect;
+        if (!rect.Contains(point))
+        {
+            return false;
+        }
+
+        Vector2 normalized = Rect.PointToNormalized(rect, point);
+        return _clickBounds.Contains(normalized) || _bottomClickBounds.Contains(normalized);
+    }
 
     public override void OnPointerClick(PointerEventData eventData)
     {

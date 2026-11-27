@@ -1,67 +1,54 @@
 using System.Collections.Generic;
 using BoneBreaker;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
-/// 캐릭터 창(책): T로 연다. 펼침면 하나가 파티 영웅 한 명이다.
-/// - 왼쪽 페이지: 이름·직업, 캐릭터 칸, 체력·뼈, 패시브, 기본 능력치, 동료일 때 (ClassStatsData).
-/// - 오른쪽 페이지: 전투 스킬 7칸(평타·강공격·회피·Q·E·R·패시브)과 선택한 칸의 특성 카드. 카드를 누르면 사고, 산 칸은 무료로 바꾼다 (UI_TraitBar와 같은 규칙).
-/// - 영웅을 바꾸면 책장이 넘어간다 (UI_BookPageTurn). ←/→, 페이지 바깥 가장자리 클릭, 위쪽 버튼으로 넘기고 Esc·C·X로 닫는다.
-/// 특성 구매·해금은 지금 조종 중인 영웅(뼈 지갑이 그 영웅 것)만 한다. 다른 영웅 장은 보기 전용이다.
-/// 열려 있는 동안 게임이 멈추고(TimeControl) 조종 중인 몸의 입력이 꺼진다. 표시물은 모두 코드로 만든다 (책 그림만 Resources/UIBook).
-/// 씬이나 프리팹에 붙이지 않는다: 처음 씬이 열릴 때 스스로 만들어 두고, 조종하는 영웅이 있을 때만 열린다.
+/// 캐릭터 창(책): Tab으로 연다. 펼침면 하나가 파티 영웅 한 명이다.
+/// - 왼쪽 페이지: 이름·직업, 전신, 체력·레벨, 패시브, 능력치.
+/// - 오른쪽 페이지: 전투 스킬 정보와 특성 카드. 카드 버튼으로 배우거나 무료로 교체한다.
+/// - ←/→ 또는 페이지 빈 곳을 클릭해 넘기고 Esc 또는 Tab으로 닫는다.
+/// 합류한 영웅의 특성은 파티 공용 특성 포인트(레벨업)로 산다. 스킬은 레벨이 오르면 열린다 (11/26 뼈 재화 → 경험치).
+/// 능력치 강화 단계(HeroUpgrades)는 보여 주기만 한다. 단계는 레벨업 증강 선택(김문규 님 작업 예정)으로 오른다.
+/// 열려 있는 동안 게임이 멈추고(TimeControl) 조종 중인 몸의 입력이 꺼진다. 고정 레이아웃은 CharacterBook 프리팹에서 읽고 페이지의 캐릭터 데이터는 열 때 채운다.
+/// 첫 씬에서 프리팹을 불러오고, 조종하는 영웅이 있을 때만 열린다.
 /// 책 그림·넘김 효과는 MQ-bit/2d-team-portfolio에서 옮겨 왔다.
 /// </summary>
 public sealed class UI_CharacterBook : MonoBehaviour
 {
     // ---- 연출 파라미터 (게임플레이 수치 아님)
-    private const int SortingOrder = 70;   // HUD(10)·특성 팝업(60) 위, 조작 안내(90)·결과 화면(100) 아래
     private const float FadeSeconds = 0.15f;
     private const float GlowSpeed = 4f;
     private const int CardCount = 3;
-    private const float CardsTop = 256f;   // 오른쪽 페이지에서 특성 카드(또는 잠김·없음 안내)가 시작하는 높이
-    private static readonly Vector2 BookSize = new(1740f, 1000f);   // 책 그림(1061×640)보다 가로·세로로 늘려 쓴다
-    // 내용을 처음 설계한 크기. 모든 좌표는 이 크기 기준이고, 아래 안전 영역에 맞춰 통째로 줄여 넣는다
+    private const float CardsTop = 340f;
     private const float DesignWidth = 624f;
-    private const float DesignHeight = 724f;
-    // 책 그림(UIBook.png, 1061×640)의 페이지는 연한 갈색 테두리선(5픽셀)이 안쪽 영역을 둘러싸고 있다. 그림 픽셀로 잰 안쪽 영역:
-    // 왼쪽 페이지 x 52~498, 오른쪽 페이지 x 562~1008, 둘 다 y 25~557 (위가 0). 내용은 이 안에만 놓는다:
-    // 가장자리 가운데(y 271~294)의 점·선 장식이 테두리선에서 안쪽으로 25픽셀까지 들어와 있어서, 그 끝에서 10픽셀 더 띄운 36픽셀을 가로 여백으로 둔다.
-    // 아래 24, 위 40픽셀은 위쪽 두 모서리의 소용돌이 장식과 아래 가운데 장식을 피하는 여백이다
-    private const float SpriteWidth = 1061f;
-    private const float SpriteHeight = 640f;
-    private const float SideMargin = 36f;
-    private static readonly Rect LeftPageArea = SpriteArea(52f + SideMargin, 498f - SideMargin, 25f + 40f, 557f - 24f);
-    private static readonly Rect RightPageArea = SpriteArea(562f + SideMargin, 1008f - SideMargin, 25f + 40f, 557f - 24f);
-    // 종이가 움직이는 페이지 전체(테두리·장식 포함). 책장 넘김 효과와 "빈 곳 클릭" 영역이 이 크기를 쓴다
-    private static readonly Rect LeftTurnArea = new(0.028f, 0.075f, 0.460f, 0.910f);
-    private static readonly Rect RightTurnArea = new(0.512f, 0.075f, 0.460f, 0.910f);
+    private const float StatButtonWidth = 27f;
+    private const float StatButtonGap = 5f;
+    private const float StatButtonHeight = 28f;
+    private const float StatButtonInset = 8f;
+    private const float StatControlsWidth = StatButtonWidth * 2f + StatButtonGap;
+    private const float StatValueRightInset = StatControlsWidth + StatButtonInset + 14f;
 
     private static readonly SkillSlot[] SlotOrder =
     {
-        SkillSlot.Basic, SkillSlot.Heavy, SkillSlot.Dodge, SkillSlot.Q, SkillSlot.E, SkillSlot.R, SkillSlot.Passive,
+        SkillSlot.Q, SkillSlot.E, SkillSlot.R, SkillSlot.Passive, SkillSlot.Dodge, SkillSlot.Basic, SkillSlot.Heavy,
     };
 
     private static readonly TraitTier[] TierOrder = { TraitTier.Basic, TraitTier.Extra, TraitTier.Ultimate };
 
-    // 양피지 위에 올릴 색
-    private static readonly Color Ink = new(0.20f, 0.12f, 0.07f, 1f);
-    private static readonly Color Muted = new(0.42f, 0.31f, 0.20f, 1f);
-    private static readonly Color Cream = new(0.96f, 0.90f, 0.74f, 1f);
-    private static readonly Color Gold = new(0.78f, 0.62f, 0.28f, 1f);
-    private static readonly Color GoldDark = new(0.50f, 0.36f, 0.16f, 1f);
-    private static readonly Color Accent = new(1f, 0.82f, 0.30f, 1f);
+    private static readonly Color Gunmetal = new(0.66f, 0.72f, 0.78f);
+    private static readonly Color PanelEdge = new(0.42f, 0.47f, 0.52f);
+    private static readonly Color PaperInk = new(0.075f, 0.060f, 0.050f);
+    private static readonly Color PaperSubText = new(0.14f, 0.115f, 0.090f);
+    private static readonly Color Accent = new(1f, 0.82f, 0.45f);
     private static readonly Color Good = new(0.58f, 0.86f, 0.42f, 1f);
-    private static readonly Color Bad = new(0.86f, 0.42f, 0.34f, 1f);
-    private static readonly Color BandFill = new(0.36f, 0.13f, 0.09f, 0.9f);
-    private static readonly Color PanelFill = new(0.35f, 0.24f, 0.12f, 0.16f);
-    private static readonly Color DarkFill = new(0.17f, 0.11f, 0.08f, 0.96f);
-    private static readonly Color CardFill = new(0.24f, 0.16f, 0.10f, 0.97f);
-    private static readonly Color CardHover = new(0.34f, 0.23f, 0.12f, 0.99f);
-    private static readonly Color Dim = new(0.02f, 0.015f, 0.02f, 0.72f);
+    private static readonly Color PaperGood = new(0.11f, 0.19f, 0.07f);
+    private static readonly Color PaperBad = new(0.32f, 0.10f, 0.075f);
+    private static readonly Color PanelFill = new(0.24f, 0.19f, 0.145f);
+    private static readonly Color DarkFill = new(0.12f, 0.095f, 0.075f);
+    private static readonly Color CardFill = new(0.19f, 0.15f, 0.115f);
+    private static readonly Color CardHover = new(0.27f, 0.21f, 0.16f);
 
     private enum Mode
     {
@@ -78,6 +65,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         public ClassStatsData Stats;
         public TraitBook Book;
         public SkillBook Skills;
+        public MageOrbMana OrbMana;
         public bool Editable;
     }
 
@@ -89,23 +77,25 @@ public sealed class UI_CharacterBook : MonoBehaviour
         public Color HoverColor;
     }
 
-    private Canvas _canvas;
-    private CanvasGroup _group;
-    private RectTransform _book;
-    private CanvasGroup _bookGroup;
-    private RectTransform _leftPage;
-    private RectTransform _rightPage;
-    private RectTransform _leftContent;
-    private RectTransform _rightContent;
-    private CanvasGroup _leftGroup;
-    private CanvasGroup _rightGroup;
+    [SerializeField] private Canvas _canvas;
+    [SerializeField] private CanvasGroup _group;
+    [SerializeField] private RectTransform _book;
+    [SerializeField] private CanvasGroup _bookGroup;
+    [SerializeField] private RectTransform _leftContent;
+    [SerializeField] private RectTransform _rightContent;
+    [SerializeField] private CanvasGroup _leftGroup;
+    [SerializeField] private CanvasGroup _rightGroup;
     private UI_BookPageTurn _turn;
-    private BookPageClickArea _prevArea;
-    private BookPageClickArea _nextArea;
+    [SerializeField] private BookPageClickArea _previous;
+    [SerializeField] private BookPageClickArea _next;
+    [SerializeField] private Text _pageNumber;
+    [SerializeField] private UIThemeData _theme;
+    [SerializeField] private Sprite _stoneFrame;
+    private UIThemeData Theme => _theme != null ? _theme : UIKit.Theme;
 
     private readonly List<PartyMember> _members = new();
     private readonly List<UI_ClickItem> _items = new();
-    private readonly List<Outline> _glows = new();
+    private readonly List<Image> _glows = new();
     private readonly List<TraitData> _options = new();
     private readonly List<TraitData> _scratch = new();
 
@@ -115,16 +105,15 @@ public sealed class UI_CharacterBook : MonoBehaviour
     private float _alpha;
     private GameObject _body;
     private bool _disabledInput;
+    private bool _openRequested;
+    [SerializeField] private GameObject _berserkerPreviewModel;
+    [SerializeField] private GameObject _roguePreviewModel;
+    [SerializeField] private GameObject _magePreviewModel;
+    private readonly Dictionary<ClassType, Texture2D> _characterPreviews = new();
+    internal bool IsOpen => _open;
 
     private const float PageWidth = DesignWidth;
 
-    // 그림 픽셀 범위(위가 0)를 책 크기에 대한 비율 영역(아래-왼쪽 기준)으로 바꾼다
-    private static Rect SpriteArea(float xMin, float xMax, float yTop, float yBottom)
-    {
-        return new Rect(xMin / SpriteWidth, 1f - yBottom / SpriteHeight, (xMax - xMin) / SpriteWidth, (yBottom - yTop) / SpriteHeight);
-    }
-
-    // 씬이 처음 열릴 때 하나만 만든다 (TraitDebugPanel과 같은 방식). 프리팹·씬을 고치지 않는다
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Install()
     {
@@ -133,18 +122,74 @@ public sealed class UI_CharacterBook : MonoBehaviour
             return;
         }
 
-        UI_CharacterBook book = new GameObject(nameof(UI_CharacterBook)).AddComponent<UI_CharacterBook>();
-        DontDestroyOnLoad(book.gameObject);
+        GameObject prefab = Resources.Load<GameObject>("CharacterBook");
+        if (prefab == null)
+        {
+            Debug.LogError("CharacterBook 프리팹을 찾을 수 없습니다.");
+            return;
+        }
+
+        DontDestroyOnLoad(Instantiate(prefab));
     }
+
+    private void Awake()
+    {
+        _canvas.gameObject.SetActive(false);
+        _previous.onClick.AddListener(() => TurnPage(false));
+        _next.onClick.AddListener(() => TurnPage(true));
+
+        _turn = gameObject.AddComponent<UI_BookPageTurn>();
+        _turn.Init(_book, (RectTransform)_previous.transform, (RectTransform)_next.transform, _bookGroup, _leftGroup, _rightGroup);
+    }
+
 
     private void OnDisable()
     {
         Close();
     }
 
+    private void Start()
+    {
+        PreparePreview(ClassType.Berserker, _berserkerPreviewModel);
+        PreparePreview(ClassType.Crossbow, _roguePreviewModel);
+        PreparePreview(ClassType.Mage, _magePreviewModel);
+    }
+
+    private void PreparePreview(ClassType classType, GameObject model)
+    {
+        if (model == null)
+        {
+            return;
+        }
+
+        try
+        {
+            _characterPreviews[classType] = BookCharacterPreview.Capture(model, DarkFill);
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogWarning($"책 전신 미리보기 생성 실패 ({classType}): {exception.Message}", this);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        foreach (Texture2D preview in _characterPreviews.Values)
+        {
+            Destroy(preview);
+        }
+    }
+
     private void Update()
     {
         Keyboard keyboard = Keyboard.current;
+        if (_openRequested)
+        {
+            _openRequested = false;
+            Open();
+            return;
+        }
+
         if (keyboard == null)
         {
             return;
@@ -183,6 +228,8 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
     // ---------------------------------------------------------------- 열기·닫기
 
+    internal void RequestOpen() => _openRequested = true;
+
     private void Open()
     {
         // 다른 화면(조작 안내, 특성 팝업, 결과 화면)이 게임을 멈춘 동안이나 조종 중인 영웅이 쓰러진 동안에는 열지 않는다.
@@ -193,7 +240,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
             return;
         }
 
-        EnsureBuilt();
+        UIKit.EnsureEventSystem();
         CollectMembers();
         if (_members.Count == 0)
         {
@@ -265,98 +312,9 @@ public sealed class UI_CharacterBook : MonoBehaviour
         page.Stats = body.TryGetComponent(out PlayerMovement movement) ? movement.ClassStats : null;
         body.TryGetComponent(out page.Book);
         body.TryGetComponent(out page.Skills);
-        page.Editable = member.IsPlayer && page.Book != null;
+        body.TryGetComponent(out page.OrbMana);
+        page.Editable = page.Book != null && (member.IsPlayer || (Party.HasPlayer && Party.Player.Leveling != null));
         return page;
-    }
-
-    // ---------------------------------------------------------------- 책 만들기
-
-    private void EnsureBuilt()
-    {
-        if (_canvas != null)
-        {
-            return;
-        }
-
-        UIKit.EnsureEventSystem();
-        _canvas = UIKit.CreateCanvas("CharacterBookCanvas", transform, SortingOrder, out _group);
-        _canvas.gameObject.SetActive(false);
-
-        // 뒤를 어둡게: 클릭이 게임으로 새지 않게 막는다
-        Image dim = UIKit.CreateImage("Dim", _canvas.transform, null, Dim);
-        UIKit.Stretch(dim.rectTransform);
-        dim.raycastTarget = true;
-
-        var bookObject = new GameObject("Book", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
-        bookObject.transform.SetParent(_canvas.transform, false);
-        _book = (RectTransform)bookObject.transform;
-        _book.anchorMin = new Vector2(0.5f, 0.5f);
-        _book.anchorMax = new Vector2(0.5f, 0.5f);
-        _book.pivot = new Vector2(0.5f, 0.5f);
-        _book.sizeDelta = BookSize;
-        _bookGroup = bookObject.GetComponent<CanvasGroup>();
-        Image bookImage = bookObject.GetComponent<Image>();
-        bookImage.sprite = Resources.Load<Sprite>("UIBook");
-        bookImage.color = bookImage.sprite != null ? Color.white : new Color(0.88f, 0.80f, 0.62f, 1f);
-        bookImage.raycastTarget = true;
-
-        // 페이지 전체를 덮는 빈 곳 클릭 영역: 내용보다 먼저(아래에) 만든다. 칸·카드 같은 다른 클릭 대상이 있는 곳은 비켜 준다
-        _prevArea = CreatePageClickArea("PrevPage", LeftTurnArea, true);
-        _nextArea = CreatePageClickArea("NextPage", RightTurnArea, false);
-        _leftPage = CreatePage("LeftPage", LeftPageArea, out _leftContent, out _leftGroup);
-        _rightPage = CreatePage("RightPage", RightPageArea, out _rightContent, out _rightGroup);
-
-        // 넘김 층은 책 안의 마지막 자식이어야 한다 (모든 것 위에 그려진다).
-        // 종이는 내용 영역이 아니라 페이지 전체(클릭 영역과 같은 크기)가 통째로 넘어간다
-        _turn = gameObject.AddComponent<UI_BookPageTurn>();
-        _turn.Init(_book, (RectTransform)_prevArea.transform, (RectTransform)_nextArea.transform, _bookGroup, _leftGroup, _rightGroup);
-    }
-
-    private RectTransform CreatePage(string objectName, Rect area, out RectTransform content, out CanvasGroup group)
-    {
-        var pageObject = new GameObject(objectName, typeof(RectTransform));
-        pageObject.transform.SetParent(_book, false);
-        var page = (RectTransform)pageObject.transform;
-        page.anchorMin = new Vector2(area.xMin, area.yMin);
-        page.anchorMax = new Vector2(area.xMax, area.yMax);
-        page.offsetMin = Vector2.zero;
-        page.offsetMax = Vector2.zero;
-
-        var contentObject = new GameObject("Content", typeof(RectTransform), typeof(CanvasGroup));
-        contentObject.transform.SetParent(page, false);
-        content = (RectTransform)contentObject.transform;
-        // 설계 크기 그대로 만들고, 안전 영역 안에 비율을 지켜 줄여 가운데에 놓는다
-        content.anchorMin = new Vector2(0.5f, 0.5f);
-        content.anchorMax = new Vector2(0.5f, 0.5f);
-        content.pivot = new Vector2(0.5f, 0.5f);
-        content.sizeDelta = new Vector2(DesignWidth, DesignHeight);
-        content.anchoredPosition = Vector2.zero;
-        float scale = Mathf.Min(BookSize.x * area.width / DesignWidth, BookSize.y * area.height / DesignHeight);
-        content.localScale = new Vector3(scale, scale, 1f);
-        group = contentObject.GetComponent<CanvasGroup>();
-        return page;
-    }
-
-    // 페이지 전체의 빈 곳: 왼쪽 페이지를 누르면 이전 장, 오른쪽 페이지를 누르면 다음 장으로 넘어간다 (진짜 책처럼)
-    private BookPageClickArea CreatePageClickArea(string objectName, Rect area, bool previous)
-    {
-        var areaObject = new GameObject(objectName, typeof(RectTransform), typeof(Image), typeof(BookPageClickArea));
-        areaObject.transform.SetParent(_book, false);
-        var rect = (RectTransform)areaObject.transform;
-        rect.anchorMin = new Vector2(area.xMin, area.yMin);
-        rect.anchorMax = new Vector2(area.xMax, area.yMax);
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
-        Image image = areaObject.GetComponent<Image>();
-        image.color = new Color(1f, 1f, 1f, 0f);
-        image.raycastTarget = true;
-        // 알파 0인 투명 메시는 기본으로 컬링돼 레이캐스트에 안 잡힌다: 끄지 않으면 클릭이 이 영역에 닿지 않는다
-        image.canvasRenderer.cullTransparentMesh = false;
-        BookPageClickArea click = areaObject.GetComponent<BookPageClickArea>();
-        click.transition = Selectable.Transition.None;
-        click.targetGraphic = image;
-        click.onClick.AddListener(() => TurnPage(!previous));
-        return click;
     }
 
     // ---------------------------------------------------------------- 책장 넘기기
@@ -385,8 +343,9 @@ public sealed class UI_CharacterBook : MonoBehaviour
     private void UpdateNavigation()
     {
         // 첫 장에서는 왼쪽을, 마지막 장에서는 오른쪽을 눌러도 넘어가지 않는다
-        _prevArea.interactable = _index > 0;
-        _nextArea.interactable = _index < _members.Count - 1;
+        _previous.interactable = _index > 0;
+        _next.interactable = _index < _members.Count - 1;
+        _pageNumber.text = $"{_index + 1} / {_members.Count}";
     }
 
     // 지운 UI는 즉시 꺼야 책장 사진에 찍히지 않는다 (Destroy는 프레임 끝에 일어난다)
@@ -429,71 +388,140 @@ public sealed class UI_CharacterBook : MonoBehaviour
         Color accent = ClassColor(classType);
         float width = PageWidth;
 
-        Label(root, ClassName(classType), 0f, 0f, width, 64f, 50, Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
-        Label(root, ClassSubtitle(classType), 0f, 62f, width, 28f, 19, Muted, TextAnchor.MiddleLeft, FontStyle.Normal);
+        string heading = classType switch
+        {
+            ClassType.Berserker => "Berserker",
+            ClassType.Crossbow => "Rogue",
+            ClassType.Mage => "Mage",
+            _ => ClassName(classType),
+        };
+        Label(root, heading, 0f, 0f, width, 64f, 50, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        Label(root, ClassSubtitle(classType), 0f, 62f, width, 28f, 19, PaperSubText, TextAnchor.MiddleLeft, FontStyle.Bold);
 
-        // 캐릭터 칸: 3D 캐릭터가 들어올 자리 (지금은 직업 색 실루엣)
-        float portraitW = width * 0.394f;
-        Panel(root, "Portrait", 0f, 104f, portraitW, 430f, DarkFill, GoldDark);
-        Panel(root, "Figure", portraitW * 0.29f, 160f, portraitW * 0.42f, 300f, new Color(accent.r, accent.g, accent.b, 0.8f), null);
-        Label(root, ClassName(classType).Substring(0, 1), portraitW * 0.29f, 160f, portraitW * 0.42f, 300f, 90, new Color(0f, 0f, 0f, 0.32f), TextAnchor.MiddleCenter, FontStyle.Bold);
-        Label(root, "3D 캐릭터 (준비 중)", 0f, 112f, portraitW, 26f, 15, new Color(0.7f, 0.62f, 0.5f, 1f), TextAnchor.MiddleCenter, FontStyle.Normal);
+        const float portraitW = 300f;
+        Panel(root, "CharacterFrame", 0f, 104f, portraitW, 398f, DarkFill, accent);
+        if (_characterPreviews.TryGetValue(classType, out Texture2D characterPreview) && characterPreview != null)
+        {
+            RawImage preview = new GameObject("FullBodyPreview", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            preview.transform.SetParent(root, false);
+            preview.texture = characterPreview;
+            preview.raycastTarget = false;
+            Anchor(preview.rectTransform, 8f, 112f, 284f, 355f);
+        }
 
-        // 체력 · 뼈
-        Panel(root, "Vitals", 0f, 548f, portraitW, 132f, PanelFill, GoldDark);
+        Label(root, page.Member.IsPlayer ? "플레이어" : "동료", 12f, 472f, portraitW - 24f, 24f, 17,
+            Theme.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+
+        GameObject hero = page.Member.Object;
+        MageOrbMana mana = page.OrbMana;
+        ClassResource resource = hero != null ? hero.GetComponent<ClassResource>() : null;
+        string resourceName = mana != null ? "마나" : resource != null ? resource.DisplayName : "자원";
+        bool hasResource = mana != null || resource != null;
+        float bonesRowTop = hasResource ? 638f : 584f;   // 레벨·특성 포인트 줄
+
+        const float panelBottom = 680f;
+        const float vitalsTop = 518f;
+        PaperPanel(root, "Vitals", 0f, vitalsTop, portraitW, panelBottom - vitalsTop);
         float hp = page.Member.Health != null ? page.Member.Health.Current : 0f;
         float maxHp = page.Member.Health != null ? page.Member.Health.Max : (page.Stats != null ? page.Stats.MaxHp : 0f);
-        Label(root, "체력", 12f, 556f, 100f, 30f, 19, Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
-        Label(root, $"{hp:0} / {maxHp:0}", portraitW - 150f, 556f, 138f, 30f, 19, Ink, TextAnchor.MiddleRight, FontStyle.Bold);
-        Panel(root, "HpBack", 12f, 592f, portraitW - 24f, 20f, new Color(0.11f, 0.07f, 0.05f, 1f), GoldDark);
-        float ratio = maxHp > 0f ? Mathf.Clamp01(hp / maxHp) : 0f;
-        Panel(root, "HpFill", 12f, 592f, (portraitW - 24f) * ratio, 20f, new Color(0.72f, 0.20f, 0.14f, 1f), null);
-        Label(root, "보유 뼈", 12f, 628f, 100f, 30f, 19, Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
-        BoneWallet wallet = BoneWallet.Current;
-        Label(root, wallet != null ? wallet.Bones.ToString() : "-", portraitW - 100f, 628f, 52f, 30f, 21, Ink, TextAnchor.MiddleRight, FontStyle.Bold);
-        Image bone = UIKit.CreateBoneIcon(root, 24f);
-        Anchor(bone.rectTransform, portraitW - 42f, 631f, 24f, 24f);
+        VitalBar(root, "체력", hp, maxHp, 526f, portraitW, new Color(0.72f, 0.20f, 0.18f));
+        if (hasResource)
+        {
+            float resourceMax = mana != null ? mana.MaxMana : resource.Max;
+            float resourceCurrent = mana != null ? mana.ManaRatio * resourceMax : resource.Current;
+            VitalBar(root, resourceName, resourceCurrent, resourceMax, 580f, portraitW, UI_ResourceOrb.GetRingColor(classType));
+        }
 
-        // 가운데 열: 패시브 · 기본 능력치 · 동료일 때
+        // 11/26: 보유 뼈 대신 파티 레벨과 특성 포인트
+        ILeveling partyLevel = Party.HasPlayer ? Party.Player.Leveling : page.Member.Leveling;
+        Label(root, "레벨 · 특성", 12f, bonesRowTop, 160f, 30f, 19, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        Label(root, partyLevel != null ? $"Lv. {partyLevel.Level} · {partyLevel.TraitPoints}P" : "-", portraitW - 172f, bonesRowTop, 160f, 30f, 21,
+            PaperInk, TextAnchor.MiddleRight, FontStyle.Bold);
+
+        // 가운데 열: 패시브와 능력치.
         float colX = portraitW + 20f;
         float colW = width - colX;
         Title(root, "패시브", colX, 104f, colW);
-        Panel(root, "PassivePanel", colX, 146f, colW, 90f, PanelFill, GoldDark);
-        string passiveName = page.Stats != null && page.Stats.Passive != null ? page.Stats.Passive.DisplayName : "-";
-        Label(root, passiveName, colX, 154f, colW, 40f, 26, Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
-        Label(root, "아래 오른쪽 장의 '패시브' 칸에서 특성을 고른다.", colX + 10f, 194f, colW - 20f, 38f, 15, Muted, TextAnchor.UpperCenter, FontStyle.Normal);
-
-        Title(root, "기본 능력치", colX, 254f, colW);
-        Panel(root, "StatsPanel", colX, 296f, colW, 132f, PanelFill, GoldDark);
-        if (page.Stats != null)
+        PaperPanel(root, "PassivePanel", colX, 146f, colW, 172f);
+        const float passiveInset = 12f;
+        const float iconSize = 52f;
+        float passiveX = colX + passiveInset;
+        float nameX = passiveX;
+        Sprite passiveIcon = UI_SkillBar.GetIcon(page.Stats, SkillSlot.Passive, page.OrbMana);
+        if (passiveIcon != null)
         {
-            StatRow(root, "최대 체력", page.Stats.MaxHp.ToString("0"), colX, 302f, colW);
-            StatRow(root, "이동 속도", page.Stats.MoveSpeed.ToString("0.#"), colX, 340f, colW);
-            StatRow(root, "회전 속도", page.Stats.TurnSpeed.ToString("0"), colX, 378f, colW);
+            Panel(root, "PassiveIconFrame", passiveX, 158f, iconSize, iconSize, DarkFill, accent);
+            Image icon = UIKit.CreateImage("PassiveIcon", root, passiveIcon, Color.white);
+            icon.preserveAspect = true;
+            Anchor(icon.rectTransform, passiveX + 3f, 161f, iconSize - 6f, iconSize - 6f);
+            nameX += iconSize + 12f;
         }
 
-        Title(root, "동료일 때", colX, 446f, colW);
-        Panel(root, "CompanionPanel", colX, 488f, colW, 100f, PanelFill, GoldDark);
-        Label(root, CompanionText(page), colX + 12f, 494f, colW - 24f, 88f, 17, Ink, TextAnchor.UpperLeft, FontStyle.Normal);
+        Label(root, UI_SkillBar.GetName(page.Stats, SkillSlot.Passive, page.OrbMana) ?? "—", nameX, 158f, colX + colW - passiveInset - nameX,
+            iconSize, 22, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        Description(root, PassiveEffect(page), passiveX, 220f, colW - passiveInset * 2f, 88f, 14);
+
+        const float statRowStep = 38f;
+        const float statFirstRow = 384f;
+        Title(root, "능력치", colX, statFirstRow - 48f, colW);
+        ClassType heroClass = page.Member.Class;
+        // 11/26: 레벨 자동 피해 성장은 뺐다. 배율은 능력치 강화(HeroUpgrades)에서만 온다
+        HeroUpgrades upgrades = HeroUpgrades.Current;
+        float basicMultiplier = 1f + HeroUpgrades.CurrentBonus(heroClass, HeroUpgrade.BasicDamage);
+        float skillMultiplier = (page.Skills != null ? page.Skills.DamageMultiplier : 1f) * (1f + HeroUpgrades.CurrentBonus(heroClass, HeroUpgrade.SkillDamage));
+        float recoveryReduction = HeroUpgrades.CurrentBonus(heroClass, HeroUpgrade.SkillRecovery);
+
+        const float statsTop = statFirstRow - 6f;
+        PaperPanel(root, "StatsPanel", colX, statsTop, colW, panelBottom - statsTop);
+        StatRow(root, upgrades, heroClass, HeroUpgrade.MaxHealth, "최대 체력", maxHp, "0.##", colX, statFirstRow, colW);
+        StatRow(root, upgrades, heroClass, HeroUpgrade.BasicDamage, "기본 공격 피해", basicMultiplier, "×0.00",
+            colX, statFirstRow + statRowStep, colW);
+        StatRow(root, upgrades, heroClass, HeroUpgrade.SkillDamage, "스킬 피해", skillMultiplier, "×0.00",
+            colX, statFirstRow + statRowStep * 2f, colW);
+        StatRow(root, upgrades, heroClass, HeroUpgrade.SkillRecovery, mana != null ? "구체 충전 단축" : "스킬 대기 단축",
+            recoveryReduction, "0.##%", colX, statFirstRow + statRowStep * 3f, colW);
+        StatRow(root, upgrades, heroClass, HeroUpgrade.ResourceRecovery, $"{resourceName} 회복",
+            mana != null ? mana.ManaRegenPerSecond : resource != null ? resource.RegenPerSecond : null,
+            "0.##'/초'", colX, statFirstRow + statRowStep * 4f, colW);
+        StatRow(root, upgrades, heroClass, HeroUpgrade.ResourceCapacity, $"최대 {resourceName}",
+            mana != null ? mana.MaxMana : resource != null ? resource.Max : null, "0.##", colX, statFirstRow + statRowStep * 5f, colW);
+
+        // 뼈 투자는 없어졌다: 강화는 레벨업 증강 선택으로 오른다 (준비 중)
+        float noteY = statFirstRow + statRowStep * 6f + 10f;
+        Label(root, "레벨업 증강으로 강화 (준비 중)", colX + 12f, noteY, colW - 24f, 32f, 15, PaperSubText,
+            TextAnchor.MiddleLeft, FontStyle.Bold);
     }
 
-    private static string CompanionText(UI_PageData page)
+    private void VitalBar(RectTransform root, string label, float current, float maximum, float y, float width, Color fill)
     {
-        if (page.Stats == null)
+        float ratio = maximum > 0f ? Mathf.Clamp01(current / maximum) : 0f;
+        Label(root, label, 12f, y, 100f, 28f, 18, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        Label(root, $"{current:0} / {maximum:0}", width - 150f, y, 138f, 28f, 18, PaperInk, TextAnchor.MiddleRight, FontStyle.Bold);
+        Panel(root, label + "Track", 12f, y + 30f, width - 24f, 18f, DarkFill, Gunmetal);
+        Panel(root, label + "Fill", 15f, y + 33f, (width - 30f) * ratio, 12f, fill, null);
+    }
+
+    // 능력치 한 줄: 이름 · 지금 값 · 강화 단계 (보기 전용)
+    private void StatRow(RectTransform root, HeroUpgrades upgrades, ClassType heroClass, HeroUpgrade upgrade,
+        string label, float? value, string format, float x, float y, float width)
+    {
+        bool hasRank = upgrades != null && upgrades.MaxRank > 0;
+        float contentWidth = hasRank ? width - StatValueRightInset + 10f : width;
+        float labelWidth = contentWidth * (hasRank ? 0.48f : 0.58f);
+        float amountWidth = contentWidth - labelWidth - 10f;
+        Label(root, label, x + 12f, y, labelWidth - 12f, 34f, 16, PaperSubText, TextAnchor.MiddleLeft, FontStyle.Normal);
+        Text amount = Label(root, value?.ToString(format) ?? "—", x + labelWidth, y + 5f, amountWidth, 24f, 19,
+            PaperInk, TextAnchor.MiddleRight, FontStyle.Bold);
+        amount.resizeTextForBestFit = true;
+        amount.resizeTextMinSize = 12;
+        amount.resizeTextMaxSize = 19;
+
+        if (hasRank)
         {
-            return string.Empty;
+            float rankX = x + width - StatControlsWidth - StatButtonInset;
+            Label(root, $"{upgrades.Rank(heroClass, upgrade)} / {upgrades.MaxRank}단계", rankX, y, StatControlsWidth, 34f, 14, PaperSubText,
+                TextAnchor.MiddleCenter, FontStyle.Bold);
         }
-
-        SkillSlot slot = page.Stats.CompanionSkillSlot;
-        SkillData skill = page.Stats.GetSkill(slot);
-        string skillName = skill != null ? skill.DisplayName : slot.ToString();
-        return $"{SlotKey(slot)} · {skillName} (피해 {page.Stats.CompanionDamageRatio * 100f:0}%)\n조종하지 않을 때는 AI가 쓴다.";
-    }
-
-    private void StatRow(RectTransform root, string label, string value, float x, float y, float width)
-    {
-        Label(root, label, x + 14f, y, width * 0.5f, 34f, 20, Ink, TextAnchor.MiddleLeft, FontStyle.Normal);
-        Label(root, value, x + width * 0.5f, y, width * 0.5f - 14f, 34f, 20, Ink, TextAnchor.MiddleRight, FontStyle.Bold);
     }
 
     // ---------------------------------------------------------------- 오른쪽 페이지
@@ -502,7 +530,6 @@ public sealed class UI_CharacterBook : MonoBehaviour
     {
         RectTransform root = _rightContent;
         float width = PageWidth;
-
         Title(root, "전투 스킬", 0f, 16f, width);
 
         // 스킬 7칸
@@ -516,12 +543,15 @@ public sealed class UI_CharacterBook : MonoBehaviour
         SkillSlot slot = _selected;
         Mode mode = Evaluate(page, slot, _options);
         string skillName = SkillName(page, slot);
-        Title(root, $"{SlotKey(slot)} 특성 · {skillName}", 0f, 204f, width);
+        PaperPanel(root, "SkillDetails", 0f, 184f, width, 100f);
+        Label(root, skillName, 14f, 191f, width - 28f, 30f, 23, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        Description(root, SkillDetails(page, slot), 14f, 228f, width - 28f, 49f, 14);
+        Title(root, "특성", 0f, 296f, width);
 
         if (mode == Mode.None)
         {
-            Panel(root, "NonePanel", 0f, CardsTop, width, 120f, PanelFill, GoldDark);
-            Label(root, "이 칸에는 고를 특성이 없다.", 0f, CardsTop, width, 120f, 20, Muted, TextAnchor.MiddleCenter, FontStyle.Normal);
+            PaperPanel(root, "NonePanel", 0f, CardsTop, width, 120f);
+            Label(root, "이 칸에는 고를 특성이 없다.", 0f, CardsTop, width, 120f, 20, PaperSubText, TextAnchor.MiddleCenter, FontStyle.Normal);
         }
         else if (mode == Mode.Locked)
         {
@@ -533,12 +563,10 @@ public sealed class UI_CharacterBook : MonoBehaviour
         }
 
         string note = page.Editable
-            ? "한 칸에는 특성 하나만 고른다. 고르면 뼈를 쓰고, 고른 칸은 언제든 무료로 바꿀 수 있다."
-            : "조종 중인 영웅만 특성을 고를 수 있다. (Tab으로 조종을 바꾼 뒤 열면 이 영웅도 고를 수 있다.)";
-        Label(root, note, 0f, 532f, width, 70f, 17, Muted, TextAnchor.UpperLeft, FontStyle.Normal);
-
-        // 버튼 대신 아래 안내 한 줄: 몇 번째 장인지와 넘기는·닫는 방법
-        Label(root, $"{_index + 1} / {_members.Count}   ·   빈 곳 클릭 / ← → : 책장 넘기기   ·   Esc / Tab : 닫기", 0f, 680f, width, 28f, 15, Muted, TextAnchor.MiddleCenter, FontStyle.Normal);
+            ? "스킬마다 특성 하나를 적용할 수 있습니다. 배운 칸의 특성은 무료로 교체할 수 있습니다."
+            : "이 영웅의 특성을 살펴볼 수 있습니다.";
+        Label(root, note, 0f, 602f, width, 52f, 17, PaperSubText, TextAnchor.UpperLeft, FontStyle.Normal);
+        Label(root, "빈 곳 클릭 / ← →  책장 넘기기     Esc / Tab  닫기", 0f, 680f, width, 28f, 16, PaperInk, TextAnchor.MiddleCenter, FontStyle.Bold);
     }
 
     private void BuildSlot(RectTransform root, UI_PageData page, SkillSlot slot, float x, float y, float size)
@@ -546,20 +574,30 @@ public sealed class UI_CharacterBook : MonoBehaviour
         Mode mode = Evaluate(page, slot, _scratch);
         bool selected = slot == _selected;
         bool locked = mode == Mode.Locked;
-        bool canAct = page.Editable && IsActionable(page, slot, mode, _scratch);
+        bool canAct = page.Editable && IsActionable(page, mode, _scratch);
 
-        Color fill = locked ? new Color(0.09f, 0.06f, 0.05f, 0.95f) : DarkFill;
-        Image image = Panel(root, "Slot_" + slot, x, y, size, size, fill, selected ? Accent : GoldDark);
+        Color fill = locked ? DarkFill : CardFill;
+        Image image = Panel(root, "Slot_" + slot, x, y, size, size, fill, selected ? ClassColor(page.Member.Class) : Gunmetal);
         image.raycastTarget = true;
-        Outline outline = image.GetComponent<Outline>();
-        outline.effectDistance = selected ? new Vector2(3f, 3f) : new Vector2(2f, 2f);
-        if (canAct && !selected)
+        Transform frame = image.transform.Find("Frame");
+        if (canAct && !selected && frame != null)
         {
-            _glows.Add(outline);
+            _glows.Add(frame.GetComponent<Image>());
         }
 
-        Label(root, SkillName(page, slot), x + 4f, y + 4f, size - 8f, size - 8f, 17, locked ? new Color(0.55f, 0.5f, 0.45f, 1f) : Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-        Label(root, SlotKey(slot), x - 10f, y + size + 2f, size + 20f, 22f, 15, Muted, TextAnchor.MiddleCenter, FontStyle.Normal);
+        Sprite icon = UI_SkillBar.GetIcon(page.Stats, slot, page.OrbMana);
+        if (icon != null)
+        {
+            Image skillIcon = UIKit.CreateImage("SkillIcon", root, icon, locked ? new Color(0.45f, 0.44f, 0.43f) : Color.white);
+            skillIcon.preserveAspect = true;
+            Anchor(skillIcon.rectTransform, x + 8f, y + 8f, size - 16f, size - 16f);
+        }
+        else
+        {
+            Label(root, SkillName(page, slot), x + 4f, y + 4f, size - 8f, size - 8f, 16, Theme.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+        }
+        Panel(root, "SkillKey", x + 8f, y + size + 4f, size - 16f, 22f, PanelFill, Gunmetal);
+        Label(root, SlotKey(slot), x + 8f, y + size + 4f, size - 16f, 22f, 14, Theme.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
         if (mode == Mode.Done || mode == Mode.Swap)
         {
             // 특성을 산 칸: 초록 점
@@ -577,29 +615,16 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
     private void BuildLocked(RectTransform root, UI_PageData page, SkillSlot slot, float width)
     {
-        BoneWallet wallet = BoneWallet.Current;
-        int cost = wallet != null ? wallet.GetUnlockCost(slot) : 0;
-        bool canUnlock = page.Editable && wallet != null && wallet.CanAfford(cost);
-        Panel(root, "LockedPanel", 0f, CardsTop, width, 200f, PanelFill, GoldDark);
-        Label(root, "잠겨 있다", 0f, CardsTop + 26f, width, 40f, 26, Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
-        string price = wallet != null ? $"뼈 {cost}개로 해금" : "해금 조건을 채우면 열린다";
-        Label(root, price, 0f, CardsTop + 72f, width, 34f, 20, canUnlock ? Ink : Muted, TextAnchor.MiddleCenter, FontStyle.Normal);
-        if (page.Editable && wallet != null)
-        {
-            SmallButton(root, canUnlock ? "해금" : "뼈가 모자라다", width * 0.5f - 90f, CardsTop + 126f, 180f, 46f, canUnlock, () =>
-            {
-                if (wallet.TryUnlock(slot))
-                {
-                    BuildPages();   // 뼈 개수(왼쪽 페이지)도 바뀌므로 양쪽을 다시 만든다
-                }
-            });
-        }
+        PaperPanel(root, "LockedPanel", 0f, CardsTop, width, 200f);
+        Label(root, "스킬 잠김", 0f, CardsTop + 26f, width, 40f, 26, PaperInk, TextAnchor.MiddleCenter, FontStyle.Bold);
+        string requirement = page.Skills != null ? $"레벨 {page.Skills.GetUnlockLevel(slot)}에 자동 해금" : "레벨이 오르면 자동 해금";
+        Label(root, requirement, 0f, CardsTop + 74f, width, 72f, 20, PaperSubText, TextAnchor.MiddleCenter, FontStyle.Normal);
     }
 
     private void BuildCards(RectTransform root, UI_PageData page, Mode mode, float width)
     {
         const float gap = 18f;
-        const float cardH = 250f;
+        const float cardH = 258f;
         // 카드 3장이 페이지 폭을 꽉 채운다. 카드가 3장보다 적으면 같은 크기로 가운데에 놓는다
         float cardW = (width - gap * (CardCount - 1)) / CardCount;
         int count = Mathf.Min(CardCount, _options.Count);
@@ -618,84 +643,101 @@ public sealed class UI_CharacterBook : MonoBehaviour
         bool learned = book.IsLearned(trait);
         bool canClick = page.Editable && (isSwap ? !active : book.CanLearn(trait));
 
-        Color border = active || (learned && !isSwap) ? Good : canClick ? Accent : GoldDark;
-        Image card = Panel(root, "Card_" + index, x, y, w, h, CardFill, border);
-        card.raycastTarget = true;
-        if (canClick)
+        Color border = active || (learned && !isSwap) ? Good : canClick ? Accent : Gunmetal;
+        Panel(root, "Card_" + index, x, y, w, h, Color.clear, border);
+        string change = TraitChange(trait);
+        Text name = Label(root, trait.DisplayName, x + 8f, y + 10f, w - 16f, 46f, 22, PaperInk, TextAnchor.MiddleCenter, FontStyle.Bold);
+        name.resizeTextForBestFit = true;
+        name.resizeTextMinSize = 16;
+        name.resizeTextMaxSize = 22;
+        float descriptionTop = y + 62f;
+        if (!string.IsNullOrEmpty(change))
         {
-            _glows.Add(card.GetComponent<Outline>());
+            Label(root, change, x + 9f, descriptionTop, w - 18f, 28f, 16, PaperGood, TextAnchor.MiddleCenter, FontStyle.Bold);
+            descriptionTop += 32f;
         }
 
-        Label(root, ((char)('A' + index)).ToString(), x + 10f, y + 6f, 30f, 26f, 18, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-        Label(root, trait.DisplayName, x + 8f, y + 34f, w - 16f, 52f, 23, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-        Label(root, trait.Description, x + 12f, y + 90f, w - 24f, 96f, 16, new Color(0.82f, 0.74f, 0.6f, 1f), TextAnchor.UpperCenter, FontStyle.Normal);
-
+        Description(root, trait.Description, x + 14f, descriptionTop, w - 28f, y + h - 53f - descriptionTop, 13);
         string status = StatusText(book, trait, page, isSwap, active, learned, canClick, out Color statusColor);
-        Label(root, status, x + 6f, y + h - 56f, w - 12f, 26f, 16, statusColor, TextAnchor.MiddleCenter, FontStyle.Bold);
-        if (isSwap)
+        if (!page.Editable || active || (learned && !isSwap))
         {
-            Label(root, "무료", x + 6f, y + h - 30f, w - 12f, 24f, 17, Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-        }
-        else if (!learned && page.Editable)
-        {
-            // 보기 전용 장(조종하지 않는 영웅)은 살 수 없으니 가격을 띄우지 않는다
-            int price = book.PriceOf(trait);
-            bool bones = BoneWallet.Current != null;
-            Label(root, price.ToString(), x + w * 0.5f - 40f, y + h - 30f, 52f, 24f, 18, Accent, TextAnchor.MiddleRight, FontStyle.Bold);
-            if (bones)
-            {
-                Image bone = UIKit.CreateBoneIcon(root, 20f);
-                Anchor(bone.rectTransform, x + w * 0.5f + 16f, y + h - 28f, 20f, 20f);
-            }
-            else
-            {
-                Label(root, "P", x + w * 0.5f + 14f, y + h - 30f, 22f, 24f, 17, Accent, TextAnchor.MiddleLeft, FontStyle.Bold);
-            }
+            Label(root, status, x + 6f, y + h - 43f, w - 12f, 32f, 16, statusColor, TextAnchor.MiddleCenter, FontStyle.Bold);
+            return;
         }
 
-        UI_ClickTarget click = card.gameObject.AddComponent<UI_ClickTarget>();
-        click.Interactable = canClick;
-        click.Clicked += () =>
+        string priceLabel = $"{book.PriceOf(trait)}P";
+        string action = isSwap ? "무료 교체" : canClick ? $"{priceLabel}로 배우기" : $"{status} · {priceLabel}";
+        SmallButton(root, action, x + 8f, y + h - 46f, w - 16f, 36f, canClick, () =>
         {
             bool ok = isSwap ? book.TrySelect(trait) : book.TryLearn(trait);
             if (ok)
             {
-                BuildPages();   // 뼈 개수(왼쪽 페이지)도 바뀌므로 양쪽을 다시 만든다
+                BuildPages();
             }
-        };
-        _items.Add(new UI_ClickItem { Click = click, Image = card, BaseColor = CardFill, HoverColor = canClick ? CardHover : CardFill });
+        }, 15);
+    }
+
+    private static string TraitChange(TraitData trait)
+    {
+        foreach (StatModifier modifier in trait.Modifiers)
+        {
+            string label = modifier.Key switch
+            {
+                SkillKeys.Damage or SkillKeys.FirstHitDamage => "피해",
+                SkillKeys.Radius => "범위",
+                SkillKeys.Range => "사거리",
+                SkillKeys.ProjectileSpeed => "투사체 속도",
+                SkillKeys.Windup => "준비 시간",
+                SkillKeys.ManaCost => "마나 소모",
+                "Cooldown" => "재사용 대기",
+                "Charges" => "충전 횟수",
+                _ => null,
+            };
+            if (label == null)
+            {
+                continue;
+            }
+
+            return modifier.Op switch
+            {
+                ModOp.Add => $"{label} {modifier.Value:+0.##;-0.##;0}",
+                ModOp.Mul => $"{label} {(modifier.Value - 1f) * 100f:+0.##;-0.##;0}%",
+                _ => $"{label} {modifier.Value:0.##}",
+            };
+        }
+
+        return string.Empty;
     }
 
     private static string StatusText(TraitBook book, TraitData trait, UI_PageData page, bool isSwap, bool active, bool learned, bool canClick, out Color color)
     {
         if (isSwap)
         {
-            color = active ? Good : Accent;
+            color = active ? PaperGood : PaperInk;
             return active ? "적용 중" : page.Editable ? "눌러서 교체" : "배움";
         }
 
         if (learned)
         {
-            color = Good;
+            color = PaperGood;
             return "배움";
         }
 
         if (canClick)
         {
-            color = Accent;
+            color = PaperInk;
             return "눌러서 배우기";
         }
 
-        color = Bad;
+        color = PaperBad;
         if (!page.Editable)
         {
             return "아직 못 배웠다";
         }
 
-        ILeveling leveling = page.Member.Leveling;
+        ILeveling leveling = Party.HasPlayer && Party.Player.Leveling != null ? Party.Player.Leveling : page.Member.Leveling;
         int price = book.PriceOf(trait);
-        string currency = BoneWallet.Current != null ? "뼈" : "포인트";
-        return leveling != null && leveling.TraitPoints < price ? $"{currency} 부족" : "배울 수 없음";
+        return leveling != null && leveling.TraitPoints < price ? "포인트 부족" : "배울 수 없음";
     }
 
     // ---------------------------------------------------------------- 칸 상태 (UI_TraitBar와 같은 규칙)
@@ -703,6 +745,11 @@ public sealed class UI_CharacterBook : MonoBehaviour
     private Mode Evaluate(UI_PageData page, SkillSlot slot, List<TraitData> options)
     {
         options.Clear();
+        if (page.Skills != null && !page.Skills.IsUnlocked(slot))
+        {
+            return Mode.Locked;
+        }
+
         if (page.Book == null)
         {
             return Mode.None;
@@ -720,11 +767,6 @@ public sealed class UI_CharacterBook : MonoBehaviour
         if (all.Count == 0)
         {
             return Mode.None;
-        }
-
-        if (page.Skills != null && !page.Skills.IsUnlocked(slot))
-        {
-            return Mode.Locked;
         }
 
         // 한 단계(Tier)씩 ChoiceIndex 순서로 덧붙인다: 카드 순서를 데이터 순서와 상관없이 일정하게 둔다
@@ -750,14 +792,11 @@ public sealed class UI_CharacterBook : MonoBehaviour
         return options.Count > 1 ? Mode.Swap : Mode.Done;
     }
 
-    // 지금 눌러서 뭔가 할 수 있는 칸인가 (살 수 있거나, 교체할 수 있거나, 뼈로 해금할 수 있음): 반짝임 표시에 쓴다
-    private bool IsActionable(UI_PageData page, SkillSlot slot, Mode mode, List<TraitData> options)
+    // 지금 배울 수 있는 특성이 있는 칸에 반짝임을 표시한다.
+    private static bool IsActionable(UI_PageData page, Mode mode, List<TraitData> options)
     {
         switch (mode)
         {
-            case Mode.Locked:
-                BoneWallet wallet = BoneWallet.Current;
-                return wallet != null && wallet.CanAfford(wallet.GetUnlockCost(slot));
             case Mode.Buy:
                 foreach (TraitData trait in options)
                 {
@@ -779,7 +818,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         foreach (SkillSlot slot in SlotOrder)
         {
             Mode mode = Evaluate(page, slot, _scratch);
-            if (page.Editable && IsActionable(page, slot, mode, _scratch))
+            if (page.Editable && IsActionable(page, mode, _scratch))
             {
                 return slot;
             }
@@ -790,29 +829,103 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
     private static string SkillName(UI_PageData page, SkillSlot slot)
     {
-        if (page.Stats == null)
-        {
-            return slot.ToString();
-        }
-
-        if (slot == SkillSlot.Passive)
-        {
-            return page.Stats.Passive != null ? page.Stats.Passive.DisplayName : "패시브";
-        }
-
-        SkillData skill = page.Stats.GetSkill(slot);
-        return skill != null ? skill.DisplayName : slot.ToString();
+        return UI_SkillBar.GetName(page.Stats, slot, page.OrbMana) ?? SlotKey(slot);
     }
 
     private static string SlotKey(SkillSlot slot)
     {
-        return slot switch
+        return UI_SkillSlot.KeyName(slot) ?? slot.ToString();
+    }
+
+    private static string SkillDetails(UI_PageData page, SkillSlot slot)
+    {
+        if (slot == SkillSlot.Passive)
         {
-            SkillSlot.Basic => "LMB",
-            SkillSlot.Heavy => "RMB",
-            SkillSlot.Dodge => "Space",
-            SkillSlot.Passive => "패시브",
-            _ => slot.ToString(),
+            return PassiveEffect(page);
+        }
+
+        SkillData skill = page.Stats != null ? page.Stats.GetSkill(slot) : null;
+        if (skill == null)
+        {
+            return "스킬 정보 없음";
+        }
+
+        int rank = Mathf.Max(1, page.Skills != null ? page.Skills.GetRank(slot) : 1);
+        var details = new List<string>();
+        if (page.Member.Object != null && page.Member.Object.TryGetComponent(out SkillCooldowns cooldowns))
+        {
+            float cost = cooldowns.GetResourceCost(slot);
+            if (cost > 0f)
+            {
+                details.Add($"{cooldowns.ResourceName} {cost:0.##}");
+            }
+
+            int orbCost = cooldowns.GetOrbCost(slot);
+            if (orbCost > 0)
+            {
+                details.Add($"비전 구체 {orbCost}개");
+            }
+        }
+
+        if (skill.Has(SkillKeys.Damage))
+        {
+            details.Add($"기본 피해 {skill.Get(SkillKeys.Damage, rank):0.##}");
+        }
+        else if (skill.Has(SkillKeys.TickDamage))
+        {
+            details.Add($"타격당 기본 피해 {skill.Get(SkillKeys.TickDamage, rank):0.##}");
+        }
+        else if (skill.Has(SkillKeys.MinDamage) && skill.Has(SkillKeys.MaxDamage))
+        {
+            details.Add($"기본 피해 {skill.Get(SkillKeys.MinDamage, rank):0.##}–{skill.Get(SkillKeys.MaxDamage, rank):0.##}");
+        }
+        else if (skill.Has(SkillKeys.FirstHitDamage))
+        {
+            details.Add($"첫 타격 기본 피해 {skill.Get(SkillKeys.FirstHitDamage, rank):0.##}");
+        }
+
+        if (skill.Has(SkillKeys.Duration))
+        {
+            details.Add($"지속 {skill.Get(SkillKeys.Duration, rank):0.##}초");
+        }
+
+        if (skill.Has(SkillKeys.Radius))
+        {
+            details.Add($"반경 {skill.Get(SkillKeys.Radius, rank):0.##}m");
+        }
+        else if (skill.Has(SkillKeys.Range))
+        {
+            details.Add($"사거리 {skill.Get(SkillKeys.Range, rank):0.##}m");
+        }
+
+        return details.Count > 0 ? string.Join("  ·  ", details) : $"입력 {SlotKey(slot)}";
+    }
+
+    private static string PassiveEffect(UI_PageData page)
+    {
+        MageOrbMana orbMana = page.OrbMana;
+        if (orbMana != null)
+        {
+            return $"비전 구체를 최대 {orbMana.Max}개 보유합니다.\nQ·E·R은 구슬과 마나를 사용합니다.\n구슬은 {orbMana.RechargeSeconds:0.##}초마다 1개씩 충전됩니다.";
+        }
+
+        PassiveData passive = page.Stats != null ? page.Stats.Passive : null;
+        if (passive == null)
+        {
+            return "패시브 정보 없음";
+        }
+
+        return page.Member.Class switch
+        {
+            ClassType.Berserker => $"기본·강공격 적중 시 투지 획득 (최대 {passive.Get("MaxStacks"):0}중첩)\n" +
+                $"중첩당 기본 공격 피해 +{passive.Get("DamageBonusPerStack"):0.##%}, 최대 시 강공격 범위 +{passive.Get("HeavyRangeBonusAtMax"):0.##%}\n" +
+                $"{passive.Get("ResetSeconds"):0.##}초간 적중하지 않으면 초기화",
+            ClassType.Crossbow => $"기본 사격 적중 시 증오 획득 (최대 {passive.Get("MaxStacks"):0}중첩)\n" +
+                $"중첩당 기본 공격 피해 +{passive.Get("DamageBonusPerStack"):0.##%}, 이동 속도 +{passive.Get("MoveBonusPerStack"):0.##%}\n" +
+                $"{passive.Get("ResetSeconds"):0.##}초간 증오를 얻지 못하면 초기화",
+            ClassType.Mage => $"직접 처치 시 충격파(우클릭)의 대기 시간과 R의 자원 회복 시간 중 긴 쪽을 단축합니다.\n" +
+                $"기본 최대 {passive.Get("MaxReduction"):0.##}초 단축 · 발동 간격 {passive.Get("ProcInterval"):0.##}초",
+            _ => string.Empty,
         };
     }
 
@@ -831,9 +944,9 @@ public sealed class UI_CharacterBook : MonoBehaviour
     {
         return classType switch
         {
-            ClassType.Berserker => "Berserker · 근접",
-            ClassType.Crossbow => "Crossbow · 원거리",
-            ClassType.Mage => "Mage · 마법",
+            ClassType.Berserker => "근접 딜러",
+            ClassType.Crossbow => "원거리 딜러",
+            ClassType.Mage => "원거리 광역 딜러",
             _ => string.Empty,
         };
     }
@@ -842,9 +955,9 @@ public sealed class UI_CharacterBook : MonoBehaviour
     {
         return classType switch
         {
-            ClassType.Berserker => new Color(0.75f, 0.22f, 0.17f, 1f),
-            ClassType.Crossbow => new Color(0.18f, 0.56f, 0.48f, 1f),
-            ClassType.Mage => new Color(0.48f, 0.32f, 0.80f, 1f),
+            ClassType.Berserker => new Color(0.86f, 0.51f, 0.39f),
+            ClassType.Crossbow => new Color(0.48f, 0.78f, 0.69f),
+            ClassType.Mage => new Color(0.70f, 0.58f, 0.87f),
             _ => Color.gray,
         };
     }
@@ -865,11 +978,11 @@ public sealed class UI_CharacterBook : MonoBehaviour
         }
 
         float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * GlowSpeed);
-        foreach (Outline glow in _glows)
+        foreach (Image glow in _glows)
         {
             if (glow != null)
             {
-                glow.effectColor = new Color(Accent.r, Accent.g, Accent.b, Mathf.Lerp(0.35f, 1f, pulse));
+                glow.color = Color.Lerp(Gunmetal, Theme.Accent, Mathf.Lerp(0.35f, 1f, pulse));
             }
         }
     }
@@ -885,18 +998,25 @@ public sealed class UI_CharacterBook : MonoBehaviour
         rect.sizeDelta = new Vector2(w, h);
     }
 
-    private static Image Panel(Transform parent, string objectName, float x, float y, float w, float h, Color fill, Color? border)
+    private Image Panel(Transform parent, string objectName, float x, float y, float w, float h, Color fill, Color? border)
     {
         Image image = UIKit.CreateImage(objectName, parent, null, fill);
         Anchor(image.rectTransform, x, y, w, h);
-        if (border.HasValue)
+        Sprite frameSprite = _stoneFrame != null ? _stoneFrame : Theme.Frame;
+        if (border.HasValue && frameSprite != null)
         {
-            Outline outline = image.gameObject.AddComponent<Outline>();
-            outline.effectColor = border.Value;
-            outline.effectDistance = new Vector2(2f, 2f);
+            Image frame = UIKit.CreateImage("Frame", image.transform, frameSprite, border.Value);
+            frame.fillCenter = false;
+            frame.pixelsPerUnitMultiplier = 6f;
+            UIKit.Stretch(frame.rectTransform);
         }
 
         return image;
+    }
+
+    private void PaperPanel(Transform parent, string objectName, float x, float y, float width, float height)
+    {
+        Panel(parent, objectName, x, y, width, height, Color.clear, PanelEdge);
     }
 
     private static Text Label(Transform parent, string content, float x, float y, float w, float h, int size, Color color, TextAnchor anchor, FontStyle style)
@@ -909,24 +1029,31 @@ public sealed class UI_CharacterBook : MonoBehaviour
         return text;
     }
 
-    // 붉은 띠 제목: 위아래 금색 줄
-    private static void Title(Transform parent, string content, float x, float y, float w)
+    private static void Description(Transform parent, string content, float x, float y, float width, float height, int minSize)
     {
-        Panel(parent, "TitleBand", x, y, w, 34f, BandFill, null);
-        Panel(parent, "TitleTop", x, y, w, 2f, Gold, null);
-        Panel(parent, "TitleBottom", x, y + 32f, w, 2f, Gold, null);
-        Label(parent, content, x, y, w, 34f, 20, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+        const int fontSize = 18;
+        Text text = Label(parent, content, x, y, width, height, fontSize, PaperSubText, TextAnchor.UpperLeft, FontStyle.Normal);
+        text.lineSpacing = 1.10f;
+        text.resizeTextForBestFit = true;
+        text.resizeTextMinSize = minSize;
+        text.resizeTextMaxSize = fontSize;
     }
 
-    private void SmallButton(Transform parent, string label, float x, float y, float w, float h, bool enabled, UnityEngine.Events.UnityAction onClick)
+    private void Title(Transform parent, string content, float x, float y, float w)
     {
-        Color fill = enabled ? new Color(0.30f, 0.18f, 0.10f, 0.98f) : new Color(0.18f, 0.13f, 0.10f, 0.85f);
-        Image image = Panel(parent, "Button_" + label, x, y, w, h, fill, enabled ? Gold : GoldDark);
+        Label(parent, content, x + 2f, y, w - 4f, 32f, 20, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        Panel(parent, "TitleRule", x, y + 32f, w, 1f, new Color(PaperInk.r, PaperInk.g, PaperInk.b, 0.42f), null);
+    }
+
+    private void SmallButton(Transform parent, string label, float x, float y, float w, float h, bool enabled, UnityEngine.Events.UnityAction onClick, int fontSize = 22)
+    {
+        Color fill = enabled ? CardHover : DarkFill;
+        Image image = Panel(parent, "Button_" + label, x, y, w, h, fill, enabled ? Gunmetal : PanelEdge);
         image.raycastTarget = true;
-        Label(parent, label, x, y, w, h, 22, enabled ? Cream : new Color(0.5f, 0.44f, 0.38f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold);
+        Label(parent, label, x, y, w, h, fontSize, enabled ? Theme.Text : Theme.SubText, TextAnchor.MiddleCenter, FontStyle.Bold);
         UI_ClickTarget click = image.gameObject.AddComponent<UI_ClickTarget>();
         click.Interactable = enabled;
         click.Clicked += () => onClick();
-        _items.Add(new UI_ClickItem { Click = click, Image = image, BaseColor = fill, HoverColor = new Color(0.42f, 0.26f, 0.13f, 1f) });
+        _items.Add(new UI_ClickItem { Click = click, Image = image, BaseColor = fill, HoverColor = new Color(0.29f, 0.25f, 0.20f) });
     }
 }

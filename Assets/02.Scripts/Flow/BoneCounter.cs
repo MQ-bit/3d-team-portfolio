@@ -4,52 +4,21 @@ using UnityEngine.UI;
 
 namespace BoneBreaker
 {
-    /// <summary>
-    /// 처치 수 카운터 (JH24)와 뼈 재화 표시. 적이 죽을 때마다(GameEvents.EnemyKilled) 처치 수(Count)를 1씩 센다 (결과 화면용).
-    /// 체력 포션 자리는 체력 구슬과 Q 슬롯 사이에, 보유 뼈(BoneWallet.Bones)는 미니맵 아래에 표시한다.
-    /// 뼈를 얻으면 숫자가 튀고 뼈 아이콘이 잠깐 밝아진다.
-    /// 이 컴포넌트가 스스로 만든 오버레이 캔버스에 그린다. HUD 프리팹은 고치지 않는다.
-    /// 씬이나 Run 프리팹에 이 컴포넌트 하나만 붙이면 동작한다. 결과 화면(ResultScreen)은 연결돼 있으면 Count를 읽어 표시한다.
-    /// 씬을 다시 불러오면 새 인스턴스가 0부터 센다.
-    /// </summary>
+    /// <summary>적 처치 수를 집계하고 전투 HUD의 체력 및 자원 링을 그린다.</summary>
     public class BoneCounter : MonoBehaviour
     {
-        private static readonly Color BoneTint = new Color(0.76f, 0.76f, 0.76f);
         private const float HudRingSize = 200f;
         internal const float RingPlaqueHalfAngle = 0.505f;
         private static readonly Vector2 HealthRingCenter = new Vector2(-450f, HudRingSize * 0.5f);
         private static Sprite _ringInlaySprite;
         private static Sprite _ringCrestSprite;
 
-        // 아래 값은 모두 표시 연출 값이다 (게임플레이 수치 아님)
-        [Tooltip("끄면 화면에 숫자를 그리지 않고 세기만 한다 (결과 화면만 쓸 때)")]
         [SerializeField] private bool _showHud = true;
-        [Tooltip("화면 공통 스타일 (06.ScriptableObjects/UI/UITheme)")]
         [SerializeField] private UIThemeData _theme;
-        [SerializeField] private Material _boneIconMaterial;
-        [SerializeField] private Sprite _boneFrame;
-        [SerializeField] private int _fontSize = 24;
-        [Tooltip("화면 왼쪽 위 기준 뼈 위치 (1920×1080 기준 px). 동료 표시 위")]
-        [SerializeField] private Vector2 _offset = new Vector2(66f, -66f);
         [Tooltip("HUD(10) 위, 결과 화면(100) 아래")]
         [SerializeField] private int _sortingOrder = 20;
-        [Tooltip("숫자가 오를 때 잠깐 커지는 배율")]
-        [SerializeField] private float _punchScale = 1.25f;
-        [Tooltip("커졌다 돌아오는 시간 (실제 시간, 초)")]
-        [SerializeField] private float _punchSeconds = 0.15f;
 
-        private Text _label;
-        private Image _boneIcon;
-        private float _punchUntil;
-        private BoneWallet _wallet;
-        private int _shownBones = -1;
-
-        /// <summary>이번 판에 부순 뼈 수.</summary>
         public int Count { get; private set; }
-
-        public RectTransform HudRect { get; private set; }
-
-        /// <summary>수가 바뀐 뒤 (새 수).</summary>
         public event Action<int> Changed;
 
         private void Awake()
@@ -57,10 +26,10 @@ namespace BoneBreaker
             UIKit.Use(_theme);
             if (_showHud)
             {
-                CreatePlate();
-                Refresh();
+                CreateRingOverlay();
             }
         }
+
 
         private void OnEnable()
         {
@@ -72,100 +41,20 @@ namespace BoneBreaker
             GameEvents.EnemyKilled -= OnEnemyKilled;
         }
 
-        private void Update()
-        {
-            if (_label == null)
-            {
-                return;
-            }
-
-            FollowWallet();
-            float remaining = _punchUntil - Time.unscaledTime;
-            float t = _punchSeconds > 0f ? Mathf.Clamp01(remaining / _punchSeconds) : 0f;
-            _label.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, _punchScale, t);
-            if (_boneIcon != null)
-            {
-                _boneIcon.color = Color.Lerp(BoneTint, Color.white, t);
-            }
-        }
-
         private void OnEnemyKilled(EnemyType type)
         {
             Count++;
             Changed?.Invoke(Count);
         }
 
-        // 지갑은 판 시작 때 플레이어에 붙는다. 바뀐 지갑을 따라가고, 뼈가 늘면 튀게 한다
-        private void FollowWallet()
+        private void CreateRingOverlay()
         {
-            BoneWallet wallet = BoneWallet.Current;
-            if (wallet != _wallet)
-            {
-                _wallet = wallet;
-                _shownBones = -1;
-            }
-
-            int bones = _wallet != null ? _wallet.Bones : 0;
-            if (bones == _shownBones)
-            {
-                return;
-            }
-
-            if (_shownBones >= 0 && bones > _shownBones)
-            {
-                _punchUntil = Time.unscaledTime + _punchSeconds;
-            }
-
-            _shownBones = bones;
-            Refresh();
-        }
-
-        private void Refresh()
-        {
-            if (_label != null)
-            {
-                _label.text = Mathf.Max(0, _shownBones).ToString();
-            }
-        }
-
-        // 클릭을 받지 않는 오버레이 캔버스에 링과 뼈를 배치한다
-        private void CreatePlate()
-        {
-            Canvas canvas = UIKit.CreateCanvas("BoneCounterCanvas", transform, _sortingOrder, out CanvasGroup group);
+            Canvas canvas = UIKit.CreateCanvas("CombatRingCanvas", transform, _sortingOrder, out CanvasGroup group);
             group.blocksRaycasts = false;
             group.interactable = false;
-
             BuildRingDetails(canvas.transform);
-            var topLeft = new Vector2(0f, 1f);
-            var center = new Vector2(0.5f, 0.5f);
-
-            RectTransform bone = new GameObject("BoneDisplay", typeof(RectTransform)).GetComponent<RectTransform>();
-            bone.SetParent(canvas.transform, false);
-            UIKit.Place(bone, topLeft, _offset, new Vector2(84f, 84f));
-            Image inset = UIKit.CreateImage("BoneInset", bone, UIKit.Theme.Circle, new Color(0.10f, 0.085f, 0.08f, 0.95f));
-            UIKit.Place(inset.rectTransform, center, Vector2.zero, Vector2.one * 76f);
-            Image frame = UIKit.CreateImage("BoneFrame", bone, _boneFrame, new Color(0.45f, 0.44f, 0.43f));
-            frame.enabled = _boneFrame != null;
-            frame.material = _boneIconMaterial;
-            UIKit.Stretch(frame.rectTransform);
-
-            _boneIcon = UIKit.CreateBoneIcon(bone, 78f);
-            _boneIcon.material = _boneIconMaterial;
-            _boneIcon.color = BoneTint;
-            _boneIcon.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.75f);
-
-            Image crest = UIKit.CreateImage("StoneCrest", bone, RingCrest, new Color(0.86f, 0.82f, 0.81f));
-            UIKit.Stretch(crest.rectTransform);
-
-            _label = UIKit.CreateText("BoneCount", bone, "0", _fontSize, new Color(0.96f, 0.94f, 0.88f), FontStyle.Bold);
-            _label.alignment = TextAnchor.MiddleLeft;
-            _label.verticalOverflow = VerticalWrapMode.Overflow;
-            Outline textOutline = _label.gameObject.AddComponent<Outline>();
-            textOutline.effectColor = new Color(0.02f, 0.015f, 0.015f, 0.95f);
-            textOutline.effectDistance = new Vector2(1.5f, -1.5f);
-            UIKit.Place(_label.rectTransform, center, new Vector2(102f, 0f), new Vector2(108f, 54f));
-            HudRect = bone;
         }
+
 
         public static void BuildRingDetails(Transform parent)
         {

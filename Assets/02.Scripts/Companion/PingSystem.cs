@@ -16,6 +16,8 @@ namespace BoneBreaker
 
         [Tooltip("핑 수치(연타 제한, 대상 붙이기 반경, 덮어쓰기 거리, 달성 조건)를 읽는다 (06.ScriptableObjects/Rules/CombatRules)")]
         [SerializeField] private CombatRulesData _rules;
+        [Tooltip("핑 버프 수치 (11/26). 비우면 핑 버프를 주지 않는다 (06.ScriptableObjects/Companion/PingBuffData)")]
+        [SerializeField] private PingBuffData _buffData;
 
         private readonly Dictionary<Ping, LineRenderer> _markers = new Dictionary<Ping, LineRenderer>();
         private readonly Dictionary<Ping, LineRenderer> _areas = new Dictionary<Ping, LineRenderer>();
@@ -39,6 +41,12 @@ namespace BoneBreaker
             {
                 Debug.LogError($"[PingSystem] {name}: CombatRulesData가 연결되지 않아 핑 시스템을 끕니다.", this);
                 enabled = false;
+                return;
+            }
+
+            if (_buffData != null)
+            {
+                gameObject.AddComponent<PingBuffs>().Init(_buffData);
             }
         }
 

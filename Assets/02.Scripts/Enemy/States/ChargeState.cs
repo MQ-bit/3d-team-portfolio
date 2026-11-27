@@ -18,7 +18,8 @@ namespace BoneBreaker.Enemy
     public sealed class ChargeState : IEnemyState
     {
         // 조준 중 회전 속도(도/초). 기본 공격 예비 동작(AttackState)과 같은 EnemyData 값
-        private float AimTurnSpeed => _controller.Data.AimTurnSpeed;
+        // 11/26: 돌진 조준은 따로 느리게 돈다 (ChargeTurnSpeed). 0이면 기본 공격과 같은 AimTurnSpeed
+        private float AimTurnSpeed => _controller.Data.ChargeTurnSpeed > 0f ? _controller.Data.ChargeTurnSpeed : _controller.Data.AimTurnSpeed;
         // SphereCast를 쏘는 높이 (발밑 기준). 반지름 0.7 구가 0.3~1.7m를 덮어 사람 크기 대상의 몸통에 걸린다
         private const float CastHeight = 1f;
         private const int MaxCastHits = 16;
@@ -237,16 +238,9 @@ namespace BoneBreaker.Enemy
 
         private void LockDirection()
         {
-            // 고정 순간 대상 쪽을 정확히 본다 (회전 속도 때문에 덜 돌았어도 이 방향으로 달린다).
-            // 11/26: 대상이 움직이던 대로 간다고 보고, 남은 경고 시간 + 달려가는 시간 뒤의 자리를 노린다 (걷기만 해서는 못 피하게)
-            if (_controller.HasTarget)
-            {
-                Vector3 toTarget = Flatten(PredictedAim(0f) - _controller.transform.position);
-                if (toTarget.sqrMagnitude > 0.0001f)
-                    _direction = toTarget;
-            }
-
-            _controller.transform.rotation = Quaternion.LookRotation(_direction);
+            // 11/26: 고정 순간 지금 바라보는 방향 그대로 달린다. 조준 중 도는 속도(ChargeTurnSpeed)에 한계가 있어
+            // 예전처럼 대상 쪽으로 순간 돌리면 경고선이 확 튀었다. 조준하는 동안 예측 자리(PredictedAim)를 향해 돌고 있었으므로 대부분 그쪽이다
+            _direction = Flatten(_controller.transform.forward);
             _phase = Phase.Locked;
             _controller.Anim.PlayChargeWindup(_warning - _aimLockAt);
         }

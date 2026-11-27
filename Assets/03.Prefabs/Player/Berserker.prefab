@@ -104,6 +104,7 @@ GameObject:
   - component: {fileID: 7916063208316193605}
   - component: {fileID: 1569453610375996468}
   - component: {fileID: 2197322639823072771}
+  - component: {fileID: 930000000000000019}
   - component: {fileID: 3738819016538775623}
   - component: {fileID: 4277760763775166597}
   - component: {fileID: 7898225129643792504}
@@ -22495,3 +22496,16 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 1cab824435418914382262da29fa5ce5, type: 3}
   m_PrefabInstance: {fileID: 8800514476241111367}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &930000000000000019
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98387e93ca5049bbabed756a403ed461, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ClassResource
+  _data: {fileID: 11400000, guid: 955ec4b7e38a4481bef46eb342ca72ae, type: 2}

@@ -26,6 +26,9 @@ namespace BoneBreaker
         [SerializeField] private float _fillSpeed = 3f;
 
         private RectTransform _fill;
+
+        /// <summary>경험치 바 영역 (튜토리얼 테두리용).</summary>
+        public RectTransform BarRect { get; private set; }
         private Text _label;
         private float _shown;
         private int _shownLevel;
@@ -72,6 +75,7 @@ namespace BoneBreaker
 
             Image back = CreateImage("ExpBar", canvasObject.transform, _backColor);
             RectTransform backRect = back.rectTransform;
+            BarRect = backRect;
             backRect.anchorMin = backRect.anchorMax = new Vector2(0.5f, 0f);
             backRect.pivot = new Vector2(0.5f, 0f);
             backRect.anchoredPosition = _offset;
