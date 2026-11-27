@@ -72,17 +72,33 @@ namespace BoneBreaker.Enemy
 
         private void Awake()
         {
+            if (!ResolveModelRoot())
+            {
+                Debug.LogError($"[BoneScatter] {name}: 모델 루트를 찾지 못했습니다. 흩어짐 없이 사망합니다.", this);
+                enabled = false;
+            }
+        }
+
+        /// <summary>
+        /// 조각을 미리 만든다 (HJ27). 풀이 적을 만들 때 부른다: 처음 죽는 순간 만들면 여럿이 한꺼번에 죽을 때
+        /// 한 프레임에 몰린다 (빌드 측정: 40마리 첫 동시 처치 24.6ms, 두 번째부터 12ms).
+        /// 비활성 부모 아래라 Awake 전이어도 된다.
+        /// </summary>
+        public void Prewarm()
+        {
+            if (!_built && ResolveModelRoot())
+                Build();
+        }
+
+        private bool ResolveModelRoot()
+        {
             if (_modelRoot == null)
             {
                 EnemyAnimator anim = GetComponentInChildren<EnemyAnimator>(true);
                 _modelRoot = anim != null ? anim.transform : null;
             }
 
-            if (_modelRoot == null)
-            {
-                Debug.LogError($"[BoneScatter] {name}: 모델 루트를 찾지 못했습니다. 흩어짐 없이 사망합니다.", this);
-                enabled = false;
-            }
+            return _modelRoot != null;
         }
 
         /// <summary>
