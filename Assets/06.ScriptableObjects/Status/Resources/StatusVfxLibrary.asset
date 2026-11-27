@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 05b49d9f84cdb110e3ccf12dafd04655, type: 3}
+  m_Name: StatusVfxLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.StatusVfxLibrary
+  _typeDefaults:
+  - {fileID: 11400000, guid: 7a17f67803ac6f4a2d07e5ae1d0b6b77, type: 2}
+  - {fileID: 11400000, guid: 66228d3ca4927f099188b96427174fc4, type: 2}
+  - {fileID: 11400000, guid: efb55df3a0490da627adc08385c39c1b, type: 2}
+  - {fileID: 11400000, guid: 06d9f37950faffb393b2281ffdec7e90, type: 2}
+  - {fileID: 11400000, guid: aca14cb6f43b43ecc95cdf493131c25f, type: 2}
