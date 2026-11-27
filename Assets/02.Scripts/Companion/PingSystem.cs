@@ -20,7 +20,6 @@ namespace BoneBreaker
         [SerializeField] private PingBuffData _buffData;
 
         private readonly Dictionary<Ping, LineRenderer> _markers = new Dictionary<Ping, LineRenderer>();
-        private readonly Dictionary<Ping, LineRenderer> _areas = new Dictionary<Ping, LineRenderer>();
         private readonly List<Ping> _toEnd = new List<Ping>();
         private Material _lineMaterial;
 
@@ -47,6 +46,7 @@ namespace BoneBreaker
             if (_buffData != null)
             {
                 gameObject.AddComponent<PingBuffs>().Init(_buffData);
+                gameObject.AddComponent<PingBuffZones>().Init(_buffData);   // 방어 범위 원도 여기서 그린다
             }
         }
 
@@ -174,7 +174,6 @@ namespace BoneBreaker
         private void OnEnded(Ping ping, bool completed)
         {
             RemoveLine(_markers, ping);
-            RemoveLine(_areas, ping);
         }
 
         // 같은 핑을 다시 찍으면 시간이 처음으로 돌아간다. 플레이어 말만 다시 띄우고 동료는 다시 대답하지 않는다
@@ -226,17 +225,6 @@ namespace BoneBreaker
                 marker.startColor = color;
                 marker.endColor = color;
                 SetCircle(marker, ping.Position, radius);
-
-                if (ping.Rule.ShowArea)
-                {
-                    if (!_areas.TryGetValue(ping, out LineRenderer area))
-                    {
-                        area = CreateLine("PingArea", PingNames.ColorOf(ping.Type), 0.06f);
-                        _areas[ping] = area;
-                    }
-
-                    SetCircle(area, ping.Position, ping.Rule.Leash);
-                }
             }
         }
 
