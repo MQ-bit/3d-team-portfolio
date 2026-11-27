@@ -1067,7 +1067,7 @@ namespace BoneBreaker
                         }
                         else
                         {
-                            MoveTo(_holdPoint);
+                            MoveTo(HoldSpot(me));
                             TryAttack(NearestThreat(me, _motor.AttackRange));
                         }
 
@@ -1384,6 +1384,20 @@ namespace BoneBreaker
             if (TryAltarSpot(transform.position, playerPos, out Vector3 altarSpot))
                 return altarSpot;
             return CombatRegistry.FlatSqr(transform.position - desired) < 1f ? transform.position : desired;
+        }
+
+        /// <summary>
+        /// 자리 지키기(이동·방어 핑)에서 이 동료가 설 자리 (11/28). 핑 지점 하나를 둘 다 목적지로 삼으면 서로 밀어내며
+        /// 끝없이 도착하려 해서, 동료 순서마다 핑 지점 둘레의 다른 자리(따라가기 좌우 간격만큼 떨어진 곳)를 준다.
+        /// 방향은 월드 축 기준이라 플레이어가 움직여도 자리가 흔들리지 않는다. 자리에 거의 왔으면 그 자리에 선다.
+        /// </summary>
+        private Vector3 HoldSpot(Vector3 me)
+        {
+            int index = Mathf.Max(0, Registered.IndexOf(this));
+            int count = Mathf.Max(2, Registered.Count);
+            float angle = index * (360f / count) * Mathf.Deg2Rad;
+            Vector3 spot = _holdPoint + new Vector3(-Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * Data.FollowSideOffset;
+            return CombatRegistry.FlatSqr(me - spot) < 1f ? me : spot;
         }
 
         /// <summary>
