@@ -17,6 +17,8 @@ namespace BoneBreaker
     /// 사거리·범위는 각 스킬의 SkillData(Range·Radius 등)에서 읽고, 모양은 아래 표(Shape)로 정한다. 색은 직업별 IndicatorStyle.
     /// 11/27: 바닥 표시가 떠 있는 동안 범위 안에 든 적 발밑에 같은 색 원을 깜빡여 "이 적들이 맞는다"를 보여 준다.
     /// 적은 물리 쿼리 없이 EnemyPool.Active를 돌고, 몸 반지름(콜라이더)까지 범위에 걸치면 넣는다. 죽는 중·은신 중인 적은 뺀다.
+    /// 11/27: 우클릭(광전사 대지 베기·쌍석궁 다발 사격 = 부채꼴, 마법사 충격파 = 떨어질 자리 원)도 같은 방식으로 조준한다.
+    /// 우클릭 수치는 직업 수치(ClassStatsData)의 Heavy 스킬에서 읽고, 판정 코드처럼 특성 보정(ITraitRunner)·광전사 투지 사거리 배율을 반영한다.
     /// </summary>
     public sealed class SkillAimView : MonoBehaviour
     {
@@ -25,7 +27,8 @@ namespace BoneBreaker
             None,          // 조준 없이 바로 시전
             TargetCircle,  // 커서 자리(최대 Range)에 Radius 원 + 사거리 원
             Line,          // 캐릭터에서 커서 방향으로 Range 길이의 좁은 띠
-            Rect           // 캐릭터 앞 Range 길이, 폭 Radius×2 직사각형
+            Rect,          // 캐릭터 앞 Range 길이, 폭 Radius×2 직사각형
+            Sector         // 캐릭터에서 커서 방향으로 Range 반지름, Angle 각도 부채꼴 (+ 바깥 부채꼴: 광전사 충격파)
         }
 
         // 연출 값: 직선 스킬 띠 폭(m), 사거리 원의 채움 정도
@@ -53,6 +56,10 @@ namespace BoneBreaker
         private Shape _shape;
         private float _range;
         private float _radius;
+        private float _angle;
+        private float _outerRange;   // 부채꼴 바깥 범위(광전사 충격파). 0이면 없음
+        private float _outerAngle;
+        private PlayerMovement _movement;
         private GroundIndicator _rangeRing;
         private GroundIndicator _area;
         private float _pressedAt;
@@ -104,12 +111,12 @@ namespace BoneBreaker
                 }
 
                 var skill = PlayerSkill.FindControlled();
-                if (purchaseHeld || skill == null || !skill.CanCast(slot) || !TryGetShape(skill, slot, out Shape shape, out float range, out float radius))
+                if (purchaseHeld || skill == null || !CanUse(skill, slot) || !TryGetShape(skill, slot))
                 {
                     return true;   // 범위가 필요 없거나 지금 쓸 수 없다: 예전처럼 바로 넘긴다
                 }
 
-                Begin(skill, slot, shape, range, radius);
+                Begin(skill, slot);
                 return false;
             }
 
@@ -130,7 +137,7 @@ namespace BoneBreaker
                 return;
             }
 
-            if (_skill == null || !_skill.IsControlled || !_skill.CanCast(_slot))
+            if (_skill == null || !_skill.IsControlled || !CanUse(_skill, _slot))
             {
                 Cancel();
                 return;
@@ -150,13 +157,11 @@ namespace BoneBreaker
             Draw();
         }
 
-        private void Begin(PlayerSkill skill, SkillSlot slot, Shape shape, float range, float radius)
+        // TryGetShape가 모양·수치(_shape·_range·_radius·_angle·_outer…)를 채운 뒤 부른다
+        private void Begin(PlayerSkill skill, SkillSlot slot)
         {
             _skill = skill;
             _slot = slot;
-            _shape = shape;
-            _range = range;
-            _radius = radius;
             _pressedAt = Time.unscaledTime;
             _shown = false;
             if (_showDelay <= 0f)
@@ -173,7 +178,7 @@ namespace BoneBreaker
             if (_style != null)
             {
                 _area = GroundIndicator.Get(_style, gameObject);
-                if (_shape == Shape.TargetCircle)
+                if (_shape == Shape.TargetCircle || (_shape == Shape.Sector && _outerRange > _range))
                 {
                     _rangeRing = GroundIndicator.Get(_style, gameObject);
                 }
@@ -223,6 +228,10 @@ namespace BoneBreaker
                 case Shape.Rect:
                     _halfWidth = _radius;
                     _area?.Rect(origin, direction, _radius * 2f, _range).SetFill(1f);
+                    break;
+                case Shape.Sector:
+                    _rangeRing?.Sector(origin, direction, _outerRange, _outerAngle).SetFill(RangeRingFill);
+                    _area?.Sector(origin, direction, _range, _angle).SetFill(1f);
                     break;
             }
 
@@ -282,9 +291,33 @@ namespace BoneBreaker
 
             Vector3 delta = position - _origin;
             delta.y = 0f;
+            if (_shape == Shape.Sector)
+            {
+                return InSector(delta, _range, _angle, bodyRadius)
+                    || (_outerRange > _range && InSector(delta, _outerRange, _outerAngle, bodyRadius));
+            }
+
             float along = Vector3.Dot(delta, _direction);
             float side = Mathf.Abs(Vector3.Dot(delta, Vector3.Cross(Vector3.up, _direction)));
             return along >= -bodyRadius && along <= _range + bodyRadius && side <= _halfWidth + bodyRadius;
+        }
+
+        // 몸 반지름만큼 너그럽게: 거리는 반지름 + 몸, 각도는 몸이 부채꼴 가장자리에 걸치면 넣는다
+        private bool InSector(Vector3 delta, float range, float angle, float bodyRadius)
+        {
+            float distance = delta.magnitude;
+            if (distance > range + bodyRadius)
+            {
+                return false;
+            }
+
+            if (distance <= bodyRadius)
+            {
+                return true;
+            }
+
+            float slack = Mathf.Asin(Mathf.Clamp01(bodyRadius / distance)) * Mathf.Rad2Deg;
+            return Vector3.Angle(_direction, delta) <= angle * 0.5f + slack;
         }
 
         // 적마다 한 번만 찾는다: 몸 반지름(콜라이더)과 은신 표시(도적)
@@ -353,18 +386,41 @@ namespace BoneBreaker
             return vector.sqrMagnitude > 0.0001f ? vector.normalized : Vector3.forward;
         }
 
-        // 직업·칸별 조준 모양과 수치 (11/26 확정 스킬 기준). 수치는 그 칸 스킬의 SkillData에서 읽는다
-        private static bool TryGetShape(PlayerSkill skill, SkillSlot slot, out Shape shape, out float range, out float radius)
+        // 지금 쓸 수 있는지. 우클릭은 PlayerSkill이 다루지 않으니 행동 잠금(이동 꺼짐)과 충전만 본다.
+        // 다른 스킬 시전 중 같은 세부 거부는 떼는 순간 공격 컴포넌트가 처리한다
+        private bool CanUse(PlayerSkill skill, SkillSlot slot)
         {
-            shape = Shape.None;
-            range = radius = 0f;
+            if (slot != SkillSlot.Heavy)
+            {
+                return skill.CanCast(slot);
+            }
+
+            if (_movement == null || _movement.gameObject != skill.gameObject)
+            {
+                skill.TryGetComponent(out _movement);
+            }
+
+            return (_movement == null || _movement.isActiveAndEnabled)
+                && (skill.Cooldowns == null || skill.Cooldowns.GetCharges(SkillSlot.Heavy) > 0);
+        }
+
+        // 직업·칸별 조준 모양과 수치 (11/26 확정 스킬 기준). 수치는 그 칸 스킬의 SkillData에서 읽는다
+        private bool TryGetShape(PlayerSkill skill, SkillSlot slot)
+        {
+            _shape = Shape.None;
+            _range = _radius = _angle = _outerRange = _outerAngle = 0f;
+            if (slot == SkillSlot.Heavy)
+            {
+                return TryGetHeavyShape(skill);
+            }
+
             SkillData data = skill.GetData(slot);
             if (data == null)
             {
                 return false;
             }
 
-            shape = (skill.ClassType, slot) switch
+            _shape = (skill.ClassType, slot) switch
             {
                 (ClassType.Berserker, SkillSlot.Q) => Shape.TargetCircle,   // 도약 강타: 착지 원
                 (ClassType.Crossbow, SkillSlot.E) => Shape.Rect,            // 복수의 화살비: 앞 직사각형
@@ -373,20 +429,60 @@ namespace BoneBreaker
                 _ => Shape.None                                              // 소용돌이·광폭화·난사·굶주린 볼트·마력 구체: 바로 시전 (11/26)
             };
 
-            if (shape == Shape.None)
+            if (_shape == Shape.None)
             {
                 return false;
             }
 
             const int rank = 1;
-            range = data.Get(SkillKeys.Range, rank, 6f);
-            radius = data.Get(SkillKeys.Radius, rank, 0f);
-            if (radius <= 0f)
+            _range = data.Get(SkillKeys.Range, rank, 6f);
+            _radius = data.Get(SkillKeys.Radius, rank, 0f);
+            if (_radius <= 0f)
             {
-                radius = data.Get(SkillKeys.MaxRadius, rank, 1.5f);
+                _radius = data.Get(SkillKeys.MaxRadius, rank, 1.5f);
             }
 
-            return range > 0f;
+            return _range > 0f;
+        }
+
+        // 우클릭: 직업 수치의 Heavy 스킬. 판정 코드(…Attack.Heavy)와 같은 키·같은 보정을 쓴다
+        private bool TryGetHeavyShape(PlayerSkill skill)
+        {
+            SkillData data = _movement != null && _movement.ClassStats != null ? _movement.ClassStats.GetSkill(SkillSlot.Heavy) : null;
+            if (data == null)
+            {
+                return false;
+            }
+
+            skill.TryGetComponent(out ITraitRunner traits);
+            float Traited(string key) => traits != null
+                ? traits.Stats.Resolve(SkillSlot.Heavy, key, data.Get(key, 1))
+                : data.Get(key, 1);
+
+            switch (skill.ClassType)
+            {
+                case ClassType.Berserker:   // 대지 베기: 본 타격 부채꼴 + 내려친 곳에서 퍼지는 충격파(바깥 옅은 부채꼴)
+                    _shape = Shape.Sector;
+                    _range = Traited(Stat.Range) * (skill.TryGetComponent(out BerserkerFury fury) ? fury.HeavyRangeMultiplier : 1f);
+                    _angle = Traited(Stat.Angle);
+                    _outerRange = _range + Traited("ShockDistance");
+                    _outerAngle = Traited("ShockAngle");
+                    break;
+                case ClassType.Crossbow:    // 다발 사격: 부채꼴 (RogueAttack.Heavy처럼 데이터 값 그대로)
+                    _shape = Shape.Sector;
+                    _range = data.Get(Stat.Range, 1);
+                    _angle = data.Get(Stat.Angle, 1);
+                    break;
+                case ClassType.Mage:        // 충격파: 떨어질 자리 원 (반지름만 특성 보정, MageAttack.Heavy와 같게)
+                    _shape = Shape.TargetCircle;
+                    _range = data.Get(Stat.Range, 1);
+                    _radius = Traited(Stat.Radius);
+                    break;
+                default:
+                    return false;
+            }
+
+            return _range > 0f && (_shape != Shape.Sector || _angle > 0f);
         }
     }
 }
