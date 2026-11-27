@@ -64,6 +64,8 @@ public class ArcaneStormVfx : MonoBehaviour
     private float _groundY;
     private Transform _wave;
     private Renderer _waveRenderer;
+    // 끌어당기는 폭풍(특성 "응집하는 폭풍"): 파장이 바깥에서 중심으로 조여 들고, 파편도 바깥 둘레에서 중심으로 빨려 든다
+    private bool _implode;
 
     /// <summary>다 자란 가운데 구체의 지름(m). 날아오는 구체를 이 크기까지 키워 자연스럽게 이어 붙일 때 쓴다.</summary>
     public float CoreDiameter => _core != null ? _core.localScale.x : 1f;
@@ -71,11 +73,13 @@ public class ArcaneStormVfx : MonoBehaviour
     /// <summary>
     /// buildUp초 동안 모았다가 터진다. radius는 판정 반지름(바닥 마법진 크기), groundY는 바닥 높이.
     /// fromOrb면 구체가 이미 날아와 커진 상태로 시작한다 (튀어나오는 등장 없이 띠만 휘감겨 든다).
+    /// implode면 밀어내는 대신 끌어당기는 폭발로 보인다: 파장이 바깥에서 중심으로 조여 들고 파편이 중심으로 빨려 든다.
     /// </summary>
-    public void Play(float buildUp, float radius, float groundY, bool fromOrb = false, float waveRadius = 0f)
+    public void Play(float buildUp, float radius, float groundY, bool fromOrb = false, float waveRadius = 0f, bool implode = false)
     {
         _buildUp = Mathf.Max(0.2f, buildUp);
         _waveRadius = waveRadius;
+        _implode = implode;
         _groundY = groundY;
         _block = new MaterialPropertyBlock();
         _coreScale = _core.localScale;
@@ -206,6 +210,19 @@ public class ArcaneStormVfx : MonoBehaviour
             Vector3 center = transform.position;
             for (int i = 0; i < _shardCount; i++)
             {
+                if (_implode && _waveRadius > 0f)
+                {
+                    // 바깥 둘레 바닥 가까이에서 생겨 중심으로 빨려 든다 (파장이 조여 드는 시간 안에 도착)
+                    Vector2 ring = Random.insideUnitCircle.normalized * Random.Range(0.7f, 1f) * _waveRadius;
+                    var start = new Vector3(center.x + ring.x, _groundY + Random.Range(0.1f, 1.2f), center.z + ring.y);
+                    emit.position = start;
+                    emit.velocity = (center - start) / (WaveSeconds * Random.Range(1f, 1.6f));
+                    emit.rotation3D = Random.rotation.eulerAngles;
+                    emit.angularVelocity3D = Random.insideUnitSphere * 720f;
+                    _shards.Emit(emit, 1);
+                    continue;
+                }
+
                 Vector3 direction = Random.onUnitSphere;
                 direction.y = Mathf.Abs(direction.y) * 0.6f + 0.1f;
                 direction.Normalize();
@@ -243,8 +260,12 @@ public class ArcaneStormVfx : MonoBehaviour
 
         float spread = Mathf.Clamp01(time / WaveSeconds);
         float scale = transform.lossyScale.x > 0.0001f ? transform.lossyScale.x : 1f;
-        _wave.localScale = Vector3.one * (Mathf.Lerp(_coreRadius, _waveRadius, EaseOut(spread)) / scale);
-        SetFloat(_waveRenderer, IntensityId, Mathf.Lerp(3f, 0f, spread * spread));
+        // 끌어당기는 폭풍은 거꾸로: 파장 반경에서 구체 크기로 조여 들며 진해졌다가 사라진다
+        float radius = _implode
+            ? Mathf.Lerp(_waveRadius, _coreRadius, spread * spread)
+            : Mathf.Lerp(_coreRadius, _waveRadius, EaseOut(spread));
+        _wave.localScale = Vector3.one * (radius / scale);
+        SetFloat(_waveRenderer, IntensityId, _implode ? Mathf.Lerp(1.5f, 3f, spread) * (1f - spread * spread * spread) : Mathf.Lerp(3f, 0f, spread * spread));
         if (spread >= 1f)
         {
             _wave.gameObject.SetActive(false);

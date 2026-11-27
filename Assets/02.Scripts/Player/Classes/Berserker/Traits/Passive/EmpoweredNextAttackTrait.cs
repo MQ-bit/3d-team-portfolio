@@ -19,6 +19,8 @@ public class EmpoweredNextAttackTrait : TraitBehaviour
     [SerializeField, Min(0f)] private float _windowSeconds;
     [Tooltip("피해 증가 비율 (0.2 = +20%)")]
     [SerializeField, Min(0f)] private float _bonusRatio;
+    [Tooltip("강화가 준비된 동안 거는 버프 효과 (무기를 쥔 손에 불씨). 강화된 공격이 나가거나 시간이 지나면 풀린다. 비우면 표시하지 않는다")]
+    [SerializeField] private StatusDef _status;
 
     /// <summary>강화가 유지되는 시간(초). 확인 화면이 기댓값으로 읽는다.</summary>
     public float WindowSeconds => _windowSeconds;
@@ -48,6 +50,7 @@ public class EmpoweredNextAttackTrait : TraitBehaviour
         public void Dispose()
         {
             _host.Combat.HitLanded -= OnHitLanded;
+            TraitFeedback.Unbuff(_host.Owner, _trait._status);
         }
 
         private void OnHitLanded(HitReport report)
@@ -66,6 +69,7 @@ public class EmpoweredNextAttackTrait : TraitBehaviour
                 }
 
                 _armedUntil = Time.time + _trait._windowSeconds;
+                TraitFeedback.Buff(_host.Owner, _trait._status, _trait._windowSeconds);
                 return;
             }
 
@@ -84,6 +88,7 @@ public class EmpoweredNextAttackTrait : TraitBehaviour
 
                 _empoweredCastId = report.Info.CastId;
                 _armedUntil = float.NegativeInfinity;
+                TraitFeedback.Unbuff(_host.Owner, _trait._status);
             }
 
             if (!report.Result.IsKilled)

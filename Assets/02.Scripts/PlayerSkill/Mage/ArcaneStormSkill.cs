@@ -125,7 +125,9 @@ public class ArcaneStormSkill : SkillBehaviour
         if (_stormPrefab != null)
         {
             ArcaneStormVfx storm = Instantiate(_stormPrefab, stormPosition, Quaternion.identity);
-            storm.Play(buildUp, radius, center.y, launch.Source != null, waveRadius);
+            // 특성 "응집하는 폭풍"으로 밀어내기 거리가 음수면 끌어당기는 폭발로 보인다 (파장·파편이 중심으로 조여 든다)
+            bool implode = context.Value(SkillKeys.KnockbackDistance) < 0f;
+            storm.Play(buildUp, radius, center.y, launch.Source != null, waveRadius, implode);
             // 폭발 시각은 폭풍 오브젝트가 센다: 그사이 마법사가 꺼져도(코루틴이 멈춰도) 폭풍은 연출대로 터진다.
             // 적은 폭풍 쪽을 보고 뒤로 넘어지도록 폭풍 오브젝트를 넘어뜨린 쪽으로 넘긴다
             storm.StartCoroutine(BurstAfter(context, center, radius, waveRadius, amplify, buildUp, storm.gameObject, wrap));

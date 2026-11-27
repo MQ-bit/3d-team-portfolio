@@ -18,6 +18,8 @@ public class LeapSlamSkill : SkillBehaviour
     [SerializeField] private GameObject _landingRocks;
     [Tooltip("특성 \"착지 분화구\"의 둔화 지대 바닥 표시. 비어 있으면 지대만 생기고 보이지 않는다")]
     [SerializeField] private GameObject _craterZone;
+    [Tooltip("특성 \"착지 분화구\" 지대 안의 적에게 거는 둔화 효과 (발밑 균열·불씨 연출). 비어 있으면 공용 둔화로 건다")]
+    [SerializeField] private StatusDef _craterSlowStatus;
 
     private readonly List<IDamageable> _targets = new();
     private GameObject _anticipation;
@@ -150,7 +152,7 @@ public class LeapSlamSkill : SkillBehaviour
 
         // 특성 "착지 분화구": 착지 지점에 둔화 지대를 남긴다 (특성이 없으면 CraterDuration이 0이라 생기지 않는다)
         SlowZone.Spawn(gameObject, context.Skill, center, context.Value(SkillKeys.Radius),
-                       context.Value(SkillKeys.CraterDuration), context.Value(SkillKeys.CraterSlow), _craterZone);
+                       context.Value(SkillKeys.CraterDuration), context.Value(SkillKeys.CraterSlow), _craterZone, _craterSlowStatus);
 
         // 적중했을 때만 카메라가 아래로 쿵 내려앉는다
         if (hit)
