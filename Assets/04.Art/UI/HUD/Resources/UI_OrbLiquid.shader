@@ -14,6 +14,9 @@ Shader "BoneBreaker/UI/OrbLiquid"
         _Freq ("Wave Frequency", Float) = 9
         _LiquidDetail ("Liquid Detail", Range(0, 1)) = 1
         _LiquidPatternScale ("Liquid Pattern Scale", Vector) = (1, 1, 0, 0)
+        _SurfaceSize ("Surface Half Size (uv)", Vector) = (0, 0, 0, 0)
+        _SurfaceColor ("Surface Color", Color) = (1, 1, 1, 0)
+        _SurfaceGlow ("Surface Front Glow", Float) = 0
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -92,6 +95,9 @@ Shader "BoneBreaker/UI/OrbLiquid"
             float _Freq;
             float _LiquidDetail;
             float4 _LiquidPatternScale;
+            float4 _SurfaceSize;
+            fixed4 _SurfaceColor;
+            float _SurfaceGlow;
 
             // 액체 질감 노이즈 (UI/HUD Frame Grayscale와 같다)
             float Grain(float2 coordinate)
@@ -141,9 +147,35 @@ Shader "BoneBreaker/UI/OrbLiquid"
                 float x = IN.texcoord.x;
                 float ends = saturate(min(_Level, 1.0 - _Level) / 0.05);
                 float wave = (sin(x * _Freq + _Phase) * 0.6 + sin(x * _Freq * 2.3 - _Phase * 1.3) * 0.4) * _Amp * ends;
-                float edge = _Level + wave;
+                // 원근 타원 수면: 물결을 탄 중심선(center)에 놓여 물결과 함께 출렁인다.
+                // 액체는 타원 뒤 가장자리까지 차서, 타원 전체가 액체 위에 놓인다 (중심선 위아래가 따로 보이지 않게)
+                float center = _Level + wave;
+                float halfWidth = max(_SurfaceSize.x, 0.0001);
+                float halfHeight = _SurfaceSize.y;
+                float xn = (x - 0.5) / halfWidth;
+                float span = sqrt(saturate(1.0 - xn * xn));
+                float edge = center + halfHeight * span;
                 float aa = max(fwidth(IN.texcoord.y), 0.0005);
                 color.a *= saturate((edge - IN.texcoord.y) / aa + 0.5);
+
+                // 수면 윗면: 안쪽은 옅게 비치고, 앞(아래) 가장자리가 가장 밝고, 뒤 가장자리는 어둡게 비친다
+                // fwidth는 분기 밖에서 구한다 (분기 안의 미분은 일부 플랫폼에서 컴파일되지 않는다)
+                float yn = (IN.texcoord.y - center) / max(halfHeight, 0.0001);
+                float r = sqrt(xn * xn + yn * yn);
+                float inside = saturate((1.0 - r) / max(fwidth(r), 0.0001) + 0.5);
+                if (halfHeight > 0.0001 && _SurfaceColor.a > 0)
+                {
+                    float rim = saturate((r - 0.72) / 0.28);
+                    rim = rim * rim * (3.0 - 2.0 * rim) * saturate(1.0 - (r - 0.92) / 0.08);
+                    float front = saturate(0.5 - 0.5 * yn);
+                    float face = 0.62 + 0.16 * front;
+                    float shine = exp(-((xn + 0.35) * (xn + 0.35) * 6.0 + (yn - 0.25) * (yn - 0.25) * 14.0)) * 0.5;
+                    float faceAlpha = saturate(max(face + shine, rim * lerp(0.35, 1.0, front))) * inside * _SurfaceColor.a;
+                    color.rgb = lerp(color.rgb, _SurfaceColor.rgb, faceAlpha);
+                    // 움직일 때 앞 가장자리가 밝게 빛난다
+                    float glow = rim * front * inside * _SurfaceGlow;
+                    color.rgb = lerp(color.rgb, lerp(_SurfaceColor.rgb, 1.0, 0.15), saturate(glow));
+                }
 
                 #ifdef UNITY_UI_CLIP_RECT
                 color.a *= UnityGet2DClipping(IN.worldPosition.xy, _ClipRect);
