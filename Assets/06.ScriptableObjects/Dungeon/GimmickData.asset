@@ -29,7 +29,7 @@ MonoBehaviour:
   _altarCompanionSeekRange: 14
   _altarCompanionHpRatio: 0.9
   _raidWaveCount: 3
-  _raidMinionRatio: 0.5
+  _raidMinionRatio: 1.2
   _raidGroupsPerWave: {x: 2, y: 3}
   _raidGroupSpread: 2.5
   _raidTelegraphSeconds: 1.2

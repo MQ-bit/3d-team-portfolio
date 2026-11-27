@@ -27,7 +27,7 @@ namespace BoneBreaker
         // 판정 여유값
         private const float CheckInterval = 0.25f;
         private const float NavSampleRadius = 2f;
-        private const int SpreadAttempts = 4;
+        private const int SpreadAttempts = 8;
         // 연출 값
         private const int RingSegments = 40;
         private const float RingRadius = 1.8f;
@@ -274,6 +274,7 @@ namespace BoneBreaker
                         yield break;
                     }
 
+                    RaidWaveBanner.SetStatus(wave, waves);
                     DrawRings(telegraph > 0f ? t / telegraph : 1f);
                     t += Time.deltaTime;
                     yield return null;
@@ -297,6 +298,8 @@ namespace BoneBreaker
                     yield return null;
                 }
 
+                // 이번 무리를 넘겼으니 진행 막대를 한 칸 채운다
+                RaidWaveBanner.SetStatus(wave + 1, waves);
                 if (!last)
                 {
                     yield return new WaitForSeconds(BetweenWavesSeconds);
@@ -320,6 +323,7 @@ namespace BoneBreaker
         private void Finish(bool cleared)
         {
             HideRings();
+            RaidWaveBanner.Hide();
             if (isActiveAndEnabled || cleared)
             {
                 SetGates(false);
@@ -428,24 +432,39 @@ namespace BoneBreaker
             }
         }
 
+        // 11/27: 퍼뜨린 자리가 방 칸 밖(벽 너머 복도·옆 방)이면 다시 고른다. 방 밖에서 나온 적은 닫힌 철창 때문에 들어오지 못해
+        // 마지막 무리가 끝나지 않았다. 다 실패하면 등장 자리(방 안 빈 바닥 칸 가운데) 그대로 낸다
         private void SpawnNear(EnemyType type, Vector3 center)
         {
-            for (int attempt = 0; attempt < SpreadAttempts; attempt++)
+            Vector3 spawnAt = center;
+            bool found = false;
+            for (int attempt = 0; attempt < SpreadAttempts && !found; attempt++)
             {
                 Vector2 jitter = Random.insideUnitCircle * _data.RaidGroupSpread;
                 Vector3 point = center + new Vector3(jitter.x, 0f, jitter.y);
-                if (!NavMesh.SamplePosition(point, out NavMeshHit hit, NavSampleRadius, NavMesh.AllAreas))
+                if (NavMesh.SamplePosition(point, out NavMeshHit hit, NavSampleRadius, NavMesh.AllAreas)
+                    && IsInGrid(_inside, hit.position))
                 {
-                    continue;
+                    spawnAt = hit.position;
+                    found = true;
+                }
+            }
+
+            if (!found)
+            {
+                if (!NavMesh.SamplePosition(center, out NavMeshHit hit, NavSampleRadius, NavMesh.AllAreas)
+                    || !IsInGrid(_inside, hit.position))
+                {
+                    return;
                 }
 
-                EnemyController enemy = _director.SpawnRaidEnemy(type, hit.position);
-                if (enemy != null)
-                {
-                    _spawned.Add(enemy);
-                }
+                spawnAt = hit.position;
+            }
 
-                return;
+            EnemyController enemy = _director.SpawnRaidEnemy(type, spawnAt);
+            if (enemy != null)
+            {
+                _spawned.Add(enemy);
             }
         }
 
@@ -465,13 +484,15 @@ namespace BoneBreaker
         }
 
         // 이번 습격에서 낸 적 중 아직 살아 있는 수. 죽었거나 풀로 돌아간 적은 목록에서 뺀다
-        // (풀은 습격 동안 평소 스폰이 멈춰 있어서, 돌아간 적이 그새 다른 적으로 다시 나오지 않는다)
+        // (풀은 습격 동안 평소 스폰이 멈춰 있어서, 돌아간 적이 그새 다른 적으로 다시 나오지 않는다).
+        // 11/27: 방 칸 밖에 있는 적도 뺀다 (닫힌 철창 너머라 잡을 수 없어 습격이 끝나지 않는다. 그 적은 평소 적이 된다)
         private int CountAlive()
         {
             for (int i = _spawned.Count - 1; i >= 0; i--)
             {
                 EnemyController enemy = _spawned[i];
-                if (enemy == null || !enemy.isActiveAndEnabled || !enemy.Health.IsAlive)
+                if (enemy == null || !enemy.isActiveAndEnabled || !enemy.Health.IsAlive
+                    || !IsInGrid(_inside, enemy.transform.position))
                 {
                     _spawned.RemoveAt(i);
                 }
