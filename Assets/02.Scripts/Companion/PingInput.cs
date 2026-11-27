@@ -4,10 +4,10 @@ using UnityEngine.InputSystem;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 핑 입력과 핑 휠 UI (MG12-2·JU31, 기획 정리 3장 조작). 핑 키는 G 하나다 (11/23: V·왼쪽 Ctrl을 빼고 통일. Ctrl은 스킬·특성 바로 구매 단축키).
-    /// G를 누르는 순간 커서 위치가 핑 위치로 고정된다. PingQuickTapSeconds 안에 톡 떼면 휠 없이 공격 핑.
+    /// 핑 입력과 핑 휠 UI (MG12-2·JU31, 기획 정리 3장 조작). 핑 키는 Shift(좌·우)다 (11/23: V·왼쪽 Ctrl을 빼고 G로 통일 → 11/28 Shift로 변경. Ctrl은 스킬·특성 바로 구매 단축키).
+    /// Shift를 누르는 순간 커서 위치가 핑 위치로 고정된다. PingQuickTapSeconds 안에 톡 떼면 휠 없이 공격 핑.
     /// 계속 누르고 있거나 마우스를 움직이면 휠이 뜨고 게임이 느려진다(CombatRulesData.PingWheelTimeScale).
-    /// 마우스 방향으로 핑을 고르고 G를 떼면 찍힌다. 휠 가운데에서 떼면 취소. 휠이 열린 동안 Esc 또는 우클릭도 취소.
+    /// 마우스 방향으로 핑을 고르고 Shift를 떼면 찍힌다. 휠 가운데에서 떼면 취소. 휠이 열린 동안 Esc 또는 우클릭도 취소.
     /// 휠 배치: 왼쪽 공격, 위 회피, 오른쪽 이동, 아래 방어.
     /// 핑은 공통 창구 Pings.Board로만 찍는다 (대상 붙이기는 보드가 맡는다, 공통 인터페이스 8-1).
     /// </summary>
@@ -16,8 +16,8 @@ namespace BoneBreaker
         // 휠 가운데 취소 영역 (화면 픽셀, UI 배치 값)
         private const float DeadZonePixels = 40f;
 
-        // 핑 키 (11/23 G로 통일)
-        private static readonly Key[] PingKeys = { Key.G };
+        // 핑 키 (11/28 G → Shift. 왼쪽·오른쪽 Shift 둘 다)
+        private static readonly Key[] PingKeys = { Key.LeftShift, Key.RightShift };
 
         [Tooltip("톡 누르기 시간, 휠 슬로우 배율과 최대 시간을 읽는다 (06.ScriptableObjects/Rules/CombatRules)")]
         [SerializeField] private CombatRulesData _rules;
@@ -186,7 +186,7 @@ namespace BoneBreaker
             return true;
         }
 
-        // G를 누른 순간 고정한 지점에 찍는다. 그 주변 대상에 붙이는 일은 핑 보드가 한다
+        // 핑 키를 누른 순간 고정한 지점에 찍는다. 그 주변 대상에 붙이는 일은 핑 보드가 한다
         private void Issue(PingType type)
         {
             Pings.Board?.Issue(type, _worldPoint);
