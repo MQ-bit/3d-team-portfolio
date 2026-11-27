@@ -39,10 +39,10 @@ MonoBehaviour:
     - 0.85
   - Key: LifestealRate
     Values:
-    - 0.05
+    - 0.1
   - Key: LifestealCap
     Values:
-    - 0.12
+    - 0.17
   - Key: Cooldown
     Values:
     - 3

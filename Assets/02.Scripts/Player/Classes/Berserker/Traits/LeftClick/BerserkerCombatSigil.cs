@@ -35,6 +35,7 @@ public class BerserkerCombatSigilTrait : TraitBehaviour
         private readonly IHealth _health;
         private readonly float _healRatio;
         private readonly float _maxHealPerSwingRatio;
+        private readonly BerserkSkill _berserk;
 
         private int _castId = -1;
         private float _castHealed;
@@ -46,6 +47,7 @@ public class BerserkerCombatSigilTrait : TraitBehaviour
             _health = host.Health;
             _healRatio = healRatio;
             _maxHealPerSwingRatio = maxHealPerSwingRatio;
+            host.Owner.TryGetComponent(out _berserk);
         }
 
         public void Dispose()
@@ -76,9 +78,11 @@ public class BerserkerCombatSigilTrait : TraitBehaviour
                 return;
 
             // Heal은 실제 회복량을 돌려준다. 체력이 가득 차 있으면 0이라 상한을 쓰지 않는다
+            // 광폭화 피흡이 이 타격의 흡혈 연출을 띄우면 회복 연출은 그쪽 하나만 보인다 (회복은 그대로 한다)
+            bool berserkShows = _berserk != null && _berserk.ShowsLifesteal;
             float healed = _health.Heal(heal);
             _castHealed += healed;
-            if (healed > 0f)
+            if (healed > 0f && !berserkShows)
             {
                 TraitFeedback.Heal(_host, report);
             }
