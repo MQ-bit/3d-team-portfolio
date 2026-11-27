@@ -331,13 +331,10 @@ namespace BoneBreaker
             _barrier.localScale = new Vector3(size.x / _barrier.lossyScale.x, size.y / _barrier.lossyScale.y, 1f);
             _barrierScale = _barrier.localScale;
 
-            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            quad.name = "BarrierFace";
-            Object.Destroy(quad.GetComponent<Collider>());
-            quad.transform.SetParent(_barrier, false);
-            _barrierRenderer = quad.GetComponent<Renderer>();
-            _barrierRenderer.sharedMaterial = _barrierMaterial;
-            _barrierRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // CreatePrimitive + Destroy는 충돌체가 프레임 끝까지 남아, 같은 프레임에 굽는 길찾기 지도가 문을 막힌 곳으로 굽는다.
+            // 그러면 창살이 열려도 동료가 나올 길이 없다 (11/27 갇힘). 처음부터 충돌체 없이 만든다
+            _barrierRenderer = VisualPrimitive.Create(PrimitiveType.Quad, _barrier, Vector3.zero, Quaternion.identity, Vector3.one, _barrierMaterial);
+            _barrierRenderer.gameObject.name = "BarrierFace";
             _barrierRenderer.receiveShadows = false;
         }
 
