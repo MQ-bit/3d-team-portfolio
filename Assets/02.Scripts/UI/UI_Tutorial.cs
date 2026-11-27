@@ -64,6 +64,7 @@ public class UI_Tutorial : MonoBehaviour
     private IHealth _health;
     private ICombatEvents _combat;
     private ISkillBook _skillBook;
+    private TraitBook _traitBook;
     private PlayerInteraction _interaction;
     private readonly bool[] _unlocked = new bool[PurchasableSlots.Length];
 
@@ -214,7 +215,7 @@ public class UI_Tutorial : MonoBehaviour
             }
         }
 
-        // 11/26 뼈 재화 → 경험치로 되돌림: 처음 경험치를 얻으면 경험치 안내, 처음 특성 포인트가 생기면 특성 안내
+        // 11/26 뼈 재화 → 경험치로 되돌림: 처음 경험치를 얻으면 경험치 안내
         if (!Party.HasPlayer || !(Party.Player.Leveling is PlayerLeveling leveling))
         {
             return;
@@ -224,12 +225,10 @@ public class UI_Tutorial : MonoBehaviour
         {
             Fire(TutorialTrigger.BonesCollected);
         }
-
-        if (leveling.TraitPoints > 0)
-        {
-            Fire(TutorialTrigger.SkillAffordable);
-        }
     }
+
+    // 11/27: 특성은 레벨업 증강 카드로 고른다. 카드 창이 게임을 멈춘 동안에는 안내가 뜨지 않으니, 처음 특성을 얻은 뒤(카드를 고른 뒤) 특성 안내를 띄운다
+    private void OnTraitsChanged() => Fire(TutorialTrigger.SkillAffordable);
 
     private void PollInteraction()
     {
@@ -327,7 +326,13 @@ public class UI_Tutorial : MonoBehaviour
             _combat.HitLanded -= OnHitLanded;
         }
 
+        if (_traitBook != null)
+        {
+            _traitBook.Changed -= OnTraitsChanged;
+        }
+
         _player = player;
+        _traitBook = null;
         _health = null;
         _combat = null;
         _skillBook = null;
@@ -343,6 +348,11 @@ public class UI_Tutorial : MonoBehaviour
         player.TryGetComponent(out _combat);
         player.TryGetComponent(out _skillBook);
         player.TryGetComponent(out _interaction);
+        if (player.TryGetComponent(out _traitBook))
+        {
+            _traitBook.Changed += OnTraitsChanged;
+        }
+
         if (_health != null)
         {
             _health.Damaged += OnPlayerDamaged;
