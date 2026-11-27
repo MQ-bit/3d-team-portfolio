@@ -172,6 +172,9 @@ namespace BoneBreaker.Generation
             return ExitLevel(a, dir) == EntryLevel(b, dir.Opposite());
         }
 
+        /// <summary>타일의 dir 쪽 가장자리 바닥 높이(층). 계단은 올라가는 쪽이 한 단 높다. 계단 옆면(난간)은 -1.</summary>
+        public int EdgeLevel(Vector2Int tile, Dir dir) => ExitLevel(Tiles[tile.x, tile.y], dir);
+
         // 타일의 dir 쪽 가장자리 높이. 계단은 올라가는 쪽이 한 단 높고, 옆면은 난간이라 막힌다(-1).
         private static int ExitLevel(Tile tile, Dir dir)
         {

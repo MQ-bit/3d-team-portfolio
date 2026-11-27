@@ -105,6 +105,13 @@ namespace BoneBreaker
 
         private void Update()
         {
+            // 11/27: 문이 열리는 중(충돌체는 이미 꺼짐)에 탈출 트리거를 지나쳐 버리면 다시 판정되지 않아 엔딩으로 가지 않았다.
+            // 다 열린 뒤 플레이어가 문 평면 바깥에 있으면 어디에 있든 탈출시킨다
+            if (!_isDone && _door != null && IsOpen && _door.IsFullyOpen && PlayerPastDoor())
+            {
+                Escape();
+            }
+
             if (Time.time < _nextKeepOut)
             {
                 return;
@@ -129,6 +136,10 @@ namespace BoneBreaker
             Vector3 local = transform.InverseTransformPoint(world);
             return local.z > OutsideMargin && local.z < OutsideDepth && Mathf.Abs(local.x) < OutsideHalfWidth && Mathf.Abs(local.y) < OutsideDepth;
         }
+
+        // 플레이어가 문 밖 칸(문 평면 바깥 한 칸)에 있는지. 문 밖 칸은 보이지 않는 벽으로 막혀 있다 (DungeonBuilder)
+        private bool PlayerPastDoor() =>
+            Party.HasPlayer && Party.Player.Object != null && IsOutside(Party.Player.Object.transform.position);
 
         private void ReturnInside(GameObject member)
         {

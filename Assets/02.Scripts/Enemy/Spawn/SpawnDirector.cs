@@ -90,6 +90,7 @@ namespace BoneBreaker.Enemy
         private float _peakHeldSeconds;
         // 진행 중인 습격 방 수 (RaidRoom이 BeginRaid/EndRaid로 센다)
         private int _raidDepth;
+        private readonly List<EnemyController> _strayBuffer = new List<EnemyController>();
 
         /// <summary>습격 방이 적을 내는 중인지. 이 동안 평소 스폰과 템포 시계는 멈춘다.</summary>
         public bool IsRaidActive => _raidDepth > 0;
@@ -499,6 +500,32 @@ namespace BoneBreaker.Enemy
             _minionBudget = 0;
             _specialPending = false;
             _bomberPending = false;
+        }
+
+        /// <summary>
+        /// 습격 방 밖에 있는 살아 있는 적을 처치한다 (11/27). 방 출구가 막히면 밖의 적은 들어오지 못하고 맴돌기만 하므로,
+        /// 습격 중에는 방 안이 아닌 적을 모두 죽인다. isInsideRoom은 월드 좌표가 방 안인지 답한다. 죽인 수를 돌려준다.
+        /// </summary>
+        public int KillEnemiesOutside(System.Func<Vector3, bool> isInsideRoom)
+        {
+            if (_pool == null || isInsideRoom == null)
+                return 0;
+
+            // 처치 중 목록이 바뀔 수 있어 복사본으로 돈다
+            _strayBuffer.Clear();
+            _strayBuffer.AddRange(_pool.Active);
+            int killed = 0;
+            foreach (EnemyController enemy in _strayBuffer)
+            {
+                if (enemy == null || !enemy.Health.IsAlive || isInsideRoom(enemy.transform.position))
+                    continue;
+
+                if (enemy.Health.Kill())
+                    killed++;
+            }
+
+            _strayBuffer.Clear();
+            return killed;
         }
 
         /// <summary>
