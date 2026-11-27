@@ -93,10 +93,5 @@ MonoBehaviour:
     ProgressThreshold: 0.9
     SkillPoints: 0
     TraitPoints: 4
-  _firstChoiceLevel: 2
-  _secondUnlockLevel: 3
-  _rUnlockLevel: 6
-  _qeRankLevels: 0500000007000000090000000b000000
-  _rRankLevels: 0b00000010000000
   _hpGrowthPerLevel: 0.015
   _basicDamageGrowthPerLevel: 0.01

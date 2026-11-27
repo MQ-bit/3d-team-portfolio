@@ -46,9 +46,6 @@ MonoBehaviour:
   - Key: WaveRadiusMul
     Values:
     - 2
-  - Key: Cooldown
-    Values:
-    - 15
   - Key: OrbCost
     Values:
     - 1

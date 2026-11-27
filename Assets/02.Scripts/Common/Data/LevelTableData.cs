@@ -21,24 +21,12 @@ namespace BoneBreaker
     public class LevelTableData : ScriptableObject
     {
         [SerializeField] private LevelEntry[] _levels = CreateDefaultLevels();
-        [Tooltip("Q·E 중 하나를 고르는 레벨")]
-        [SerializeField] private int _firstChoiceLevel = 2;
-        [Tooltip("나머지 Q·E가 자동 해금되는 레벨")]
-        [SerializeField] private int _secondUnlockLevel = 3;
-        [SerializeField] private int _rUnlockLevel = 6;
-        [Tooltip("Q·E의 2~5랭크에 필요한 레벨")]
-        [SerializeField] private int[] _qeRankLevels = { 5, 7, 9, 11 };
-        [Tooltip("R의 2~3랭크에 필요한 레벨")]
-        [SerializeField] private int[] _rRankLevels = { 11, 16 };
         [Tooltip("레벨당 최대 체력 증가 (Lv. 1 기본값 기준)")]
         [SerializeField] private float _hpGrowthPerLevel = 0.015f;
         [Tooltip("레벨당 평타·강공격 피해 증가")]
         [SerializeField] private float _basicDamageGrowthPerLevel = 0.01f;
 
         public int MaxLevel => _levels.Length;
-        public int FirstChoiceLevel => _firstChoiceLevel;
-        public int SecondUnlockLevel => _secondUnlockLevel;
-        public int RUnlockLevel => _rUnlockLevel;
 
         /// <summary>레벨 1~MaxLevel의 한 줄. 범위를 벗어나면 가장 가까운 줄.</summary>
         public LevelEntry GetEntry(int level)
@@ -71,19 +59,6 @@ namespace BoneBreaker
         public float GetBasicDamageMultiplier(int level)
         {
             return 1f + _basicDamageGrowthPerLevel * (Mathf.Clamp(level, 1, MaxLevel) - 1);
-        }
-
-        /// <summary>해당 랭크가 되기 위해 필요한 레벨. 2랭크 이상의 Q·E·R만 해당하고, 그 외는 -1.</summary>
-        public int GetRankRequiredLevel(SkillSlot slot, int rank)
-        {
-            int[] levels = slot == SkillSlot.R ? _rRankLevels : slot == SkillSlot.Q || slot == SkillSlot.E ? _qeRankLevels : null;
-            int index = rank - 2;
-            if (levels == null || index < 0 || index >= levels.Length)
-            {
-                return -1;
-            }
-
-            return levels[index];
         }
 
         private static LevelEntry[] CreateDefaultLevels()
