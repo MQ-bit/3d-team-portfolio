@@ -16,3 +16,4 @@ MonoBehaviour:
   _eUnlockLevel: 4
   _rUnlockLevel: 6
   _skillDamagePerLevel: 0.04
+  _damagePerSkillRank: 0.04

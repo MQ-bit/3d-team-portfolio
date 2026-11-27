@@ -1247,7 +1247,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.025, g: 0.025, b: 0.025, a: 0.8}
+  m_Color: {r: 0.03, g: 0.027, b: 0.025, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -3240,7 +3240,7 @@ MonoBehaviour:
     Name: Berserker
     Portrait: {fileID: 21300000, guid: 227e88d15e1ce664482207b2090427ea, type: 3}
   - ClassType: 1
-    Name: Rogue
+    Name: Ranger
     Portrait: {fileID: 21300000, guid: ad8051d9b58438c4a9c52dfb42e34f8b, type: 3}
   - ClassType: 2
     Name: Mage
@@ -3917,6 +3917,7 @@ GameObject:
   - component: {fileID: 920060000000000230}
   - component: {fileID: 920060000000000231}
   - component: {fileID: 4122695130845142112}
+  - component: {fileID: 1393707413213270308}
   m_Layer: 5
   m_Name: MiniMap
   m_TagString: Untagged
@@ -3999,6 +4000,20 @@ MonoBehaviour:
   _mapImage: {fileID: 5861964229291641244}
   _iconLayer: {fileID: 755647656486733819}
   _stoneBacking: {fileID: 0}
+--- !u!114 &1393707413213270308
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5777319973270019013}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1e54d362c19b884ca02ac423ecfbb42, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UI_MinimapStyle
+  _frameMultiplier: 5.5
+  _frameTint: {r: 1, g: 0.88, b: 0.7, a: 1}
 --- !u!1 &5839241768413417114
 GameObject:
   m_ObjectHideFlags: 0
@@ -5833,7 +5848,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: Rogue
+  m_Text: Ranger
 --- !u!114 &1736369851396257027
 MonoBehaviour:
   m_ObjectHideFlags: 0

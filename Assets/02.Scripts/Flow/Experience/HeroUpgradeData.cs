@@ -20,8 +20,7 @@ namespace BoneBreaker
     [CreateAssetMenu(menuName = "BoneBreaker/Hero Upgrade Data", fileName = "HeroUpgradeData")]
     public sealed class HeroUpgradeData : ScriptableObject
     {
-        [Tooltip("가안. 종류마다 올릴 수 있는 최대 단계")]
-        [SerializeField, Min(1)] private int _maxRank = 5;
+        // 11/27: 단계 상한을 없앴다 (레벨업 보상으로 계속 올릴 수 있다). 스킬 대기 감소만 Bonus에서 0.9로 막는다
         [Tooltip("가안. 단계당 최대 체력 +")]
         [SerializeField, Min(0f)] private float _healthPerRank = 15f;
         [Tooltip("가안. 단계당 평타·강공격 피해 배율 + (0.05 = +5%)")]
@@ -34,8 +33,6 @@ namespace BoneBreaker
         [SerializeField, Min(0f)] private float _resourceRecoveryPerRank = 0.5f;
         [Tooltip("가안. 단계당 직업 자원 최대치 +")]
         [SerializeField, Min(0f)] private float _resourceCapacityPerRank = 10f;
-
-        public int MaxRank => _maxRank;
 
         /// <summary>rank 단계일 때의 효과량.</summary>
         public float Bonus(HeroUpgrade upgrade, int rank) => upgrade switch
