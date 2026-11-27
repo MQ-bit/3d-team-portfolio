@@ -568,6 +568,25 @@ namespace BoneBreaker.Generation
             GameObject outsideFloor = AddBox("Floors", "FloorCollider", outside + Vector3.down * 0.1f, Quaternion.identity, new Vector3(T, 0.2f, T));
             // 문 밖 칸은 플레이어만 간다 (11/26): NavMesh에서 빼서 적·동료가 길을 잡지 않게 한다. 바닥 충돌체는 플레이어가 밟도록 남긴다
             outsideFloor.AddComponent<Unity.AI.Navigation.NavMeshModifier>().ignoreFromBuild = true;
+
+            // 11/27: 문 밖 칸 세 면(앞·양옆)에 보이지 않는 벽을 세운다. 벽이 없어 맵 밖으로 걸어 나가 떨어질 수 있었다
+            Vector3 forward = dir.World();
+            var side = Vector3.Cross(Vector3.up, forward);
+            Vector3 up = Vector3.up * (EscapeBoundHeight * 0.5f);
+            AddEscapeBound(outside + forward * (T * 0.5f) + up, Quaternion.LookRotation(forward));
+            AddEscapeBound(outside + side * (T * 0.5f) + up, Quaternion.LookRotation(side));
+            AddEscapeBound(outside - side * (T * 0.5f) + up, Quaternion.LookRotation(side));
+        }
+
+        // 문 밖 칸을 막는 보이지 않는 벽 높이·두께 (판정 여유값, m)
+        private const float EscapeBoundHeight = 4f;
+        private const float EscapeBoundThickness = 0.4f;
+
+        private void AddEscapeBound(Vector3 position, Quaternion rotation)
+        {
+            GameObject bound = AddBox("EscapeBounds", "EscapeBound", position, rotation, new Vector3(T + EscapeBoundThickness, EscapeBoundHeight, EscapeBoundThickness));
+            bound.layer = GameLayers.Environment;
+            bound.AddComponent<Unity.AI.Navigation.NavMeshModifier>().ignoreFromBuild = true;
         }
 
         private void PlaceGimmicks()
