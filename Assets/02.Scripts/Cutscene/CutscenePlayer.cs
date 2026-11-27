@@ -186,7 +186,8 @@ public sealed class CutscenePlayer : MonoBehaviour
         }
     }
 
-    private static bool AnyPressed()
+    /// <summary>이번 프레임에 아무 키·마우스 버튼·패드 확인 버튼을 눌렀는지 (건너뛰기 입력).</summary>
+    public static bool AnyPressed()
     {
         Keyboard keyboard = Keyboard.current;
         if (keyboard != null && keyboard.anyKey.wasPressedThisFrame)

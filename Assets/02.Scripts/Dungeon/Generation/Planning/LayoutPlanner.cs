@@ -17,7 +17,11 @@ namespace BoneBreaker.Generation
                 return null;
             }
 
-            AssignRoles(plan, rules);
+            if (!AssignRoles(plan, rules))
+            {
+                return null;
+            }
+
             AddHalls(plan, rules, rng);
             MarkCorridors(plan, rules, rng);
             AddBranches(plan, rules, rng);
@@ -79,7 +83,9 @@ namespace BoneBreaker.Generation
         }
 
         // 메인 길 순서 비율로 감옥·막힌 벽을 놓고, 막힌 벽 바로 뒤와 탈출 앞을 전투장으로 둔다.
-        private static void AssignRoles(MapPlan plan, MapRules rules)
+        // 메인 길은 줄마다 좌우로 꺾여서 순서상 몇 구역 뒤라도 격자에서는 시작 바로 옆일 수 있다.
+        // 감옥은 시작에서 격자 거리 MinJailStartZones 이상인 구역까지 뒤로 민다. 막힌 벽 자리까지 밀리면 false (다른 시드).
+        private static bool AssignRoles(MapPlan plan, MapRules rules)
         {
             List<Zone> path = plan.MainPath;
             int last = path.Count - 1;
@@ -87,8 +93,20 @@ namespace BoneBreaker.Generation
             path[last].Role = ZoneRole.Escape;
 
             int firstJail = Mathf.Clamp(Mathf.RoundToInt(rules.FirstJailRatio * last), 1, last - 1);
-            int blocked = Mathf.Clamp(Mathf.RoundToInt(rules.BlockedWallRatio * last), firstJail + 1, last - 2);
+            firstJail = PushAwayFromStart(path, firstJail, rules.MinJailStartZones);
+            int blockedWant = Mathf.RoundToInt(rules.BlockedWallRatio * last);
+            if (firstJail >= blockedWant || firstJail > last - 3)
+            {
+                return false;
+            }
+
+            int blocked = Mathf.Clamp(blockedWant, firstJail + 1, last - 2);
             int secondJail = Mathf.Clamp(Mathf.RoundToInt(rules.SecondJailRatio * last), blocked + 1, last - 1);
+            secondJail = PushAwayFromStart(path, secondJail, rules.MinJailStartZones);
+            if (secondJail >= last)
+            {
+                return false;
+            }
 
             path[firstJail].Role = ZoneRole.Jail;
             path[blocked].Role = ZoneRole.BlockedWall;
@@ -111,6 +129,25 @@ namespace BoneBreaker.Generation
             }
 
             SetArena(path, last - 1);
+            return true;
+        }
+
+        // index부터 메인 길을 따라가며 시작 구역과 격자 거리(가로+세로 구역 수)가 minZones 이상인 첫 순번
+        private static int PushAwayFromStart(List<Zone> path, int index, int minZones)
+        {
+            Vector2Int start = path[0].Cell;
+            while (index < path.Count - 1)
+            {
+                Vector2Int cell = path[index].Cell;
+                if (Mathf.Abs(cell.x - start.x) + Mathf.Abs(cell.y - start.y) >= minZones)
+                {
+                    break;
+                }
+
+                index++;
+            }
+
+            return index;
         }
 
         private static void SetArena(List<Zone> path, int index)

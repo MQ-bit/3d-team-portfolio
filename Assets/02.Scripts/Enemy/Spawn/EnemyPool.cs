@@ -208,6 +208,9 @@ namespace BoneBreaker.Enemy
             enemy.Pool = this;
             enemy.ReturnRequested += Despawn;
             _origin.Add(enemy, type);
+            // 사망 조각은 처음 죽을 때가 아니라 만들 때(미리 만들기 = 로딩 중) 준비한다 (HJ27)
+            if (enemy.TryGetComponent(out BoneScatter scatter))
+                scatter.Prewarm();
             return enemy;
         }
 

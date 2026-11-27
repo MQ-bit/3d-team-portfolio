@@ -27,6 +27,7 @@ MonoBehaviour:
   BlockedWallRatio: 0.3
   SecondJailRatio: 0.45
   SecondBlockedWallRatio: 0.6
+  MinJailStartZones: 3
   BranchCount: {x: 7, y: 10}
   BranchLength: {x: 1, y: 3}
   HallCount: {x: 4, y: 5}

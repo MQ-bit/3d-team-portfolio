@@ -140,9 +140,25 @@ namespace BoneBreaker.Enemy
             _path = new Vector3[_segments.Length + 1];
             _path[0] = _sparkPosition;
             for (int i = 0; i < _segments.Length; i++)
-                _path[i + 1] = fuse.InverseTransformPoint(_segments[_segments.Length - 1 - i].transform.position);
+                _path[i + 1] = PointInFuse(fuse, _segments[_segments.Length - 1 - i].transform);
 
             _found = true;
+        }
+
+        // 조각 위치를 심지(fuse) 기준 좌표로. 월드 행렬(InverseTransformPoint)을 거치지 않고 로컬 값만 곱한다:
+        // 11/27 일시정지 중 처치한 폭탄병에서 경로가 NaN으로 저장돼 매 프레임 에러가 쏟아진 적이 있다(원인 재현 못 함).
+        // 로컬 값은 프리팹 그대로라 애니메이션·월드 크기와 상관없이 늘 같다
+        private static Vector3 PointInFuse(Transform fuse, Transform target)
+        {
+            Vector3 point = Vector3.zero;
+            for (Transform t = target; t != fuse; t = t.parent)
+            {
+                if (t == null)
+                    return fuse.InverseTransformPoint(target.position);   // 심지 아래가 아니면 (구조가 바뀐 경우) 예전 방식
+                point = t.localPosition + t.localRotation * Vector3.Scale(t.localScale, point);
+            }
+
+            return point;
         }
 
         private void MoveSpark(float progress)
@@ -153,7 +169,10 @@ namespace BoneBreaker.Enemy
 
             float along = progress * legs;
             int leg = Mathf.Min(Mathf.FloorToInt(along), legs - 1);
-            _spark.localPosition = Vector3.Lerp(_path[leg], _path[leg + 1], along - leg);
+            var spark = Vector3.Lerp(_path[leg], _path[leg + 1], along - leg);
+            // 비정상 값이면 옮기지 않는다 (Transform에 NaN을 넣으면 매 프레임 에러·렌더 경고가 쏟아진다)
+            if (float.IsFinite(spark.x) && float.IsFinite(spark.y) && float.IsFinite(spark.z))
+                _spark.localPosition = spark;
 
             // 불꽃이 지나간 조각(가운데를 넘은 조각)을 지운다. k번째로 타는 조각 = 끝에서 k번째
             for (int k = 0; k < _segments.Length; k++)
