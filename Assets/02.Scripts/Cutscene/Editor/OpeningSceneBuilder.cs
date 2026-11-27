@@ -236,7 +236,7 @@ public static class OpeningSceneBuilder
         }
 
         // 열쇠가 날아와 부딪힐 곳 = 실행할 때 자물쇠가 달릴 곳
-        if (!JailPadlock.TryGetLockPoint(bars.transform, OpeningCutscene.PadlockScale, out lockPoint))
+        if (!JailSeal.TryGetLockPoint(bars.transform, OpeningCutscene.PadlockScale, out lockPoint))
         {
             lockPoint = new Vector3(0f, 1.15f, DoorZ - 0.46f);
         }

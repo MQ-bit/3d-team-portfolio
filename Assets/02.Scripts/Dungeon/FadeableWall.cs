@@ -43,7 +43,7 @@ namespace BoneBreaker
             _block.SetColor(BaseColorId, new Color(1f, 1f, 1f, Mathf.Lerp(1f, fadedAlpha, _fade)));
             foreach (Renderer r in _renderers)
             {
-                // 감옥 자물쇠처럼 도중에 사라지는 자식이 있을 수 있다
+                // 감옥 봉인석처럼 도중에 사라지는 자식이 있을 수 있다
                 if (r != null)
                 {
                     r.SetPropertyBlock(_block);
@@ -65,8 +65,8 @@ namespace BoneBreaker
                 var models = new List<Renderer>();
                 foreach (Renderer candidate in GetComponentsInChildren<Renderer>(true))
                 {
-                    // 감옥 자물쇠(JailPadlock)는 터져서 사라지는 연출 소품이라 벽 재질로 바꾸지 않는다
-                    if ((candidate is MeshRenderer || candidate is SkinnedMeshRenderer) && candidate.GetComponentInParent<JailPadlock>() == null)
+                    // 감옥 봉인석(JailSeal)은 깨져서 사라지는 연출 소품이라 벽 재질로 바꾸지 않는다
+                    if ((candidate is MeshRenderer || candidate is SkinnedMeshRenderer) && candidate.GetComponentInParent<JailSeal>() == null)
                     {
                         models.Add(candidate);
                     }
