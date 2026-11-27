@@ -46,8 +46,8 @@ namespace BoneBreaker
         [SerializeField] private float _enemySettleSeconds = 1.5f;
         [Tooltip("연출 값. 둘레에 적이 하나도 없으면 이만큼 다가간다 (m)")]
         [SerializeField] private float _calmCloser = 1.5f;
-        [Tooltip("연출 값. 최종 거리 최소 (m, 음수면 기본 자리보다 가까이)")]
-        [SerializeField] private float _minDistance = -1.5f;
+        [Tooltip("연출 값. 최종 거리 최소 (m, 음수면 기본 자리보다 가까이). 11/28 -1.5 → -0.5: 가장 가까울 때도 조금 더 넓게")]
+        [SerializeField] private float _minDistance = -0.5f;
         [Tooltip("연출 값. 최종 거리 최대 (m, 동료 + 적)")]
         [SerializeField] private float _overallMaxDistance = 10f;
 
