@@ -18,7 +18,7 @@ MonoBehaviour:
   _cost: 1
   _choiceIndex: -1
   _displayName: "\uC804\uD22C \uBB38\uC591"
-  _description: "\uD3C9\uD0C0 \uC2E4\uC81C \uD53C\uD574\uC758 13%\uB97C \uD68C\uBCF5\uD55C\uB2E4.
-    \uD55C \uBC88\uC758 \uBCA0\uAE30\uB2F9 \uCD5C\uB300 \uCCB4\uB825\uC758 11%\uAE4C\uC9C0."
+  _description: "\uD3C9\uD0C0 \uC2E4\uC81C \uD53C\uD574\uC758 8%\uB97C \uD68C\uBCF5\uD55C\uB2E4.
+    \uD55C \uBC88\uC758 \uBCA0\uAE30\uB2F9 \uCD5C\uB300 \uCCB4\uB825\uC758 6%\uAE4C\uC9C0."
   _modifiers: []
   _behaviour: {fileID: 11400000, guid: 3e3b309cfa997ee4a85c90f41300122e, type: 2}
