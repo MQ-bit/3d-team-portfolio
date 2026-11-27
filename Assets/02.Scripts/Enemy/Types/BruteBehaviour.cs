@@ -11,6 +11,9 @@ namespace BoneBreaker.Enemy
     /// </summary>
     public sealed class BruteBehaviour : EnemyBehaviour
     {
+        // 조준으로 다 못 돌아도 봐주는 각도(도). 판정 여유값
+        private const float ChargeAimSlackDegrees = 10f;
+
         [Header("돌진 (HJ13)")]
         [Tooltip("돌진이 찾는 레이어 (Player·Companion + 부수고 지나갈 통·상자 Breakable). 레이어로 후보를 줄이고 팀으로 한 번 더 거른다")]
         [SerializeField] private LayerMask _chargeTargetMask;
@@ -153,6 +156,16 @@ namespace BoneBreaker.Enemy
             float maxRange = _controller.Data.SpecialRange;
             if (sqrDistance < minRange * minRange || sqrDistance > maxRange * maxRange)
                 return null;
+
+            // 조준 시간 안에 대상 쪽으로 다 돌 수 있을 때만 (11/27). 조준 회전에 한계가 있어(ChargeTurnSpeed) 등 뒤 대상에게 시작하면
+            // 최대 90° 어긋난 방향으로 달린다. 못 돌면 추격(걸으며 대상 쪽으로 돎)을 이어 가다 다음 프레임에 다시 본다
+            EnemyData data = _controller.Data;
+            float turnSpeed = data.ChargeTurnSpeed > 0f ? data.ChargeTurnSpeed : data.AimTurnSpeed;
+            if (turnSpeed > 0f && sqrDistance > 0.0001f
+                && Vector3.Angle(_controller.transform.forward, offset) > turnSpeed * data.ChargeAimLockSeconds + ChargeAimSlackDegrees)
+            {
+                return null;
+            }
 
             // 대상까지 벽 없이 곧게 갈 수 있을 때만 (벽 너머 대상에게 돌진해 바로 기절하지 않게).
             // 사이의 통·상자는 부수고 지나가므로 막힘으로 보지 않는다
