@@ -237,6 +237,7 @@ internal sealed class UI_OrbRefill
     private const float WaveMotionAmp = 0.045f;   // 약 7px
     private const float SloshDecay = 1.6f;        // 출렁임이 줄어드는 빠르기 (1/초, 약 2초 뒤 거의 잔잔)
     private float _slosh;
+    private const float SteadyChangeRate = 0.12f; // 이보다 느린 변화(초당 비율)는 출렁임으로 치지 않는다
     private const float WaveRestSpeed = 2.2f;
     private const float WaveMotionSpeed = 5f;
     private static readonly int LevelId = Shader.PropertyToID("_Level");
@@ -339,7 +340,8 @@ internal sealed class UI_OrbRefill
         float deltaTime = Time.unscaledDeltaTime;
         // 차오를 때와 줄어들 때를 똑같이 다룬다: 움직이는 빠르기만큼 수면 빛·물결이 켜진다
         float moveSpeed = Mathf.Abs(fill - previousFill) / Mathf.Max(deltaTime, 0.0001f);
-        float target = Mathf.Clamp01(moveSpeed * 16f);
+        // 자원의 꾸준한 자연 회복처럼 느린 변화는 빼고, 소모·피격·회복처럼 한 번에 바뀔 때만 출렁인다 (체력 구슬과 같은 느낌)
+        float target = Mathf.Clamp01((moveSpeed - SteadyChangeRate) * 16f);
         // 움직일 때는 빨리 켜지고, 멈추면 천천히 사라진다
         _opacity = Mathf.MoveTowards(_opacity, target, (target > _opacity ? 8f : FadeSpeed) * deltaTime);
 
