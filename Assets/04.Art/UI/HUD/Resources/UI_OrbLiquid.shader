@@ -174,7 +174,7 @@ Shader "BoneBreaker/UI/OrbLiquid"
                 float underFront = exp(-max(frontY - IN.texcoord.y, 0.0) / 0.022) * step(IN.texcoord.y, frontY) * footprint;
                 color.rgb *= 1.0 - underFront * 0.28 * _SurfaceColor.a;
                 float3 surfaceLight = lerp(_SurfaceColor.rgb, 1.0, 0.15);
-                color.rgb += surfaceLight * face * (0.12 + 0.06 * saturate(t * 0.5 + 0.5)) * _SurfaceColor.a;
+                color.rgb += surfaceLight * face * (0.11 + 0.14 * saturate(t * 0.5 + 0.5)) * _SurfaceColor.a;
 
                 // 수면 테두리 선: 둘 다 물결과 같은 곡선이고 움직일 때 더 밝다.
                 // 뒤 가장자리는 밝게, 물결 마루(볼록한 곳)일수록 더 반짝인다. 앞 가장자리는 가늘게, 물결 따라 밝기가 달라져 칠한 띠처럼 보이지 않는다
@@ -182,7 +182,7 @@ Shader "BoneBreaker/UI/OrbLiquid"
                 float crest = saturate(waveN * 0.5 + 0.5);
                 float depth = max(edge - IN.texcoord.y, 0.0);
                 float backLine = saturate(1.0 - depth / 0.010) * lerp(0.7, 1.4, crest * crest);
-                float frontLine = saturate(1.0 - abs(IN.texcoord.y - frontY) / 0.006) * sqrt(span) * step(0.0001, halfHeight) * lerp(0.6, 1.15, crest);
+                float frontLine = saturate(1.0 - abs(IN.texcoord.y - frontY) / 0.008) * sqrt(span) * step(0.0001, halfHeight) * lerp(0.6, 1.15, crest);
                 float lineLight = backLine * (0.9 * _SurfaceColor.a + _SurfaceGlow) + frontLine * (0.7 * _SurfaceColor.a + _SurfaceGlow * 0.8);
                 color.rgb = saturate(color.rgb + surfaceLight * lineLight);
 
