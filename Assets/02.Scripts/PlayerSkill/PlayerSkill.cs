@@ -271,8 +271,8 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
             ? _traitRunner.GetActiveTraits(slot)
             : Array.Empty<TraitData>();
 
-        // Q·E·R은 해금 뒤 레벨에 따라 피해만 오른다 (랭크 없음)
-        float damageScale = PlayerDamageScale * (_levelBook != null ? _levelBook.DamageMultiplier : 1f);
+        // Q·E·R의 피해는 그 스킬의 레벨(랭크, 레벨업 보상)만큼 오른다
+        float damageScale = PlayerDamageScale * (_levelBook != null ? _levelBook.GetDamageMultiplier(slot) : 1f);
         var context = new SkillCastContext(gameObject, slot, skill.Data, aimPoint, rank, AttackIds.Next(),
                                            damageScale, stats, traits);
 

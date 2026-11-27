@@ -27,7 +27,7 @@ MonoBehaviour:
   _specialRange: 10
   _specialDamage: 0
   _specialDamagePerSecond: 8
-  _specialCooldown: 10
+  _specialCooldown: 5
   _specialStatus: 1
   _escapeMashCount: 10
   _chargeSpeed: 0
@@ -48,7 +48,7 @@ MonoBehaviour:
   _pounceBackoffDistance: 6
   _pounceBackoffSpeed: 2.5
   _pounceBackoffFrontAngle: 45
-  _pounceAimLockSeconds: 0.35
+  _pounceAimLockSeconds: 0.45
   _pounceLeapSeconds: 0.35
   _pounceCatchRadius: 1.2
   _pounceMissStumbleSeconds: 1
@@ -56,6 +56,12 @@ MonoBehaviour:
   _grabReleaseStunSeconds: 1
   _grabRetreatDistance: 8
   _grabTickSeconds: 1
+  _pounceForceSeconds: 1.5
+  _grabBreakDamageRatio: 0.3
+  _rescuePushRadius: 5
+  _rescuePushDistance: 2
+  _rescuePushSeconds: 0.25
+  _rescueKnockdownSeconds: 1.5
   _armorStage2HpRatio: 0
   _armorStage3HpRatio: 0
   _armorBreakSeconds: 0

@@ -94,6 +94,13 @@ public class UI_SkillSlot : MonoBehaviour
     private RectTransform _orbCostRow;
     private int _shownOrbCost;
     private readonly System.Collections.Generic.List<Image> _orbCostGems = new();
+    // 충전이 여럿인 칸(Space 연속 구르기 등)의 충전 점: 구슬 비용 표시와 같은 돌 받침 + 보석이고, 보석 색만 직업색이다
+    private static readonly System.Collections.Generic.Dictionary<ClassType, Sprite> ChargeGemSprites = new();
+    private static Sprite _chargeGemDefault;
+    private RectTransform _chargeRow;
+    private readonly System.Collections.Generic.List<Image> _chargeGems = new();
+    private int _shownChargeCount;
+    private ClassType? _shownChargeClass;
     private Image _readyGlow;
     private Color _defaultRingColor = Color.white;
     private Color _ringColor = Color.white;
@@ -161,6 +168,22 @@ public class UI_SkillSlot : MonoBehaviour
     // 테마는 다른 화면이 Awake에서 넣으므로 Start에서 꾸민다
     private void Start()
     {
+        if (transform.Find("Border") is RectTransform borderRect
+            && borderRect.TryGetComponent(out Image border))
+        {
+            Sprite frame = Resources.Load<Sprite>("UILevelUpCard");
+            if (frame != null)
+            {
+                border.sprite = frame;
+                border.material = null;
+                border.type = Image.Type.Sliced;
+                border.fillCenter = false;
+                border.pixelsPerUnitMultiplier = _slot == SkillSlot.Passive ? 17f : 14f;
+                border.color = _slot == SkillSlot.R ? Color.white : new Color(0.92f, 0.92f, 0.92f);
+            }
+        }
+
+
         BuildReadyGlow();
         BuildKeyCap();
         BuildChargeBadge();
@@ -515,7 +538,8 @@ public class UI_SkillSlot : MonoBehaviour
 
         RefreshOrbCost();
         RefreshCharges(maxCharges, charges);
-        RefreshRing(isCooling || resourceRecovering, 1f - remainingRatio);
+        // 충전이 여럿인 칸은 충전 점이 회복을 보여 주므로, 테두리 게이지는 충전이 모두 비었을 때만 돈다
+        RefreshRing((isCooling && (maxCharges <= 1 || charges <= 0)) || resourceRecovering, 1f - remainingRatio);
         RefreshReadyGlow();
         RefreshPassiveStyle();
 
@@ -912,12 +936,17 @@ public class UI_SkillSlot : MonoBehaviour
         }
     }
 
+    // 마법사 구슬 비용 표시의 보석 (보라)
     private static Color OrbCostGemPixel(float x, float y)
+    {
+        return GemPixel(x, y, new Color(0.29f, 0.14f, 0.48f), new Color(0.77f, 0.60f, 0.94f));
+    }
+
+    // 보석 한 알: shadow는 어두운 면, lit는 밝은 면 색 (구슬 비용 표시와 충전 점이 색만 달리해 같이 쓴다)
+    private static Color GemPixel(float x, float y, Color shadow, Color lit)
     {
         float depth = Mathf.Min(0.83f - Mathf.Abs(x), 0.94f - Mathf.Abs(y) - Mathf.Abs(x) * 0.54f);
         float centerDepth = Mathf.Min(0.37f - Mathf.Abs(x), 0.47f - Mathf.Abs(y) - Mathf.Abs(x) * 0.54f);
-        var shadow = new Color(0.29f, 0.14f, 0.48f);
-        var lit = new Color(0.77f, 0.60f, 0.94f);
         float faceLight = y > Mathf.Abs(x) * 0.45f ? 0.93f : x < 0f ? 0.68f : 0.22f;
         var facet = Color.Lerp(shadow, lit, faceLight);
         var center = Color.Lerp(lit, shadow, Mathf.Clamp01(0.38f - y * 0.42f));
@@ -965,17 +994,108 @@ public class UI_SkillSlot : MonoBehaviour
             return;
         }
 
-        bool show = maxCharges > 1;
-        if (_chargeBadge.gameObject.activeSelf != show)
+        // 숫자 배지 대신 충전 점으로 보여 준다
+        if (_chargeBadge.gameObject.activeSelf)
         {
-            _chargeBadge.gameObject.SetActive(show);
+            _chargeBadge.gameObject.SetActive(false);
         }
 
-        if (show)
+        RefreshChargeGems(maxCharges, charges);
+    }
+
+    // 충전이 2회 이상인 칸만 칸 위쪽에 충전 점을 놓는다: 쓸 수 있는 충전은 켜진 보석, 돌아오는 중인 충전은 차오르는 보석, 나머지는 빈 받침
+    private void RefreshChargeGems(int maxCharges, int charges)
+    {
+        int count = maxCharges > 1 ? maxCharges : 0;
+        ClassType? heroClass = HeroClass();
+        if (count != _shownChargeCount || heroClass != _shownChargeClass)
         {
-            _chargeText.text = charges.ToString();
-            _chargeText.color = charges > 0 ? UIKit.Theme.Accent : UIKit.Theme.SubText;
+            RebuildChargeGems(count, heroClass);
         }
+
+        if (count == 0)
+        {
+            return;
+        }
+
+        float remaining = _cooldowns != null ? _cooldowns.GetRemaining(_slot) : 0f;
+        float duration = _cooldowns != null ? _cooldowns.GetDuration(_slot) : 0f;
+        float progress = remaining > 0f && duration > 0f ? 1f - Mathf.Clamp01(remaining / duration) : 0f;
+        for (int i = 0; i < _chargeGems.Count; i++)
+        {
+            Image gem = _chargeGems[i];
+            gem.enabled = i <= charges && i < count;
+            gem.color = i < charges ? Color.white : new Color(1f, 1f, 1f, Mathf.Lerp(0.15f, 0.7f, progress));
+        }
+    }
+
+    private void RebuildChargeGems(int count, ClassType? heroClass)
+    {
+        _shownChargeCount = count;
+        _shownChargeClass = heroClass;
+        _chargeGems.Clear();
+        if (_chargeRow != null)
+        {
+            _chargeRow.gameObject.SetActive(false);
+            Destroy(_chargeRow.gameObject);
+            _chargeRow = null;
+        }
+
+        if (count <= 0)
+        {
+            return;
+        }
+
+        _chargeRow = UI_StarShine.CreateRect("ChargeGems", transform);
+        _chargeRow.anchorMin = _chargeRow.anchorMax = new Vector2(0.5f, 1f);
+        _chargeRow.anchoredPosition = new Vector2(0f, -4f);
+
+        float slotWidth = ((RectTransform)transform).rect.width;
+        float diameter = Mathf.Max(1f, Mathf.Min(11f, slotWidth / count - 6f));
+        float spacing = diameter + 6f;
+        _orbCostSocket ??= UI_StarShine.DrawSprite(48, OrbCostSocketPixel);
+        Sprite gemSprite = ChargeGemSprite(heroClass);
+        for (int i = 0; i < count; i++)
+        {
+            Image socket = UIKit.CreateImage("Socket", _chargeRow, _orbCostSocket, Color.white);
+            socket.raycastTarget = false;
+            socket.rectTransform.anchoredPosition = new Vector2((i - (count - 1) * 0.5f) * spacing, 0f);
+            socket.rectTransform.sizeDelta = new Vector2(diameter + 4f, diameter + 3f);
+            Image gem = UIKit.CreateImage("Gem", socket.transform, gemSprite, Color.white);
+            gem.raycastTarget = false;
+            gem.rectTransform.sizeDelta = Vector2.one * diameter;
+            _chargeGems.Add(gem);
+        }
+    }
+
+    // 이 칸을 쓰는 영웅의 직업 (알 수 없으면 null)
+    private ClassType? HeroClass()
+    {
+        return _cooldowns != null && _cooldowns.TryGetComponent(out PlayerMovement movement) && movement.ClassStats != null
+            ? movement.ClassStats.ClassType
+            : null;
+    }
+
+    private static Sprite ChargeGemSprite(ClassType? heroClass)
+    {
+        if (heroClass == null)
+        {
+            return _chargeGemDefault ??= UI_StarShine.DrawSprite(48, (x, y) => GemPixel(x, y, new Color(0.45f, 0.30f, 0.10f), new Color(0.98f, 0.82f, 0.45f)));
+        }
+
+        if (!ChargeGemSprites.TryGetValue(heroClass.Value, out Sprite sprite) || sprite == null)
+        {
+            (Color shadow, Color lit) = heroClass.Value switch
+            {
+                ClassType.Berserker => (new Color(0.42f, 0.10f, 0.10f), new Color(0.95f, 0.50f, 0.38f)),   // 불씨 구리
+                ClassType.Crossbow => (new Color(0.10f, 0.30f, 0.26f), new Color(0.55f, 0.92f, 0.80f)),    // 청록
+                _ => (new Color(0.29f, 0.14f, 0.48f), new Color(0.77f, 0.60f, 0.94f)),                     // 비전 보라 (구슬 비용 표시와 같다)
+            };
+            sprite = UI_StarShine.DrawSprite(48, (x, y) => GemPixel(x, y, shadow, lit));
+            ChargeGemSprites[heroClass.Value] = sprite;
+        }
+
+        return sprite;
     }
 
     // 다시 쓸 수 있게 된 순간 칸 뒤가 직업색으로 번쩍이고 사라진다 (테두리 게이지 반짝임과 같은 시간)

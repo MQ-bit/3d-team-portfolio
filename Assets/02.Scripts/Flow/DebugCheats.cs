@@ -18,6 +18,7 @@ namespace BoneBreaker
     ///   F8 다음 목표 앞으로 파티 전원 순간이동 (갇힌 동료 → 닫힌 막힌 벽 → 탈출구 순서. 맵이 넓어 확인할 때 쓴다)
     ///   F9 가장 가까운 회복 제단(HealingAltar) 원 안으로 파티 전원 순간이동 (11/25)
     ///   Shift+F1 / F2 / F3 광전사 / 쌍석궁 / 메이지로 이 씬을 처음부터 다시 시작 (직업 선택 화면을 거치지 않고 던전을 바로 확인할 때)
+    ///   Shift+F4 플레이어 주변 6~8m에 Rogue 1마리 (덮치기 거리 안. 붙잡기·구출 확인용, 11/27)
     ///   Shift+F5 튜토리얼 본 기록을 지우고 지금 직업으로 처음부터 다시 시작 → 안내가 다시 나온다 (11/26)
     ///   Shift+F9 가장 가까운 습격 방(RaidRoom) 가운데로 파티 전원 순간이동 → 바로 습격 시작 (11/26).
     ///            아직 안 쓴 방을 먼저 고르고, 다 썼으면 가장 가까운 방을 되돌려 다시 쓴다. 무리 넘기기는 F4(적 전부 처치)
@@ -30,6 +31,9 @@ namespace BoneBreaker
         private const float MaxSpawnDistance = 13f;
         private const float DropMinDistance = 3f;
         private const float DropMaxDistance = 6f;
+        // Shift+F4 Rogue 소환 거리. 덮치기 최소 거리(3m)보다 멀고 최대(10m)보다 가깝게
+        private const float RogueMinDistance = 6f;
+        private const float RogueMaxDistance = 8f;
 
         [Tooltip("비워 두면 씬에서 찾는다")]
         [SerializeField] private EnemyPool _pool;
@@ -74,6 +78,10 @@ namespace BoneBreaker
                 else if (keyboard.f3Key.wasPressedThisFrame)
                 {
                     RestartAs(ClassType.Mage);
+                }
+                else if (keyboard.f4Key.wasPressedThisFrame)
+                {
+                    SpawnRogue();
                 }
                 else if (keyboard.f5Key.wasPressedThisFrame)
                 {
@@ -389,7 +397,7 @@ namespace BoneBreaker
             int spawned = 0;
             for (int i = 0; i < GroupSize; i++)
             {
-                if (TryPickPoint(origin, out Vector3 point)
+                if (TryPickPoint(origin, MinSpawnDistance, MaxSpawnDistance, out Vector3 point)
                     && _pool.Spawn(EnemyType.Minion, point, Quaternion.LookRotation(origin - point)) != null)
                 {
                     spawned++;
@@ -397,6 +405,20 @@ namespace BoneBreaker
             }
 
             Debug.Log($"[DebugCheats] 잡몹 {spawned}마리");
+        }
+
+        private void SpawnRogue()
+        {
+            if (_pool == null || !Party.HasPlayer)
+            {
+                Debug.LogWarning("[DebugCheats] 적 풀이나 플레이어가 없어 Rogue를 부르지 못합니다.");
+                return;
+            }
+
+            Vector3 origin = Party.Player.Object.transform.position;
+            bool spawned = TryPickPoint(origin, RogueMinDistance, RogueMaxDistance, out Vector3 point)
+                && _pool.Spawn(EnemyType.Rogue, point, Quaternion.LookRotation(origin - point)) != null;
+            Debug.Log(spawned ? "[DebugCheats] Rogue 1마리" : "[DebugCheats] Rogue를 둘 자리를 찾지 못했습니다.");
         }
 
         // 적이 죽은 것처럼 잡몹 경험치 뼛조각을 플레이어 주변에 떨어뜨린다
@@ -415,12 +437,12 @@ namespace BoneBreaker
             }
         }
 
-        private static bool TryPickPoint(Vector3 origin, out Vector3 point)
+        private static bool TryPickPoint(Vector3 origin, float minDistance, float maxDistance, out Vector3 point)
         {
             for (int attempt = 0; attempt < 12; attempt++)
             {
                 float angle = Random.Range(0f, Mathf.PI * 2f);
-                Vector3 candidate = origin + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * Random.Range(MinSpawnDistance, MaxSpawnDistance);
+                Vector3 candidate = origin + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * Random.Range(minDistance, maxDistance);
                 if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, 2f, NavMesh.AllAreas))
                 {
                     point = hit.position;

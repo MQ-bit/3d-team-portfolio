@@ -98,15 +98,25 @@ namespace BoneBreaker
             return threat != null && (threat as Object) != null && threat.Health != null && threat.Health.IsAlive;
         }
 
+        /// <summary>
+        /// 동료 AI가 알아챌 수 있는 적인지: 살아 있고 은신(IConcealable) 중이 아니다 (11/27).
+        /// 동료는 은신한 Rogue를 노리지도, 알리지도("Rogue다!"), 무리 수에 세지도 않는다. 덮치기·붙잡기로 모습을 드러내면 다시 보인다.
+        /// </summary>
+        public static bool IsNoticed(ICompanionThreat threat)
+        {
+            return IsAlive(threat) && !(threat is IConcealable concealable && concealable.IsConcealed);
+        }
+
         /// <summary>position 반경 radius 안의 살아 있는 적 수.</summary>
-        public static int CountNear(Vector3 position, float radius)
+        /// <summary>position 반경 안의 살아 있는 적 수. noticedOnly면 동료가 알아챌 수 있는 적(IsNoticed)만 센다.</summary>
+        public static int CountNear(Vector3 position, float radius, bool noticedOnly = false)
         {
             int count = 0;
             float sqr = radius * radius;
             for (int i = 0; i < RegisteredThreats.Count; i++)
             {
                 ICompanionThreat threat = RegisteredThreats[i];
-                if (!IsAlive(threat))
+                if (noticedOnly ? !IsNoticed(threat) : !IsAlive(threat))
                     continue;
 
                 if (FlatSqr(threat.PingTransform.position - position) <= sqr)

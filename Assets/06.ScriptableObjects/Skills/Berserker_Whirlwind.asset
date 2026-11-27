@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 36fde78f45f643a4802081aaaa8098fb, type: 3}
   m_Name: Berserker_Whirlwind
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillData
-  _displayName: "\uC18C\uC6A9\uB3CC\uC774"
+  _displayName: "\uBC1C\uB3C4 \uBCA0\uAE30"
   _icon: {fileID: 21300000, guid: 62801a6ab0e781a4d8a57997a2813725, type: 3}
   _classType: 0
   _slot: 4

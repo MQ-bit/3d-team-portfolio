@@ -107,7 +107,8 @@ internal static class BookCharacterPreview
             camera.cullingMask = 1 << PreviewLayer;
             camera.useOcclusionCulling = false;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            background.a = 1f;
+            // 배경은 투명으로 찍어 초상화 카드 바탕과 뒤의 직업색 빛이 그대로 비치게 한다
+            background.a = 0f;
             camera.backgroundColor = background;
             camera.allowHDR = false;
             camera.allowMSAA = false;
@@ -164,7 +165,7 @@ internal static class BookCharacterPreview
             camera.targetTexture = texture;
             BookPageCapture.Render(camera, texture);
             RenderTexture.active = texture;
-            preview = new Texture2D(Width, Height, TextureFormat.RGB24, false)
+            preview = new Texture2D(Width, Height, TextureFormat.RGBA32, false)
             {
                 name = "Book full body snapshot",
                 wrapMode = TextureWrapMode.Clamp,

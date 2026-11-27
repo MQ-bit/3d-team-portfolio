@@ -522,6 +522,12 @@ public partial class TraitTestOverlay : MonoBehaviour
 
     private void OnGUI()
     {
+        if (UI_CharacterBook.IsVisible || UI_LevelUpReward.IsVisible)
+        {
+            return;
+        }
+
+
         _style ??= new GUIStyle(GUI.skin.label) { fontSize = 14, richText = false, wordWrap = true };
         TraitRunner crossbowRunner = _classType == ClassType.Crossbow && _bound != null ? _bound.GetComponent<TraitRunner>() : null;
         TraitRunner mageRunner = _classType == ClassType.Mage && _bound != null ? _bound.GetComponent<TraitRunner>() : null;

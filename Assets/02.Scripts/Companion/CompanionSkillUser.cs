@@ -283,7 +283,7 @@ namespace BoneBreaker
             float radiusSqr = AreaRadius(skill) * AreaRadius(skill);
             foreach (ICompanionThreat threat in CombatRegistry.Threats)
             {
-                if (CombatRegistry.IsAlive(threat) && CombatRegistry.FlatSqr(threat.PingTransform.position - center) <= radiusSqr)
+                if (CombatRegistry.IsNoticed(threat) && CombatRegistry.FlatSqr(threat.PingTransform.position - center) <= radiusSqr)
                     score += threat.IsSpecial ? specialScore : 1f;
             }
 
@@ -376,10 +376,10 @@ namespace BoneBreaker
 
             // 뇌가 치고 있는 적(공격 핑 대상 포함)이 범위 안이고 무리가 충분하면 그쪽을 노린다
             ICompanionThreat focus = _brain.AttackTarget;
-            if (range > 0f && CombatRegistry.IsAlive(focus)
+            if (range > 0f && CombatRegistry.IsNoticed(focus)
                 && CombatRegistry.FlatSqr(focus.PingTransform.position - me) <= range * range)
             {
-                int focusCount = CombatRegistry.CountNear(focus.PingTransform.position, radius);
+                int focusCount = CombatRegistry.CountNear(focus.PingTransform.position, radius, true);
                 if (focusCount >= Data.SkillMinTargets)
                 {
                     center = focus.PingTransform.position;
@@ -448,7 +448,7 @@ namespace BoneBreaker
             }
 
             return _brain.Class != ClassType.Mage
-                   || CombatRegistry.CountNear(transform.position, Data.CasterSafeDistance) == 0;
+                   || CombatRegistry.CountNear(transform.position, Data.CasterSafeDistance, true) == 0;
         }
 
         /// <summary>
@@ -461,7 +461,7 @@ namespace BoneBreaker
             if (reach <= 0f)
             {
                 center = from;
-                count = CombatRegistry.CountNear(from, radius);
+                count = CombatRegistry.CountNear(from, radius, true);
                 return count > 0;
             }
 
@@ -471,7 +471,7 @@ namespace BoneBreaker
             float reachSqr = reach * reach;
             foreach (ICompanionThreat threat in CombatRegistry.Threats)
             {
-                if (!CombatRegistry.IsAlive(threat))
+                if (!CombatRegistry.IsNoticed(threat))
                     continue;
 
                 Vector3 position = threat.PingTransform.position;
@@ -479,7 +479,7 @@ namespace BoneBreaker
                 if (distance > reachSqr)
                     continue;
 
-                int near = CombatRegistry.CountNear(position, radius);
+                int near = CombatRegistry.CountNear(position, radius, true);
                 if (near > count || (near == count && distance < bestDistance))
                 {
                     count = near;

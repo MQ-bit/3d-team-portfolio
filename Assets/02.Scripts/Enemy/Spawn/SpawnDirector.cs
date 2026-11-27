@@ -153,6 +153,9 @@ namespace BoneBreaker.Enemy
             // 습격 방이 적을 내는 동안에는 평소 스폰·템포 시계·다시 내기를 멈춘다 (끝나면 EndRaid가 이어 준다)
             if (_raidDepth > 0)
                 return;
+            // 일시정지(레벨업·튜토리얼 창, timeScale 0) 중에는 정해 둔 보충분도 내지 않는다
+            if (Time.deltaTime <= 0f)
+                return;
 
             TickRhythm(Time.deltaTime, table);
             TickOffscreenCleanup(Time.deltaTime, table);
@@ -383,6 +386,12 @@ namespace BoneBreaker.Enemy
             Vector3 candidate = _lastMinionPoint + new Vector3(jitter.x, 0f, jitter.y);
             if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, EscortSampleRadius, NavMesh.AllAreas))
                 return false;
+            // 흩뜨리다 벽·창살 너머로 넘어가거나 플레이어 코앞(스폰 거리 밖)이면 쓰지 않는다 → 보통 자리 찾기로
+            if (NavMesh.Raycast(_lastMinionPoint, hit.position, out _, NavMesh.AllAreas)
+                || !_finder.IsInDistanceRange(hit.position, Party.Player.Object.transform.position))
+            {
+                return false;
+            }
 
             point = hit.position;
             return true;

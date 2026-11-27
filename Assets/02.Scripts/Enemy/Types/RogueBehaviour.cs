@@ -28,6 +28,8 @@ namespace BoneBreaker.Enemy
         [SerializeField] private AnimationClip _rescueKickClip;
         [Tooltip("발차기 클립에서 발이 가장 멀리 뻗는 지점(0~1). 이 순간 동료가 풀린다. Melee_Unarmed_Attack_Kick은 0.48")]
         [SerializeField, Range(0f, 1f)] private float _rescueKickImpact = 0.48f;
+        [Tooltip("구출(F 밀쳐내기)·맞아서 떼어 낼 때 바닥을 쓸고 나가는 바람 (VFX_RescueGust). 비우면 연출 없이 판정만 한다")]
+        [SerializeField] private GameObject _rescueDustVfx;
 
         // 물러날 자리 후보: 대상 둘레 방향 수, 거리 단계 수 (탐색 해상도, 덮치기 대기시간마다 한 번)
         private const int BackoffDirectionCount = 16;
@@ -57,6 +59,7 @@ namespace BoneBreaker.Enemy
 
         public AnimationClip RescueKickClip => _rescueKickClip;
         public float RescueKickImpact => _rescueKickImpact;
+        public GameObject RescueDustVfx => _rescueDustVfx;
         public PounceState PounceState { get; private set; }
         public GrabState GrabState { get; private set; }
         public RogueRecoverState RecoverState { get; private set; }
@@ -220,14 +223,24 @@ namespace BoneBreaker.Enemy
                 return null;
 
             // 옆·뒤로 돌아가는 중에는 대상의 옆·뒤(최소 측면 각도 밖)에 들어선 뒤에만 덮친다.
-            // 덮치기 거리가 측면 거리보다 길어서, 막지 않으면 정면에서 바로 뛰어 버린다
-            if (_flankState != null && _flankState.IsFlanking && !IsBesideOrBehind(_controller.Target.Object.transform, -offset))
+            // 덮치기 거리가 측면 거리보다 길어서, 막지 않으면 정면에서 바로 뛰어 버린다.
+            // 숨은 지 오래됐으면(IsPounceOverdue) 대상이 계속 이쪽을 봐도 정면에서 뛴다 (11/27, 숨은 채 돌기만 하던 문제)
+            bool overdue = IsPounceOverdue;
+            if (!overdue && _flankState != null && _flankState.IsFlanking && !IsBesideOrBehind(_controller.Target.Object.transform, -offset))
                 return null;
 
-            // 너무 가까우면 뛸 거리가 없어 제자리에서 튀어 보이므로, 물러나서 거리를 벌린 뒤 덮친다
+            // 너무 가까우면 뛸 거리가 없어 제자리에서 튀어 보이므로, 물러나서 거리를 벌린 뒤 덮친다.
+            // 숨은 지 오래됐으면 또 물러나지 않고 숨은 채 벤다 (물러나기를 되풀이하며 덮치지 않던 문제)
             float distance = offset.magnitude;
             if (distance < _controller.Data.PounceMinRange)
-                return PrepareBackoff();
+            {
+                if (!overdue)
+                    return PrepareBackoff();
+
+                _stealthStrikeReady = true;
+                _stealthStrikeTarget = _controller.Target.Object;
+                return null;
+            }
 
             // 덮칠 거리가 다시 생겼으면 은신 일격 대신 덮친다
             ClearStealthStrike();
@@ -243,8 +256,29 @@ namespace BoneBreaker.Enemy
             if (IsPounceReady(out Vector3 offset) && offset.magnitude >= _controller.Data.PounceMinRange && CanPounceFrom(offset))
                 return PounceState;
 
-            StartPounceCooldown();
+            // 숨은 채 추격으로 돌아가 다시 기회를 본다 (11/27: 예전에는 대기시간을 다시 세서 덮치지 않고 드러났다).
+            // 물러나기를 되풀이하지 않는 것은 IsPounceOverdue가 맡는다
             return null;
+        }
+
+        /// <summary>
+        /// 물러나는 중에 부른다 (RogueRecoverState). 숨은 지 오래됐고 지금 자리에서 뛸 수 있으면 물러나기를 끝까지 하지 않고 덮친다.
+        /// </summary>
+        public IEnemyState PickPounceDuringBackoff()
+        {
+            if (IsPounceOverdue && IsPounceReady(out Vector3 offset) && CanPounceFrom(offset))
+                return PounceState;
+            return null;
+        }
+
+        // 덮치기 대기시간이 끝난 뒤(숨은 뒤) EnemyData.PounceForceSeconds가 지났는지. 0이면 늘 false
+        private bool IsPounceOverdue
+        {
+            get
+            {
+                float force = _controller.Data.PounceForceSeconds;
+                return force > 0f && Time.time >= _nextPounceTime + force;
+            }
         }
 
         // 대상이 있고, 대기시간이 끝났고, 대상이 무력화(넘어짐·붙잡힘) 상태가 아닌지. offset = 나 → 대상 (수평)

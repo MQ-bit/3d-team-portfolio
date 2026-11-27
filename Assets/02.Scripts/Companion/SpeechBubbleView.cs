@@ -13,6 +13,7 @@ namespace BoneBreaker
     /// 꼬리 대신 화살표로 방향을 가리킨다 (감옥에 갇힌 동료가 구출을 부를 때).
     /// 겹치면 위로 쌓는다(플레이어 말이 제자리, 그다음 먼저 뜬 순서). 크기는 1920×1080 기준이다.
     /// </summary>
+    [DefaultExecutionOrder(150)]   // 카메라 뒤로 빼기(PartyCameraPullback, 100)가 LateUpdate에서 위치를 옮긴 뒤에 화면 좌표를 구한다
     public class SpeechBubbleView : MonoBehaviour
     {
         // 연출 값 (1920×1080 기준 픽셀, 초)

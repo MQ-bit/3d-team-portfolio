@@ -43,10 +43,6 @@ namespace BoneBreaker.Enemy
         /// <summary>이번에 나올 때 왼손잡이(모델 좌우 반전)로 나왔는지 (EnemyData.LeftHandedChance).</summary>
         public bool IsLeftHanded { get; private set; }
 
-        // 모델(EnemyAnimator가 붙은 오브젝트)의 원래 크기. 왼손잡이는 x만 뒤집는다
-        private Vector3 _modelScale;
-        private bool _hasModelScale;
-
         /// <summary>
         /// 이 거리 안이면 공격을 시작한다 (ChaseState·SlotWaitState): 공격 거리 + 달려드는 거리.
         /// 미니언은 공격 거리 밖에서 시작하면 돌진 공격, 안이면 짧은 공격이 된다 (AttackState).
@@ -485,14 +481,9 @@ namespace BoneBreaker.Enemy
             if (model == transform)
                 return;   // 모델이 루트에 붙어 있으면 뒤집지 않는다 (에이전트·충돌체까지 뒤집히므로)
 
-            if (!_hasModelScale)
-            {
-                _modelScale = model.localScale;
-                _hasModelScale = true;
-            }
-
             IsLeftHanded = _data.LeftHandedChance > 0f && UnityEngine.Random.value < _data.LeftHandedChance;
-            Vector3 scale = _modelScale;
+            // 지금 크기에서 x 부호만 바꾼다: 첫 스폰 크기를 저장해 덮어쓰면 MinionLooks가 등장마다 다시 뽑은 크기가 무시된다
+            Vector3 scale = model.localScale;
             scale.x = IsLeftHanded ? -Mathf.Abs(scale.x) : Mathf.Abs(scale.x);
             model.localScale = scale;
         }

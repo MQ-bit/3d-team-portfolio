@@ -111,6 +111,18 @@ namespace BoneBreaker.Enemy
                 return;
             }
 
+            // 덮치기 준비로 물러나는 중에 숨은 지 오래됐으면 지금 자리에서 뛸 수 있을 때 바로 덮친다 (11/27)
+            if (_pounceAfter && _controller.Behaviour is RogueBehaviour backingOff)
+            {
+                IEnemyState early = backingOff.PickPounceDuringBackoff();
+                if (early != null)
+                {
+                    _pounceAfter = false;
+                    _controller.ChangeState(early);
+                    return;
+                }
+            }
+
             EnemyMotor motor = _controller.Motor;
             motor.MoveTo(_retreatPoint, RetreatStoppingDistance);
             _controller.Anim.SetMoveSpeed(motor.CurrentSpeed);

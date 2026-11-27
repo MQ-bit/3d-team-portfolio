@@ -21,8 +21,6 @@ namespace BoneBreaker
         public static HeroUpgrades Current { get; private set; }
 
         public HeroUpgradeData Data => _data;
-        public int MaxRank => _data != null ? _data.MaxRank : 0;
-
         /// <summary>단계가 바뀐 뒤 (UI).</summary>
         public event Action Changed;
 
@@ -51,10 +49,11 @@ namespace BoneBreaker
         public static float CurrentBonus(ClassType heroClass, HeroUpgrade upgrade) =>
             Current != null ? Current.Bonus(heroClass, upgrade) : 0f;
 
+        // 단계 상한은 없다 (11/27). 데이터가 없거나 올릴 단계가 0 이하면 올릴 수 없다
         public bool CanAdd(ClassType heroClass, HeroUpgrade upgrade, int count = 1) =>
-            _data != null && count > 0 && Rank(heroClass, upgrade) + count <= _data.MaxRank;
+            _data != null && count > 0;
 
-        /// <summary>hero(파티원)의 강화를 count단계 올린다. 최대 단계를 넘거나 파티원이 아니면 false.</summary>
+        /// <summary>hero(파티원)의 강화를 count단계 올린다. 파티원이 아니면 false.</summary>
         public bool TryAddRanks(GameObject hero, HeroUpgrade upgrade, int count = 1)
         {
             if (hero == null || !Party.TryGetMember(hero, out PartyMember member) || !CanAdd(member.Class, upgrade, count))

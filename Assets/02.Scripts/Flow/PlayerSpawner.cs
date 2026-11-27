@@ -45,6 +45,10 @@ namespace BoneBreaker
 
             upgrades.Init(_upgrades);
             PartyFactory.Join(Player, classType, true);
+            if (!Player.TryGetComponent<UI_LevelUpReward>(out _))
+            {
+                Player.AddComponent<UI_LevelUpReward>();
+            }
 
             _playerHealth = Player.GetComponent<Health>();
             if (_playerHealth != null)

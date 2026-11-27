@@ -45,8 +45,8 @@ namespace BoneBreaker
         [Header("습격 방 (가안, 11/26)")]
         [Tooltip("가안. 한 번 습격에 몰려오는 무리 횟수")]
         [SerializeField, Min(1)] private int _raidWaveCount = 3;
-        [Tooltip("가안. 한 무리의 잡몹 수 = 지금 진행 구간의 잡몹 동시 수(SpawnTableData) × 이 배율")]
-        [SerializeField, Min(0f)] private float _raidMinionRatio = 0.5f;
+        [Tooltip("가안. 한 무리의 잡몹 수 = 지금 진행 구간의 잡몹 동시 수(SpawnTableData) × 이 배율. 11/27 0.5 → 1.2 (습격은 평소보다 많이)")]
+        [SerializeField, Min(0f)] private float _raidMinionRatio = 1.2f;
         [Tooltip("가안. 한 무리를 방 안 몇 군데로 나눠 내는지 (최소, 최대)")]
         [SerializeField] private Vector2Int _raidGroupsPerWave = new Vector2Int(2, 3);
         [Tooltip("가안. 한 군데에서 나오는 적이 퍼지는 반지름 (m)")]
