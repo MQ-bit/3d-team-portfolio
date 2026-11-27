@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f51529f157f24220b3f28058999a0194, type: 3}
   m_Name: HeroUpgradeData
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.HeroUpgradeData
-  _healthPerRank: 15
-  _basicDamagePerRank: 0.05
-  _skillDamagePerRank: 0.05
-  _skillRecoveryPerRank: 0.04
-  _resourceRecoveryPerRank: 0.5
-  _resourceCapacityPerRank: 10
+  _healthPerRank: 22.5
+  _basicDamagePerRank: 0.075
+  _skillDamagePerRank: 0.075
+  _skillRecoveryPerRank: 0.06
+  _resourceRecoveryPerRank: 0.75
+  _resourceCapacityPerRank: 15
