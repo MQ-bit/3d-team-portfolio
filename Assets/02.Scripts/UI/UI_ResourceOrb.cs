@@ -232,9 +232,11 @@ internal sealed class UI_OrbRefill
     private readonly Image _fill;
     private float _opacity;
 
-    // 물결 윗선 (UI_OrbLiquid 셰이더): 높이 대비 진폭, 평소엔 잔잔하고 차오르거나 출렁일 때 커진다
-    private const float WaveRestAmp = 0.015f;     // 구슬 높이 164 기준 약 2.5px
-    private const float WaveMotionAmp = 0.03f;
+    // 물결 윗선 (UI_OrbLiquid 셰이더): 높이 대비 진폭. 값이 바뀌면 크게 출렁이고, 멈춘 뒤 서서히 잔잔해진다
+    private const float WaveRestAmp = 0.012f;     // 구슬 높이 164 기준 약 2px
+    private const float WaveMotionAmp = 0.045f;   // 약 7px
+    private const float SloshDecay = 1.6f;        // 출렁임이 줄어드는 빠르기 (1/초, 약 2초 뒤 거의 잔잔)
+    private float _slosh;
     private const float WaveRestSpeed = 2.2f;
     private const float WaveMotionSpeed = 5f;
     private static readonly int LevelId = Shader.PropertyToID("_Level");
@@ -273,6 +275,7 @@ internal sealed class UI_OrbRefill
     public void Reset()
     {
         _opacity = 0f;
+        _slosh = 0f;
     }
 
     /// <summary>
@@ -309,8 +312,11 @@ internal sealed class UI_OrbRefill
     // 수면 빛도 셰이더가 물결 윗선을 따라 그린다 (따로 띄운 이미지는 물결과 어긋나 보였다)
     private void UpdateWaves(float motion, float deltaTime, Vector4 surfaceSize, Color surfaceColor, float surfaceGlow)
     {
-        _wavePhase += Mathf.Lerp(WaveRestSpeed, WaveMotionSpeed, motion) * deltaTime;
-        float amp = Mathf.Lerp(WaveRestAmp, WaveMotionAmp, motion);
+        // 움직이면 바로 커지고, 멈추면 지수적으로 줄어 크게 흔들리다 점점 잔잔해진다
+        _slosh = Mathf.Max(motion, _slosh * Mathf.Exp(-SloshDecay * deltaTime));
+        float eased = _slosh * _slosh * (3f - 2f * _slosh);
+        _wavePhase += Mathf.Lerp(WaveRestSpeed, WaveMotionSpeed, eased) * deltaTime;
+        float amp = Mathf.Lerp(WaveRestAmp, WaveMotionAmp, eased);
         foreach ((Image layer, Material material) in _waves)
         {
             if (layer == null)
