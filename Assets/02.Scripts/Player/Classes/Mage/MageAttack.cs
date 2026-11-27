@@ -12,7 +12,8 @@ namespace BoneBreaker
         [SerializeField] private CrossbowBolt _projectilePrefab;
         [SerializeField] private Material _shockwaveEffectMaterial;
         [SerializeField] private MageGravityFieldVfx _gravityFieldVfx;
-        [SerializeField] private ElectricShockBuff _gravityShockBuff;
+        [Tooltip("중력장 둔화 효과 (유지 연출: 감전 표시). 비우면 연출 없는 기본 둔화")]
+        [SerializeField] private StatusDef _gravitySlowStatus;
         [SerializeField] private Transform _muzzle; // 지팡이 끝. 비우면 몸 앞 고정 위치에서 발사한다.
 
         private PlayerMovement _movement;

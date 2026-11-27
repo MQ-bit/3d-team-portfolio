@@ -4,9 +4,9 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 마법사 우클릭 중력장: 조준 지면 점에 반경 radius의 구 범위를 seconds 동안 둔다. 안에 있는 적에게 짧은 둔화를 계속 다시 걸고(나가면 곧 풀린다),
-    /// 둔화가 걸린 동안만 감전 표시(ElectricShockBuff)를 붙인다. 바닥 연출은 MageGravityFieldVfx가 따로 맡는다.
-    /// 둔화 면역은 받는 쪽(IStatusFilter)이 정하고, 면역이라 둔화가 안 걸린 적에게는 감전 표시도 붙이지 않는다.
+    /// 마법사 우클릭 중력장: 조준 지면 점에 반경 radius의 구 범위를 seconds 동안 둔다. 안에 있는 적에게 짧은 둔화를 계속 다시 건다(나가면 곧 풀린다).
+    /// 둔화는 중력장 둔화 효과(StatusDef, 종류 Slow)로 걸고, 감전 표시는 그 효과의 유지 연출로 대상의 StatusVfxPresenter가 띄운다.
+    /// 바닥 연출은 MageGravityFieldVfx가 따로 맡는다. 둔화 면역은 받는 쪽(IStatusFilter)이 정하고, 안 걸리면 감전 표시도 없다.
     /// </summary>
     public sealed class MageGravityField : MonoBehaviour
     {
@@ -16,20 +16,17 @@ namespace BoneBreaker
 
         private static readonly List<IDamageable> Found = new();
 
-        private readonly Dictionary<IDamageable, ElectricShockBuff> _buffs = new();
-        private readonly HashSet<IDamageable> _inside = new();
-        private readonly List<IDamageable> _leaving = new();
-
         private GameObject _caster;
         private SkillData _skill;
-        private ElectricShockBuff _buffPrefab;
+        private StatusDef _slowStatus;
         private float _radius;
         private float _speedMultiplier;
         private float _endTime;
         private float _nextRefresh;
 
+        /// <summary>slowStatus가 비어 있으면 연출 없는 기본 둔화(StatusType.Slow)로 건다.</summary>
         public static MageGravityField Spawn(GameObject caster, SkillData skill, Vector3 center, float radius, float seconds,
-                                             float speedMultiplier, ElectricShockBuff buffPrefab)
+                                             float speedMultiplier, StatusDef slowStatus)
         {
             if (seconds <= 0f || radius <= 0f)
                 return null;
@@ -40,7 +37,7 @@ namespace BoneBreaker
             field._skill = skill;
             field._radius = radius;
             field._speedMultiplier = Mathf.Clamp01(speedMultiplier);
-            field._buffPrefab = buffPrefab;
+            field._slowStatus = slowStatus;
             field._endTime = Time.time + seconds;
             field.Refresh();
             return field;
@@ -61,55 +58,16 @@ namespace BoneBreaker
         private void Refresh()
         {
             _nextRefresh = Time.time + RefreshInterval;
-            _inside.Clear();
             SkillTargeting.FindEnemies(_caster, transform.position, _radius, Found);
+            float seconds = RefreshInterval + LingerSeconds;
             foreach (IDamageable target in Found)
             {
                 if (!target.IsAlive || target is not Component component || !component.TryGetComponent(out IStatusReceiver receiver))
                     continue;
-                receiver.Apply(new StatusEffect(StatusType.Slow, RefreshInterval + LingerSeconds, _speedMultiplier, _caster, _skill));
-                if (!receiver.Has(StatusType.Slow))
-                    continue;
-                _inside.Add(target);
-                if (!_buffs.TryGetValue(target, out ElectricShockBuff buff) || buff == null)
-                {
-                    buff = ElectricShockBuff.Attach(_buffPrefab, component);
-                    if (buff == null) continue;
-                    _buffs[target] = buff;
-                }
-
-                buff.Keep();
+                receiver.Apply(_slowStatus != null
+                    ? new StatusEffect(_slowStatus, seconds, _caster, _speedMultiplier, _skill)
+                    : new StatusEffect(StatusType.Slow, seconds, _speedMultiplier, _caster, _skill));
             }
-
-            // 범위를 나갔거나 죽었거나 풀로 돌아간 적의 감전 표시를 끈다
-            foreach (KeyValuePair<IDamageable, ElectricShockBuff> entry in _buffs)
-            {
-                if (!_inside.Contains(entry.Key))
-                    _leaving.Add(entry.Key);
-            }
-
-            foreach (IDamageable target in _leaving)
-            {
-                Release(_buffs[target]);
-                _buffs.Remove(target);
-            }
-
-            _leaving.Clear();
-        }
-
-        private static void Release(ElectricShockBuff buff)
-        {
-            if (buff == null) return;
-            // 풀로 돌아가 꺼진 적에 붙어 있으면 Update가 돌지 않으니 바로 지운다
-            if (!buff.isActiveAndEnabled) Destroy(buff.gameObject);
-            else buff.Release();
-        }
-
-        private void OnDestroy()
-        {
-            foreach (ElectricShockBuff buff in _buffs.Values)
-                Release(buff);
-            _buffs.Clear();
         }
     }
 }

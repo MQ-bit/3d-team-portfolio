@@ -71,34 +71,28 @@ public static class TraitFeedback
         }
     }
 
-    /// <summary>B 상태 버프형 (이동 속도): 발밑 반딧불이 오라의 세기 0~1. 0이면 꺼진다. source는 특성마다 다른 키.</summary>
-    public static void SpeedAura(GameObject owner, object source, float intensity)
+    /// <summary>
+    /// B 상태 버프형 (이동 속도·보호 등): 특성이 건 버프를 상태 효과로 건다. 연출은 status(StatusDef)에 연결된 유지 연출을 StatusVfxPresenter가 띄운다.
+    /// 출처는 캐릭터 자신이다. seconds가 0이면 Unbuff로 풀 때까지 유지한다. status가 비어 있으면 아무것도 하지 않는다.
+    /// </summary>
+    public static void Buff(GameObject owner, StatusDef status, float seconds, float intensity = 1f)
     {
-        if (TryGet(owner, out TraitFeedbackPlayer player))
+        if (owner != null && status != null && owner.TryGetComponent(out IStatusReceiver receiver))
         {
-            player.SetSpeedAura(source, intensity);
+            receiver.Apply(new StatusEffect(status, seconds, owner, 0f, null, DamageKind.Skill, intensity));
         }
     }
 
-    /// <summary>B 상태 버프형 (보호): 몸이 서서히 흑철로 변하기 시작한다 (회피 시작). 끝나는 시각은 Harden이 정한다.</summary>
-    public static void HardenBegin(in TraitHost host)
+    /// <summary>Buff로 건 상태 효과를 푼다.</summary>
+    public static void Unbuff(GameObject owner, StatusDef status)
     {
-        if (TryGet(host.Owner, out TraitFeedbackPlayer player))
+        if (owner != null && status != null && owner.TryGetComponent(out IStatusReceiver receiver))
         {
-            player.BeginHarden();
+            receiver.Remove(status, owner);
         }
     }
 
-    /// <summary>B 상태 버프형 (보호): 지금부터 seconds 동안 흑철을 유지한 뒤 원래대로 돌아간다 (재질만 바꾼다).</summary>
-    public static void Harden(in TraitHost host, float seconds)
-    {
-        if (TryGet(host.Owner, out TraitFeedbackPlayer player))
-        {
-            player.PlayHarden(seconds);
-        }
-    }
-
-    /// <summary>B 상태 버프형 (해제): 둔화가 풀리는 순간 사방으로 퍼지는 공기 파동.</summary>
+    /// <summary>둔화를 풀어 내는 순간 사방으로 퍼지는 공기 파동.</summary>
     public static void Whirl(in TraitHost host)
     {
         if (TryGet(host.Owner, out TraitFeedbackPlayer player))

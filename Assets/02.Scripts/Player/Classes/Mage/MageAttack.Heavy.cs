@@ -89,7 +89,7 @@ namespace BoneBreaker
         {
             float seconds = TraitValue(SkillSlot.Heavy, Stat.Duration, _heavy.Get(Stat.Duration, 1));
             float speed = TraitValue(SkillSlot.Heavy, Stat.MoveSpeedMul, _heavy.Get(Stat.MoveSpeedMul, 1));
-            MageGravityField.Spawn(gameObject, _heavy, _heavyTarget, _heavyRadius, seconds, speed, _gravityShockBuff);
+            MageGravityField.Spawn(gameObject, _heavy, _heavyTarget, _heavyRadius, seconds, speed, _gravitySlowStatus);
             MageGravityFieldVfx.Play(_gravityFieldVfx, _heavyGround, _heavyNormal, _heavyRadius, seconds);
         }
 
