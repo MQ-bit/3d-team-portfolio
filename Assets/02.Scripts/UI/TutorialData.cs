@@ -95,7 +95,7 @@ public enum TutorialTrigger
     CombatStart,        // 처음 근처에 적이 나타났을 때
     PlayerHurt,         // 조종 중인 캐릭터가 처음 맞았을 때
     HitsLanded,         // 조종 중인 캐릭터가 Count번 맞혔을 때
-    SkillAffordable,    // 처음 특성 포인트가 생겼을 때 (11/26 뼈 재화 → 레벨로 되돌림, 이름은 에셋 호환으로 유지)
+    SkillAffordable,    // 처음 특성을 얻었을 때 = 레벨업 증강 카드를 처음 고른 뒤 (11/27, 이름은 에셋 호환으로 유지)
     SkillUnlocked,      // Slot 칸이 열렸을 때
     JailInRange,        // 감옥 앞에 서서 F 대상이 됐을 때
     WallInRange,        // 막힌 벽 앞

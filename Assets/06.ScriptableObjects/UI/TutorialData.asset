@@ -163,7 +163,7 @@ MonoBehaviour:
     OnlyInCombat: 0
     Urgent: 0
     Title: "레벨 업"
-    Body: "빛나는 스킬 칸을 눌러 특성을 골라."
+    Body: "레벨이 오르면 특성 카드가 떠. 고른 특성은 그 스킬에 붙어."
     Keys: []
   - Id: Berserker.Q
     Class: 1
