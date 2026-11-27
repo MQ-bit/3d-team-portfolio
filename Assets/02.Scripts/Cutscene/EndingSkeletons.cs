@@ -116,7 +116,7 @@ public sealed class EndingSkeletons : MonoBehaviour
         SpeechBubbles.Clear();
     }
 
-    // 엔딩이 끝나면(건너뛰기 포함) 말풍선을 치워 후일담·결과 화면에 남지 않게 한다
+    // 엔딩이 끝나면 말풍선을 치워 후일담·결과 화면에 남지 않게 한다
     private void OnFinished()
     {
         _done = true;

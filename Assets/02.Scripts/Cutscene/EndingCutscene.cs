@@ -7,7 +7,7 @@ using Object = UnityEngine.Object;
 
 /// <summary>
 /// 탈출 엔딩 연출 (Ending 씬): 세 직업이 탈출문 앞에 모이고, 광전사가 무기로 문을 내려쳐 박살 내면 바깥 빛이 쏟아져 들어오고
-/// 셋이 빛 속으로 걸어 나간다. 장면 흐름은 Timeline(04.Art/Cutscene/Ending/Ending.playable)이 정하고, 재생·건너뛰기·다음 씬·진동은 CutscenePlayer가 맡는다.
+/// 셋이 빛 속으로 걸어 나간다. 장면 흐름은 Timeline(04.Art/Cutscene/Ending/Ending.playable)이 정하고, 재생·배속·다음 씬·진동은 CutscenePlayer가 맡는다.
 /// 이 컴포넌트가 맡는 것:
 /// - 시작할 때 세 직업 캐릭터를 자리(Timeline이 움직이는 슬롯)에 외형만 남겨 세우고, 각 몸 동작 트랙에 Animator를 연결한 뒤 재생한다.
 /// - Timeline 신호를 받아 문 파괴를 낸다: 문짝을 숨기고 나무 조각을 물리로 튕겨 내고, 먼지·불티·진동·효과음.
