@@ -19,6 +19,10 @@ namespace BoneBreaker
         // 가장자리를 항상 투명하게 둬서 맵이 없는 곳이 칠해지지 않게 한다
         private const int MarginTiles = 1;
 
+        // 아이콘 둘레 어두운 테두리 (연출 값). 밝은 바닥·벽선 위에서도 아이콘이 묻히지 않게 한다
+        private static readonly Color IconOutlineColor = new Color(0.05f, 0.04f, 0.03f, 0.9f);
+        private static readonly Vector2 IconOutlineDistance = new Vector2(1.5f, 1.5f);
+
         [Tooltip("색·크기·보기 거리 (06.ScriptableObjects/Dungeon/MinimapData)")]
         [SerializeField] private MinimapData _data;
         [Tooltip("지도를 그릴 RawImage (HUD MiniMap/Mask/MapImage)")]
@@ -401,6 +405,10 @@ namespace BoneBreaker
                 Image image = iconObject.GetComponent<Image>();
                 image.raycastTarget = false;
                 image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                Outline outline = iconObject.AddComponent<Outline>();
+                outline.effectColor = IconOutlineColor;
+                outline.effectDistance = IconOutlineDistance;
+                outline.useGraphicAlpha = true;
                 _icons.Add(image);
             }
 
