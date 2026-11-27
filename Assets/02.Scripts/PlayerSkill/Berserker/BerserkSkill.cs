@@ -256,6 +256,12 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
     /// <summary>광폭화 중인지 (변신을 마치고 버프가 걸린 동안). 탈진 중은 아니다.</summary>
     public bool IsBerserk => _buffed;
 
+    /// <summary>
+    /// 지금 평타가 맞으면 광폭화 피흡이 흡혈 연출을 띄우는지 (회복 상한이 남은 광폭화 중).
+    /// 평타 회복 특성(전투 문양)은 이때 자기 회복 연출을 띄우지 않아, 한 타격에 흡혈 줄기가 두 번 겹치지 않게 한다.
+    /// </summary>
+    public bool ShowsLifesteal => _buffed && !_exhausted && _lifestealRate > 0f && _healed < _lifestealCap;
+
     /// <summary>광폭화 중에는 어떤 상태 이상도 받지 않는다 (StatusReceiver가 Apply 때 묻는다). 탈진 중에는 다시 받는다.</summary>
     public bool Filter(in StatusEffect effect, ref float duration)
     {
@@ -628,8 +634,9 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
 
         float healed = Health.Heal(amount);
         _healed += healed;
-        // 추가 타격은 같은 대상·같은 자리라 연출은 원래 타격에만 띄운다
-        if (healed > 0f && !SkillDamage.IsDealingBonus)
+        // 추가 타격은 같은 대상·같은 자리라 연출은 원래 타격에만 띄운다.
+        // E 소용돌이는 벤 적들에게서 마무리 때 한꺼번에 흡혈 줄기를 끌어오므로, 벨 때마다 따로 띄우지 않는다
+        if (healed > 0f && !SkillDamage.IsDealingBonus && report.Info.Slot != SkillSlot.E)
         {
             PlayDrain(report.Target);
         }
