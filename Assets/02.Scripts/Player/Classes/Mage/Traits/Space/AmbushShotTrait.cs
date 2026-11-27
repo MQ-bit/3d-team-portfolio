@@ -16,6 +16,8 @@ namespace BoneBreaker
 
         [SerializeField, Min(0f)] private float _window;
         [SerializeField, Min(0f)] private float _bonusDamage;
+        [Tooltip("강화가 준비된 동안 거는 버프 효과 (손에 마력 충전). 강화된 마력탄이 나가거나 시간이 지나면 풀린다. 비우면 표시하지 않는다")]
+        [SerializeField] private StatusDef _status;
 
         public override IDisposable Bind(TraitHost host)
         {
@@ -47,6 +49,7 @@ namespace BoneBreaker
                 _expiresAt = Time.time + _trait._window;
                 // 순간이동 직후 강화가 준비됐다는 표시
                 TraitFeedback.Pulse(_host);
+                TraitFeedback.Buff(_host.Owner, _trait._status, _trait._window);
             }
 
             public float ConsumeBonus()
@@ -55,6 +58,7 @@ namespace BoneBreaker
                     return 0f;
 
                 _expiresAt = float.NegativeInfinity;
+                TraitFeedback.Unbuff(_host.Owner, _trait._status);
                 _host.Timers.TryProc(_host.Trait, 0f);
                 // 강화된 마력탄이 나가는 순간: 손앞(총구 쪽)에 강화 섬광
                 Transform owner = _host.Owner.transform;
@@ -66,6 +70,7 @@ namespace BoneBreaker
             {
                 if (_dodge != null)
                     _dodge.Teleported -= OnTeleported;
+                TraitFeedback.Unbuff(_host.Owner, _trait._status);
                 if (_attack != null && _attack.AmbushShot == this)
                     _attack.AmbushShot = null;
             }

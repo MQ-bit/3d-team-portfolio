@@ -15,6 +15,8 @@ public class SlowOnHitTrait : TraitBehaviour
     [SerializeField, Min(0f)] private float _seconds;
     [Tooltip("이동 속도 감소 비율 (0.25 = 25% 감소)")]
     [SerializeField, Range(0f, 1f)] private float _slowRatio;
+    [Tooltip("걸 둔화 효과 (종류가 Slow인 StatusDef). 특성마다 다른 연출을 붙인다. 비우면 공용 둔화로 건다")]
+    [SerializeField] private StatusDef _status;
 
     public override IDisposable Bind(TraitHost host)
     {
@@ -46,7 +48,10 @@ public class SlowOnHitTrait : TraitBehaviour
                 return;
             }
 
-            receiver.Apply(new StatusEffect(StatusType.Slow, _trait._seconds, 1f - _trait._slowRatio, _host.Owner));
+            float multiplier = 1f - _trait._slowRatio;
+            receiver.Apply(_trait._status != null
+                ? new StatusEffect(_trait._status, _trait._seconds, _host.Owner, multiplier)
+                : new StatusEffect(StatusType.Slow, _trait._seconds, multiplier, _host.Owner));
         }
     }
 }

@@ -1,38 +1,45 @@
+using BoneBreaker;
 using UnityEngine;
 
 /// <summary>
-/// 감전 표시: 대상 몸을 감싸는 지직거리는 전기 줄기와 튀는 불꽃. 거는 쪽(마법사 중력장)이 대상이 범위 안에 있는 동안 Keep()을 계속 부르고,
-/// 나가면 Release()로 끈다. Keep()이 끊기면(거는 쪽이 갑자기 사라짐) 스스로 꺼진다.
+/// 감전 표시: 대상 몸을 감싸는 지직거리는 전기 줄기와 튀는 불꽃 (IStatusVfx).
+/// 중력장 둔화 효과(StatusDef)의 유지 연출로 연결해 두면, 둔화가 걸린 동안 StatusVfxPresenter가 켜고 풀리면 끈다.
 /// 대상의 콜라이더 크기에 맞춰 줄기를 감는다.
 /// </summary>
-public sealed class ElectricShockBuff : MonoBehaviour
+public sealed class ElectricShockBuff : MonoBehaviour, IStatusVfx
 {
-    // Keep()이 이만큼 끊기면 스스로 끈다 (연출 여유값)
-    private const float OrphanSeconds = 0.6f;
-
     [SerializeField] private ElectricArcs _arcs;
     [SerializeField] private ParticleSystem _sparks;
     [SerializeField, Min(0.01f)] private float _fadeInSeconds = 0.12f;
     [SerializeField, Min(0.01f)] private float _fadeOutSeconds = 0.2f;
 
     private float _intensity;
-    private float _lastKeep;
     private bool _released;
 
-    public static ElectricShockBuff Attach(ElectricShockBuff prefab, Component target)
+    public void Begin(in StatusVfxContext context)
     {
-        if (prefab == null || target == null) return null;
-        Transform host = target.transform;
-        ElectricShockBuff buff = Instantiate(prefab, host);
-        buff.FitTo(host);
-        buff._lastKeep = Time.time;
-        return buff;
+        if (context.Target == null)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        transform.SetParent(context.Target, false);
+        FitTo(context.Target);
     }
 
-    public void Keep() => _lastKeep = Time.time;
-
-    public void Release()
+    public void SetIntensity(float intensity)
     {
+    }
+
+    public void End(bool immediate)
+    {
+        if (immediate)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
         if (_released) return;
         _released = true;
         if (_sparks != null) _sparks.Stop(true, ParticleSystemStopBehavior.StopEmitting);
@@ -73,7 +80,6 @@ public sealed class ElectricShockBuff : MonoBehaviour
 
     private void Update()
     {
-        if (!_released && Time.time - _lastKeep > OrphanSeconds) Release();
         float target = _released ? 0f : 1f;
         float seconds = _released ? _fadeOutSeconds : _fadeInSeconds;
         _intensity = Mathf.MoveTowards(_intensity, target, Time.deltaTime / seconds);

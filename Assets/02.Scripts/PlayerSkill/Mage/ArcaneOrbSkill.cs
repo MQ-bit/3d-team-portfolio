@@ -34,9 +34,13 @@ public class ArcaneOrbSkill : SkillBehaviour
     private const float FlightTimeoutMargin = 1f;
     // 시전 중 조준 방향 유지를 매 프레임 이만큼 앞으로 늘린다 (끝나면 곧 풀린다)
     private const float FacingHoldRefresh = 0.1f;
+    // 가속 왜곡 띠가 다 자란 구체 중심에서 양옆으로 벌어지는 거리(m). 밝은 원반(반지름 약 4m)의 가장자리에 걸친다 (연출 파라미터)
+    private const float SwiftWakeSideOffset = 3.8f;
 
     [SerializeField] private GameObject _orbPrefab;
     [SerializeField] private GameObject _explosionPrefab;
+    [Tooltip("특성 \"가속하는 특이점\"처럼 구체가 기본보다 빠를 때 원반 양옆에 한 줄씩 붙이는 투명 왜곡 띠 (TrailRenderer, 뒤 화면을 휘게 그린다). 비우면 없다")]
+    [SerializeField] private TrailRenderer _swiftWake;
 
     private readonly List<IDamageable> _targets = new();
     private SpellPreparation _preparation;
@@ -150,12 +154,25 @@ public class ArcaneOrbSkill : SkillBehaviour
 
         var orb = SkillProjectile.Spawn(_orbPrefab, muzzle);
         orb.PierceEnemies = true;
-        orb.transform.localScale = Vector3.one * StartOrbScale;
+        // 특성(거대한 특이점 등)으로 끌어당김 반경이 바뀌면 구체·원반을 같은 비율로 키워 보이는 범위를 판정에 맞춘다
+        float pullScale = SizeRatio(cast, SkillKeys.PullRadius);
+        orb.transform.localScale = Vector3.one * (StartOrbScale * pullScale);
         // 경사면을 따라 날 때 원반·렌즈도 그 면과 나란히 눕힌다
         BlackHoleVfx blackHole = orb.GetComponent<BlackHoleVfx>();
+        TrailRenderer[] wakes = AttachSwiftWakes(cast, orb.transform, direction);
+        float wakeWidth = wakes != null ? wakes[0].widthMultiplier : 0f;
         orb.Moved += projectile =>
         {
-            projectile.transform.localScale = Vector3.one * OrbScale(projectile.Traveled);
+            projectile.transform.localScale = Vector3.one * (OrbScale(projectile.Traveled) * pullScale);
+            // 왜곡 띠도 구체가 부푸는 만큼 넓어진다 (손앞의 작은 점에서 넓은 띠가 나오지 않게). 옆으로 벌어진 거리는 구체 크기를 따라간다
+            if (wakes != null)
+            {
+                foreach (TrailRenderer wake in wakes)
+                {
+                    wake.widthMultiplier = wakeWidth * OrbScale(projectile.Traveled) / MaxOrbScale * pullScale;
+                }
+            }
+
             if (blackHole != null)
             {
                 blackHole.GroundNormal = projectile.GroundNormal;
@@ -183,6 +200,17 @@ public class ArcaneOrbSkill : SkillBehaviour
                            {
                                arrived = true;
                                pull.enabled = false;
+                               // 왜곡 띠는 구체와 함께 지워지지 않고 남은 꼬리가 마저 사라진다
+                               if (wakes != null)
+                               {
+                                   foreach (TrailRenderer wake in wakes)
+                                   {
+                                       wake.transform.SetParent(null, true);
+                                       wake.emitting = false;
+                                       Destroy(wake.gameObject, wake.time);
+                                   }
+                               }
+
                                // 구체는 발밑 지면에서 MuzzleHeight 높이를 지키며 날았으므로 그 아래가 폭발 지점의 지면이다
                                Explode(cast, point - Vector3.up * MuzzleHeight, orb.GroundNormal, orb.Traveled);
                            });
@@ -265,12 +293,45 @@ public class ArcaneOrbSkill : SkillBehaviour
         _mana.ConsumeReserved();
     }
 
+    // 특성 "가속하는 특이점": 구체가 기본 속도보다 빠르면 원반 양옆 가장자리에서 공기가 뒤로 휘는 왜곡 띠 두 줄을 붙인다.
+    // 띠는 원반 아래에 그려지므로(화면 사본을 쓰는 굴곡은 반투명보다 먼저 그린다) 원반 밖으로 벌려 둔다. 빨라진 비율만큼 띠가 길게 늘어진다
+    private TrailRenderer[] AttachSwiftWakes(in SkillCastContext context, Transform orb, Vector3 direction)
+    {
+        float speed = context.Value(SkillKeys.ProjectileSpeed);
+        float baseSpeed = context.Skill != null ? context.Skill.Get(SkillKeys.ProjectileSpeed, context.Rank, speed) : speed;
+        if (_swiftWake == null || baseSpeed <= 0f || speed <= baseSpeed * 1.01f)
+        {
+            return null;
+        }
+
+        // 구체의 자식이라 옆 거리가 구체 크기를 따라간다: 다 자란 크기(MaxOrbScale)에서 SwiftWakeSideOffset만큼 벌어진다
+        Vector3 side = orb.InverseTransformDirection(Vector3.Cross(Vector3.up, direction)).normalized * (SwiftWakeSideOffset / MaxOrbScale);
+        var wakes = new TrailRenderer[2];
+        for (int i = 0; i < wakes.Length; i++)
+        {
+            TrailRenderer wake = Instantiate(_swiftWake, orb);
+            wake.transform.localPosition = i == 0 ? side : -side;
+            wake.time *= speed / baseSpeed;
+            wake.Clear();
+            wakes[i] = wake;
+        }
+
+        return wakes;
+    }
+
     // 처음엔 빠르게, 다 커 갈수록 천천히 부푼다
     private static float OrbScale(float traveled)
     {
         float t = Mathf.Clamp01(traveled / GrowDistance);
         float eased = 1f - (1f - t) * (1f - t) * (1f - t);
         return Mathf.Lerp(StartOrbScale, MaxOrbScale, eased);
+    }
+
+    // 이번 시전 값 ÷ 기본 값 (특성이 바꾼 비율). 기본 값이 없으면 1
+    private static float SizeRatio(in SkillCastContext context, string key)
+    {
+        float baseValue = context.Skill != null ? context.Skill.Get(key, context.Rank) : 0f;
+        return baseValue > 0f ? Mathf.Clamp(context.Value(key) / baseValue, 0.5f, 2f) : 1f;
     }
 
     private void Explode(in SkillCastContext context, Vector3 center, Vector3 groundNormal, float traveled)
@@ -284,7 +345,9 @@ public class ArcaneOrbSkill : SkillBehaviour
             // 경사면에서 터지면 폭발도 그 면과 나란히 눕힌다
             var ground = Quaternion.FromToRotation(Vector3.up, groundNormal);
             GameObject explosion = Instantiate(_explosionPrefab, center + groundNormal * ExplosionHeight, ground);
-            explosion.transform.localScale = Vector3.one * (radius / context.Value(SkillKeys.MaxRadius, radius));
+            // 폭발 프리팹은 기본 최대 반경 크기로 만들어 두었다. 특성으로 반경이 커지면 그만큼 더 크게 터진다
+            float baseMax = context.Skill != null ? context.Skill.Get(SkillKeys.MaxRadius, context.Rank, radius) : radius;
+            explosion.transform.localScale = Vector3.one * (radius / Mathf.Max(0.01f, baseMax));
         }
 
         SkillTargeting.FindEnemies(context.Caster, center, radius, _targets);

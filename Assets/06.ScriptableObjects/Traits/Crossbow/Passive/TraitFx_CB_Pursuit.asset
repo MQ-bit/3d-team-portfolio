@@ -13,3 +13,4 @@ MonoBehaviour:
   m_Name: TraitFx_CB_Pursuit
   m_EditorClassIdentifier: Assembly-CSharp::PursuitHatredTrait
   _moveBonusPerStack: 0.008
+  _status: {fileID: 11400000, guid: 19ef05d548bf3388313e38b08e2c8203, type: 2}

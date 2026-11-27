@@ -10,14 +10,16 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
-  m_Name: Trait_MG_Passive_RecoveryAfterKill
+  m_Name: Trait_MG_Passive_WellspringOrbs
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
   _classType: 2
   _slot: 6
   _tier: 0
   _cost: 1
   _choiceIndex: -1
-  _displayName: "\uCC98\uCE58 \uD6C4 \uD68C\uBCF5"
-  _description: "\uC5EC\uC138 \uBC1C\uB3D9 \uC2DC \uC783\uC740 \uCCB4\uB825\uC758 8%\uB97C \uD68C\uBCF5\uD55C\uB2E4. \uCD5C\uB300 \uCCB4\uB825\uC758 3% \uC0C1\uD55C, \uBC1C\uB3D9 \uAC04\uACA9 5\uCD08."
+  _displayName: "\uC0D8\uC19F\uB294 \uAD6C\uC2AC"
+  _description: "\uB9C8\uBC95 \uAD6C\uC2AC \uD558\uB098\uAC00 \uB2E4\uC2DC \uC0DD\uAE30\uB294
+    \uC2DC\uAC04\uC774 5\uCD08\uC5D0\uC11C 4\uCD08\uB85C \uC904\uC5B4\uB4E0\uB2E4.
+    (\uAC00\uC548)"
   _modifiers: []
-  _behaviour: {fileID: 11400000, guid: 0fde7a31114a42a884ada6f933f06689, type: 2}
+  _behaviour: {fileID: 11400000, guid: d1bebbb2c06f32a46895e70f0c91b22f, type: 2}

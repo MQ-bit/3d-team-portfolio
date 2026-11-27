@@ -1,11 +1,13 @@
+using BoneBreaker;
 using UnityEngine;
 
 /// <summary>
-/// 이동 속도 버프 오라 (발밑 반딧불이): 켜져 있는 동안 발 주변에 작은 빛이 반딧불이처럼 은은하게 깜빡이며 천천히 떠다닌다.
-/// 빛은 캐릭터를 따라 움직인다 (꼬리는 남기지 않는다). 색은 TraitFeedbackPlayer가 직업 색으로 정한다.
-/// 세기(0~1)에 따라 알갱이 수가 바뀌고, 0이 되면 더 만들지 않아 남은 알갱이만 사라진다 (오라 자체는 TraitFeedbackPlayer가 들고 있다가 다시 켠다). 판정·수치는 건드리지 않는다.
+/// 이동 속도 버프 오라 (발밑 반딧불이, IStatusVfx): 켜져 있는 동안 발 주변에 작은 빛이 반딧불이처럼 은은하게 깜빡이며 천천히 떠다닌다.
+/// 이동 속도 버프 효과(StatusDef)의 유지 연출로 연결해 두면 StatusVfxPresenter가 켜고 끈다. 색은 직업 색(StatusDef.TintWithOwnerColor)이다.
+/// 빛은 캐릭터를 따라 움직인다 (꼬리는 남기지 않는다). 세기(0~1)에 따라 알갱이 수가 바뀌고,
+/// 끝나면 더 만들지 않아 남은 알갱이가 사라진 뒤 스스로 지운다. 판정·수치는 건드리지 않는다.
 /// </summary>
-public sealed class TraitSpeedAura : MonoBehaviour
+public sealed class TraitSpeedAura : MonoBehaviour, IStatusVfx
 {
     // 세기 1일 때 초당 만드는 정령 수, 달릴 때 더 만드는 배율 (연출 파라미터)
     private const float SpiritsPerSecond = 9f;
@@ -19,26 +21,49 @@ public sealed class TraitSpeedAura : MonoBehaviour
     private Transform _owner;
     private float _target;
     private float _shown;
+    private bool _ending;
     private Vector3 _lastPos;
 
-    public void Init(Transform owner, Color color)
+    public void Begin(in StatusVfxContext context)
     {
-        _owner = owner;
-        _lastPos = owner.position;
-        transform.position = owner.position;
+        _owner = context.Target;
+        if (_owner == null)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        _lastPos = _owner.position;
+        transform.position = _owner.position;
+        _target = Mathf.Clamp01(context.Intensity);
         if (_spirits != null)
         {
             ParticleSystem.MainModule main = _spirits.main;
-            main.startColor = color;
+            main.startColor = context.Tint;
             SetRate(0f);
             _spirits.Play(true);
         }
     }
 
-    /// <summary>세기 0~1. 0이면 새로 만들지 않고 서서히 사라진다.</summary>
+    /// <summary>세기 0~1.</summary>
     public void SetIntensity(float intensity)
     {
-        _target = Mathf.Clamp01(intensity);
+        if (!_ending)
+        {
+            _target = Mathf.Clamp01(intensity);
+        }
+    }
+
+    public void End(bool immediate)
+    {
+        if (immediate)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        _ending = true;
+        _target = 0f;
     }
 
     private void LateUpdate()
@@ -57,6 +82,12 @@ public sealed class TraitSpeedAura : MonoBehaviour
         _lastPos = pos;
         transform.position = pos;
         SetRate(SpiritsPerSecond * _shown * (speed > RunSpeed ? RunBoost : 1f));
+
+        // 끝난 뒤 남은 알갱이가 다 사라지면 지운다
+        if (_ending && _shown <= 0f && (_spirits == null || _spirits.particleCount == 0))
+        {
+            Destroy(gameObject);
+        }
     }
 
     private void SetRate(float rate)

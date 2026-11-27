@@ -14,3 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.AmbushShotTrait
   _window: 1.5
   _bonusDamage: 1
+  _status: {fileID: 11400000, guid: 648fa0db64b4938438cd37536c82f605, type: 2}

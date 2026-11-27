@@ -60,8 +60,9 @@ public class SpellPreparation : MonoBehaviour
     /// <summary>
     /// seconds 동안 준비한다. 스킬의 Run에서 yield return으로 기다린다.
     /// 끊기면(스킬 Cancel) 이 코루틴도 함께 멈추므로, 스킬은 OnFinished에서 Abort를 불러야 한다.
+    /// haste는 기본 준비 시간 ÷ 이번 준비 시간이다. 1보다 크면(빠른 영창 등) 마법진이 더 빨리 돌고 테두리에 빛이 감돈다.
     /// </summary>
-    public IEnumerator Prepare(SkillBehaviour owner, float seconds)
+    public IEnumerator Prepare(SkillBehaviour owner, float seconds, float haste = 1f)
     {
         Abort();
         _owner = owner;
@@ -79,6 +80,7 @@ public class SpellPreparation : MonoBehaviour
         {
             _circle = Instantiate(_circlePrefab, transform.position, Quaternion.identity);
             _circle.Begin(transform, seconds);
+            _circle.SetHaste(haste);
         }
 
         if (_aura != null)
@@ -95,7 +97,7 @@ public class SpellPreparation : MonoBehaviour
     /// 없으면 seconds만큼 기다리기만 한다.
     /// </summary>
     public static IEnumerator Wait(SpellPreparation preparation, SkillBehaviour owner, float seconds,
-                                   System.Action onReleased)
+                                   System.Action onReleased, float haste = 1f)
     {
         if (preparation == null)
         {
@@ -103,7 +105,7 @@ public class SpellPreparation : MonoBehaviour
             yield break;
         }
 
-        yield return preparation.Prepare(owner, seconds);
+        yield return preparation.Prepare(owner, seconds, haste);
         preparation.Release();
         onReleased?.Invoke();
     }

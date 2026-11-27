@@ -11,7 +11,9 @@ public enum ShakeKind
     BruteCharge = 5,
     RoguePounce = 6,
     // 광폭화 중 모든 공격·행동에 들어가는 아주 약한 흔들림
-    BerserkAction = 7
+    BerserkAction = 7,
+    // 광전사 E 발도 베기가 시작되는 순간의 짧고 날카로운 흔들림
+    BerserkSlash = 8
 }
 
 /// <summary>

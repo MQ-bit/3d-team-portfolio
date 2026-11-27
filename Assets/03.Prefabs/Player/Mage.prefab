@@ -15718,7 +15718,7 @@ MonoBehaviour:
   _projectilePrefab: {fileID: 5284991580754406725, guid: 02a001c54b3e9844b861cc41933e7259, type: 3}
   _shockwaveEffectMaterial: {fileID: 2100000, guid: fd0dece999d64b1492dbd084e48a5699, type: 2}
   _gravityFieldVfx: {fileID: 7965092606288045172, guid: 655497dfea414a447b5ff7d16ee0b89f, type: 3}
-  _gravityShockBuff: {fileID: 5051097017076834439, guid: 403266687ff793d4eafef22b62c9bd1f, type: 3}
+  _gravitySlowStatus: {fileID: 11400000, guid: 9e5f17b33ecefafe863b1fd37b77c868, type: 2}
   _muzzle: {fileID: 5208812631411059711}
 --- !u!114 &8010975042142102418
 MonoBehaviour:
@@ -15899,6 +15899,7 @@ MonoBehaviour:
   _data: {fileID: 11400000, guid: c5e89cd675aabc643a7bf1447bbf440d, type: 2}
   _orbPrefab: {fileID: 3278754189541593117, guid: 381fe15a4058ec04583d98d347d3803c, type: 3}
   _explosionPrefab: {fileID: 8150008709403642819, guid: 1e76181ee9e8f54499305f5d3e55622b, type: 3}
+  _swiftWake: {fileID: 1781713837610254510, guid: 8747a25788694984d90f1aa2919b1c31, type: 3}
 --- !u!114 &3280762179995262422
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16070,7 +16071,7 @@ MonoBehaviour:
   _auraPrefab: {fileID: 7021401832647163223, guid: 4f0498125a53c564cbecb40bb16c491c, type: 3}
   _auraFadeSeconds: 1
   _shardPrefab: {fileID: 8108974738744685613, guid: 7612c912f0069924a8e11aebc8f9c061, type: 3}
-  _markPrefab: {fileID: 7922358990657685682, guid: 1915dcf2a8f095f40ab1be6c03ccd994, type: 3}
+  _poisonStatus: {fileID: 11400000, guid: 2a01a1e893f634fa8abd1988c62ccf05, type: 2}
   _detonatePrefab: {fileID: 8150008709403642819, guid: 26a83b1bc65a56b46bf20c49ce8cc795, type: 3}
   _detonateVfx: {fileID: 5556173334313604257, guid: adb40f2c684713c47ad5040df313b7d4, type: 3}
   _hubDiameter: 0.8
@@ -16127,6 +16128,9 @@ MonoBehaviour:
   _drainPrefab: {fileID: 3230347469598753096, guid: 3fdfc7ba2af9a88438f568da95720af5, type: 3}
   _absorbPrefab: {fileID: 5089475087664277812, guid: cb3ddc7599800b8498a8dc64eb7726a9, type: 3}
   _pulsePrefab: {fileID: 6438971944119134891, guid: 361abfa7add075d41aadda7e9379b340, type: 3}
+  _whirlPrefab: {fileID: 0}
+  _sparkPrefab: {fileID: 3750157265992470894, guid: 69dd896ed17a75c499d15d1046a030b7, type: 3}
+  _sheenPrefab: {fileID: 2070000655074215839, guid: 342bc3824ccd9c64094e3371550dfffc, type: 3}
 --- !u!1 &8355108980175622080
 GameObject:
   m_ObjectHideFlags: 0

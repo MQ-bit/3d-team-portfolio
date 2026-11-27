@@ -23,6 +23,9 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     private const float SettleSmoothSeconds = 0.07f;
     // 다 돈 뒤 정면을 이만큼(도) 이내로 지나쳤으면 정면으로 다시 한 바퀴 돌지 않고 멈춘다 (연출 여유값)
     private const float SettleOvershootDegrees = 45f;
+    // 베기 반경이 기본에서 바뀐 비율로 무기·궤적·회오리를 키울 때의 한계 (연출 파라미터)
+    private const float MinRadiusScale = 0.5f;
+    private const float MaxRadiusScale = 2f;
     private const string BloodSwirlName = "BloodSwirl";
     private const string BloodSprayName = "BloodSpray";
     private const string BloodMistName = "BloodMist";
@@ -128,6 +131,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     private bool _clipSeen;
     private float _slashOpacity = 1f;   // 이번 시전 궤적의 진하기 (동료가 쓰면 옅게)
     private float _stepDistance;   // 이번 시전에서 베며 앞으로 디디는 거리(m, SkillData StepDistance)
+    private float _radiusScale = 1f;   // 이번 시전의 베기 반경 ÷ 기본 반경 (무기·궤적·회오리 크기에 곱한다)
     private float _finishMotionSpeed;
     private float _finishMotionTarget;
     private float _settleVelocity;
@@ -459,6 +463,9 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     {
         _healedThisCast = 0f;
         _stepDistance = context.Value(StepDistanceKey);
+        // 특성(깊은 발도 등)으로 베기 반경이 바뀌면 무기·궤적·회오리를 같은 비율로 키워 보이는 범위를 판정에 맞춘다
+        float baseRadius = context.Skill != null ? context.Skill.Get(SkillKeys.Radius, context.Rank) : 0f;
+        _radiusScale = baseRadius > 0f ? Mathf.Clamp(context.Value(SkillKeys.Radius) / baseRadius, MinRadiusScale, MaxRadiusScale) : 1f;
         StartTornado();
         ApplyWeaponGlow();
         if (_axeTrail != null)
@@ -518,6 +525,11 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     {
         float tickDamage = context.Value(SkillKeys.TickDamage);
         float appliedTotal = 0f;
+        // 베기가 시작되는 첫 틱에 화면을 살짝 흔들어 발도의 무게를 준다 (조작 중인 캐릭터가 아니면 CameraShake가 약하게 한다)
+        if (tickIndex == 0)
+        {
+            CameraShake.Play(ShakeKind.BerserkSlash, gameObject, transform.position, transform.forward);
+        }
 
         SkillTargeting.FindEnemies(gameObject, transform.position, context.Value(SkillKeys.Radius), _targets);
         int drains = 0;
@@ -616,6 +628,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         _tornado = Instantiate(_tornadoPrefab, transform);
         _tornado.transform.localPosition = Vector3.zero;
         _tornado.transform.localRotation = Quaternion.identity;
+        _tornado.transform.localScale *= _radiusScale;
         _bloodSwirl = null;
         _bloodSpray = null;
         _bloodMist = null;
@@ -885,7 +898,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         _weaponGrow = _weaponScaleSeconds > 0f && !_snapWeaponScale
             ? Mathf.MoveTowards(_weaponGrow, target, Time.deltaTime / _weaponScaleSeconds)
             : target;
-        float scale = Mathf.Lerp(1f, _weaponScale, _weaponGrow);
+        float scale = Mathf.Lerp(1f, _weaponScale * _radiusScale, _weaponGrow);
         for (int i = 0; i < _weapons.Length; i++)
         {
             if (_weapons[i] != null)

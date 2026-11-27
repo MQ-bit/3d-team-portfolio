@@ -10,6 +10,10 @@ using UnityEngine;
 [CreateAssetMenu(menuName = "BoneBreaker/Trait Effects/Guard After Dodge", fileName = "TraitFx_")]
 public class GuardAfterDodgeTrait : TraitBehaviour
 {
+    // 회피가 끝났다는 알림을 못 받아도 보호 연출이 남아 있지 않게 하는 최대 시간, 보호 연출을 보여 주는 최소 시간(초) (연출 파라미터)
+    private const float DodgeSafetySeconds = 3f;
+    private const float MinShownSeconds = 0.1f;
+
     [Tooltip("회피가 끝난 뒤 효과가 유지되는 시간(초)")]
     [SerializeField, Min(0f)] private float _windowSeconds;
     [Tooltip("줄이는 공격의 종류 (적의 일반 공격은 Basic)")]
@@ -18,6 +22,8 @@ public class GuardAfterDodgeTrait : TraitBehaviour
     [SerializeField, Range(0f, 1f)] private float _damageMultiplier = 1f;
     [Tooltip("다시 발동하기까지의 간격(초)")]
     [SerializeField, Min(0f)] private float _interval;
+    [Tooltip("회피 중·보호 시간 동안 거는 보호 버프 효과 (연출: 흑철 재질, 겹침 Overwrite). 비우면 연출 없음")]
+    [SerializeField] private StatusDef _status;
 
     /// <summary>받는 피해에 곱하는 배율. 확인 화면이 기댓값으로 읽는다.</summary>
     public float DamageMultiplier => _damageMultiplier;
@@ -49,13 +55,13 @@ public class GuardAfterDodgeTrait : TraitBehaviour
             _health.AddModifier(this);
         }
 
-        // 회피하는 동안 몸이 서서히 흑철로 변하고, 회피가 끝나면 보호 시간만큼 유지된다 (재질만, 회피 모션은 그대로).
-        // 발동 간격 중이라 막지 못할 때는 변하지 않는다
+        // 회피하는 동안 보호 버프 효과를 걸어 몸이 서서히 흑철로 변하고(연출), 회피가 끝나면 보호 시간만큼으로 덮어쓴다.
+        // 효과는 Overwrite 겹침이라 회피 끝에서 시간이 줄어도 그대로 바뀐다. 발동 간격 중이라 막지 못할 때는 걸지 않는다
         private void OnDodgeStarted()
         {
             if (Time.time >= _readyTime)
             {
-                TraitFeedback.HardenBegin(_host);
+                TraitFeedback.Buff(_host.Owner, _trait._status, DodgeSafetySeconds);
             }
         }
 
@@ -63,7 +69,7 @@ public class GuardAfterDodgeTrait : TraitBehaviour
         {
             if (Time.time >= _readyTime)
             {
-                TraitFeedback.Harden(_host, _trait._windowSeconds);
+                TraitFeedback.Buff(_host.Owner, _trait._status, Mathf.Max(MinShownSeconds, _trait._windowSeconds));
             }
         }
 
@@ -79,6 +85,8 @@ public class GuardAfterDodgeTrait : TraitBehaviour
             {
                 _health.RemoveModifier(this);
             }
+
+            TraitFeedback.Unbuff(_host.Owner, _trait._status);
 
             if (_watcher != null)
             {

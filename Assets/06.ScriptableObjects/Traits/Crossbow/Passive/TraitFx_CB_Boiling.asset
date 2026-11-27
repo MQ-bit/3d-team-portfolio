@@ -14,3 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BonusDamageAtMaxHatredTrait
   _slots: 030000000400000005000000
   _bonusRatio: 0.1
+  _status: {fileID: 11400000, guid: c6bda65ff6dd6e7448e0e4769a099341, type: 2}
