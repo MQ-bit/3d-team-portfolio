@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using BoneBreaker;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 [RequireComponent(typeof(PlayerLeveling))]
@@ -523,7 +524,13 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
 
         float age = now - _openedAt;
         _group.alpha = Mathf.Clamp01(age / EnterSeconds);
-        _group.interactable = age >= EnterSeconds + (_cards.Count - 1) * StaggerSeconds;
+        // 공격하며 좌클릭을 누르던 중에 카드가 떠도 확인 없이 골라지지 않게: 잠깐 기다린 뒤, 좌클릭이 떼어져 있을 때만 받기 시작한다
+        // (켜지는 순간 버튼이 떼어져 있으므로 이후의 클릭은 카드를 보고 새로 누른 것이다)
+        if (!_group.interactable && age >= EnterSeconds + (_cards.Count - 1) * StaggerSeconds && age >= UIKit.Theme.LevelUpPickLockSeconds
+            && (Mouse.current == null || !Mouse.current.leftButton.isPressed))
+        {
+            _group.interactable = true;
+        }
         bool anyHovered = false;
         foreach (UI_Card card in _cards)
         {

@@ -37,6 +37,7 @@ MonoBehaviour:
   HoverScale: 1.05
   FadeSeconds: 0.35
   PanelFadeSeconds: 0.5
+  LevelUpPickLockSeconds: 1
   StoneFrame: {fileID: 21300000, guid: a5f4eacb90d3443e893609fb52c95f5d, type: 3}
   StoneFill: {fileID: 21300000, guid: c3d9a4f1e6b84a27a5b0d7e8f2c19b36, type: 3}
   SlotFrame: {fileID: 21300000, guid: 6369bd9422c0a96469e56b98b5d3a83a, type: 3}

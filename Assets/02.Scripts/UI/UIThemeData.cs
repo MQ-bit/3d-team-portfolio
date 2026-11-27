@@ -63,6 +63,8 @@ namespace BoneBreaker
         public float FadeSeconds = 0.35f;
         [Tooltip("결과 화면이 나타나는 시간 (초, 실제 시간)")]
         public float PanelFadeSeconds = 0.5f;
+        [Tooltip("레벨업 카드가 뜬 뒤 클릭을 받지 않는 시간 (초, 실제 시간). 공격하며 좌클릭을 연타하다 카드가 확인 없이 골라지는 것을 막는다")]
+        public float LevelUpPickLockSeconds = 1f;
 
         [Header("인게임 HUD 톤 (결과 화면)")]
         [Tooltip("돌 테두리 (HUD_Frame_Stone). 미니맵 테두리와 같은 회색 돌")]
