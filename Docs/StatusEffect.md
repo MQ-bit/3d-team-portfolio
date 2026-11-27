@@ -113,6 +113,14 @@ public sealed class MyStatusVfx : MonoBehaviour, IStatusVfx
 | `Status_Buff_TraitSpeed` | 버프 | 발밑 반딧불이 (직업 색) | 특성: 추격 본능, 추격자의 증오 |
 | `Status_Buff_SteelGuard` | 버프 (Overwrite) | 흑철 재질 (`VFX_Status_Steel`) | 특성: 철갑 구르기 |
 | `Status_Buff_Berserk` | 버프 | 없음 (변신 연출은 스킬이 맡음) | 광전사 R 광폭화 |
+| `Status_Debuff_CoverSlow` | 디버프 (Slow) | 발밑 금색 고리·볼트 (`VFX_Status_CoverPin`) | 특성: 엄호 사격 (`SlowOnHitTrait._status`) |
+| `Status_Debuff_Binding` | 디버프 (Slow) | 발목 보라 족쇄 (`VFX_Status_Binding`) | 특성: 결박의 조각 (`SlowOnHitTrait._status`) |
+| `Status_Debuff_CraterSlow` | 디버프 (Slow) | 발밑 붉은 고리·불씨 (`VFX_Status_CraterSlow`) | 특성: 착지 분화구 (`LeapSlamSkill._craterSlowStatus` → `SlowZone`) |
+| `Status_Buff_EmpoweredNext` | 버프 | 도끼 손 불씨 + 발밑 고리 (`VFX_Status_EmpoweredHand`, 직업 색) | 특성: 격발하는 투지 (강화된 평타가 나가면 풀림) |
+| `Status_Buff_Ambush` | 버프 | 손 마력 충전 + 발밑 고리 (`VFX_Status_AmbushHand`, 직업 색) | 특성: 기습 사격 (강화탄이 나가면 풀림) |
+| `Status_Buff_MaxHatred` | 버프 | 양손 금빛 불꽃 + 발밑 고리 (`VFX_Status_MaxHatred`, 직업 색) | 특성: 끓어오르는 증오, 응징 사격 (증오 최대 동안) |
+
+손에 붙는 연출은 `StatusHandVfx`(IStatusVfx)가 `handslot.r`/`handslot.l`에 붙인다. 위에서 보면 손이 몸에 가려지기 쉬워 발밑 고리를 함께 둔다.
 
 > 기본 연출 때문에 **적이 경직·둔화될 때 머리 위·발밑에 연출이 새로 보인다.** 원하지 않으면 `StatusVfxLibrary`에서 그 종류를 빼면 된다.
 
