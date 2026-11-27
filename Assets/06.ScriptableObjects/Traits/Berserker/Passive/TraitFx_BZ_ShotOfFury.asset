@@ -16,3 +16,4 @@ MonoBehaviour:
   _empoweredSlot: 0
   _windowSeconds: 2
   _bonusRatio: 0.2
+  _status: {fileID: 11400000, guid: 3bfe464d61f200841aeee85d8b695d48, type: 2}

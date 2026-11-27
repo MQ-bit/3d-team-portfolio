@@ -15,3 +15,4 @@ MonoBehaviour:
   _slot: 3
   _seconds: 0.8
   _slowRatio: 0.25
+  _status: {fileID: 11400000, guid: 7939f0c5024dda74cbbe881564e052df, type: 2}

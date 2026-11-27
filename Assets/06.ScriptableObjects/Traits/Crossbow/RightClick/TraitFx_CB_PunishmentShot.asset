@@ -13,3 +13,4 @@ MonoBehaviour:
   m_Name: TraitFx_CB_PunishmentShot
   m_EditorClassIdentifier: Assembly-CSharp::PunishmentShotTrait
   _cooldownRate: 1.3
+  _status: {fileID: 11400000, guid: c6bda65ff6dd6e7448e0e4769a099341, type: 2}

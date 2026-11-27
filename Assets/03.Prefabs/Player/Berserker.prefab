@@ -1304,6 +1304,7 @@ MonoBehaviour:
   _landingShockwave: {fileID: 5351077697360272060, guid: 110a425eca026424382786e43fec83b2, type: 3}
   _landingRocks: {fileID: 853955894185240966, guid: 10eba7320a5d35a42853dc4e79d506b3, type: 3}
   _craterZone: {fileID: 575842470937628742, guid: 710c0e6c0ef98824fa2bc74cc2391679, type: 3}
+  _craterSlowStatus: {fileID: 11400000, guid: ce4974751ad1df449bfd0829e3b00c91, type: 2}
 --- !u!114 &7447046665315378499
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1703,6 +1704,19 @@ MonoBehaviour:
     m_Bits: 40960
   _intervalSeconds: {x: 30, y: 75}
   _burstSeconds: {x: 2, y: 3.5}
+--- !u!114 &930000000000000019
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98387e93ca5049bbabed756a403ed461, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ClassResource
+  _data: {fileID: 11400000, guid: 955ec4b7e38a4481bef46eb342ca72ae, type: 2}
 --- !u!114 &3738819016538775623
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -22495,16 +22509,3 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 1cab824435418914382262da29fa5ce5, type: 3}
   m_PrefabInstance: {fileID: 8800514476241111367}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &930000000000000019
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2731619382034262831}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 98387e93ca5049bbabed756a403ed461, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::ClassResource
-  _data: {fileID: 11400000, guid: 955ec4b7e38a4481bef46eb342ca72ae, type: 2}
