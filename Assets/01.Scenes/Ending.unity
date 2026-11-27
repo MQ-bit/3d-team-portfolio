@@ -2533,6 +2533,142 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &792549935
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 792549938}
+  - component: {fileID: 792549937}
+  - component: {fileID: 792549936}
+  m_Layer: 0
+  m_Name: EndingStory
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &792549936
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 792549935}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6be4a1ab808f17f4ea7f2e62676b7f76, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EndingEpilogue
+  _player: {fileID: 2074814313}
+  _lines:
+  - "\uBB38\uC9C0\uAE30 \uD574\uACE8\uC740 \uC740\uD1F4 \uC804\uB0A0 \uC2DC\uB9D0\uC11C\uB97C
+    \uC37C\uB2E4. \uC0AC\uC720: \uBB38 \uD30C\uC190 (\uBCF8\uC778 \uD3EC\uD568)."
+  - "\uD0C8\uC625\uC218\uB4E4\uC740 \uC790\uC720\uB97C \uC5BB\uC5C8\uB2E4. \uD574\uACE8\uB4E4\uC740\u2026
+    \uC57C\uADFC\uC744 \uC5BB\uC5C8\uB2E4."
+  _killsLine: "\uC774\uBC88 \uD0C8\uCD9C\uC5D0 \uD718\uB9D0\uB9B0 \uD574\uACE8 {0}\uAD6C.
+    \uB300\uBD80\uBD84 \uAC08\uBE44\uBF08\uAC00 \uBC14\uB00C\uC5B4 \uC870\uB9BD\uB410\uB2E4."
+  _killsLineIndex: 0
+--- !u!114 &792549937
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 792549935}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca575e894761d6649956efd6afec14b8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EndingSkeletons
+  _player: {fileID: 2074814313}
+  _actors:
+  - Name: Guard
+    Prefab: {fileID: 5737067674865004008, guid: fac347c7555bf854bb84d8f90bf77937, type: 3}
+    Position: {x: 0.75, y: 0, z: 7.15}
+    Yaw: 180
+    BubbleSeconds: 2.2
+    Beats:
+    - Time: 0
+      Clip: {fileID: -8597891682817377953, guid: c486043006af9a548aba66e5f6c6f0ec, type: 3}
+      Loop: 1
+      Line: 
+      MoveTo: {x: 0, y: 0, z: 0}
+      MoveSeconds: 0
+      Hop: 0
+      Spin: 0
+    - Time: 2
+      Clip: {fileID: 5428728673001133709, guid: 5b85c322c06f9e7429d6c8d3930fef69, type: 3}
+      Loop: 1
+      Line: "\uC800 \uB0B4\uC77C \uC740\uD1F4\uB780 \uB9D0\uC774\uC5D0\uC694!"
+      MoveTo: {x: 0, y: 0, z: 0}
+      MoveSeconds: 0
+      Hop: 0
+      Spin: 0
+    - Time: 3.97
+      Clip: {fileID: -742123907766471018, guid: c486043006af9a548aba66e5f6c6f0ec, type: 3}
+      Loop: 0
+      Line: 
+      MoveTo: {x: 1.9, y: 0, z: 7.75}
+      MoveSeconds: 0.5
+      Hop: 0.9
+      Spin: 200
+  - Name: Rookie
+    Prefab: {fileID: 9102925886539733621, guid: a79c253500026ff4ebbcc1ddd44c1c7f, type: 3}
+    Position: {x: 2.9, y: 0, z: 7.55}
+    Yaw: 200
+    BubbleSeconds: 2
+    Beats:
+    - Time: 0
+      Clip: {fileID: 1789385927864635141, guid: cef84b87192e77b459a7ea8939c07239, type: 3}
+      Loop: 1
+      Line: 
+      MoveTo: {x: 0, y: 0, z: 0}
+      MoveSeconds: 0
+      Hop: 0
+      Spin: 0
+    - Time: 4.27
+      Clip: {fileID: 2401692041250751285, guid: cef84b87192e77b459a7ea8939c07239, type: 3}
+      Loop: 0
+      Line: "\uC120\uBC30\uC560\uC560\uC560!!"
+      MoveTo: {x: 0, y: 0, z: 0}
+      MoveSeconds: 0
+      Hop: 0
+      Spin: 0
+    - Time: 5.37
+      Clip: {fileID: -134765771845422922, guid: cef84b87192e77b459a7ea8939c07239, type: 3}
+      Loop: 0
+      Line: 
+      MoveTo: {x: 2.9, y: 0, z: 7.55}
+      MoveSeconds: 0.4
+      Hop: 0
+      Spin: 80
+    - Time: 6.37
+      Clip: {fileID: 1789385927864635141, guid: cef84b87192e77b459a7ea8939c07239, type: 3}
+      Loop: 1
+      Line: 
+      MoveTo: {x: 0, y: 0, z: 0}
+      MoveSeconds: 0
+      Hop: 0
+      Spin: 0
+--- !u!4 &792549938
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 792549935}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &876348630
 GameObject:
   m_ObjectHideFlags: 0
@@ -5931,6 +6067,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.EndingResultScreen
   _player: {fileID: 2074814313}
+  _epilogue: {fileID: 792549936}
   _theme: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
   _dungeonSceneName: Dungeon
   _classSelectSceneName: ClassSelect
@@ -6205,3 +6342,4 @@ SceneRoots:
   - {fileID: 1858878115}
   - {fileID: 438848797}
   - {fileID: 2074814316}
+  - {fileID: 792549938}
