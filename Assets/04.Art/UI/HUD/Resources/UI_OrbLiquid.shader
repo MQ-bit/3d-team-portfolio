@@ -14,6 +14,7 @@ Shader "BoneBreaker/UI/OrbLiquid"
         _Freq ("Wave Frequency", Float) = 9
         _LiquidDetail ("Liquid Detail", Range(0, 1)) = 1
         _LiquidPatternScale ("Liquid Pattern Scale", Vector) = (1, 1, 0, 0)
+        _SurfaceSize ("Surface Half Size (uv)", Vector) = (0, 0, 0, 0)
         _SurfaceColor ("Surface Color", Color) = (1, 1, 1, 0)
         _SurfaceGlow ("Surface Front Glow", Float) = 0
 
@@ -94,6 +95,7 @@ Shader "BoneBreaker/UI/OrbLiquid"
             float _Freq;
             float _LiquidDetail;
             float4 _LiquidPatternScale;
+            float4 _SurfaceSize;
             fixed4 _SurfaceColor;
             float _SurfaceGlow;
 
@@ -145,17 +147,36 @@ Shader "BoneBreaker/UI/OrbLiquid"
                 float x = IN.texcoord.x;
                 float ends = saturate(min(_Level, 1.0 - _Level) / 0.05);
                 float wave = (sin(x * _Freq + _Phase) * 0.6 + sin(x * _Freq * 2.3 - _Phase * 1.3) * 0.4) * _Amp * ends;
-                float edge = _Level + wave;
+                // 원근 타원 수면: 물결을 탄 중심선에 놓이고 폭은 구슬 벽까지 꽉 찬다. 액체는 타원 뒤 가장자리까지 차오른다
+                float center = _Level + wave;
+                float halfHeight = _SurfaceSize.y;
+                float xn = (x - 0.5) / max(_SurfaceSize.x, 0.0001);
+                float span = sqrt(saturate(1.0 - xn * xn));
+                float edge = center + halfHeight * span;
                 float aa = max(fwidth(IN.texcoord.y), 0.0005);
                 color.a *= saturate((edge - IN.texcoord.y) / aa + 0.5);
 
-                // 수면: 물결 윗선 바로 아래의 옅은 빛 띠와 윗선의 가는 밝은 선. 둘 다 물결을 그대로 따라가고,
-                // 질감 위에 빛을 더하므로 따로 얹은 판처럼 보이지 않는다
+                // 몸통 부피감: 구슬 가장자리와 아래쪽은 어둡게, 왼쪽 위는 은은하게 밝게
+                float2 p = IN.texcoord * 2.0 - 1.0;
+                float shade = lerp(1.0, 0.62, smoothstep(0.25, 1.0, dot(p, p))) * lerp(0.82, 1.0, IN.texcoord.y);
+                float2 toLight = p - float2(-0.4, 0.25);
+                shade += exp(-dot(toLight, toLight) * 3.0) * 0.12;
+                color.rgb *= shade;
+
+                // 수면 윗면: 질감 위에 빛을 더하고(단색으로 덮지 않는다) 앞쪽으로 갈수록 부드럽게 사라져 몸통과 이어진다.
+                // 앞 가장자리 바로 아래에는 옅은 그늘을 깔아 윗면과 옆면이 꺾이는 느낌만 준다 (딱 떨어지는 선은 없다)
+                float t = (IN.texcoord.y - center) / max(halfHeight * span, 0.0001);   // 앞 -1 ~ 뒤 +1
+                float face = smoothstep(-1.0, -0.35, t) * step(0.0001, halfHeight * span);
+                float frontY = center - halfHeight * span;
+                float underFront = exp(-max(frontY - IN.texcoord.y, 0.0) / 0.035) * step(IN.texcoord.y, frontY);
+                color.rgb *= 1.0 - underFront * 0.18 * _SurfaceColor.a;
+                float3 surfaceLight = lerp(_SurfaceColor.rgb, 1.0, 0.15);
+                color.rgb += surfaceLight * face * (0.16 + 0.10 * saturate(t * 0.5 + 0.5)) * _SurfaceColor.a;
+
+                // 뒤 가장자리(물결 윗선)의 가는 밝은 선. 움직일 때 더 밝다
                 float depth = max(edge - IN.texcoord.y, 0.0);
-                float band = exp(-depth / 0.06);                       // 구슬 높이 164 기준 약 10px
-                float rim = saturate(1.0 - depth / 0.014);             // 약 2px
-                float light = band * 0.35 * _SurfaceColor.a + rim * (0.45 * _SurfaceColor.a + _SurfaceGlow);
-                color.rgb = saturate(color.rgb + lerp(_SurfaceColor.rgb, 1.0, 0.15) * light);
+                float rim = saturate(1.0 - depth / 0.012);
+                color.rgb = saturate(color.rgb + surfaceLight * rim * (0.35 * _SurfaceColor.a + _SurfaceGlow));
 
                 #ifdef UNITY_UI_CLIP_RECT
                 color.a *= UnityGet2DClipping(IN.worldPosition.xy, _ClipRect);

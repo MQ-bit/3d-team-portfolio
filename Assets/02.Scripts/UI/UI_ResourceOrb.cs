@@ -221,10 +221,11 @@ public class UI_ResourceOrb : MonoBehaviour
     }
 }
 
-// 구슬 액체의 수면 연출: 물결 윗선과, 그 선을 따라가는 옅은 빛 띠·가는 밝은 선 (모두 UI_OrbLiquid 셰이더가 그린다)
+// 구슬 액체의 입체 연출: 물결을 타는 원근 타원 수면, 몸통 음영, 윗선의 밝은 선 (모두 UI_OrbLiquid 셰이더가 그린다)
 internal sealed class UI_OrbRefill
 {
     // 연출 값 (게임플레이 수치 아님)
+    private const float SurfaceTilt = 0.17f;      // 수면 타원 높이 = 폭 × 이 값 (위에서 비스듬히 내려다본 느낌)
     private const float FadeSpeed = 2.2f;         // 차오름이 멈춘 뒤 연출이 사라지는 속도 (작을수록 오래 남는다)
     private const float RestingSurface = 0.5f;    // 차오르지 않을 때도 남는 수면 빛 세기
 
@@ -239,6 +240,7 @@ internal sealed class UI_OrbRefill
     private static readonly int LevelId = Shader.PropertyToID("_Level");
     private static readonly int AmpId = Shader.PropertyToID("_Amp");
     private static readonly int PhaseId = Shader.PropertyToID("_Phase");
+    private static readonly int SurfaceSizeId = Shader.PropertyToID("_SurfaceSize");
     private static readonly int SurfaceColorId = Shader.PropertyToID("_SurfaceColor");
     private static readonly int SurfaceGlowId = Shader.PropertyToID("_SurfaceGlow");
     private static Shader _waveShader;
@@ -305,7 +307,7 @@ internal sealed class UI_OrbRefill
     }
 
     // 수면 빛도 셰이더가 물결 윗선을 따라 그린다 (따로 띄운 이미지는 물결과 어긋나 보였다)
-    private void UpdateWaves(float motion, float deltaTime, Color surfaceColor, float surfaceGlow)
+    private void UpdateWaves(float motion, float deltaTime, Vector4 surfaceSize, Color surfaceColor, float surfaceGlow)
     {
         _wavePhase += Mathf.Lerp(WaveRestSpeed, WaveMotionSpeed, motion) * deltaTime;
         float amp = Mathf.Lerp(WaveRestAmp, WaveMotionAmp, motion);
@@ -319,6 +321,7 @@ internal sealed class UI_OrbRefill
             material.SetFloat(LevelId, layer.fillAmount);
             material.SetFloat(AmpId, amp);
             material.SetFloat(PhaseId, _wavePhase);
+            material.SetVector(SurfaceSizeId, surfaceSize);
             material.SetColor(SurfaceColorId, surfaceColor);
             material.SetFloat(SurfaceGlowId, surfaceGlow);
         }
@@ -339,6 +342,16 @@ internal sealed class UI_OrbRefill
         // 평소에도 은은하게 보이고, 움직이는 동안 더 또렷해지며 윗선이 밝게 빛난다
         Color surfaceColor = Color.Lerp(tint, Color.white, 0.08f);
         surfaceColor.a = Mathf.Lerp(RestingSurface, 0.9f, _opacity) * edgeFade;
-        UpdateWaves(Mathf.Clamp01(motion), deltaTime, surfaceColor, motion * 0.6f);
+        // 타원 폭은 그 높이의 액체 폭 전체(구슬 벽까지). 좁으면 양옆에 평평한 어깨가 남아 판처럼 보인다. 움직이는 동안 높이가 살짝 숨쉰다
+        float halfWidth = Chord(fill) * 0.5f;
+        float halfHeight = halfWidth * SurfaceTilt * (1f + 0.08f * Mathf.Cos(Time.unscaledTime * 7f) * motion) * edgeFade;
+        UpdateWaves(Mathf.Clamp01(motion), deltaTime, new Vector4(halfWidth, halfHeight, 0f, 0f), surfaceColor, motion * 0.6f);
+    }
+
+    // 구슬(원) 안에서 높이 fill(0~1)일 때 가로 폭 비율
+    private static float Chord(float fill)
+    {
+        float normalizedHeight = 2f * fill - 1f;
+        return Mathf.Sqrt(Mathf.Max(0f, 1f - normalizedHeight * normalizedHeight));
     }
 }
