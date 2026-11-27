@@ -24,7 +24,10 @@ public class UI_PlayerHealth : MonoBehaviour
     private const float PercentPopScale = 1.3f;
     private static readonly Color GhostColor = new(1f, 0.72f, 0.55f, 0.9f);
     private static readonly Color HitRimColor = new(1f, 0.30f, 0.26f, 1f);
-    private static readonly Color RecoverySurfaceColor = new(0.86f, 0.14f, 0.19f);
+    private static readonly Color RecoverySurfaceColor = new(0.74f, 0.12f, 0.15f);   // 체력 액체 빨강에 맞춘 수면 색
+    // 구슬 % 글자: 경험치 바 레벨 글자(ExpBarOverlay)와 같은 뼈색·검은 윤곽 (자원 구슬도 같은 값을 쓴다)
+    internal static readonly Color PercentColor = new(0.84f, 0.79f, 0.68f, 1f);
+    internal static readonly Color PercentOutlineColor = new(0f, 0f, 0f, 0.8f);
 
     [SerializeField] private UI_HealthGauge _gauge;
 
@@ -40,6 +43,8 @@ public class UI_PlayerHealth : MonoBehaviour
     private float _flashUntil;
     private Text _percent;
     private float _percentShownAt = -100f;
+    private float _lastHealthRatio = -1f;
+    private const float HealShowStep = 0.005f;      // 한 프레임에 이만큼(0.5%) 넘게 오르면 회복으로 보고 %를 띄운다
 
     private void Awake()
     {
@@ -53,7 +58,7 @@ public class UI_PlayerHealth : MonoBehaviour
         percentRect.sizeDelta = new Vector2(140f, 40f);
         percentRect.anchoredPosition = Vector2.zero;
         Outline outline = _percent.gameObject.AddComponent<Outline>();
-        outline.effectColor = new Color(0.15f, 0.02f, 0.02f, 0.9f);
+        outline.effectColor = PercentOutlineColor;
         outline.effectDistance = new Vector2(1.5f, -1.5f);
         _percent.color = Color.clear;
 
@@ -70,6 +75,7 @@ public class UI_PlayerHealth : MonoBehaviour
             _ghost.color = GhostColor;
             _ghost.transform.SetAsFirstSibling();
             _refill = new UI_OrbRefill(_fill);
+            _refill.AddWaveLayer(_ghost);
             _gauge.SmoothRecovery = true;
         }
     }
@@ -93,6 +99,7 @@ public class UI_PlayerHealth : MonoBehaviour
             _current = controlled;
             _gauge.Bind(controlled.GetComponent<IHealth>());
             _lastFill = -1f;
+            _lastHealthRatio = -1f;   // 조종 캐릭터가 바뀐 비율 차이를 회복으로 보지 않게
             if (_refill != null)
             {
                 _refill.Reset();
@@ -111,25 +118,28 @@ public class UI_PlayerHealth : MonoBehaviour
 
         float now = Time.unscaledTime;
         float fill = _fill.fillAmount;
-        if (_lastFill >= 0f && fill < _lastFill - 0.002f)
+        // 피격·회복은 채움이 아니라 실제 체력으로 판단한다 (채움은 여러 프레임에 걸쳐 흘러내리므로 매 프레임 다시 걸린다)
+        IHealth target = _gauge.Health;
+        float healthRatio = target != null && !(target is Object dead && dead == null) && target.Max > 0f ? target.Current / target.Max : -1f;
+        if (_lastHealthRatio >= 0f && healthRatio >= 0f && healthRatio < _lastHealthRatio - 0.0005f)
         {
             _ghostHoldUntil = now + GhostHoldSeconds;
             _flashUntil = now + HitFlashSeconds;
             _percentShownAt = now;
         }
 
+        // 회복(포션·흡혈·최대 체력 강화)으로 한 번에 오를 때도 %를 띄운다. 프레임당 조금씩 차는 자연 회복은 띄우지 않는다
+        if (_lastHealthRatio >= 0f && healthRatio > _lastHealthRatio + HealShowStep)
+        {
+            _percentShownAt = now;
+        }
+
+        _lastHealthRatio = healthRatio;
         UpdatePercent(now);
 
         _refill.Update(_lastFill >= 0f ? _lastFill : fill, RecoverySurfaceColor);
         _lastFill = fill;
-        if (_ghost.fillAmount < fill)
-        {
-            _ghost.fillAmount = fill;
-        }
-        else if (now >= _ghostHoldUntil)
-        {
-            _ghost.fillAmount = Mathf.MoveTowards(_ghost.fillAmount, fill, GhostSpeed * Time.unscaledDeltaTime);
-        }
+        _ghost.fillAmount = UI_OrbRefill.DrainGhost(_ghost.fillAmount, fill, _ghostHoldUntil, now, GhostSpeed);
 
         if (_rim != null)
         {
@@ -154,7 +164,7 @@ public class UI_PlayerHealth : MonoBehaviour
         _percent.text = $"{ratio * 100f:0.0}%";
         float pop = Mathf.Clamp01(age / PercentPopSeconds);
         _percent.rectTransform.localScale = Vector3.one * Mathf.Lerp(PercentPopScale, 1f, pop * pop * (3f - 2f * pop));
-        var color = Color.Lerp(Color.white, new Color(1f, 0.72f, 0.66f), ratio < LowHealthRatio ? 1f : 0f);
+        Color color = PercentColor;
         color.a = visible;
         _percent.color = color;
     }

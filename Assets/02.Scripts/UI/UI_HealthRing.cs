@@ -31,6 +31,10 @@ public class UI_HealthRing : MonoBehaviour
     private const float FlowAlpha = 0.42f;
     private const float FlowRiseAlpha = 0.4f;        // 늘어나는 동안 더 밝아지는 양
     private const int FlowBubbleCount = 34;
+    // 철권 레이지처럼 값이 낮을 때 링 둘레에 일렁이는 불꽃 오라 (연출 값)
+    private const float RageScale = 1.32f;           // 오라 그림 크기 (링 대비)
+    private const float RageBandOuter = 0.965f / RageScale;   // 오라 그림 안에서 링 띠 바깥 반지름
+    private static readonly Color HealthRageColor = new(1f, 0.30f, 0.10f);
 
     private static readonly Color TrackColor = new(0.11f, 0.05f, 0.055f);
     private static readonly Vector2 MarkerSize = new(9f, 5f);
@@ -43,6 +47,7 @@ public class UI_HealthRing : MonoBehaviour
     private static Sprite _glintSprite;
     private static Sprite _haloSprite;
     private static Sprite _flowSprite;
+    private static Sprite _rageSprite;
     private static Vector3[] _bubbles;
     private static readonly Color CriticalFillColor = new(1f, 0.26f, 0.31f);
     private static readonly Color CriticalMarkerColor = new(1f, 0.72f, 0.73f);
@@ -53,6 +58,7 @@ public class UI_HealthRing : MonoBehaviour
     private Image[] _marker;
     private Image _halo;
     private Image[] _flow;               // 채움 안에서만 보이는 기포·흐름 층 (채움 반쪽마다 하나, 마스크로 잘린다)
+    private Image[] _rage;               // 링 둘레 불꽃 오라 두 겹 (서로 반대로 돌며 일렁인다)
     private float _flowAngle;
     private Vector2 _center;
     private float _radius;
@@ -85,6 +91,20 @@ public class UI_HealthRing : MonoBehaviour
         if (_flowSprite == null)
         {
             _flowSprite = UI_StarShine.DrawSprite(256, FlowPixel);
+        }
+
+        if (_rageSprite == null)
+        {
+            _rageSprite = UI_StarShine.DrawSprite(256, RagePixel);
+        }
+
+        // 불꽃 오라는 링보다 먼저 만들어 링 뒤에서 바깥으로 타오르게 한다
+        var rage = new Image[2];
+        for (int i = 0; i < 2; i++)
+        {
+            rage[i] = UIKit.CreateImage("RingRage", parent, _rageSprite, Color.clear);
+            rage[i].raycastTarget = false;
+            UIKit.Place(rage[i].rectTransform, anchor, position, size * RageScale);
         }
 
         // 링 바깥으로 번지는 후광: 체력이 낮거나 맞았을 때 붉게, 회복하면 금빛으로
@@ -123,6 +143,7 @@ public class UI_HealthRing : MonoBehaviour
         ring._marker = marker;
         ring._halo = halo;
         ring._flow = flow;
+        ring._rage = rage;
         ring._center = position;
         ring._radius = size.x * 0.5f * BandRadiusRatio;
     }
@@ -337,6 +358,11 @@ public class UI_HealthRing : MonoBehaviour
 
         float heal = Mathf.Clamp01((_healUntil - now) / HealGlowSeconds);
         UpdateFlow(baseFillColor, heal);
+
+        // 레이지: 30% 아래면 낮을수록 진하게 타오르고, 맞는 순간에도 잠깐 확 일어난다
+        float rage = isLow ? Mathf.Lerp(0.55f, 1f, 1f - ratio / LowRatioThreshold) : 0f;
+        Color rageColor = _resourceMode ? Color.Lerp(_fillColor, Color.white, 0.35f) : HealthRageColor;
+        UpdateRage(now, Mathf.Max(rage, flash * 0.6f), rageColor);
         Color recoveryGlow = _resourceMode ? _flashColor : HealGlowColor;
         Color halo = heal > 0f ? recoveryGlow : _dangerColor;
         float lowHalo = _resourceMode ? 0f : low * 0.5f;
@@ -373,6 +399,44 @@ public class UI_HealthRing : MonoBehaviour
     private void Apply(Image[] halves, float ratio)
     {
         halves[0].fillAmount = halves[1].fillAmount = HalfAngle(ratio) / (2f * Mathf.PI);
+    }
+
+    // 불꽃 오라 두 겹을 서로 반대로 돌리고 밝기·크기를 따로 일렁이게 해 타오르는 느낌을 낸다
+    private void UpdateRage(float now, float level, Color color)
+    {
+        for (int i = 0; i < _rage.Length; i++)
+        {
+            float flicker = 0.72f + 0.28f * Mathf.Sin(now * (13f + i * 4f) + i * 2.1f) * Mathf.Sin(now * (7.3f + i * 2.6f));
+            color.a = level * flicker * (i == 0 ? 0.85f : 0.6f);
+            _rage[i].color = color;
+            RectTransform rect = _rage[i].rectTransform;
+            rect.localRotation = Quaternion.Euler(0f, 0f, (i == 0 ? 1f : -1f) * now * (i == 0 ? 18f : 27f));
+            rect.localScale = Vector3.one * (1f + 0.035f * Mathf.Sin(now * (9f + i * 3f) + i));
+        }
+    }
+
+    // 링 띠 바깥으로 혀처럼 솟는 불꽃: 띠 바깥 테두리에서 시작해 각도마다 높이가 다른 불길이 바깥으로 사라진다.
+    // 띠 안쪽은 옅은 열기만 남기고, 구슬 쪽(안쪽)은 비워 둔다
+    private static Color RagePixel(float x, float y)
+    {
+        float r = Mathf.Sqrt(x * x + y * y);
+        float theta = Mathf.Atan2(y, x);
+        float tongue = (0.5f + 0.5f * Mathf.Sin(theta * 9f)) * (0.5f + 0.5f * Mathf.Sin(theta * 23f + 1.3f));
+        float height = 0.06f + 0.16f * tongue;
+        float alpha;
+        if (r >= RageBandOuter)
+        {
+            float t = (r - RageBandOuter) / height;
+            alpha = Mathf.Clamp01(1f - t);
+            alpha *= alpha;
+        }
+        else
+        {
+            // 띠 위의 열기: 바깥 테두리에서 안쪽으로 빠르게 옅어진다
+            alpha = Mathf.Clamp01(1f - (RageBandOuter - r) / 0.09f) * 0.55f;
+        }
+
+        return new Color(1f, 1f, 1f, alpha);
     }
 
     // 띠 안 기포가 아래(6시)에서 양쪽으로 올라간다: 왼쪽 반은 시계 방향, 오른쪽 반은 반시계 방향으로 돈다.
