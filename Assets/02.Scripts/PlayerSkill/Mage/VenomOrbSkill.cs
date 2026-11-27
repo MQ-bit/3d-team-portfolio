@@ -183,8 +183,11 @@ public class VenomOrbSkill : SkillBehaviour
 
         SkillFacing.FaceAim(_aim, transform.position, ground, context.Value(SkillKeys.Windup));
 
-        yield return SpellPreparation.Wait(_preparation, this, context.Value(SkillKeys.Windup),
-                                           () => PlayCastMotion(context));
+        // 특성 "빠른 영창"처럼 준비 시간이 줄면 그 비율만큼 마법진이 빨리 돌고 테두리에 빛이 감돈다
+        float windup = context.Value(SkillKeys.Windup);
+        float baseWindup = context.Skill != null ? context.Skill.Get(SkillKeys.Windup, context.Rank, windup) : windup;
+        float haste = windup > 0f ? baseWindup / windup : 1f;
+        yield return SpellPreparation.Wait(_preparation, this, windup, () => PlayCastMotion(context), haste);
 
         // 캐스팅은 여기서 끝난다. 구슬 비행·기운은 시전과 따로 돌아 마법사가 움직이거나 다음 마법을 써도 이어진다
         var run = new SphereRun { Launch = new MageOrbLaunch.Launch() };

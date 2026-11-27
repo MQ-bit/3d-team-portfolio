@@ -68,7 +68,13 @@ public static class TraitFeedback
     /// <summary>스킬 칸이 따로 없는 변화(유지 시간 연장, 중첩 획득 등): 발밑 펄스만.</summary>
     public static void Pulse(in TraitHost host)
     {
-        if (TryGet(host.Owner, out TraitFeedbackPlayer player))
+        Pulse(host.Owner);
+    }
+
+    /// <summary>수정값만 있는 특성(사냥꾼의 연사 등)처럼 TraitHost가 없는 쪽에서 부르는 발밑 펄스.</summary>
+    public static void Pulse(GameObject owner)
+    {
+        if (TryGet(owner, out TraitFeedbackPlayer player))
         {
             player.PlayPulse();
         }

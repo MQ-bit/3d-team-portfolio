@@ -8,6 +8,8 @@ namespace BoneBreaker
     public partial class MageAttack
     {
         private const float MinConvergeDistance = 1f;   // 조준점이 총구 앞 이 거리보다 가까우면 탄을 모으지 않는다(쌍석궁과 같은 값)
+        // 특성 "빠른 마력탄"처럼 탄속이 기본보다 빠르면 꼬리를 그 비율만큼 길게(시간 × 비율), 가늘게(폭 ÷ 비율^TrailThinPower) 늘여 속도감을 준다 (연출 파라미터)
+        private const float TrailThinPower = 1.5f;
 
         private SkillData _basic;
         private Vector3 _target;
@@ -59,6 +61,21 @@ namespace BoneBreaker
             _movement.SetSpeedScale(this, _basic.Get(Stat.MoveSpeedMul, 1, 1f));
         }
 
+        // 탄속 비율(이번 ÷ 기본)만큼 꼬리를 길고 가늘게 한다. 기본 속도 이하면 프리팹 그대로 둔다
+        private void StretchTrail(CrossbowBolt projectile, float speed)
+        {
+            float baseSpeed = _basic.Get("ProjectileSpeed", 1);
+            if (baseSpeed <= 0f || speed <= baseSpeed * 1.01f)
+                return;
+
+            float ratio = speed / baseSpeed;
+            foreach (TrailRenderer trail in projectile.GetComponentsInChildren<TrailRenderer>())
+            {
+                trail.time *= ratio;
+                trail.widthMultiplier /= Mathf.Pow(ratio, TrailThinPower);
+            }
+        }
+
         private void Fire()
         {
             SoundManager.Play(SoundId.Player_BasicSwing, transform.position, gameObject);
@@ -103,6 +120,7 @@ namespace BoneBreaker
                 projectile.Launch(_combat, gameObject, direction, speed,
                     Mathf.Max(delta.magnitude, range / horizontal) + _basic.Get("DespawnAllowance", 1),
                     damage, AttackIds.Next(), castId, hitModifier: modifier, maxTargets: maxTargets);
+                StretchTrail(projectile, speed);
             }
         }
     }
