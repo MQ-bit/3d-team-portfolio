@@ -294,9 +294,10 @@ MonoBehaviour:
     OnlyInCombat: 1
     Urgent: 0
     Title: "동료 지시"
-    Body: "G를 눌러 공격 지시! 꾹 누르면 다른 지시도 돼."
+    Body: "Shift를 눌러 공격 지시! 꾹 누르면 다른 지시도 돼."
     Keys:
-    - G
+    - LeftShift
+    - RightShift
   - Id: Any.Wayfinder
     Class: 0
     Trigger: 15
