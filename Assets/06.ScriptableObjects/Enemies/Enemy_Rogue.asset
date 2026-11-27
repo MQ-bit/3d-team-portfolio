@@ -29,7 +29,7 @@ MonoBehaviour:
   _specialDamagePerSecond: 8
   _specialCooldown: 5
   _specialStatus: 1
-  _escapeMashCount: 10
+  _escapeMashCount: 5
   _chargeSpeed: 0
   _chargeWidth: 0
   _wallStunSeconds: 0
