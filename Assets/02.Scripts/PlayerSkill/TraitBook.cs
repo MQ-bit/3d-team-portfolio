@@ -8,7 +8,7 @@ using UnityEngine;
 /// 11/23 특성 개편: 칸(스킬 슬롯)마다 특성은 하나만 켜진다.
 /// - 그 칸의 스킬이 해금돼 있으면, 칸의 특성 중 하나를 골라 산다. 가격은 칸마다 한 번이다.
 /// - 산 칸은 그 칸의 다른 특성으로 언제든 무료로 바꾼다 (TrySelect). 예전의 기본 → 추가 → 궁극기 단계(Tier)는 쓰지 않는다.
-/// 가격은 같은 캐릭터의 ILeveling에서 낸다 (레벨업 특성 포인트, 11/26 뼈 재화에서 되돌림). ILeveling이 없으면 살 수 없다.
+/// 11/27: 특성 포인트는 쓰지 않는다. 레벨업 카드에서 무료로 고르고, 같은 스킬의 특성 사이에 순서·우선순위는 없다.
 /// </summary>
 public class TraitBook : MonoBehaviour, ITraitBook
 {
@@ -24,7 +24,6 @@ public class TraitBook : MonoBehaviour, ITraitBook
 
     private ITraitRunner _runner;
     private ISkillBook _skillBook;
-    private ILeveling _leveling;
 
     public event Action Changed;
 
@@ -34,26 +33,6 @@ public class TraitBook : MonoBehaviour, ITraitBook
     {
         _runner = GetComponent<ITraitRunner>();
         _skillBook = GetComponent<ISkillBook>();
-    }
-
-    // 합류한 파티원은 파티 공용 레벨(조종 중인 쪽이 들고 있는 ILeveling)의 특성 포인트를 쓴다 (11/26 뼈 지갑 → 경험치).
-    // 파티 밖(시험 씬 등)이면 자기 몸의 ILeveling. PlayerSpawner가 만든 뒤에 붙이므로 처음 쓸 때 찾는다
-    private ILeveling Leveling
-    {
-        get
-        {
-            if (Party.TryGetMember(gameObject, out _) && Party.HasPlayer && Party.Player.Leveling != null)
-            {
-                return Party.Player.Leveling;
-            }
-
-            if (_leveling == null)
-            {
-                _leveling = GetComponent<ILeveling>();
-            }
-
-            return _leveling;
-        }
     }
 
     /// <summary>이 칸의 특성을 이미 샀는지.</summary>
@@ -71,23 +50,15 @@ public class TraitBook : MonoBehaviour, ITraitBook
             return false;
         }
 
-        return Leveling != null && Leveling.TraitPoints >= PriceOf(trait);
+        return true;
     }
 
-    /// <summary>그 칸 특성의 가격 (칸마다 한 번). 특성 포인트(TraitData.Cost).</summary>
-    public int PriceOf(TraitData trait)
-    {
-        if (trait == null)
-        {
-            return 0;
-        }
-
-        return trait.Cost;
-    }
+    /// <summary>특성 포인트는 더 쓰지 않는다 (11/27). UI_TraitBar 호환용으로 항상 0을 돌려준다.</summary>
+    public int PriceOf(TraitData trait) => 0;
 
     public bool TryLearn(TraitData trait)
     {
-        if (!CanLearn(trait) || !Leveling.TrySpendTraitPoints(PriceOf(trait)))
+        if (!CanLearn(trait))
         {
             return false;
         }

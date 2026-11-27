@@ -583,7 +583,7 @@ public class ReactionTestOverlay : MonoBehaviour
 
     private void OnGUI()
     {
-        if (_characterBook != null && _characterBook.IsOpen)
+        if ((_characterBook != null && _characterBook.IsOpen) || UI_LevelUpReward.IsVisible)
         {
             return;
         }

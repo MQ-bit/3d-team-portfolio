@@ -19,7 +19,7 @@ public class ControlTestOverlay : MonoBehaviour
 
     private void OnGUI()
     {
-        if (UI_CharacterBook.IsVisible)
+        if (UI_CharacterBook.IsVisible || UI_LevelUpReward.IsVisible)
         {
             return;
         }

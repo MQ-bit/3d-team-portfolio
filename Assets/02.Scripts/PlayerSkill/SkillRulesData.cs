@@ -17,6 +17,14 @@ public class SkillRulesData : ScriptableObject
     [SerializeField, Min(1)] private int _rUnlockLevel = 1;
     [Tooltip("레벨당 Q·E·R 피해 증가 (Lv. 1 기준, 가안)")]
     [SerializeField, Min(0f)] private float _skillDamagePerLevel;
+    [Tooltip("스킬 랭크가 1 오를 때마다 그 스킬의 피해 배율에 더하는 값 (0.04 = +4%, 11/27 기획서 2장 「레벨당 피해 +4%」를 스킬 레벨에 적용). 랭크는 1에서 시작하고 상한은 없다")]
+    [SerializeField, Min(0f)] private float _damagePerSkillRank = 0.04f;
+
+    /// <summary>해당 랭크일 때 그 스킬 피해에 곱하는 배율: 1 + 랭크당 증가 × (랭크 − 1).</summary>
+    public float GetRankDamageMultiplier(int rank)
+    {
+        return 1f + _damagePerSkillRank * (Mathf.Max(rank, 1) - 1);
+    }
 
     /// <summary>슬롯이 해금되는 레벨. Q·E·R이 아니면 1 (처음부터 쓴다).</summary>
     public int GetUnlockLevel(SkillSlot slot)

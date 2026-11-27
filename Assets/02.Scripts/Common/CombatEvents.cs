@@ -62,7 +62,8 @@ namespace BoneBreaker
             if (HeroUpgrades.Current != null && hasHeroStats)
             {
                 ClassType heroClass = movement.ClassStats.ClassType;
-                if (info.Slot == SkillSlot.Basic)
+                // 좌클릭(Basic)과 우클릭(Heavy)은 기본 공격 강화를 따르고, Q·E·R은 스킬 피해 강화(스킬별 랭크는 따로 곱해진다)를 따른다
+                if (info.Slot == SkillSlot.Basic || info.Slot == SkillSlot.Heavy)
                 {
                     multiplier *= 1f + HeroUpgrades.Current.Bonus(heroClass, HeroUpgrade.BasicDamage);
                 }
