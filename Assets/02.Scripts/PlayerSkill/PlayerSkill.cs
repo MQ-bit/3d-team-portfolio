@@ -180,7 +180,7 @@ public class PlayerSkill : MonoBehaviour, ISkillCaster
         bool usesOrbResource = _cooldowns.UsesResource(slot);
         bool cooling = !usesOrbResource && _cooldowns.GetCharges(slot) <= 0
             && _cooldowns.GetRemaining(slot) > 0f;
-        string reason = lacksOrbs ? "비전 구체가 부족합니다" : null;
+        string reason = lacksOrbs ? "마법 구슬이 부족합니다" : null;
         if (!lacksOrbs && lacksMana)
         {
             reason = _cooldowns.ResourceName switch

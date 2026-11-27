@@ -25,7 +25,7 @@ MonoBehaviour:
   _q: {fileID: 11400000, guid: 0f3f7bb8ca2246a418a39d63eda72c7f, type: 2}
   _e: {fileID: 11400000, guid: 9206f083c2c4fed48af7f92b76455b9d, type: 2}
   _r: {fileID: 11400000, guid: c5e89cd675aabc643a7bf1447bbf440d, type: 2}
-  _passive: {fileID: 11400000, guid: 0e08ce436a26c524394ef68aba71b512, type: 2}
+  _passive: {fileID: 0}
   _companionSkillSlot: 5
   _companionDamageRatio: 0.8
   _traits: []
