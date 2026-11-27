@@ -54,6 +54,9 @@ namespace BoneBreaker
         private float _phaseEnd;
         private int _attackId;
         private float _warnStart;
+        // 가시의 기준 높이 (떨림 제외). 떨림이 섞인 localPosition을 다시 읽으면 오프셋이 쌓여서
+        // 일시정지(deltaTime 0) 동안 가시가 공중으로 계속 솟거나 가라앉았다
+        private float _risingY;
         private ParticleSystem _dust;
 
         private TrapTiming Timing => _data.Spike;
@@ -69,6 +72,10 @@ namespace BoneBreaker
 
             _zone = new DangerZone { Source = gameObject };
             _dust = CreateDust();
+            if (_rising != null)
+            {
+                _risingY = _rising.localPosition.y;
+            }
         }
 
         private void OnEnable()
@@ -185,14 +192,12 @@ namespace BoneBreaker
             }
 
             float target = _phase == Phase.Active ? _risingHeights.z : _phase == Phase.Warn ? _risingHeights.y : _risingHeights.x;
-            Vector3 position = _rising.localPosition;
             float speed = _riseSeconds > 0f ? Mathf.Abs(_risingHeights.z - _risingHeights.x) / _riseSeconds : float.MaxValue;
             // 내려갈 때는 천천히 (올라갈 때의 1/4 속도)
-            float step = (target > position.y ? speed : speed * 0.25f) * Time.deltaTime;
-            position.y = Mathf.MoveTowards(position.y, target, step);
-            // 경고 중에는 가시가 덜덜 떨린다 (끝으로 갈수록 세게). 떨림은 매 프레임 기준 높이에서 새로 더한다
-            position.x = 0f;
-            position.z = 0f;
+            float step = (target > _risingY ? speed : speed * 0.25f) * Time.deltaTime;
+            _risingY = Mathf.MoveTowards(_risingY, target, step);
+            // 경고 중에는 가시가 덜덜 떨린다 (끝으로 갈수록 세게). 떨림은 매 프레임 기준 높이(_risingY)에서 새로 더한다
+            var position = new Vector3(0f, _risingY, 0f);
             if (_phase == Phase.Warn)
             {
                 float warn = Timing.WarnSeconds;
