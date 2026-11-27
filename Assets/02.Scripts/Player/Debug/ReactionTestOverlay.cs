@@ -120,6 +120,12 @@ public class ReactionTestOverlay : MonoBehaviour
             Party.Register(new PartyMember(body, player.Class, true, player.Health, player.Status, leveling));
         }
 
+        // 던전은 Run 프리팹에 경험치 바가 있다. 테스트 씬에는 없으니 레벨을 붙일 때 같이 만들어 화면에서 확인할 수 있게 한다
+        if (FindFirstObjectByType<ExpBarOverlay>() == null)
+        {
+            new GameObject(nameof(ExpBarOverlay)).AddComponent<ExpBarOverlay>();
+        }
+
         if (!body.TryGetComponent(out HeroUpgrades upgrades))
         {
             upgrades = body.AddComponent<HeroUpgrades>();
@@ -635,6 +641,14 @@ public class ReactionTestOverlay : MonoBehaviour
             && GUI.Button(new Rect(782f, y + 108f, 156f, 26f), "캐릭터 책 (Tab)"))
         {
             _characterBook.RequestOpen();
+        }
+
+        // 체력 회복 연출(구슬 % 글자, 링 금빛) 확인용: 실제 Heal로 최대 체력의 20%를 채운다
+        const float testHealRatio = 0.2f;
+        if (controlled != null && controlled.TryGetComponent(out Health healTarget)
+            && GUI.Button(new Rect(946f, y + 108f, 110f, 26f), "체력 +20%"))
+        {
+            healTarget.Heal(healTarget.Max * testHealRatio);
         }
     }
 

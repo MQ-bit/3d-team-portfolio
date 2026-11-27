@@ -22,7 +22,10 @@ public class UI_TargetBar : MonoBehaviour
     private static readonly int LiquidPatternScale = Shader.PropertyToID("_LiquidPatternScale");
     private static readonly Color BackColor = new(0.10f, 0.10f, 0.10f, 0.92f);
     private static readonly Color RimColor = new(0.45f, 0.45f, 0.45f, 1f);
-    private static readonly Color SpecialRimColor = new(0.57f, 0.43f, 0.40f, 1f);
+    // 레벨업 카드 틀(UILevelUpCard)을 쓸 때 틀에 곱하는 색: 붉은 기를 살짝 띤 청동
+    private static readonly Color SpecialRimColor = new(1f, 0.86f, 0.80f, 1f);
+    private const float CardFrameMultiplier = 12f;   // 카드 틀(9-slice 180) 두께 배율: 180 ÷ 12 = 15px
+    private const float CardFramePadding = 13f;
     private static readonly Color TextColor = new(0.92f, 0.92f, 0.92f, 1f);
     private static readonly Color SpecialTextColor = new(0.97f, 0.82f, 0.76f, 1f);
 
@@ -164,8 +167,10 @@ public class UI_TargetBar : MonoBehaviour
         _name = CreateText("Name", root, 20, TextAnchor.LowerCenter);
         _name.rectTransform.anchorMin = new Vector2(0f, 0f);
         _name.rectTransform.anchorMax = new Vector2(1f, 1f);
-        _name.rectTransform.offsetMin = new Vector2(0f, BarHeight + 2f);
-        _name.rectTransform.offsetMax = Vector2.zero;
+        // 카드 틀이 바 바깥으로 CardFramePadding만큼 나오므로 이름은 그 위에 둔다
+        _name.rectTransform.offsetMin = new Vector2(0f, BarHeight + CardFramePadding + 2f);
+        // 남은 높이(15)가 글자(20)보다 낮으면 Text가 글자를 통째로 숨기므로 위로 넉넉히 연다
+        _name.rectTransform.offsetMax = new Vector2(0f, 24f);
 
         RectTransform bar = _bar = UI_StarShine.CreateRect("Bar", root);
         bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(0.5f, 0f);
@@ -173,8 +178,23 @@ public class UI_TargetBar : MonoBehaviour
         bar.sizeDelta = new Vector2(SpecialWidth, BarHeight);
 
         Sprite stone = UI_StarShine.DrawSprite(256, BarStonePixel);
-        _rim = UIKit.CreateImage("StoneFrame", bar, stone, RimColor);
-        UIKit.Stretch(_rim.rectTransform, -3f);
+        // 레벨업 카드와 같은 틀(가죽 바탕 + 금속 테두리·장식 모서리)로 감싼다. 그림이 없으면 예전 돌 틀
+        Sprite card = Resources.Load<Sprite>("UILevelUpCard");
+        bool cardFrame = card != null;
+        if (cardFrame)
+        {
+            _rim = UIKit.CreateImage("CardFrame", bar, card, SpecialRimColor);
+            _rim.type = Image.Type.Sliced;
+            _rim.fillCenter = true;
+            _rim.pixelsPerUnitMultiplier = CardFrameMultiplier;
+            UIKit.Stretch(_rim.rectTransform, -CardFramePadding);
+        }
+        else
+        {
+            _rim = UIKit.CreateImage("StoneFrame", bar, stone, RimColor);
+            UIKit.Stretch(_rim.rectTransform, -3f);
+        }
+
         Image back = UIKit.CreateImage("Back", bar, stone, BackColor);
         Stretch(back.rectTransform);
 
@@ -190,6 +210,12 @@ public class UI_TargetBar : MonoBehaviour
         _fill.type = Image.Type.Filled;
         _fill.fillMethod = Image.FillMethod.Horizontal;
         Stretch(_fill.rectTransform);
+
+        // 카드 틀에는 장식 모서리가 있어 돌 브래킷은 예전 돌 틀일 때만 붙인다
+        if (cardFrame)
+        {
+            return;
+        }
 
         Sprite bracket = UI_StarShine.DrawSprite(96, BracketPixel);
         Image leftBracket = UI_StarShine.CreateImage("LeftBracket", bar, bracket);

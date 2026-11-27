@@ -31,6 +31,13 @@ namespace BoneBreaker
         private static ControlIntent Read()
         {
             var intent = new ControlIntent();
+            // 게임이 멈춘 동안(레벨업 카드·캐릭터 책 등)에는 조작을 받지 않는다:
+            // 멈춘 사이 누른 스킬이 카드 위 커서로 조준돼, 닫히는 순간 엉뚱한 자리로 시전되던 문제를 막는다
+            if (TimeControl.IsPaused)
+            {
+                return intent;
+            }
+
             Keyboard keyboard = Keyboard.current;
             Mouse mouse = Mouse.current;
             Camera camera = Camera.main;

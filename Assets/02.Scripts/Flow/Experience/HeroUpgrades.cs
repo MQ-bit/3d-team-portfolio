@@ -68,7 +68,11 @@ namespace BoneBreaker
 
             if (upgrade == HeroUpgrade.MaxHealth && hero.TryGetComponent(out Health health))
             {
-                health.SetMaxHp(health.Max + Bonus(heroClass, HeroUpgrade.MaxHealth) - previousHealth);
+                // 늘어난 최대 체력만큼 현재 체력도 실제로 회복한다 (SetMaxHp는 비율만 유지해 일부만 오른다)
+                float before = health.Current;
+                float added = Bonus(heroClass, HeroUpgrade.MaxHealth) - previousHealth;
+                health.SetMaxHp(health.Max + added);
+                health.Heal(before + added - health.Current);
             }
 
             if (upgrade == HeroUpgrade.SkillRecovery && hero.TryGetComponent(out SkillCooldowns cooldowns))

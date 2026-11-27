@@ -76,8 +76,6 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     private Canvas _canvas;
     private CanvasGroup _group;
     private GameObject _panelPrefab;
-    private GameObject _body;
-    private bool _restoreInput;
     private float _openedAt;
     private float _pickedAt;
     private UI_Card _picked;
@@ -182,7 +180,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         HeroUpgrades upgrades = HeroUpgrades.Current;
         if (upgrades != null && upgrades.Data != null)
         {
-            AddStatOption(pool, hero, upgrades, HeroUpgrade.MaxHealth, "최대 체력", "최대 체력이 증가한다.", "0", "체", hero.Health?.Max ?? 0f);
+            AddStatOption(pool, hero, upgrades, HeroUpgrade.MaxHealth, "최대 체력", "최대 체력이 증가하고 늘어난 만큼 회복한다.", "0", "체", hero.Health?.Max ?? 0f);
             AddStatOption(pool, hero, upgrades, HeroUpgrade.BasicDamage, "기본 공격", "좌클릭·우클릭 피해 배율이 증가한다.", "×0.00", "공", 1f);
             if (hero.Class == ClassType.Mage)
             {
@@ -331,14 +329,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
             BuildCard(template, options[index], center + Vector2.right * offset);
         }
 
-
-        _body = PartyControl.Controlled;
-        _restoreInput = _body != null && _body.TryGetComponent(out PlayerMovement movement) && movement.enabled;
-        if (_restoreInput)
-        {
-            CharacterInput.SetEnabled(_body, false);
-        }
-
+        // 몸의 입력 컴포넌트는 끄지 않는다: 끄면 PlayerMovement.OnDisable이 공중 도약(광전사 Q)을 끊는다. 멈춘 동안 입력은 PlayerDeviceInput이 비운다
         _openedAt = Time.unscaledTime;
         TimeControl.Set(this, 0f);
         IsVisible = true;
@@ -573,13 +564,6 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
 
         TimeControl.Release(this);
         IsVisible = false;
-        if (_restoreInput && _body != null)
-        {
-            CharacterInput.SetEnabled(_body, true);
-        }
-
-        _restoreInput = false;
-        _body = null;
         _picked = null;
         _cards.Clear();
     }

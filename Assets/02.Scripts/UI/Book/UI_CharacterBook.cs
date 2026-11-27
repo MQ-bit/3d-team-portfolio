@@ -92,7 +92,6 @@ public sealed class UI_CharacterBook : MonoBehaviour
     private SkillSlot _selected = SkillSlot.Q;
     private float _alpha;
     private GameObject _body;
-    private bool _disabledInput;
     private bool _openRequested;
     [SerializeField] private GameObject _berserkerPreviewModel;
     [SerializeField] private GameObject _roguePreviewModel;
@@ -245,14 +244,9 @@ public sealed class UI_CharacterBook : MonoBehaviour
         _alpha = 0f;
         _group.alpha = 0f;
 
+        // 시간을 멈추면 PlayerDeviceInput이 입력을 비워 책 클릭이 공격으로 나가지 않는다.
+        // 몸의 입력 컴포넌트는 끄지 않는다: 끄면 PlayerMovement.OnDisable이 공중 도약(광전사 Q)을 끊는다
         TimeControl.Set(this, 0f);
-        // 책을 누르는 클릭이 공격으로 나가지 않게 몸의 입력을 끈다 (다른 곳이 이미 꺼 뒀으면 건드리지 않는다)
-        _disabledInput = _body.TryGetComponent(out PlayerMovement movement) && movement.enabled;
-        if (_disabledInput)
-        {
-            CharacterInput.SetEnabled(_body, false);
-        }
-
         _canvas.gameObject.SetActive(true);
         BuildPages();
     }
@@ -271,12 +265,6 @@ public sealed class UI_CharacterBook : MonoBehaviour
         }
 
         TimeControl.Release(this);
-        if (_disabledInput && _body != null)
-        {
-            CharacterInput.SetEnabled(_body, true);
-        }
-
-        _disabledInput = false;
         _body = null;
     }
 
@@ -686,8 +674,8 @@ public sealed class UI_CharacterBook : MonoBehaviour
         Label(root, "빈 곳 클릭 / ← →  책장 넘기기     Esc / Tab  닫기", 0f, 692f, width, 26f, 15, PaperSubText, TextAnchor.MiddleCenter, FontStyle.Bold);
     }
 
-    // 이 칸의 특성 목록. 칸의 특성을 배웠으면(그 칸의 특성은 모두 열린다) 이름·효과를 보여 주고 켜진 것을 표시하고,
-    // 아직이면 "? ? ?"로 가린다 (스킬이 잠겨 있어도 가려진 목록을 보여 준다)
+    // 이 칸의 특성 목록. 배운 특성(여러 개 가능, 모두 켜짐)은 이름·효과를 보여 주고,
+    // 아직 안 배운 특성은 "? ? ?"로 가린다 (스킬이 잠겨 있어도 가려진 목록을 보여 준다)
     private void BuildTraitList(RectTransform root, UI_PageData page, SkillSlot slot, bool locked, float width)
     {
         var traits = new List<TraitData>();
@@ -708,12 +696,12 @@ public sealed class UI_CharacterBook : MonoBehaviour
             return;
         }
 
-        bool owned = page.Book.IsOwned(slot);
+        // 특성마다 따로 배운다: 배운 특성은 보여 주고, 아직 안 배운 특성은 가린다
         Sprite slotIcon = UI_SkillBar.GetIcon(page.Stats, slot, page.OrbMana);
         for (int i = 0; i < traits.Count; i++)
         {
             float y = CardsTop + i * (TraitBoxHeight + TraitBoxGap);
-            if (owned)
+            if (page.Book.IsLearned(traits[i]))
             {
                 BuildTraitRow(root, page.Book, traits[i], slotIcon, y, width, page.Member.Class);
             }
@@ -771,7 +759,11 @@ public sealed class UI_CharacterBook : MonoBehaviour
             icon.transform.SetAsFirstSibling();
         }
 
-        DiamondMark(root, "TraitMark", TraitPlateX + TraitPlateSize - 4f, plateY + TraitPlateSize - 4f, 11f, active ? accent : new Color(0.5f, 0.45f, 0.4f));
+        // 스킬 칸의 특성 표시(칸 안 오른쪽 위 직업색 마름모)와 같은 자리·모양으로, 칸 크기 비율(52/80)에 맞춘다
+        if (active)
+        {
+            DiamondMark(root, "TraitMark", TraitPlateX + TraitPlateSize - 9f, plateY + 9f, 8f, accent);
+        }
 
         float textX = TraitPlateX + TraitPlateSize + 14f;
         const float pillW = 78f;
@@ -809,7 +801,6 @@ public sealed class UI_CharacterBook : MonoBehaviour
         Image plate = Panel(root, "TraitIconPlate", TraitPlateX, plateY, TraitPlateSize, TraitPlateSize, DarkFill, Gunmetal, card: true);
         plate.raycastTarget = false;
         Label(root, "?", TraitPlateX, plateY, TraitPlateSize, TraitPlateSize, 28, new Color(0.62f, 0.58f, 0.52f), TextAnchor.MiddleCenter, FontStyle.Bold);
-        DiamondMark(root, "TraitMark", TraitPlateX + TraitPlateSize - 4f, plateY + TraitPlateSize - 4f, 11f, new Color(0.5f, 0.45f, 0.4f));
 
         float textX = TraitPlateX + TraitPlateSize + 14f;
         Label(root, "? ? ?", textX, y + 8f, width - textX - 16f, 28f, 20, hidden, TextAnchor.MiddleLeft, FontStyle.Bold);
