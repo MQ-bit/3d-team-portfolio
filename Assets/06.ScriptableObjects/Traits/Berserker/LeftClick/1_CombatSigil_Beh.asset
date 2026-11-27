@@ -12,5 +12,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 03e85fb347dd2e84892a637f23aadb80, type: 3}
   m_Name: 1_CombatSigil_Beh
   m_EditorClassIdentifier: Assembly-CSharp::BerserkerCombatSigilTrait
-  _healRatio: 0.03
-  _maxHealPerSwingRatio: 0.01
+  _healRatio: 0.13
+  _maxHealPerSwingRatio: 0.11

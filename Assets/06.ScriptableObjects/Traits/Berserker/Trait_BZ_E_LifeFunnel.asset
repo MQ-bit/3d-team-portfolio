@@ -18,16 +18,16 @@ MonoBehaviour:
   _cost: 2
   _choiceIndex: 0
   _displayName: "\uC0DD\uBA85 \uD761\uC218"
-  _description: "\uC2E4\uC81C \uD53C\uD574 \uB300\uBE44 \uD68C\uBCF5\uB960 5% \u2192
-    8%, \uC2DC\uC804\uB2F9 \uD68C\uBCF5 \uC0C1\uD55C \uCD5C\uB300 \uCCB4\uB825\uC758
-    12% \u2192 15%."
+  _description: "\uC2E4\uC81C \uD53C\uD574 \uB300\uBE44 \uD68C\uBCF5\uB960 15% \u2192
+    18%, \uC2DC\uC804\uB2F9 \uD68C\uBCF5 \uC0C1\uD55C \uCD5C\uB300 \uCCB4\uB825\uC758
+    22% \u2192 25%."
   _modifiers:
   - Slot: 4
     Key: LifestealRate
     Op: 2
-    Value: 0.08
+    Value: 0.18
   - Slot: 4
     Key: LifestealCap
     Op: 2
-    Value: 0.15
+    Value: 0.25
   _behaviour: {fileID: 0}
