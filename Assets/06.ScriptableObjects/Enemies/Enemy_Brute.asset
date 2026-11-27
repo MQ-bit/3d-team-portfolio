@@ -27,7 +27,7 @@ MonoBehaviour:
   _specialRange: 8
   _specialDamage: 25
   _specialDamagePerSecond: 0
-  _specialCooldown: 8
+  _specialCooldown: 4
   _specialStatus: 0
   _escapeMashCount: 10
   _chargeSpeed: 14
@@ -55,6 +55,12 @@ MonoBehaviour:
   _grabReleaseStunSeconds: 0
   _grabRetreatDistance: 0
   _grabTickSeconds: 1
+  _pounceForceSeconds: 0
+  _grabBreakDamageRatio: 0
+  _rescuePushRadius: 0
+  _rescuePushDistance: 0
+  _rescuePushSeconds: 0.25
+  _rescueKnockdownSeconds: 0
   _armorStage2HpRatio: 0.6
   _armorStage3HpRatio: 0.3
   _armorBreakSeconds: 2
