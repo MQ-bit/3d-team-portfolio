@@ -75,16 +75,23 @@ namespace BoneBreaker
             Build();
             if (_stage != null)
             {
-                _stage.Hovered += ShowInfo;
+                _stage.Hovered += OnStageHovered;
                 _stage.Clicked += Select;
             }
+        }
+
+        // 확인 판이 떠 있는 동안에는 고른 직업 설명을 그대로 둔다
+        private void OnStageHovered(ClassType? classType)
+        {
+            if (!_pending.HasValue)
+                ShowInfo(classType);
         }
 
         private void OnDestroy()
         {
             if (_stage != null)
             {
-                _stage.Hovered -= ShowInfo;
+                _stage.Hovered -= OnStageHovered;
                 _stage.Clicked -= Select;
             }
         }
@@ -121,7 +128,7 @@ namespace BoneBreaker
             if (_confirm == null)
                 BuildConfirm((RectTransform)transform);
 
-            _confirmText.text = $"{DisplayName(classType)}(으)로 시작할까요?";
+            _confirmText.text = $"{DisplayName(classType)}로 시작할까요?";
             _confirm.SetActive(true);
         }
 

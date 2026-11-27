@@ -933,9 +933,9 @@ public sealed class UI_CharacterBook : MonoBehaviour
     {
         return classType switch
         {
-            ClassType.Berserker => "광전사",
-            ClassType.Crossbow => "쌍석궁",
-            ClassType.Mage => "마법사",
+            ClassType.Berserker => "Berserker",
+            ClassType.Crossbow => "Ranger",
+            ClassType.Mage => "Mage",
             _ => classType.ToString(),
         };
     }

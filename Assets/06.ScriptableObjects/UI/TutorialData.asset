@@ -27,7 +27,7 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "광전사"
+    Title: Berserker
     Body: "도끼를 휘두르는 근접 전사예요."
     Keys:
     - W
@@ -44,7 +44,7 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "쌍석궁"
+    Title: Ranger
     Body: "거리를 두고 쏘는 원거리 사수예요."
     Keys:
     - W
@@ -61,7 +61,7 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "메이지"
+    Title: Mage
     Body: "넓은 범위를 다루는 마법사예요."
     Keys:
     - W

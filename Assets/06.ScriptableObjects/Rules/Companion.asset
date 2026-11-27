@@ -79,7 +79,7 @@ MonoBehaviour:
   _urgentSpeedMultiplier: 1.3
   _classProfiles:
   - Class: 0
-    DisplayName: "\uAD11\uC804\uC0AC"
+    DisplayName: Berserker
     Tint: {r: 0.85, g: 0.35, b: 0.3, a: 1}
     IsRanged: 0
     AttackRange: 2
@@ -97,7 +97,7 @@ MonoBehaviour:
     AdaptedLine: "\uB6AB\uACE0 \uAC04\uB2E4!"
     StayLine: "\uC5EC\uAE30\uC11C \uC9C0\uD0AC\uAC8C!"
   - Class: 1
-    DisplayName: "\uC30D\uC11D\uAD81"
+    DisplayName: Ranger
     Tint: {r: 0.3, g: 0.75, b: 0.35, a: 1}
     IsRanged: 1
     AttackRange: 7.5
@@ -115,7 +115,7 @@ MonoBehaviour:
     AdaptedLine: "\uBC16\uC5D0\uC11C \uC3E0\uAC8C!"
     StayLine: "\uB124 \uC606\uC5D0\uC11C \uC3E0\uAC8C!"
   - Class: 2
-    DisplayName: "\uBA54\uC774\uC9C0"
+    DisplayName: Mage
     Tint: {r: 0.55, g: 0.4, b: 0.95, a: 1}
     IsRanged: 1
     AttackRange: 7.5
