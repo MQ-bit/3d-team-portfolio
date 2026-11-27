@@ -26,7 +26,9 @@ namespace BoneBreaker.Enemy
     /// 자연스러운 접근(11/24): 새로 낸 적은 대상을 알아채기 전까지 천천히 다가온다 (EnemyController.BeginApproach).
     /// 습격 방(11/26, RaidRoom): 넓은 방에 들어서면 RaidRoom이 BeginRaid로 평소 스폰·템포 시계를 멈추고 방 안에 적을 직접 낸다
     /// (SpawnRaidEnemy). 다 막으면 EndRaid(true)로 이번 몰려오기를 끝낸 것으로 치고 다음 주기의 쉬는 구간부터 다시 시작한다.
-    /// 구역 습격(공식 HJ23-1/2)은 나중에 얹는다.
+    /// 탈출 버티기(11/27, GimmickKind.EscapeHold): 레버를 내려 버티는 동안 템포 시계를 멈추고 몰려오기 강도(1)로 고정한다.
+    /// 특수 몬스터는 몰려오기 몫 없이, 처치될 때마다 SpawnTableData.EscapeSpecialRespawnSeconds 뒤 같은 종류를 다시 낸다 (동시 최대는 그대로).
+    /// 막힌 벽 습격(공식 HJ23-1)은 나중에 얹는다.
     /// 11/26 송재현: 화면 밖 규칙을 없앴다 (SpawnCamera = null). 아래 "화면 밖·가장자리" 설명 대신 플레이어에게서 MinDistance~MaxDistance(걸어올 수 있는 곳)에 낸다.
     /// 무리와 함께 내기(11/26 송재현): 보충 때 잡몹을 먼저 내고, 특수 몬스터·폭탄병은 마지막 잡몹 자리 근처에 섞어 낸다 (SpawnTableData.EscortWindowSeconds).
     /// 뒤처진 적 다시 내기(HJ07 → 11/24 → 11/25): 플레이어에게서 멀고, 진행 방향 앞쪽이 아니고, 화면 밖에 오래 있는 적은
@@ -91,12 +93,17 @@ namespace BoneBreaker.Enemy
         // 진행 중인 습격 방 수 (RaidRoom이 BeginRaid/EndRaid로 센다)
         private int _raidDepth;
         private readonly List<EnemyController> _strayBuffer = new List<EnemyController>();
+        // 탈출 버티기 중인지 (GimmickStarted/Ended(EscapeHold))
+        private bool _escapeHold;
 
         /// <summary>습격 방이 적을 내는 중인지. 이 동안 평소 스폰과 템포 시계는 멈춘다.</summary>
         public bool IsRaidActive => _raidDepth > 0;
 
-        /// <summary>지금 템포 강도 0~1 (쉬는 전투 ↔ 몰려오는 전투).</summary>
-        public float Intensity => _rhythm.Intensity;
+        /// <summary>탈출 버티기 중인지. 이 동안 몰려오기 강도로 고정된다.</summary>
+        public bool IsEscapeHoldActive => _escapeHold;
+
+        /// <summary>지금 템포 강도 0~1 (쉬는 전투 ↔ 몰려오는 전투). 탈출 버티기 중에는 1.</summary>
+        public float Intensity => _escapeHold ? 1f : _rhythm.Intensity;
 
         /// <summary>스폰 기준 진행률 0~1. 맵 진행률 기준 (맵이 없으면 0).</summary>
         public float Progress => _useDebugProgress ? _debugProgress : Mathf.Max(0f, _progress);
@@ -132,11 +139,32 @@ namespace BoneBreaker.Enemy
         private void OnEnable()
         {
             GameEvents.EnemyKilled += OnEnemyKilled;
+            GameEvents.GimmickStarted += OnGimmickStarted;
+            GameEvents.GimmickEnded += OnGimmickEnded;
         }
 
         private void OnDisable()
         {
             GameEvents.EnemyKilled -= OnEnemyKilled;
+            GameEvents.GimmickStarted -= OnGimmickStarted;
+            GameEvents.GimmickEnded -= OnGimmickEnded;
+        }
+
+        // 탈출 버티기가 시작되면 몰려오기 강도로 고정하고 곧바로 보충한다
+        private void OnGimmickStarted(GimmickKind kind)
+        {
+            if (kind != GimmickKind.EscapeHold)
+                return;
+
+            _escapeHold = true;
+            _refillTimer = 0f;
+        }
+
+        // 버티기가 끝나면(문이 열림) 멈췄던 템포 시계를 그 자리부터 이어 간다
+        private void OnGimmickEnded(GimmickKind kind, bool completed)
+        {
+            if (kind == GimmickKind.EscapeHold)
+                _escapeHold = false;
         }
 
         private void Update()
@@ -210,6 +238,10 @@ namespace BoneBreaker.Enemy
         // 템포를 진행한다. 이번 몰려오기의 특수 몬스터를 다 잡았으면 곧장 내려가기로, 남아 있으면 몰려오기 끝에서 (최대 시간까지) 버틴다
         private void TickRhythm(float deltaTime, SpawnTableData table)
         {
+            // 탈출 버티기 중에는 시계를 멈춘다 (강도는 Intensity에서 1로 본다)
+            if (_escapeHold)
+                return;
+
             // 시작 구역을 나가기 전엔 시계를 멈추고 주기 처음(쉬는 구간)의 강도만 계산한다
             if (!_route.LeftStart)
             {
@@ -282,7 +314,7 @@ namespace BoneBreaker.Enemy
         {
             if (progress < table.BomberUnlockProgress || !_pool.HasPool(EnemyType.Bomber))
                 return false;
-            if (_rhythm.Intensity < table.BomberMinIntensity)
+            if (Intensity < table.BomberMinIntensity)
                 return false;
             if (_pool.AliveCount(EnemyType.Bomber) >= table.BomberMaxAtOnce)
                 return false;
@@ -299,10 +331,11 @@ namespace BoneBreaker.Enemy
             if (Time.time < _lastSpecialSpawnTime + table.SpecialMinGapSeconds)
                 return false;
             // 쉬는 전투에는 새 특수 몬스터를 내지 않는다 (몰려오는 전투 때 함께 온다)
-            if (_rhythm.Intensity < table.SpecialMinIntensity)
+            if (Intensity < table.SpecialMinIntensity)
                 return false;
-            // 이번 몰려오기 몫을 다 냈으면 더 내지 않는다 (잡을수록 계속 나오면 몰려오기가 끝나지 않는다)
-            if (_waveCleared || _waveSpawned >= WaveSize(table, progress))
+            // 이번 몰려오기 몫을 다 냈으면 더 내지 않는다 (잡을수록 계속 나오면 몰려오기가 끝나지 않는다).
+            // 탈출 버티기 중에는 몫 없이 처치될 때마다 다시 낸다 (재등장 대기는 OnEnemyKilled)
+            if (!_escapeHold && (_waveCleared || _waveSpawned >= WaveSize(table, progress)))
                 return false;
 
             IReadOnlyList<SpecialSpawnRule> rules = table.SpecialRules;
@@ -476,7 +509,7 @@ namespace BoneBreaker.Enemy
             {
                 if (rules[i].Type == type)
                 {
-                    StartRespawnWait(type, rules[i].RespawnSeconds);
+                    StartRespawnWait(type, _escapeHold ? table.EscapeSpecialRespawnSeconds : rules[i].RespawnSeconds);
                     return;
                 }
             }
@@ -633,7 +666,7 @@ namespace BoneBreaker.Enemy
         {
             SpawnTableData table = _config.SpawnTable;
             int baseCount = table.GetSegment(table.GetSegmentIndex(Progress)).MinionCount;
-            return Mathf.Max(1, Mathf.RoundToInt(baseCount * _rhythm.Intensity));
+            return Mathf.Max(1, Mathf.RoundToInt(baseCount * Intensity));
         }
 
         // 0.5초마다 활성 적을 훑는다. 뒤처져(멀고·앞쪽이 아니고·화면 밖) 있거나, 길이 끊겨(닫힌 벽·문 너머) 화면 밖에 갇혀 있으면
