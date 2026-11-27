@@ -77,6 +77,8 @@ public class UI_PlayerHealth : MonoBehaviour
         }
     }
 
+    private void OnDestroy() => _refill?.Dispose();
+
     private void OnEnable()
     {
         _nextRefreshTime = 0f;

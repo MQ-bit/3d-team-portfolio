@@ -169,7 +169,9 @@ Shader "BoneBreaker/UI/OrbLiquid"
                 float t = (IN.texcoord.y - center) / max(halfHeight * span, 0.0001);   // 앞 -1 ~ 뒤 +1
                 float face = smoothstep(-1.0, -0.8, t) * step(0.0001, halfHeight * span);
                 float frontY = center - halfHeight * span;
-                float underFront = exp(-max(frontY - IN.texcoord.y, 0.0) / 0.035) * step(IN.texcoord.y, frontY);
+                // 그늘은 수면 타원 폭 안에서만 깔고 양끝으로 부드럽게 사라진다 (타원 밖에 가로 그림자가 남지 않게)
+                float footprint = saturate(span * 4.0) * step(0.0001, halfHeight);
+                float underFront = exp(-max(frontY - IN.texcoord.y, 0.0) / 0.035) * step(IN.texcoord.y, frontY) * footprint;
                 color.rgb *= 1.0 - underFront * 0.35 * _SurfaceColor.a;
                 float3 surfaceLight = lerp(_SurfaceColor.rgb, 1.0, 0.15);
                 color.rgb += surfaceLight * face * (0.12 + 0.06 * saturate(t * 0.5 + 0.5)) * _SurfaceColor.a;

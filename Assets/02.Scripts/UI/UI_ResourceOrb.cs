@@ -96,6 +96,8 @@ public class UI_ResourceOrb : MonoBehaviour
         _percent.color = Color.clear;
     }
 
+    private void OnDestroy() => _refill?.Dispose();
+
     private void OnEnable()
     {
         _nextRefreshTime = 0f;
@@ -144,7 +146,7 @@ public class UI_ResourceOrb : MonoBehaviour
         UpdatePercent(now, ratio);
         float shown = _fill.fillAmount;
         // 차오를 때와 줄어들 때 같은 속도·곡선
-        _fill.fillAmount = ratio < shown ? UI_OrbRefill.SmoothFall(shown, ratio) : UI_OrbRefill.SmoothRise(shown, ratio);
+        _fill.fillAmount = UI_OrbRefill.SmoothTo(shown, ratio);
         // 자원은 잔상을 남기지 않는다: 계속 차오르는 중에 쓰면 잔상이 수면 위에 따로 떠 보인다 (액체가 부드럽게 내려가는 것으로 충분)
         _ghost.fillAmount = _fill.fillAmount;
         _refill.Update(shown, _surfaceColor);
@@ -226,18 +228,19 @@ internal sealed class UI_OrbRefill
 {
     // 연출 값 (게임플레이 수치 아님)
     private const float SurfaceTilt = 0.17f;      // 수면 타원 높이 = 폭 × 이 값 (위에서 비스듬히 내려다본 느낌)
-    private const float FadeSpeed = 2.2f;         // 차오름이 멈춘 뒤 연출이 사라지는 속도 (작을수록 오래 남는다)
-    private const float RestingSurface = 0.5f;    // 차오르지 않을 때도 남는 수면 빛 세기
+    private const float RestingSurface = 0.5f;    // 출렁이지 않을 때도 남는 수면 빛 세기
 
     private readonly Image _fill;
-    private float _opacity;
 
     // 물결 윗선 (UI_OrbLiquid 셰이더): 높이 대비 진폭. 값이 바뀌면 크게 출렁이고, 멈춘 뒤 서서히 잔잔해진다
     private const float WaveRestAmp = 0.012f;     // 구슬 높이 164 기준 약 2px
     private const float WaveMotionAmp = 0.045f;   // 약 7px
     private const float SloshDecay = 1.6f;        // 출렁임이 줄어드는 빠르기 (1/초, 약 2초 뒤 거의 잔잔)
+    private const float SloshPerChange = 20f;     // 한 번에 바뀐 양(비율)당 출렁임. 5%면 최대로 출렁인다
+    private const float SloshIgnoredChange = 0.005f;   // 이보다 작은 변화(자원 회복 틱 등)는 출렁이지 않는다
+    private const float SmoothResponse = 8f;      // 표시 값이 목표를 따라가는 빠르기 (SmoothTo)
     private float _slosh;
-    private const float SteadyChangeRate = 0.12f; // 이보다 느린 변화(초당 비율)는 출렁임으로 치지 않는다
+    private float _lastSpeed;
     private const float WaveRestSpeed = 2.2f;
     private const float WaveMotionSpeed = 5f;
     private static readonly int LevelId = Shader.PropertyToID("_Level");
@@ -256,27 +259,32 @@ internal sealed class UI_OrbRefill
         AddWaveLayer(fill);
     }
 
-    public static float SmoothRise(float shown, float target)
+    /// <summary>표시 값을 목표로 부드럽게 옮긴다. 차오를 때와 줄어들 때 같은 속도·곡선이고, 거의 닿으면 맞춘다.</summary>
+    public static float SmoothTo(float shown, float target)
     {
-        const float response = 8f;
         const float snapThreshold = 0.0005f;
-        float blend = 1f - Mathf.Exp(-response * Time.unscaledDeltaTime);
-        return target - shown > snapThreshold ? Mathf.Lerp(shown, target, blend) : target;
-    }
-
-    // 줄어들 때: 차오를 때(SmoothRise)와 같은 속도·곡선으로 부드럽게 내려간다
-    public static float SmoothFall(float shown, float target)
-    {
-        const float response = 8f;
-        const float snapThreshold = 0.0005f;
-        float blend = 1f - Mathf.Exp(-response * Time.unscaledDeltaTime);
-        return shown - target > snapThreshold ? Mathf.Lerp(shown, target, blend) : target;
+        float blend = 1f - Mathf.Exp(-SmoothResponse * Time.unscaledDeltaTime);
+        return Mathf.Abs(target - shown) > snapThreshold ? Mathf.Lerp(shown, target, blend) : target;
     }
 
     public void Reset()
     {
-        _opacity = 0f;
         _slosh = 0f;
+        _lastSpeed = 0f;
+    }
+
+    /// <summary>만든 재질을 지운다. 구슬을 가진 컴포넌트의 OnDestroy에서 부른다 (HUD를 다시 만들 때 재질이 쌓이지 않게).</summary>
+    public void Dispose()
+    {
+        foreach ((Image _, Material material) in _waves)
+        {
+            if (material != null)
+            {
+                UnityEngine.Object.Destroy(material);
+            }
+        }
+
+        _waves.Clear();
     }
 
     /// <summary>
@@ -295,7 +303,7 @@ internal sealed class UI_OrbRefill
             return;
         }
 
-        // shortcut: 구슬 층마다 재질을 하나 만들고 씬이 바뀌어도 지우지 않는다(구슬 2개 × 층 2개), 구슬이 많아지면 정리한다
+        // 구슬 층마다 재질을 하나 만든다. Dispose에서 지운다
         var material = new Material(_waveShader) { name = "OrbLiquidWave" };
         // 원래 재질(HUD_OrbLiquidDetail)의 액체 질감 값을 이어받는다
         Material original = layer.material;
@@ -311,11 +319,8 @@ internal sealed class UI_OrbRefill
     }
 
     // 수면 빛도 셰이더가 물결 윗선을 따라 그린다 (따로 띄운 이미지는 물결과 어긋나 보였다)
-    private void UpdateWaves(float motion, float deltaTime, Vector4 surfaceSize, Color surfaceColor, float surfaceGlow)
+    private void UpdateWaves(float eased, float deltaTime, Vector4 surfaceSize, Color surfaceColor, float surfaceGlow)
     {
-        // 움직이면 바로 커지고, 멈추면 지수적으로 줄어 크게 흔들리다 점점 잔잔해진다
-        _slosh = Mathf.Max(motion, _slosh * Mathf.Exp(-SloshDecay * deltaTime));
-        float eased = _slosh * _slosh * (3f - 2f * _slosh);
         _wavePhase += Mathf.Lerp(WaveRestSpeed, WaveMotionSpeed, eased) * deltaTime;
         float amp = Mathf.Lerp(WaveRestAmp, WaveMotionAmp, eased);
         foreach ((Image layer, Material material) in _waves)
@@ -338,22 +343,24 @@ internal sealed class UI_OrbRefill
     {
         float fill = _fill.fillAmount;
         float deltaTime = Time.unscaledDeltaTime;
-        // 차오를 때와 줄어들 때를 똑같이 다룬다: 움직이는 빠르기만큼 수면 빛·물결이 켜진다
-        float moveSpeed = Mathf.Abs(fill - previousFill) / Mathf.Max(deltaTime, 0.0001f);
-        // 자원의 꾸준한 자연 회복처럼 느린 변화는 빼고, 소모·피격·회복처럼 한 번에 바뀔 때만 출렁인다 (체력 구슬과 같은 느낌)
-        float target = Mathf.Clamp01((moveSpeed - SteadyChangeRate) * 16f);
-        // 움직일 때는 빨리 켜지고, 멈추면 천천히 사라진다
-        _opacity = Mathf.MoveTowards(_opacity, target, (target > _opacity ? 8f : FadeSpeed) * deltaTime);
+        // 출렁임은 값이 "새로" 바뀐 순간에 한 번 튕긴다. 표시 값은 SmoothTo로 따라가므로 처음 프레임의 속도는 바뀐 양 × SmoothResponse다.
+        // 그래서 속도가 늘어난 만큼을 새로 바뀐 양으로 본다. 꾸준한 자연 회복은 속도가 일정해 튕기지 않는다
+        float speed = Mathf.Abs(fill - previousFill) / Mathf.Max(deltaTime, 0.0001f);
+        float newChange = Mathf.Max(0f, speed - _lastSpeed) / SmoothResponse;
+        _lastSpeed = speed;
+        float kick = Mathf.Max(0f, newChange - SloshIgnoredChange) * SloshPerChange;
+        // 튕기면 바로 커지고, 이후 지수적으로 줄어 크게 흔들리다 점점 잔잔해진다
+        _slosh = Mathf.Clamp01(_slosh * Mathf.Exp(-SloshDecay * deltaTime) + kick);
+        float eased = _slosh * _slosh * (3f - 2f * _slosh);
 
+        // 수면 빛도 물결과 같은 값으로 함께 잦아든다. 평소에도 은은하게 보이고, 출렁이는 동안 더 또렷해지며 윗선이 밝게 빛난다
         float edgeFade = Mathf.Clamp01(Mathf.Min(fill, 1f - fill) / 0.08f);
-        float motion = _opacity * edgeFade;
-        // 평소에도 은은하게 보이고, 움직이는 동안 더 또렷해지며 윗선이 밝게 빛난다
         Color surfaceColor = Color.Lerp(tint, Color.white, 0.08f);
-        surfaceColor.a = Mathf.Lerp(RestingSurface, 0.9f, _opacity) * edgeFade;
-        // 타원 폭은 그 높이의 액체 폭 전체(구슬 벽까지). 좁으면 양옆에 평평한 어깨가 남아 판처럼 보인다. 움직이는 동안 높이가 살짝 숨쉰다
+        surfaceColor.a = Mathf.Lerp(RestingSurface, 0.9f, eased) * edgeFade;
+        // 타원 폭은 그 높이의 액체 폭 전체(구슬 벽까지). 좁으면 양옆에 평평한 어깨가 남아 판처럼 보인다
         float halfWidth = Chord(fill) * 0.5f;
-        float halfHeight = halfWidth * SurfaceTilt * (1f + 0.08f * Mathf.Cos(Time.unscaledTime * 7f) * motion) * edgeFade;
-        UpdateWaves(Mathf.Clamp01(motion), deltaTime, new Vector4(halfWidth, halfHeight, 0f, 0f), surfaceColor, motion * 0.6f);
+        float halfHeight = halfWidth * SurfaceTilt * edgeFade;
+        UpdateWaves(eased, deltaTime, new Vector4(halfWidth, halfHeight, 0f, 0f), surfaceColor, eased * edgeFade * 0.6f);
     }
 
     // 구슬(원) 안에서 높이 fill(0~1)일 때 가로 폭 비율

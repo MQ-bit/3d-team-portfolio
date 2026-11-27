@@ -57,9 +57,7 @@ public class UI_HealthGauge : MonoBehaviour
         if (SmoothRecovery)
         {
             // 피해도 회복처럼: 차오를 때와 같은 속도·곡선으로 부드럽게 내려간다
-            _fill.fillAmount = targetFill < _fill.fillAmount
-                ? UI_OrbRefill.SmoothFall(_fill.fillAmount, targetFill)
-                : UI_OrbRefill.SmoothRise(_fill.fillAmount, targetFill);
+            _fill.fillAmount = UI_OrbRefill.SmoothTo(_fill.fillAmount, targetFill);
             return;
         }
 
