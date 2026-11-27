@@ -33,6 +33,9 @@ namespace BoneBreaker.Generation
         [Range(0f, 1f)] public float SecondJailRatio = 0.5f;
         [Tooltip("두 번째 막힌 벽 (11/24 추가, 두 번째 감옥 뒤). 0이면 놓지 않는다")]
         [Range(0f, 1f)] public float SecondBlockedWallRatio = 0f;
+        [Tooltip("가안 (11/27). 감옥 구역은 시작 구역에서 격자 거리(가로+세로 구역 수)가 이 이상이어야 한다. " +
+                 "메인 길이 꺾여 순서상 뒤인 감옥이 시작 바로 옆에 붙는 것을 막는다. 모자라면 메인 길 뒤 구역으로 민다")]
+        [Min(1)] public int MinJailStartZones = 3;
 
         [Header("잔가지 (3.4)")]
         public Vector2Int BranchCount = new Vector2Int(2, 3);
