@@ -135,7 +135,9 @@ namespace BoneBreaker
         {
             yield return new WaitForSecondsRealtime(UnlockSeconds);
             // 막힌 벽과 같은 연출로 창살만 위로 올린다. 지나갈 만큼 올라가면 길을 연다 (GateBars)
-            StartCoroutine(GateBars.Raise(_bars, _gimmickData, SoundId.Gimmick_JailBars, OpenPath, true));
+            // 감옥 벽은 안의 동료를 가리면 반투명해져서, 벽 꼭대기에서 자르면 벽 속으로 올라간 창살이 비쳐 보인다 (11/27).
+            // 문 구멍 위쪽 선(창살 꼭대기)에서 잘라 창살이 문 위로 빨려 들어가 사라지게 한다
+            StartCoroutine(GateBars.Raise(_bars, _gimmickData, SoundId.Gimmick_JailBars, OpenPath, true, GateBars.MeshTop(_bars)));
             if (_prisoner != null)
             {
                 _prisoner.Rescue(_joinVfx);
