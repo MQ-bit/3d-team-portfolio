@@ -115,8 +115,46 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
             return;
         }
 
-        // 후보는 지금 얻을 수 있는 것만 모은다: 배울 수 있는 특성(해금된 칸, 아직 안 배운 칸), 해금된 Q·E·R의 다음 랭크, 최대가 아닌 능력치 강화.
-        // 어떤 항목이든 이전 단계를 거쳐야만 후보가 되므로 뒷단계가 먼저 뜨지 않는다
+        List<Option> options = BuildOptions(hero);
+        string heroName = hero.Class switch
+        {
+            ClassType.Berserker => "Berserker",
+            ClassType.Crossbow => "Ranger",
+            _ => "Mage",
+        };
+        if (options.Count == 0)
+        {
+            _pendingRewards = 0;
+        }
+        else if (Show(heroName, hero.Class, options))
+        {
+            _pendingRewards--;
+            AutoPickForCompanions();
+        }
+    }
+
+    // 동료는 카드를 띄우지 않고, 플레이어와 같은 규칙으로 만든 후보 3장 중 하나를 스스로 고른다 (보상 하나당 한 번)
+    private static void AutoPickForCompanions()
+    {
+        foreach (PartyMember member in Party.Members)
+        {
+            if (member.IsPlayer || member.Object == null || member.Health?.IsAlive == false)
+            {
+                continue;
+            }
+
+            List<Option> options = BuildOptions(member);
+            if (options.Count > 0)
+            {
+                options[UnityEngine.Random.Range(0, options.Count)].Apply();
+            }
+        }
+    }
+
+    // 후보는 지금 얻을 수 있는 것만 모은다: 배울 수 있는 특성(해금된 칸, 아직 안 배운 칸), 해금된 Q·E·R의 다음 랭크, 최대가 아닌 능력치 강화.
+    // 어떤 항목이든 이전 단계를 거쳐야만 후보가 되므로 뒷단계가 먼저 뜨지 않는다
+    private static List<Option> BuildOptions(PartyMember hero)
+    {
         var traits = new List<Option>();
         var pool = new List<Option>();
         if (hero.Object.TryGetComponent(out TraitBook book) && hero.Object.TryGetComponent(out SkillBook skills))
@@ -132,7 +170,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
                 hero.Object.TryGetComponent(out MageOrbMana traitOrbMana);
                 Sprite icon = UI_SkillBar.GetIcon(hero.Object.GetComponent<PlayerMovement>()?.ClassStats, trait.Slot, traitOrbMana);
                 traits.Add(new Option(RewardKind.Trait, icon, trait.DisplayName,
-                    "<size=22>새 특성</size>", trait.Description, () => book.TryLearn(trait)));
+                    "<size=22>새 특성</size>", UIKit.PlayerText(trait.Description), () => book.TryLearn(trait)));
             }
 
             foreach (SkillSlot slot in SkillRankSlots)
@@ -183,21 +221,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         }
 
         Shuffle(options);
-
-        string heroName = hero.Class switch
-        {
-            ClassType.Berserker => "Berserker",
-            ClassType.Crossbow => "Ranger",
-            _ => "Mage",
-        };
-        if (options.Count == 0)
-        {
-            _pendingRewards = 0;
-        }
-        else if (Show(heroName, hero.Class, options))
-        {
-            _pendingRewards--;
-        }
+        return options;
     }
 
     private static readonly SkillSlot[] SkillRankSlots = { SkillSlot.Q, SkillSlot.E, SkillSlot.R };
