@@ -153,7 +153,8 @@ Shader "BoneBreaker/UI/OrbLiquid"
                 float xn = (x - 0.5) / max(_SurfaceSize.x, 0.0001);
                 float span = sqrt(saturate(1.0 - xn * xn));
                 float edge = center + halfHeight * span;
-                float aa = max(fwidth(IN.texcoord.y), 0.0005);
+                // 윗선의 실제 기울기로 부드럽게 한다 (세로만 보면 타원 양끝처럼 가파른 곳이 계단처럼 깨진다). 양끝에서 너무 번지지 않게 상한을 둔다
+                float aa = clamp(fwidth(edge - IN.texcoord.y), 0.0005, 0.02);
                 color.a *= saturate((edge - IN.texcoord.y) / aa + 0.5);
 
                 // 몸통 부피감: 구슬 가장자리와 아래쪽은 어둡게, 왼쪽 위는 은은하게 밝게
@@ -173,11 +174,14 @@ Shader "BoneBreaker/UI/OrbLiquid"
                 float3 surfaceLight = lerp(_SurfaceColor.rgb, 1.0, 0.15);
                 color.rgb += surfaceLight * face * (0.12 + 0.06 * saturate(t * 0.5 + 0.5)) * _SurfaceColor.a;
 
-                // 수면 테두리 선: 뒤 가장자리(물결 윗선)는 또렷하게, 앞 가장자리도 또렷하게. 둘 다 물결과 같은 곡선이고 움직일 때 더 밝다
+                // 수면 테두리 선: 둘 다 물결과 같은 곡선이고 움직일 때 더 밝다.
+                // 뒤 가장자리는 밝게, 물결 마루(볼록한 곳)일수록 더 반짝인다. 앞 가장자리는 가늘게, 물결 따라 밝기가 달라져 칠한 띠처럼 보이지 않는다
+                float waveN = wave / max(_Amp * ends, 0.00001);   // -1 ~ 1
+                float crest = saturate(waveN * 0.5 + 0.5);
                 float depth = max(edge - IN.texcoord.y, 0.0);
-                float backLine = saturate(1.0 - depth / 0.018);
-                float frontLine = saturate(1.0 - abs(IN.texcoord.y - frontY) / 0.013) * sqrt(span) * step(0.0001, halfHeight);
-                float lineLight = backLine * (0.65 * _SurfaceColor.a + _SurfaceGlow) + frontLine * (0.7 * _SurfaceColor.a + _SurfaceGlow * 0.8);
+                float backLine = saturate(1.0 - depth / 0.018) * lerp(0.7, 1.4, crest * crest);
+                float frontLine = saturate(1.0 - abs(IN.texcoord.y - frontY) / 0.010) * sqrt(span) * step(0.0001, halfHeight) * lerp(0.6, 1.15, crest);
+                float lineLight = backLine * (0.9 * _SurfaceColor.a + _SurfaceGlow) + frontLine * (0.7 * _SurfaceColor.a + _SurfaceGlow * 0.8);
                 color.rgb = saturate(color.rgb + surfaceLight * lineLight);
 
                 #ifdef UNITY_UI_CLIP_RECT
