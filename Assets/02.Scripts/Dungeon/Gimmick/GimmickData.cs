@@ -18,6 +18,8 @@ namespace BoneBreaker
         [Header("막힌 벽")]
         [Tooltip("가안. F 홀드가 끝난 뒤 창살이 다 올라가는 시간 (초). 감옥 문도 같이 쓴다")]
         [SerializeField] private float _wallOpenSeconds = 1.2f;
+        [Tooltip("가안 (11/27). F 범위 상자의 앞뒤 두께 (m). 창살 앞뒤로 이 절반 + 상호작용 거리(CombatRules, 2m) 안에서 'F 벽 열기'가 뜨고 열 수 있다")]
+        [SerializeField] private float _wallInteractDepth = 56f;
 
         [Header("창살이 위로 올라가는 연출 (막힌 벽·감옥 문 공용, 연출 값)")]
         [Tooltip("창살이 이 비율(0~1)만큼 올라가면 지나갈 수 있게 길을 연다. 올라갈 높이는 창살 모델 높이로 정한다")]
@@ -79,6 +81,7 @@ namespace BoneBreaker
         public float EscapeDoorOpenSeconds => _escapeDoorOpenSeconds;
         public float EscapeLeverHoldSeconds => _escapeLeverHoldSeconds;
         public float WallOpenSeconds => _wallOpenSeconds;
+        public float WallInteractDepth => _wallInteractDepth;
         public float GatePassRatio => _gatePassRatio;
         public float GateRattleSeconds => _gateRattleSeconds;
         public float GateRattle => _gateRattle;
