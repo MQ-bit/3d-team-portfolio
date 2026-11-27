@@ -50,7 +50,10 @@ public class CooldownOnHitTrait : TraitBehaviour
                 return;
             }
 
-            _host.Cooldowns.Reduce(_trait._targetSlot, _trait._seconds, _capKey, _trait._capPerCast);
+            if (_host.Cooldowns.Reduce(_trait._targetSlot, _trait._seconds, _capKey, _trait._capPerCast) > 0f)
+            {
+                TraitFeedback.Boost(_host, _trait._targetSlot);
+            }
         }
     }
 }

@@ -51,6 +51,7 @@ public class BonusDamageAtMaxHatredTrait : TraitBehaviour
             }
 
             SkillDamage.DealBonus(_host.Combat, report, _trait._bonusRatio);
+            TraitFeedback.Proc(_host, report);
         }
     }
 }

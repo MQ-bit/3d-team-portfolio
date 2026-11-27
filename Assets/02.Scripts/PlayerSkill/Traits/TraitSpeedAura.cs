@@ -1,0 +1,72 @@
+using UnityEngine;
+
+/// <summary>
+/// 이동 속도 버프 오라 (발밑 반딧불이): 켜져 있는 동안 발 주변에 작은 빛이 반딧불이처럼 은은하게 깜빡이며 천천히 떠다닌다.
+/// 빛은 캐릭터를 따라 움직인다 (꼬리는 남기지 않는다). 색은 TraitFeedbackPlayer가 직업 색으로 정한다.
+/// 세기(0~1)에 따라 알갱이 수가 바뀌고, 0이 되면 더 만들지 않아 남은 알갱이만 사라진다 (오라 자체는 TraitFeedbackPlayer가 들고 있다가 다시 켠다). 판정·수치는 건드리지 않는다.
+/// </summary>
+public sealed class TraitSpeedAura : MonoBehaviour
+{
+    // 세기 1일 때 초당 만드는 정령 수, 달릴 때 더 만드는 배율 (연출 파라미터)
+    private const float SpiritsPerSecond = 9f;
+    private const float RunBoost = 1.3f;
+    private const float RunSpeed = 1.2f;
+    private const float FadeSeconds = 0.25f;
+
+    [Tooltip("발 주변 반딧불이 (Local 공간, 반복 재생, 발밑 둘레에서 생긴다)")]
+    [SerializeField] private ParticleSystem _spirits;
+
+    private Transform _owner;
+    private float _target;
+    private float _shown;
+    private Vector3 _lastPos;
+
+    public void Init(Transform owner, Color color)
+    {
+        _owner = owner;
+        _lastPos = owner.position;
+        transform.position = owner.position;
+        if (_spirits != null)
+        {
+            ParticleSystem.MainModule main = _spirits.main;
+            main.startColor = color;
+            SetRate(0f);
+            _spirits.Play(true);
+        }
+    }
+
+    /// <summary>세기 0~1. 0이면 새로 만들지 않고 서서히 사라진다.</summary>
+    public void SetIntensity(float intensity)
+    {
+        _target = Mathf.Clamp01(intensity);
+    }
+
+    private void LateUpdate()
+    {
+        if (_owner == null)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        _shown = Mathf.MoveTowards(_shown, _target, Time.deltaTime / FadeSeconds);
+        Vector3 pos = _owner.position;
+        Vector3 moved = pos - _lastPos;
+        moved.y = 0f;
+        float speed = Time.deltaTime > 0f ? moved.magnitude / Time.deltaTime : 0f;
+        _lastPos = pos;
+        transform.position = pos;
+        SetRate(SpiritsPerSecond * _shown * (speed > RunSpeed ? RunBoost : 1f));
+    }
+
+    private void SetRate(float rate)
+    {
+        if (_spirits == null)
+        {
+            return;
+        }
+
+        ParticleSystem.EmissionModule emission = _spirits.emission;
+        emission.rateOverTime = rate;
+    }
+}

@@ -49,12 +49,14 @@ public class SpeedAtMaxFuryTrait : TraitBehaviour
             if (_movement != null)
             {
                 _movement.ClearSpeedScale(_owner);
+                TraitFeedback.SpeedAura(_movement.gameObject, this, 0f);
             }
         }
 
         private void Apply()
         {
-            if (_fury.MaxStacks > 0 && _fury.Stacks >= _fury.MaxStacks)
+            bool maxed = _fury.MaxStacks > 0 && _fury.Stacks >= _fury.MaxStacks;
+            if (maxed)
             {
                 _movement.SetSpeedScale(_owner, _trait._speedMultiplier);
             }
@@ -62,6 +64,9 @@ public class SpeedAtMaxFuryTrait : TraitBehaviour
             {
                 _movement.ClearSpeedScale(_owner);
             }
+
+            // 이동 속도가 오른 동안 발밑 정령 오라 (광전사 색)
+            TraitFeedback.SpeedAura(_movement.gameObject, this, maxed ? 1f : 0f);
         }
     }
 }

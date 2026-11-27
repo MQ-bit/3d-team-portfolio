@@ -12,6 +12,12 @@ public class DodgeEndWatcher : MonoBehaviour
     /// <summary>마지막으로 회피가 끝난 시각(Time.time). 아직 없으면 음의 무한대.</summary>
     public float LastEndTime { get; private set; } = float.NegativeInfinity;
 
+    /// <summary>회피 모션이 시작된 순간 (특성 연출이 회피 중에 서서히 변할 때 쓴다).</summary>
+    public event System.Action Started;
+
+    /// <summary>회피가 끝난 순간 (특성 연출이 보호 시간을 보여 줄 때 쓴다).</summary>
+    public event System.Action Ended;
+
     public void Watch(PlayerAnimator animator)
     {
         _animator = animator;
@@ -26,9 +32,14 @@ public class DodgeEndWatcher : MonoBehaviour
         }
 
         bool dodging = _animator.IsDodging;
-        if (_wasDodging && !dodging)
+        if (!_wasDodging && dodging)
+        {
+            Started?.Invoke();
+        }
+        else if (_wasDodging && !dodging)
         {
             LastEndTime = Time.time;
+            Ended?.Invoke();
         }
 
         _wasDodging = dodging;

@@ -76,7 +76,10 @@ public class BerserkerMeleeHasteTrait : TraitBehaviour
             }
 
             _lastCastId = report.Info.CastId;
-            _host.Cooldowns.Reduce(ReducedSlot, _reduceSeconds);
+            if (_host.Cooldowns.Reduce(ReducedSlot, _reduceSeconds) > 0f)
+            {
+                TraitFeedback.Boost(_host, ReducedSlot);
+            }
         }
     }
 }

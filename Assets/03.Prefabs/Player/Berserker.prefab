@@ -108,6 +108,7 @@ GameObject:
   - component: {fileID: 3738819016538775623}
   - component: {fileID: 4277760763775166597}
   - component: {fileID: 7898225129643792504}
+  - component: {fileID: 3566922520457436074}
   m_Layer: 0
   m_Name: Berserker
   m_TagString: Untagged
@@ -1773,6 +1774,26 @@ MonoBehaviour:
   _bladeCenter: {x: 0, y: 0.86, z: 0}
   _spacing: 0.12
   _particles: {fileID: 4855199380081695729}
+--- !u!114 &3566922520457436074
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2731619382034262831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6562203afcc9b5e4d80bca7baf2f2e98, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TraitFeedbackPlayer
+  _color: {r: 1, g: 0.38, b: 0.12, a: 1}
+  _procPrefab: {fileID: 2430713136992647828, guid: 59dcfbcd1e3de03459a407739e844481, type: 3}
+  _drainPrefab: {fileID: 3230347469598753096, guid: 3fdfc7ba2af9a88438f568da95720af5, type: 3}
+  _absorbPrefab: {fileID: 5089475087664277812, guid: cb3ddc7599800b8498a8dc64eb7726a9, type: 3}
+  _pulsePrefab: {fileID: 6438971944119134891, guid: 361abfa7add075d41aadda7e9379b340, type: 3}
+  _speedAuraPrefab: {fileID: 4516886547669517431, guid: ef810a4bfef2a6c4982823e8c9b83dd5, type: 3}
+  _steelMaterial: {fileID: 2100000, guid: 4affea33799756744a48d21176afbc9f, type: 2}
+  _whirlPrefab: {fileID: 1311699447083160529, guid: 35cb56c8d31c1dc4bb9b6f6bafd3cadd, type: 3}
 --- !u!1 &2914743015663865193
 GameObject:
   m_ObjectHideFlags: 0

@@ -657,7 +657,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillAimView
   _styles: {fileID: 11400000, guid: c0479fdfe7d576f4fa229dfa26c28010, type: 2}
-  _aimTimeScale: 0.3
+  _showDelay: 0.1
 --- !u!1 &9165460297674383075
 GameObject:
   m_ObjectHideFlags: 0

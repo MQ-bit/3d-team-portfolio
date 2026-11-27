@@ -42,7 +42,10 @@ public class ExtendBerserkOnKillTrait : TraitBehaviour
         {
             if (report.Result.IsKilled && _berserk.IsBerserk)
             {
-                _berserk.Extend(_trait._secondsPerKill, _trait._maxTotal);
+                if (_berserk.Extend(_trait._secondsPerKill, _trait._maxTotal) > 0f)
+                {
+                    TraitFeedback.Pulse(_host);
+                }
             }
         }
     }

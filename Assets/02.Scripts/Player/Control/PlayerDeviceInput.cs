@@ -34,13 +34,13 @@ namespace BoneBreaker
             Keyboard keyboard = Keyboard.current;
             Mouse mouse = Mouse.current;
             Camera camera = Camera.main;
+            bool purchase = keyboard != null && keyboard.ctrlKey.isPressed;
 
             if (keyboard != null)
             {
                 intent.Move = ReadMove(keyboard, camera);
                 intent.DodgePressed = keyboard.spaceKey.wasPressedThisFrame;
                 // 11/26: 자리·방향을 고르는 스킬은 누르는 동안 조준하고 떼면 시전한다 (SkillAimView가 정한다)
-                bool purchase = keyboard.ctrlKey.isPressed;
                 intent.SkillQPressed = ResolveSkill(SkillSlot.Q, keyboard.qKey, purchase);
                 intent.SkillEPressed = ResolveSkill(SkillSlot.E, keyboard.eKey, purchase);
                 intent.SkillRPressed = ResolveSkill(SkillSlot.R, keyboard.rKey, purchase);
@@ -52,7 +52,8 @@ namespace BoneBreaker
             if (mouse != null)
             {
                 intent.BasicHeld = mouse.leftButton.isPressed;
-                intent.HeavyPressed = mouse.rightButton.wasPressedThisFrame;
+                // 11/27: 우클릭(광전사·마법사·쌍석궁)도 스킬처럼 누르는 동안 조준하고 떼면 시전한다
+                intent.HeavyPressed = ResolveSkill(SkillSlot.Heavy, mouse.rightButton, purchase);
                 if (camera != null)
                 {
                     intent.AimRay = camera.ScreenPointToRay(mouse.position.ReadValue());
@@ -64,7 +65,7 @@ namespace BoneBreaker
         }
 
         // 조준기가 있으면 누름·뗌을 넘겨 시전할 프레임을 받는다. 없으면 누르는 순간 시전
-        private static bool ResolveSkill(SkillSlot slot, UnityEngine.InputSystem.Controls.KeyControl key, bool purchaseHeld)
+        private static bool ResolveSkill(SkillSlot slot, UnityEngine.InputSystem.Controls.ButtonControl key, bool purchaseHeld)
         {
             SkillAimView aim = SkillAimView.Current;
             return aim != null && aim.isActiveAndEnabled
