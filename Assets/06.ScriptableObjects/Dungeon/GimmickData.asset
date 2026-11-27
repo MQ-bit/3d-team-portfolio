@@ -15,6 +15,7 @@ MonoBehaviour:
   _escapeDoorOpenSeconds: 1.5
   _escapeLeverHoldSeconds: 0
   _wallOpenSeconds: 1.2
+  _wallInteractDepth: 56
   _gatePassRatio: 0.8
   _gateRattleSeconds: 0.25
   _gateRattle: 0.05

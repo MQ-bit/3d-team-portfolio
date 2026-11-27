@@ -56,6 +56,14 @@ namespace BoneBreaker
                 _progressFill.gameObject.SetActive(false);
             }
 
+            // 11/27: 멀리서도 'F 벽 열기'가 뜨도록 F 범위 상자를 앞뒤로 넓힌다 (프리팹 3m → GimmickData 값)
+            if (_data != null && _interactTrigger is BoxCollider trigger && _data.WallInteractDepth > 0f)
+            {
+                Vector3 size = trigger.size;
+                size.z = _data.WallInteractDepth;
+                trigger.size = size;
+            }
+
             BlockedWallSlot slot = GetComponentInParent<BlockedWallSlot>();
             if (slot != null && slot.Width > 0f)
             {

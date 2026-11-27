@@ -1146,7 +1146,18 @@ namespace BoneBreaker.Generation
                             continue;
                         }
 
-                        int level = Mathf.Min(_plan.Tiles[tile.x, tile.y].Level, _plan.Tiles[next.x, next.y].Level);
+                        // 11/27: 맞닿은 가장자리의 실제 바닥 높이에 세운다. 두 칸 중 낮은 층으로 잡으면 계단 꼭대기 면에서
+                        // 철창이 한 단(H) 바닥 아래에 묻혀 덜 막혀 보였다
+                        int level = _plan.EdgeLevel(tile, dir);
+                        if (level < 0)
+                        {
+                            level = _plan.EdgeLevel(next, dir.Opposite());
+                        }
+
+                        if (level < 0)
+                        {
+                            level = Mathf.Min(_plan.Tiles[tile.x, tile.y].Level, _plan.Tiles[next.x, next.y].Level);
+                        }
                         GameObject gate = Place(_kit.RaidGate, "RaidGates", EdgePosition(tile, dir, level), (dir.Yaw() + 180f) % 360f, collider: false);
                         if (gate != null && gate.TryGetComponent(out RaidGate raidGate))
                         {
