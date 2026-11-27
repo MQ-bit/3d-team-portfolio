@@ -98,6 +98,18 @@ namespace BoneBreaker
         [SerializeField] private float _grabRetreatDistance;
         [Tooltip("Rogue 붙잡은 동안 초당 피해를 이 간격(초)마다 한 번씩 나눠 준다. 찌르기 모션도 이 간격으로 나온다 (가안)")]
         [SerializeField] private float _grabTickSeconds = 1f;
+        [Tooltip("가안 (11/27 송재현). Rogue가 숨은 뒤(덮치기 대기시간이 끝난 뒤) 이 시간(초)이 지나도 못 덮쳤으면 옆·뒤 잡기·물러나기를 건너뛰고 뛸 수 있는 곳에서 바로 덮친다. 0이면 끈다")]
+        [SerializeField, Min(0f)] private float _pounceForceSeconds;
+        [Tooltip("가안 (11/27 송재현). Rogue가 붙잡은 동안 받은 피해가 최대 체력의 이 비율을 넘으면 놓고 튕겨 나간다. 0이면 맞아도 놓지 않는다 (F로만 구출)")]
+        [SerializeField, Range(0f, 1f)] private float _grabBreakDamageRatio;
+        [Tooltip("가안 (11/27 송재현). F 구출 발차기가 닿는 순간 동료 주변 이 반경(m) 안의 적을 밀쳐낸다. 0이면 밀치지 않는다")]
+        [SerializeField, Min(0f)] private float _rescuePushRadius;
+        [Tooltip("가안 (11/27 송재현). 구출 밀쳐내기로 밀려나는 거리(m)")]
+        [SerializeField, Min(0f)] private float _rescuePushDistance;
+        [Tooltip("가안 (11/27 송재현). 구출 밀쳐내기로 밀려나는 데 걸리는 시간(초)")]
+        [SerializeField, Min(0.01f)] private float _rescuePushSeconds = 0.25f;
+        [Tooltip("가안 (11/27 송재현). 구출 밀쳐내기에 맞은 적이 넘어져 있는 시간(초). 넘어짐 면역(Brute)은 밀리기만 한다. 0이면 넘어뜨리지 않는다")]
+        [SerializeField, Min(0f)] private float _rescueKnockdownSeconds;
 
         [Header("Brute 갑옷 단계 (11/24, 가안)")]
         [Tooltip("체력 비율이 이 값 이하가 되면 2단계(망토 찢김·2연타). 0이면 단계 변화 없음. 가안 0.6")]
@@ -293,6 +305,12 @@ namespace BoneBreaker
         public float GrabReleaseStunSeconds => _grabReleaseStunSeconds;
         public float GrabRetreatDistance => _grabRetreatDistance;
         public float GrabTickSeconds => _grabTickSeconds;
+        public float PounceForceSeconds => _pounceForceSeconds;
+        public float GrabBreakDamageRatio => _grabBreakDamageRatio;
+        public float RescuePushRadius => _rescuePushRadius;
+        public float RescuePushDistance => _rescuePushDistance;
+        public float RescuePushSeconds => _rescuePushSeconds;
+        public float RescueKnockdownSeconds => _rescueKnockdownSeconds;
         public float ArmorStage2HpRatio => _armorStage2HpRatio;
         public float ArmorStage3HpRatio => _armorStage3HpRatio;
         public float ArmorBreakSeconds => _armorBreakSeconds;

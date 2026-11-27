@@ -8,8 +8,8 @@ namespace BoneBreaker.Enemy
     /// Rogue 붙잡기 (HJ15, 설계서 5-6). PounceState가 붙잡힘을 건 뒤 Prepare로 대상을 넘기고 들어온다.
     /// 쓰러진 대상 위에 올라타(11/16, 재욱님 Enemy_Pounce_Pin. 클립이 없는 프리팹은 곁에 서서) 1초마다 피해(EnemyData.SpecialDamagePerSecond, SkillTick)를 준다. 경직·밀림으로 풀리지 않는다.
     /// 풀리는 길은 전부 Release 하나로 모인다:
-    /// 대상의 붙잡힘 해제(플레이어는 연타, 동료는 플레이어의 F 구출 발차기 RescuePoint), 대상 사망, 플레이어 부활, 내 사망·풀 반환(Exit).
-    /// 나를 때려도 풀리지 않는다 (11/16 기획, F로만 구출).
+    /// 대상의 붙잡힘 해제(플레이어는 연타, 동료는 플레이어의 F 구출 발차기 RescuePoint, 또는 나를 때려 떼어 냄), 대상 사망, 플레이어 부활, 내 사망·풀 반환(Exit).
+    /// 붙잡은 동안 받은 피해가 최대 체력 × EnemyData.GrabBreakDamageRatio를 넘으면 대상의 붙잡힘을 지워 놓는다 (11/27, 원거리 직업도 멀리서 구출). 0이면 맞아도 놓지 않는다.
     /// 내가 건 붙잡힘만 지운다 (Remove는 그 종류 전체를 지우므로 Source를 먼저 확인한다).
     /// </summary>
     public sealed class GrabState : IEnemyState
@@ -28,6 +28,8 @@ namespace BoneBreaker.Enemy
         private const float HoldDistance = 1.6f;
         // 풀린 자리 근처에서 걸을 수 있는 곳을 찾는 반경
         private const float NavMeshSampleRadius = 2f;
+        // 맞아서 떼어 낼 때 대상 발밑에 퍼지는 바람 크기 (연출 값)
+        private const float BreakDustRadius = 1.5f;
 
         private enum ReleaseReason
         {
@@ -47,6 +49,8 @@ namespace BoneBreaker.Enemy
         private bool _isGrabbing;
         private int _castId;
         private float _tickElapsed;
+        // 붙잡은 뒤 받은 피해 합 (떼어 내기 판정)
+        private float _damageTaken;
         // 이번 피해 간격의 찌르기 모션을 이미 시작했는지
         private bool _stabStarted;
         private Vector3 _holdDirection;
@@ -95,6 +99,7 @@ namespace BoneBreaker.Enemy
             // 붙잡기 한 번 = 시전 하나. 틱마다 AttackId만 새로 받는다
             _castId = AttackIds.Next();
             _tickElapsed = 0f;
+            _damageTaken = 0f;
             _stabStarted = false;
 
             _holdDirection = _controller.transform.position - _victim.Object.transform.position;
@@ -119,6 +124,7 @@ namespace BoneBreaker.Enemy
             _victim.Status.StatusChanged += OnVictimStatusChanged;
             _victim.Health.Died += OnVictimDied;
             GameEvents.PlayerRespawned += OnPlayerRespawned;
+            _controller.Health.Damaged += OnSelfDamaged;
         }
 
         public void Tick(float deltaTime)
@@ -281,6 +287,7 @@ namespace BoneBreaker.Enemy
             _victim.Status.StatusChanged -= OnVictimStatusChanged;
             _victim.Health.Died -= OnVictimDied;
             GameEvents.PlayerRespawned -= OnPlayerRespawned;
+            _controller.Health.Damaged -= OnSelfDamaged;
             EndPin();
 
             bool needRemove = reason == ReleaseReason.Reset
@@ -322,6 +329,27 @@ namespace BoneBreaker.Enemy
         {
             if (type == _grabStatus && !isApplied)
                 Release(ReleaseReason.MashedFree);
+        }
+
+        // 맞아서 떼어 내기: 대상의 붙잡힘(·덮치기 넘어짐)을 지우면 OnVictimStatusChanged → MashedFree로 F 구출과 같이 튕겨 나간다
+        private void OnSelfDamaged(DamageInfo info, DamageResult result)
+        {
+            float ratio = _controller.Data.GrabBreakDamageRatio;
+            if (!_isGrabbing || ratio <= 0f || !result.Accepted || result.IsKilled)
+                return;
+
+            _damageTaken += result.AppliedAmount;
+            if (_damageTaken < _controller.Health.Max * ratio)
+                return;
+
+            // 떼어 낸 순간이 보이게 대상 발밑에 작은 바람을 일으키고 화면을 짧게 흔든다
+            Vector3 victimPosition = _victim.Object.transform.position;
+            RescuePoint.SpawnDust(_behaviour.RescueDustVfx, victimPosition, BreakDustRadius);
+            CameraShake.Play(ShakeKind.RoguePounce, info.Attacker, victimPosition, Vector3.zero);
+
+            IStatusReceiver status = _victim.Status;
+            status.Remove(_grabStatus);
+            status.Remove(StatusType.Knockdown);
         }
 
         private void OnVictimDied()
