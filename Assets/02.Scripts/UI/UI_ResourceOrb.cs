@@ -221,18 +221,14 @@ public class UI_ResourceOrb : MonoBehaviour
     }
 }
 
-// 구슬 액체의 입체 연출: 원근 타원 수면(평소에도 은은하게, 앞 가장자리가 밝다) + 차오를 때 수면 아래로 스며드는 빛 + 물결 선
+// 구슬 액체의 수면 연출: 물결 윗선과, 그 선을 따라가는 옅은 빛 띠·가는 밝은 선 (모두 UI_OrbLiquid 셰이더가 그린다)
 internal sealed class UI_OrbRefill
 {
     // 연출 값 (게임플레이 수치 아님)
-    private const float SurfaceTilt = 0.17f;      // 수면 타원 높이 = 폭 × 이 값 (위에서 비스듬히 내려다본 느낌)
-    private const float DepthGlowHeight = 26f;    // 수면 아래 빛 띠 높이(px)
     private const float FadeSpeed = 2.2f;         // 차오름이 멈춘 뒤 연출이 사라지는 속도 (작을수록 오래 남는다)
-    private const float RestingSurface = 0.5f;    // 차오르지 않을 때도 남는 수면 타원 불투명도
+    private const float RestingSurface = 0.5f;    // 차오르지 않을 때도 남는 수면 빛 세기
 
-    private static Sprite _depthSprite;
     private readonly Image _fill;
-    private readonly Image _depth;
     private float _opacity;
 
     // 물결 윗선 (UI_OrbLiquid 셰이더): 높이 대비 진폭, 평소엔 잔잔하고 차오르거나 출렁일 때 커진다
@@ -243,7 +239,6 @@ internal sealed class UI_OrbRefill
     private static readonly int LevelId = Shader.PropertyToID("_Level");
     private static readonly int AmpId = Shader.PropertyToID("_Amp");
     private static readonly int PhaseId = Shader.PropertyToID("_Phase");
-    private static readonly int SurfaceSizeId = Shader.PropertyToID("_SurfaceSize");
     private static readonly int SurfaceColorId = Shader.PropertyToID("_SurfaceColor");
     private static readonly int SurfaceGlowId = Shader.PropertyToID("_SurfaceGlow");
     private static Shader _waveShader;
@@ -254,11 +249,6 @@ internal sealed class UI_OrbRefill
     {
         _fill = fill;
         AddWaveLayer(fill);
-        _depthSprite ??= UI_StarShine.DrawSprite(64, DepthPixel);
-        Transform parent = fill.transform.parent;
-        _depth = UIKit.CreateImage("RefillDepthGlow", parent, _depthSprite, Color.clear);
-        UIKit.Place(_depth.rectTransform, new Vector2(0.5f, 0f), Vector2.zero, Vector2.zero);
-        _depth.rectTransform.pivot = new Vector2(0.5f, 1f);   // 수면에서 아래로 늘어진다
     }
 
     public static float SmoothRise(float shown, float target)
@@ -314,8 +304,8 @@ internal sealed class UI_OrbRefill
         _waves.Add((layer, material));
     }
 
-    // 수면 타원(크기·색·앞 가장자리 빛)도 셰이더가 물결과 같은 선 위에 그린다. 층마다 같은 값을 넣어 잔상층이 수면 위로 삐져나오지 않게 한다
-    private void UpdateWaves(float motion, float deltaTime, Vector4 surfaceSize, Color surfaceColor, float surfaceGlow)
+    // 수면 빛도 셰이더가 물결 윗선을 따라 그린다 (따로 띄운 이미지는 물결과 어긋나 보였다)
+    private void UpdateWaves(float motion, float deltaTime, Color surfaceColor, float surfaceGlow)
     {
         _wavePhase += Mathf.Lerp(WaveRestSpeed, WaveMotionSpeed, motion) * deltaTime;
         float amp = Mathf.Lerp(WaveRestAmp, WaveMotionAmp, motion);
@@ -329,7 +319,6 @@ internal sealed class UI_OrbRefill
             material.SetFloat(LevelId, layer.fillAmount);
             material.SetFloat(AmpId, amp);
             material.SetFloat(PhaseId, _wavePhase);
-            material.SetVector(SurfaceSizeId, surfaceSize);
             material.SetColor(SurfaceColorId, surfaceColor);
             material.SetFloat(SurfaceGlowId, surfaceGlow);
         }
@@ -346,44 +335,10 @@ internal sealed class UI_OrbRefill
         _opacity = Mathf.MoveTowards(_opacity, target, (target > _opacity ? 8f : FadeSpeed) * deltaTime);
 
         float edgeFade = Mathf.Clamp01(Mathf.Min(fill, 1f - fill) / 0.08f);
-        float chord = Chord(fill);
-        float phase = Time.unscaledTime * 7f;
         float motion = _opacity * edgeFade;
-        Rect rect = _fill.rectTransform.rect;
-        float surfaceY = rect.height * fill;
-        // 원근 타원 수면: 평소에도 은은하게 보이고(입체감), 움직이는 동안 더 또렷해지며 높이가 살짝 숨쉰다
-        float width = rect.width * chord * 0.86f;
-        float height = width * SurfaceTilt * (1f + 0.08f * Mathf.Cos(phase) * motion) * edgeFade;
-        var surfaceSize = new Vector4(width * 0.5f / Mathf.Max(rect.width, 1f), height * 0.5f / Mathf.Max(rect.height, 1f), 0f, 0f);
-        Color discColor = Color.Lerp(tint, Color.white, 0.08f);
-        discColor.a = Mathf.Lerp(RestingSurface, 0.9f, _opacity) * edgeFade;
-        UpdateWaves(Mathf.Clamp01(motion), deltaTime, surfaceSize, discColor, _opacity * edgeFade * 0.6f);
-        // 흰빛을 조금만 섞어 액체색에 가까운 빛 색 (흰빛이 많으면 이질적이다)
-        var light = Color.Lerp(tint, Color.white, 0.15f);
-
-        // 수면 아래 빛: 띠 아래쪽 폭이 구슬 밖으로 나가지 않게 두 높이의 좁은 쪽 폭을 쓴다
-        float depthBottom = fill - DepthGlowHeight / Mathf.Max(rect.height, 1f);
-        float depthWidth = rect.width * Mathf.Min(chord, Chord(Mathf.Max(0f, depthBottom))) * 0.9f;
-        // 타원 앞 가장자리에서 시작해 아래로 늘어진다 (타원 윗면을 덮지 않게)
-        _depth.rectTransform.anchoredPosition = new Vector2(0f, surfaceY - height * 0.5f);
-        _depth.rectTransform.sizeDelta = new Vector2(depthWidth, DepthGlowHeight);
-        Color depthColor = light;
-        depthColor.a = _opacity * edgeFade * 0.55f;   // 차오를 때만
-        _depth.color = depthColor;
-    }
-
-    // 구슬(원) 안에서 높이 fill(0~1)일 때 가로 폭 비율
-    private static float Chord(float fill)
-    {
-        float normalizedHeight = 2f * fill - 1f;
-        return Mathf.Sqrt(Mathf.Max(0f, 1f - normalizedHeight * normalizedHeight));
-    }
-
-    // 수면 아래로 스며드는 빛: 위(수면)에서 가장 밝고 아래로 사라지며, 양옆도 부드럽게 사라진다
-    private static Color DepthPixel(float x, float y)
-    {
-        float down = Mathf.Clamp01(0.5f + 0.5f * y);             // 위쪽(수면)이 1
-        float side = Mathf.Clamp01(1f - x * x);
-        return new Color(1f, 1f, 1f, down * down * side);
+        // 평소에도 은은하게 보이고, 움직이는 동안 더 또렷해지며 윗선이 밝게 빛난다
+        Color surfaceColor = Color.Lerp(tint, Color.white, 0.08f);
+        surfaceColor.a = Mathf.Lerp(RestingSurface, 0.9f, _opacity) * edgeFade;
+        UpdateWaves(Mathf.Clamp01(motion), deltaTime, surfaceColor, motion * 0.6f);
     }
 }
