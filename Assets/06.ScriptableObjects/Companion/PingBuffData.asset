@@ -22,3 +22,7 @@ MonoBehaviour:
   AvoidSpeedBonus: 0.1
   AvoidAngle: 60
   AvoidRange: 12
+  MoveStatus: {fileID: 11400000, guid: 50009ba88fd6499d9bd47bd97c529c4d, type: 2}
+  AvoidStatus: {fileID: 11400000, guid: 342c2cfc15d340aea60ed51c47240125, type: 2}
+  DefendStatus: {fileID: 11400000, guid: 0589e0075131473f819d03e8ba315492, type: 2}
+  AttackStatus: {fileID: 11400000, guid: 9317db6a897349ffb24cd61ba922c95d, type: 2}

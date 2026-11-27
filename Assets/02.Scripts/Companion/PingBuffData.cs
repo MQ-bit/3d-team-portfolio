@@ -27,7 +27,7 @@ namespace BoneBreaker
         [Header("공격 핑 (가안)")]
         [Tooltip("가안. 찍힌 적과 무리에게 주는 피해 증가 비율 (0.1 = +10%)")]
         [Range(0f, 1f)] public float AttackDamageBonus = 0.1f;
-        [Tooltip("가안. 찍힌 적(바닥이면 찍은 지점)에서 이 반경(m) 안의 적을 한 무리로 본다")]
+        [Tooltip("가안. 핑을 찍은 땅 자리에서 이 반경(m) 안의 적을 한 무리로 본다 (찍힌 적은 멀어져도 계속 포함)")]
         [Min(0f)] public float AttackGroupRadius = 4f;
 
         [Header("위험 핑 (가안)")]
@@ -37,5 +37,15 @@ namespace BoneBreaker
         [Range(0f, 90f)] public float AvoidAngle = 60f;
         [Tooltip("가안. 핑에서 이 거리(m) 안에 있을 때만 버프를 준다 (멀리서 아무 데나 걸어도 빨라지지 않게)")]
         [Min(0f)] public float AvoidRange = 12f;
+
+        [Header("상태 효과 (수명·확인·발밑 고리 연출)")]
+        [Tooltip("이동 핑 쪽으로 움직이는 동안 파티에게 건다")]
+        public StatusDef MoveStatus;
+        [Tooltip("위험 핑에서 멀어지는 동안 파티에게 건다")]
+        public StatusDef AvoidStatus;
+        [Tooltip("방어 공간 안에 있는 동안 파티에게 건다")]
+        public StatusDef DefendStatus;
+        [Tooltip("공격 핑이 붙은 적과 그 무리에게 건다")]
+        public StatusDef AttackStatus;
     }
 }
