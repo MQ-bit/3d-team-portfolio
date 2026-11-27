@@ -5,8 +5,10 @@ using UnityEngine;
 
 /// <summary>
 /// 상황 안내(UI_Tutorial)의 안내 목록 (11/26 개편: 처음에 한꺼번에 보여 주던 12단계 안내를 필요할 때마다 하나씩 뜨는 짧은 안내로 바꿨다).
-/// 안내마다 언제 뜨는지(Trigger), 어느 직업에만 뜨는지(Class)를 정한다. 안내가 뜨면 게임이 멈추고 좌클릭으로 넘긴다.
-/// 본문에 {Basic} {Heavy} {Dodge} {Q} {E} {R} {Passive}를 쓰면 지금 직업의 그 칸 스킬 이름(SkillData.DisplayName)으로 바뀐다.
+/// 안내마다 언제 뜨는지(Trigger), 어느 직업에만 뜨는지(Class)를 정한다.
+/// 11/27 길잡이 안내 (송재현): 게임을 멈추지 않는다. 길잡이 빛이 플레이어 곁에 나타나 짧은 말풍선으로 말하고,
+/// Keys에 적은 키를 누르면(해 보면) 닫히고, 키가 없는 안내는 읽을 시간이 지나면 저절로 사라진다. 문구는 길잡이가 말하는 말투로 쓴다.
+/// 본문은 그대로 띄운다 (11/27: 스킬 이름은 말하지 않고 키만 알려 준다).
 /// 문구는 짧게 핵심만 쓴다 (한두 줄).
 /// 한 번 본 안내는 PlayerPrefs(SeenKeyPrefix + Id)에 기록해 다음 판부터 다시 뜨지 않는다. 안내를 고쳐 다시 보여 주고 싶으면 Id를 바꾼다.
 /// 시간·거리 값은 모두 안내 연출 값이다 (게임플레이 수치 아님).
@@ -35,11 +37,8 @@ public class TutorialData : ScriptableObject
 
         public string Title;
         [TextArea(1, 3)] public string Body;
-        [Tooltip("키 모양으로 보여 줄 글자 (W, Space, Q, 좌클릭, 우클릭, Ctrl+Q …)")]
+        [Tooltip("키 모양으로 보여 줄 글자 (W, Space, Q, 1, Tab, 좌클릭, 우클릭, Ctrl+Q …). 이 중 하나를 누르면 해낸 것으로 보고 닫는다")]
         public string[] Keys;
-        [Tooltip("빛나는 테두리를 두를 대상. None이면 테두리 없이 길잡이 빛 옆에 뜬다")]
-        public TutorialTarget Target;
-        public TutorialPlacement Placement;
     }
 
     [Tooltip("본 적 있는지 기억하는 PlayerPrefs 키 앞부분. 바꾸면 모든 안내가 다시 나온다")]
@@ -50,10 +49,16 @@ public class TutorialData : ScriptableObject
     [Header("시간 (초, 실제 시간 · 연출 값)")]
     [Tooltip("던전에 들어와 카메라가 자리를 잡은 뒤 첫 안내까지")]
     [SerializeField] private float _startDelay = 1.2f;
-    [Tooltip("안내가 뜬 뒤 이 시간 동안은 좌클릭을 받지 않는다 (공격하던 클릭으로 바로 넘어가지 않게)")]
-    [SerializeField] private float _inputLockSeconds = 0.4f;
-    [Tooltip("안내를 넘기고 다음 안내가 뜨기까지 (같은 때 뜰 안내는 기다리지 않고 바로 잇는다)")]
-    [SerializeField] private float _gapSeconds = 1.5f;
+    [Tooltip("안내가 닫히고 다음 안내가 뜨기까지 (요정이 너무 자주 말하지 않게, 가안)")]
+    [SerializeField] private float _gapSeconds = 4f;
+    [Tooltip("키를 바로 눌러도 이 시간만큼은 보여 준다 (이미 걷던 중이면 읽기도 전에 사라지지 않게)")]
+    [SerializeField] private float _minShowSeconds = 1.5f;
+    [Tooltip("키가 없는 안내: 기본 표시 시간 + 글자당 시간 (최대 _maxReadSeconds)")]
+    [SerializeField] private float _readSeconds = 2.5f;
+    [SerializeField] private float _readSecondsPerChar = 0.07f;
+    [SerializeField] private float _maxReadSeconds = 6f;
+    [Tooltip("키가 있는 안내: 이 시간 안에 안 누르면 그냥 사라진다 (게임은 계속되니 다그치지 않는다)")]
+    [SerializeField] private float _actionWaitSeconds = 12f;
 
     [Header("판정 (연출 값)")]
     [Tooltip("플레이어에게서 이 거리(m) 안에 살아 있는 적이 있으면 '전투 중'으로 본다")]
@@ -64,8 +69,12 @@ public class TutorialData : ScriptableObject
     public string SeenKeyPrefix => _seenKeyPrefix;
     public UIThemeData Theme => _theme;
     public float StartDelay => _startDelay;
-    public float InputLockSeconds => _inputLockSeconds;
     public float GapSeconds => _gapSeconds;
+    public float MinShowSeconds => _minShowSeconds;
+    public float ReadSeconds => _readSeconds;
+    public float ReadSecondsPerChar => _readSecondsPerChar;
+    public float MaxReadSeconds => _maxReadSeconds;
+    public float ActionWaitSeconds => _actionWaitSeconds;
     public float CombatRadius => _combatRadius;
     public IReadOnlyList<Hint> Hints => _hints ?? Array.Empty<Hint>();
 }
@@ -98,37 +107,4 @@ public enum TutorialTrigger
     EscapeHoldStarted,  // 탈출구 버티기가 시작됐을 때
     WayfinderGuide,     // 오래 헤매서 길잡이가 길 안내를 시작했을 때
     BonesCollected,     // 처음 경험치를 얻었을 때 (11/26 뼈 재화 → 경험치, 이름은 에셋 호환으로 유지)
-}
-
-/// <summary>
-/// 안내에서 테두리를 두를 대상. UI_Tutorial이 HUD에서 찾아 화면 영역으로 바꾼다. 에셋에 숫자로 저장되므로 뒤에만 추가한다.
-/// None·Guide는 테두리 없이 길잡이 빛 옆에 카드를 띄운다 (길잡이가 없는 씬이면 화면 오른쪽).
-/// </summary>
-public enum TutorialTarget
-{
-    None,
-    Player,
-    Health,
-    BoneCounter,
-    ExpBar,
-    MiniMap,
-    Party,
-    SkillQER,
-    SkillDodge,
-    SkillMouse,
-    SkillQ,
-    SkillE,
-    SkillR,
-    SkillPassive,
-    Guide,
-}
-
-public enum TutorialPlacement
-{
-    Auto,
-    Center,
-    Above,
-    Below,
-    Left,
-    Right,
 }
