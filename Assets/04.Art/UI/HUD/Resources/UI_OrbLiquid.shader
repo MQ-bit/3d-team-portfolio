@@ -171,8 +171,8 @@ Shader "BoneBreaker/UI/OrbLiquid"
                 float frontY = center - halfHeight * span;
                 // 그늘은 수면 타원 폭 안에서만 깔고 양끝으로 부드럽게 사라진다 (타원 밖에 가로 그림자가 남지 않게)
                 float footprint = saturate(span * 4.0) * step(0.0001, halfHeight);
-                float underFront = exp(-max(frontY - IN.texcoord.y, 0.0) / 0.035) * step(IN.texcoord.y, frontY) * footprint;
-                color.rgb *= 1.0 - underFront * 0.35 * _SurfaceColor.a;
+                float underFront = exp(-max(frontY - IN.texcoord.y, 0.0) / 0.022) * step(IN.texcoord.y, frontY) * footprint;
+                color.rgb *= 1.0 - underFront * 0.28 * _SurfaceColor.a;
                 float3 surfaceLight = lerp(_SurfaceColor.rgb, 1.0, 0.15);
                 color.rgb += surfaceLight * face * (0.12 + 0.06 * saturate(t * 0.5 + 0.5)) * _SurfaceColor.a;
 
@@ -181,8 +181,8 @@ Shader "BoneBreaker/UI/OrbLiquid"
                 float waveN = wave / max(_Amp * ends, 0.00001);   // -1 ~ 1
                 float crest = saturate(waveN * 0.5 + 0.5);
                 float depth = max(edge - IN.texcoord.y, 0.0);
-                float backLine = saturate(1.0 - depth / 0.018) * lerp(0.7, 1.4, crest * crest);
-                float frontLine = saturate(1.0 - abs(IN.texcoord.y - frontY) / 0.010) * sqrt(span) * step(0.0001, halfHeight) * lerp(0.6, 1.15, crest);
+                float backLine = saturate(1.0 - depth / 0.010) * lerp(0.7, 1.4, crest * crest);
+                float frontLine = saturate(1.0 - abs(IN.texcoord.y - frontY) / 0.006) * sqrt(span) * step(0.0001, halfHeight) * lerp(0.6, 1.15, crest);
                 float lineLight = backLine * (0.9 * _SurfaceColor.a + _SurfaceGlow) + frontLine * (0.7 * _SurfaceColor.a + _SurfaceGlow * 0.8);
                 color.rgb = saturate(color.rgb + surfaceLight * lineLight);
 
