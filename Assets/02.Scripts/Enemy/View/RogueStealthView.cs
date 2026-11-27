@@ -67,6 +67,9 @@ namespace BoneBreaker.Enemy
             }
         }
 
+        /// <summary>숨는 중이거나 숨어 있으면 true (11/27 송재현: 플레이어 스킬 조준이 은신한 도적을 드러내지 않게 읽는다).</summary>
+        public bool IsCloaked => _wantCloak;
+
         /// <summary>숨을지 정한다. 바뀌면 _cloakSeconds·_revealSeconds 동안 전환한다.</summary>
         public void SetCloaked(bool cloaked)
         {

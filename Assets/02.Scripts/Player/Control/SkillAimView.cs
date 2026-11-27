@@ -1,17 +1,22 @@
+using System.Collections.Generic;
+using BoneBreaker.Enemy;
 using BoneBreaker.Indicators;
 using UnityEngine;
 
 namespace BoneBreaker
 {
     /// <summary>
-    /// 스킬 조준 (11/26 송재현). 조종 중인 영웅의 Q·E·R 중 자리·방향을 고르는 스킬은 키를 누르는 동안 게임 전체가 느려지고(_aimTimeScale)
+    /// 스킬 조준 (11/26 송재현). 조종 중인 영웅의 Q·E·R 중 자리·방향을 고르는 스킬은 키를 누르는 동안
     /// 바닥에 사거리·범위가 보이며, 키를 떼는 순간 그 커서 자리로 시전한다. 범위가 필요 없는 스킬(제자리·자기 강화)은 누르자마자 시전한다.
     /// 누르는 순간 쓸 수 없는 스킬(쿨타임·자원 부족·다른 스킬 시전 중)이면 조준하지 않고 예전처럼 바로 넘겨 거부 표시를 받는다.
     /// 조준 중에 쓸 수 없게 되거나(경직·붙잡힘 등) 조종 영웅이 바뀌면 시전하지 않고 취소한다. Ctrl(구매)을 누른 채면 조준하지 않는다.
     ///
     /// PlayerDeviceInput이 Q·E·R 키를 이 컴포넌트에 물어 "이번 프레임에 시전할지"를 정한다. 씬에 이 컴포넌트가 없으면(테스트 씬) 예전처럼 누르면 시전.
-    /// 동료 AI의 스킬 사용은 이 경로를 타지 않으므로 느려지지 않는다.
+    /// 11/26: 조준 중 게임이 느려지던 연출(0.3배)은 뺐다. 바닥 표시는 키를 _showDelay(0.1초) 넘게 누르고 있을 때만 나타난다
+    /// (짧게 누르면 표시 없이 떼는 순간 커서 자리로 시전). 쌍석궁 Q·메이지 R은 조준 없이 누르자마자 시전한다.
     /// 사거리·범위는 각 스킬의 SkillData(Range·Radius 등)에서 읽고, 모양은 아래 표(Shape)로 정한다. 색은 직업별 IndicatorStyle.
+    /// 11/27: 바닥 표시가 떠 있는 동안 범위 안에 든 적 발밑에 같은 색 원을 깜빡여 "이 적들이 맞는다"를 보여 준다.
+    /// 적은 물리 쿼리 없이 EnemyPool.Active를 돌고, 몸 반지름(콜라이더)까지 범위에 걸치면 넣는다. 죽는 중·은신 중인 적은 뺀다.
     /// </summary>
     public sealed class SkillAimView : MonoBehaviour
     {
@@ -27,13 +32,21 @@ namespace BoneBreaker
         private const float LineWidth = 0.9f;
         private const float RangeRingFill = 0.12f;
 
+        // 범위 안 적 표시 연출 값: 발밑 원 = 몸 반지름 × 배율, 콜라이더를 못 찾았을 때 몸 반지름(m),
+        // 다른 층 적을 빼는 높이 차(m, 층 높이 2m보다 작게)
+        private const float MarkRadiusScale = 1.4f;
+        private const float DefaultBodyRadius = 0.4f;
+        private const float MarkMaxHeightGap = 1.5f;
+        // shortcut: 표시할 적 상한. 넘는 적은 표시만 빠진다 (판정과 무관)
+        private const int MaxMarks = 40;
+
         /// <summary>지금 씬의 조준기. 없으면 스킬 키는 누르는 순간 시전한다.</summary>
         public static SkillAimView Current { get; private set; }
 
         [Tooltip("직업별 바닥 표시 색 (06.ScriptableObjects/Indicator/ClassIndicatorStyles)")]
         [SerializeField] private ClassIndicatorStyles _styles;
-        [Tooltip("조준하는 동안 게임 속도 배율 (조작감 연출 값). 낮을수록 천천히 흐른다")]
-        [SerializeField, Range(0.05f, 1f)] private float _aimTimeScale = 0.3f;
+        [Tooltip("키를 이만큼(초, 실제 시간) 넘게 누르고 있어야 바닥 표시가 나타난다 (조작감 연출 값)")]
+        [SerializeField, Min(0f)] private float _showDelay = 0.1f;
 
         private SkillSlot _slot = SkillSlot.None;
         private PlayerSkill _skill;
@@ -42,6 +55,20 @@ namespace BoneBreaker
         private float _radius;
         private GroundIndicator _rangeRing;
         private GroundIndicator _area;
+        private float _pressedAt;
+        private bool _shown;
+        private IndicatorStyle _style;
+
+        // 이번 프레임 범위 (적 표시 판정용)
+        private Vector3 _origin;
+        private Vector3 _direction;
+        private Vector3 _center;
+        private float _halfWidth;
+
+        private readonly List<GroundIndicator> _marks = new List<GroundIndicator>();
+        private readonly Dictionary<EnemyController, (float radius, RogueStealthView stealth)> _bodies =
+            new Dictionary<EnemyController, (float, RogueStealthView)>();
+        private EnemyPool _enemyPool;
 
         /// <summary>조준 중인지.</summary>
         public bool IsAiming => _slot != SkillSlot.None;
@@ -109,6 +136,17 @@ namespace BoneBreaker
                 return;
             }
 
+            // 충분히 오래 누르고 있을 때만 바닥 표시를 띄운다
+            if (!_shown)
+            {
+                if (Time.unscaledTime - _pressedAt < _showDelay)
+                {
+                    return;
+                }
+
+                Show();
+            }
+
             Draw();
         }
 
@@ -119,32 +157,43 @@ namespace BoneBreaker
             _shape = shape;
             _range = range;
             _radius = radius;
-            IndicatorStyle style = _styles != null ? _styles.Get(skill.ClassType) : null;
-            if (style != null)
+            _pressedAt = Time.unscaledTime;
+            _shown = false;
+            if (_showDelay <= 0f)
             {
-                _area = GroundIndicator.Get(style, gameObject);
-                if (shape == Shape.TargetCircle)
+                Show();
+                Draw();
+            }
+        }
+
+        private void Show()
+        {
+            _shown = true;
+            _style = _styles != null ? _styles.Get(_skill.ClassType) : null;
+            if (_style != null)
+            {
+                _area = GroundIndicator.Get(_style, gameObject);
+                if (_shape == Shape.TargetCircle)
                 {
-                    _rangeRing = GroundIndicator.Get(style, gameObject);
+                    _rangeRing = GroundIndicator.Get(_style, gameObject);
                 }
             }
-
-            TimeControl.Set(this, _aimTimeScale);
-            Draw();
         }
 
         private void End()
         {
             _slot = SkillSlot.None;
             _skill = null;
+            _shown = false;
+            _style = null;
             GroundIndicator.Release(ref _area);
             GroundIndicator.Release(ref _rangeRing);
-            TimeControl.Release(this);
+            ReleaseMarks(0);
         }
 
         private void Cancel()
         {
-            if (_slot != SkillSlot.None || _area != null || _rangeRing != null)
+            if (_slot != SkillSlot.None || _area != null || _rangeRing != null || _marks.Count > 0)
             {
                 End();
             }
@@ -157,20 +206,131 @@ namespace BoneBreaker
             Vector3 toAim = aim - origin;
             toAim.y = 0f;
             Vector3 direction = toAim.sqrMagnitude > 0.0001f ? toAim.normalized : Flat(_skill.transform.forward);
+            _origin = origin;
+            _direction = direction;
 
             switch (_shape)
             {
                 case Shape.TargetCircle:
-                    Vector3 center = origin + direction * Mathf.Min(toAim.magnitude, _range);
+                    _center = origin + direction * Mathf.Min(toAim.magnitude, _range);
                     _rangeRing?.Circle(origin, _range).SetFill(RangeRingFill);
-                    _area?.Circle(center, _radius).SetFill(1f);
+                    _area?.Circle(_center, _radius).SetFill(1f);
                     break;
                 case Shape.Line:
+                    _halfWidth = LineWidth * 0.5f;
                     _area?.Rect(origin, direction, LineWidth, _range).SetFill(1f);
                     break;
                 case Shape.Rect:
+                    _halfWidth = _radius;
                     _area?.Rect(origin, direction, _radius * 2f, _range).SetFill(1f);
                     break;
+            }
+
+            MarkTargets();
+        }
+
+        // 범위 안에 든 적 발밑에 스킬 색 원을 깜빡인다 (고정 표시 깜빡임)
+        private void MarkTargets()
+        {
+            int used = 0;
+            EnemyPool pool = FindPool();
+            if (pool != null && _style != null)
+            {
+                IReadOnlyList<EnemyController> enemies = pool.Active;
+                for (int i = 0; i < enemies.Count && used < MaxMarks; i++)
+                {
+                    EnemyController enemy = enemies[i];
+                    if (enemy == null || enemy.Health == null || !enemy.Health.IsAlive)
+                    {
+                        continue;
+                    }
+
+                    (float radius, RogueStealthView stealth) = GetBody(enemy);
+                    Vector3 position = enemy.transform.position;
+                    if ((stealth != null && stealth.IsCloaked) || !InArea(position, radius))
+                    {
+                        continue;
+                    }
+
+                    if (used == _marks.Count)
+                    {
+                        _marks.Add(GroundIndicator.Get(_style, gameObject));
+                    }
+
+                    _marks[used].Circle(position, radius * MarkRadiusScale).SetFill(1f).SetLocked(true);
+                    used++;
+                }
+            }
+
+            ReleaseMarks(used);
+        }
+
+        private bool InArea(Vector3 position, float bodyRadius)
+        {
+            if (Mathf.Abs(position.y - _origin.y) > MarkMaxHeightGap)
+            {
+                return false;
+            }
+
+            if (_shape == Shape.TargetCircle)
+            {
+                Vector3 offset = position - _center;
+                offset.y = 0f;
+                float reach = _radius + bodyRadius;
+                return offset.sqrMagnitude <= reach * reach;
+            }
+
+            Vector3 delta = position - _origin;
+            delta.y = 0f;
+            float along = Vector3.Dot(delta, _direction);
+            float side = Mathf.Abs(Vector3.Dot(delta, Vector3.Cross(Vector3.up, _direction)));
+            return along >= -bodyRadius && along <= _range + bodyRadius && side <= _halfWidth + bodyRadius;
+        }
+
+        // 적마다 한 번만 찾는다: 몸 반지름(콜라이더)과 은신 표시(도적)
+        private (float radius, RogueStealthView stealth) GetBody(EnemyController enemy)
+        {
+            if (_bodies.TryGetValue(enemy, out (float radius, RogueStealthView stealth) body))
+            {
+                return body;
+            }
+
+            float radius = DefaultBodyRadius;
+            Collider collider = enemy.GetComponentInChildren<Collider>();
+            if (collider is CapsuleCollider capsule)
+            {
+                Vector3 scale = capsule.transform.lossyScale;
+                radius = capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+            }
+            else if (collider != null)
+            {
+                Vector3 extents = collider.bounds.extents;
+                radius = Mathf.Max(extents.x, extents.z);
+            }
+
+            body = (radius, enemy.GetComponentInChildren<RogueStealthView>(true));
+            _bodies[enemy] = body;
+            return body;
+        }
+
+        // 적 풀은 Run 프리팹에 하나. 처음 조준할 때 한 번 찾아 둔다
+        private EnemyPool FindPool()
+        {
+            if (_enemyPool == null)
+            {
+                _enemyPool = FindAnyObjectByType<EnemyPool>();
+            }
+
+            return _enemyPool;
+        }
+
+        private void ReleaseMarks(int keep)
+        {
+            for (int i = _marks.Count - 1; i >= keep; i--)
+            {
+                GroundIndicator mark = _marks[i];
+                GroundIndicator.Release(ref mark);
+                _marks.RemoveAt(i);
             }
         }
 
@@ -207,12 +367,10 @@ namespace BoneBreaker
             shape = (skill.ClassType, slot) switch
             {
                 (ClassType.Berserker, SkillSlot.Q) => Shape.TargetCircle,   // 도약 강타: 착지 원
-                (ClassType.Crossbow, SkillSlot.Q) => Shape.Line,            // 굶주린 볼트: 쏘는 방향
                 (ClassType.Crossbow, SkillSlot.E) => Shape.Rect,            // 복수의 화살비: 앞 직사각형
                 (ClassType.Mage, SkillSlot.Q) => Shape.TargetCircle,        // 중독의 구슬: 떨어질 자리
                 (ClassType.Mage, SkillSlot.E) => Shape.TargetCircle,        // 마력 폭풍: 터질 자리
-                (ClassType.Mage, SkillSlot.R) => Shape.Line,                // 마력 구체: 날아갈 방향
-                _ => Shape.None                                              // 소용돌이·광폭화·난사: 바로 시전
+                _ => Shape.None                                              // 소용돌이·광폭화·난사·굶주린 볼트·마력 구체: 바로 시전 (11/26)
             };
 
             if (shape == Shape.None)
