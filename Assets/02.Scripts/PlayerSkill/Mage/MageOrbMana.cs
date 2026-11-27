@@ -23,8 +23,14 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
     private int _count;
     private float _progress;
     private float _mana;
+    // 구슬 회복 시간에 곱하는 배율 (특성 "샘솟는 구슬" 등). 출처마다 하나씩, 모두 곱한다
+    private readonly Dictionary<object, float> _rechargeScales = new();
+    private float _rechargeScale = 1f;
 
     public event Action Changed;
+
+    /// <summary>구슬 하나가 다시 생긴 순간 (그 구슬). 특성 연출이 쓴다.</summary>
+    public event Action<Transform> OrbRecharged;
 
     public string CostKey => SkillKeys.OrbCost;
     internal SkillData PassiveDisplay => _data;
@@ -32,7 +38,33 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
     /// <summary>지금 시전이 쓰려고 잡아 둔 구슬 수 (아직 날려 보내지 않은 것).</summary>
     public int ReservedCount => _reserved.Count;
     public int Max => Mathf.Min(_orbs != null ? _orbs.Length : 0, Mathf.RoundToInt(Get(SkillKeys.MaxOrbs, 3f)));
-    public float RechargeSeconds => Mathf.Max(0.01f, Get(SkillKeys.OrbRechargeSeconds, 5f) * (1f - UpgradeBonus(HeroUpgrade.SkillRecovery)));
+    public float RechargeSeconds => Mathf.Max(0.01f, Get(SkillKeys.OrbRechargeSeconds, 5f) * (1f - UpgradeBonus(HeroUpgrade.SkillRecovery)) * _rechargeScale);
+
+    /// <summary>구슬 회복 시간 배율을 정한다 (0.8 = 20% 빨리). 1이면 그 출처의 배율을 지운다.</summary>
+    public void SetRechargeScale(object source, float scale)
+    {
+        if (source == null)
+        {
+            return;
+        }
+
+        if (Mathf.Approximately(scale, 1f))
+        {
+            _rechargeScales.Remove(source);
+        }
+        else
+        {
+            _rechargeScales[source] = Mathf.Max(0.01f, scale);
+        }
+
+        _rechargeScale = 1f;
+        foreach (float value in _rechargeScales.Values)
+        {
+            _rechargeScale *= value;
+        }
+
+        Changed?.Invoke();
+    }
 
     public float MaxMana => Mathf.Max(1f, Get(SkillKeys.MaxMana, 100f) + UpgradeBonus(HeroUpgrade.ResourceCapacity));
     public float ManaRatio => _mana / MaxMana;
@@ -235,7 +267,12 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
         {
             _progress -= RechargeSeconds;
             _count++;
-            ShowOne();
+            Transform shown = ShowOne();
+            if (shown != null)
+            {
+                OrbRecharged?.Invoke(shown);
+            }
+
             gained = true;
         }
 
@@ -247,17 +284,19 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
         return gained;
     }
 
-    // 숨어 있는 구슬 하나를 다시 보이게 한다
-    private void ShowOne()
+    // 숨어 있는 구슬 하나를 다시 보이게 한다 (보이게 한 구슬, 없으면 null)
+    private Transform ShowOne()
     {
         foreach (Transform orb in _orbs)
         {
             if (orb != null && _visible.Add(orb))
             {
                 SetVisible(orb, true);
-                return;
+                return orb;
             }
         }
+
+        return null;
     }
 
     private void Hide(Transform orb)

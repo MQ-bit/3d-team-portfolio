@@ -150,12 +150,14 @@ public class ArcaneOrbSkill : SkillBehaviour
 
         var orb = SkillProjectile.Spawn(_orbPrefab, muzzle);
         orb.PierceEnemies = true;
-        orb.transform.localScale = Vector3.one * StartOrbScale;
+        // 특성(거대한 특이점 등)으로 끌어당김 반경이 바뀌면 구체·원반을 같은 비율로 키워 보이는 범위를 판정에 맞춘다
+        float pullScale = SizeRatio(cast, SkillKeys.PullRadius);
+        orb.transform.localScale = Vector3.one * (StartOrbScale * pullScale);
         // 경사면을 따라 날 때 원반·렌즈도 그 면과 나란히 눕힌다
         BlackHoleVfx blackHole = orb.GetComponent<BlackHoleVfx>();
         orb.Moved += projectile =>
         {
-            projectile.transform.localScale = Vector3.one * OrbScale(projectile.Traveled);
+            projectile.transform.localScale = Vector3.one * (OrbScale(projectile.Traveled) * pullScale);
             if (blackHole != null)
             {
                 blackHole.GroundNormal = projectile.GroundNormal;
@@ -273,6 +275,13 @@ public class ArcaneOrbSkill : SkillBehaviour
         return Mathf.Lerp(StartOrbScale, MaxOrbScale, eased);
     }
 
+    // 이번 시전 값 ÷ 기본 값 (특성이 바꾼 비율). 기본 값이 없으면 1
+    private static float SizeRatio(in SkillCastContext context, string key)
+    {
+        float baseValue = context.Skill != null ? context.Skill.Get(key, context.Rank) : 0f;
+        return baseValue > 0f ? Mathf.Clamp(context.Value(key) / baseValue, 0.5f, 2f) : 1f;
+    }
+
     private void Explode(in SkillCastContext context, Vector3 center, Vector3 groundNormal, float traveled)
     {
         float power = Power(context, traveled);
@@ -284,7 +293,9 @@ public class ArcaneOrbSkill : SkillBehaviour
             // 경사면에서 터지면 폭발도 그 면과 나란히 눕힌다
             var ground = Quaternion.FromToRotation(Vector3.up, groundNormal);
             GameObject explosion = Instantiate(_explosionPrefab, center + groundNormal * ExplosionHeight, ground);
-            explosion.transform.localScale = Vector3.one * (radius / context.Value(SkillKeys.MaxRadius, radius));
+            // 폭발 프리팹은 기본 최대 반경 크기로 만들어 두었다. 특성으로 반경이 커지면 그만큼 더 크게 터진다
+            float baseMax = context.Skill != null ? context.Skill.Get(SkillKeys.MaxRadius, context.Rank, radius) : radius;
+            explosion.transform.localScale = Vector3.one * (radius / Mathf.Max(0.01f, baseMax));
         }
 
         SkillTargeting.FindEnemies(context.Caster, center, radius, _targets);

@@ -20,6 +20,8 @@ public class LeapSlamSkill : SkillBehaviour
     [SerializeField] private GameObject _craterZone;
     [Tooltip("특성 \"착지 분화구\" 지대 안의 적에게 거는 둔화 효과 (발밑 균열·불씨 연출). 비어 있으면 공용 둔화로 건다")]
     [SerializeField] private StatusDef _craterSlowStatus;
+    [Tooltip("특성 \"묵직한 착지\"처럼 경직 시간이 기본보다 길 때 착지 지점에 더 띄우는 풍성한 먼지 (경직이 길어진 비율만큼 키운다)")]
+    [SerializeField] private GameObject _heavyLandingDust;
 
     private readonly List<IDamageable> _targets = new();
     private GameObject _anticipation;
@@ -77,6 +79,7 @@ public class LeapSlamSkill : SkillBehaviour
         _anticipation = null;   // landed: let it finish on its own
         SpawnEffect(_landingShockwave, end);
         SpawnEffect(_landingRocks, end);
+        SpawnHeavyDust(context, end);
         Slam(context, end);
 
         yield return new WaitForSeconds(context.Value(SkillKeys.Recovery));
@@ -127,6 +130,20 @@ public class LeapSlamSkill : SkillBehaviour
         {
             transform.rotation = look;
         }
+    }
+
+    // 특성 "묵직한 착지": 경직이 기본보다 길면 착지 먼지를 더 풍성하게 띄운다 (길어진 비율만큼 크게, 최대 2배)
+    private void SpawnHeavyDust(in SkillCastContext context, Vector3 position)
+    {
+        float stagger = context.Value(SkillKeys.StaggerTime);
+        float baseStagger = context.Skill != null ? context.Skill.Get(SkillKeys.StaggerTime, context.Rank, stagger) : stagger;
+        if (_heavyLandingDust == null || baseStagger <= 0f || stagger <= baseStagger + 0.01f)
+        {
+            return;
+        }
+
+        GameObject dust = SpawnEffect(_heavyLandingDust, position);
+        dust.transform.localScale *= Mathf.Clamp(stagger / baseStagger, 1f, 2f);
     }
 
     private static GameObject SpawnEffect(GameObject prefab, Vector3 position)

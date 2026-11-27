@@ -9,6 +9,9 @@ using UnityEngine;
 /// </summary>
 public static class TraitFeedback
 {
+    // 위력 불티를 몸 중심에서 캐릭터 쪽으로 내어 띄우는 거리(m, 연출 파라미터)
+    private const float SparkSurfaceOffset = 0.45f;
+
     /// <summary>특성이 이 캐릭터의 이 슬롯 대기시간을 줄이거나 초기화했다 (HUD 스킬 칸 반짝임).</summary>
     public static event Action<GameObject, SkillSlot> SkillBoosted;
 
@@ -89,6 +92,28 @@ public static class TraitFeedback
         if (owner != null && status != null && owner.TryGetComponent(out IStatusReceiver receiver))
         {
             receiver.Remove(status, owner);
+        }
+    }
+
+    /// <summary>G 수치형 (위력): 위력이 오른 공격이 맞은 대상에 작은 불티.</summary>
+    public static void Spark(in TraitHost host, in HitReport report)
+    {
+        if (TryGet(host.Owner, out TraitFeedbackPlayer player))
+        {
+            // 맞은 적은 하얗게 번쩍여 몸 안의 불티가 묻힌다: 몸 표면 쪽(캐릭터를 향한 쪽)으로 조금 내어 띄운다
+            Vector3 center = CenterOf(report);
+            Vector3 toOwner = host.Owner.transform.position - center;
+            toOwner.y = 0f;
+            player.PlaySpark(toOwner.sqrMagnitude > 0.01f ? center + toOwner.normalized * SparkSurfaceOffset : center);
+        }
+    }
+
+    /// <summary>D 자원 회복: 다시 차오른 구슬 표면에 빛이 비쳐 반들반들 빛난다.</summary>
+    public static void Sheen(in TraitHost host, Transform orb)
+    {
+        if (TryGet(host.Owner, out TraitFeedbackPlayer player))
+        {
+            player.PlaySheen(orb);
         }
     }
 

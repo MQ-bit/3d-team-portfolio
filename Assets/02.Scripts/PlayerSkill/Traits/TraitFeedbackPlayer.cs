@@ -8,6 +8,8 @@ using UnityEngine;
 /// - 회복(Heal): 맞은 적에게서 캐릭터로 빨려 오는 빛 줄기 + 몸에서 피어오르는 회복 기운 (C 회복·흡혈형)
 /// - 펄스(Pulse): 발밑에서 퍼지는 고리와 솟는 빛 (D 자원·대기시간 변동형)
 /// - 해제(Whirl): 둔화를 풀어 내는 순간 사방으로 퍼지는 공기 파동
+/// - 불티(Spark): 위력이 오른 공격이 맞을 때 작게 튀는 불티 (수치형 위력 특성)
+/// - 광택(Sheen): 구슬이 다시 차오를 때 표면에 빛이 비쳐 반들반들 빛남
 /// 상태 버프형(B: 이동 속도 반딧불이, 흑철)은 상태 효과(StatusDef)로 걸고 연출은 StatusVfxPresenter가 띄운다.
 /// 이 부품은 그 연출에 곱할 직업 색(IStatusVfxTint)만 알려 준다.
 /// 같은 연출이 한 프레임에 여러 번 불려도 겹쳐 번쩍이지 않게 짧은 간격을 둔다. 판정·수치는 건드리지 않는다.
@@ -36,8 +38,13 @@ public sealed class TraitFeedbackPlayer : MonoBehaviour, IStatusVfxTint
     [SerializeField] private GameObject _pulsePrefab;
     [Tooltip("둔화를 풀어 내는 순간 사방으로 퍼지는 공기 파동 (직업 색을 곱하지 않는다)")]
     [SerializeField] private GameObject _whirlPrefab;
+    [Tooltip("위력이 오른 공격이 맞을 때 튀는 작은 불티 (흰색 프리팹, 발동 섬광보다 작다)")]
+    [SerializeField] private GameObject _sparkPrefab;
+    [Tooltip("자원(구슬)이 다시 차오를 때 그 표면에 빛이 비쳐 반들반들 빛나는 연출 (OrbSheenVfx). 직업 색을 곱하지 않는다")]
+    [SerializeField] private OrbSheenVfx _sheenPrefab;
 
     private float _nextProc;
+    private float _nextSpark;
     private float _nextDrain;
     private float _nextAbsorb;
     private float _nextPulse;
@@ -51,6 +58,30 @@ public sealed class TraitFeedbackPlayer : MonoBehaviour, IStatusVfxTint
             // 공기 파동은 바람색(흰 빛)이라 직업 색을 곱하지 않는다. 자리에 남아 사방으로 퍼진다
             Spawn(_whirlPrefab, transform.position, null, false);
         }
+    }
+
+    /// <summary>위력이 오른 공격의 적중 지점에 작은 불티. 여러 적을 한 번에 맞혀도 몇 번만 보인다.</summary>
+    public void PlaySpark(Vector3 point)
+    {
+        if (_sparkPrefab == null || Time.time < _nextSpark)
+        {
+            return;
+        }
+
+        _nextSpark = Time.time + ProcInterval;
+        Spawn(_sparkPrefab, point, null);
+    }
+
+    /// <summary>다시 차오른 구슬 표면에 빛이 비쳐 반들반들 빛난다 (구슬을 따라다닌다).</summary>
+    public void PlaySheen(Transform orb)
+    {
+        if (_sheenPrefab == null || orb == null)
+        {
+            return;
+        }
+
+        OrbSheenVfx sheen = Instantiate(_sheenPrefab, orb.position, Quaternion.identity);
+        sheen.Play(orb);
     }
 
     public void PlayProc(Vector3 point)
