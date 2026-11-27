@@ -147,11 +147,12 @@ Shader "BoneBreaker/UI/OrbLiquid"
                 float x = IN.texcoord.x;
                 float ends = saturate(min(_Level, 1.0 - _Level) / 0.05);
                 float wave = (sin(x * _Freq + _Phase) * 0.6 + sin(x * _Freq * 2.3 - _Phase * 1.3) * 0.4) * _Amp * ends;
-                // 원근 타원 수면: 물결을 탄 중심선에 놓이고 폭은 구슬 벽까지 꽉 찬다. 액체는 타원 뒤 가장자리까지 차오른다
-                float center = _Level + wave;
+                // 원근 타원 수면: 구 안의 수면을 비스듬히 본 모양이라 구슬 윤곽 안쪽에 딱 붙는다 (중심 보정 _SurfaceSize.z는 C#이 계산).
+                // 물결은 가운데가 크고 벽 쪽으로 줄어 출렁여도 벽 밖으로 나가 잘리지 않는다. 액체는 타원 뒤 가장자리까지 차오른다
                 float halfHeight = _SurfaceSize.y;
                 float xn = (x - 0.5) / max(_SurfaceSize.x, 0.0001);
                 float span = sqrt(saturate(1.0 - xn * xn));
+                float center = _Level + _SurfaceSize.z + wave * span;
                 float edge = center + halfHeight * span;
                 // 윗선의 실제 기울기로 부드럽게 한다 (세로만 보면 타원 양끝처럼 가파른 곳이 계단처럼 깨진다). 양끝에서 너무 번지지 않게 상한을 둔다
                 float aa = clamp(fwidth(edge - IN.texcoord.y), 0.0005, 0.02);

@@ -360,7 +360,10 @@ internal sealed class UI_OrbRefill
         // 타원 폭은 그 높이의 액체 폭 전체(구슬 벽까지). 좁으면 양옆에 평평한 어깨가 남아 판처럼 보인다
         float halfWidth = Chord(fill) * 0.5f;
         float halfHeight = halfWidth * SurfaceTilt * edgeFade;
-        UpdateWaves(eased, deltaTime, new Vector4(halfWidth, halfHeight, 0f, 0f), surfaceColor, eased * edgeFade * 0.6f);
+        // 구 중심에서 h만큼 위의 수평 원을 기울여 보면 중심이 h × cos(기울기)로 보인다. 이 높이에 두어야 타원이 구슬 윤곽에 접하고 벽 밖으로 삐져나가지 않는다
+        float height = fill - 0.5f;
+        float centerOffset = height * (Mathf.Sqrt(1f - SurfaceTilt * SurfaceTilt) - 1f);
+        UpdateWaves(eased, deltaTime, new Vector4(halfWidth, halfHeight, centerOffset, 0f), surfaceColor, eased * edgeFade * 0.6f);
     }
 
     // 구슬(원) 안에서 높이 fill(0~1)일 때 가로 폭 비율
