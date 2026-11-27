@@ -239,6 +239,7 @@ namespace BoneBreaker
             _spawned.Clear();
             _director.BeginRaid();
             SetGates(true);
+            KillStrays();
             if (_gates.Count > 0)
             {
                 yield return new WaitForSeconds(AfterCloseSeconds);
@@ -275,6 +276,7 @@ namespace BoneBreaker
                     }
 
                     RaidWaveBanner.SetStatus(wave, waves);
+                    KillStrays();
                     DrawRings(telegraph > 0f ? t / telegraph : 1f);
                     t += Time.deltaTime;
                     yield return null;
@@ -294,6 +296,7 @@ namespace BoneBreaker
                         yield break;
                     }
 
+                    KillStrays();
                     waited += Time.deltaTime;
                     yield return null;
                 }
@@ -482,6 +485,14 @@ namespace BoneBreaker
 
             return best;
         }
+
+        // 11/27: 습격 중 방 밖의 적은 전부 처치한다. 출구가 막혀 들어오지 못하고 맴돌기만 하기 때문 (평소 스폰 적도 포함)
+        private void KillStrays()
+        {
+            _director.KillEnemiesOutside(IsInRoom);
+        }
+
+        private bool IsInRoom(Vector3 world) => IsInGrid(_inside, world);
 
         // 이번 습격에서 낸 적 중 아직 살아 있는 수. 죽었거나 풀로 돌아간 적은 목록에서 뺀다
         // (풀은 습격 동안 평소 스폰이 멈춰 있어서, 돌아간 적이 그새 다른 적으로 다시 나오지 않는다).
