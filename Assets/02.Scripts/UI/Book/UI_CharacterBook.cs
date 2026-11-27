@@ -18,8 +18,18 @@ using UnityEngine.UI;
 public sealed class UI_CharacterBook : MonoBehaviour
 {
     // ---- 연출 파라미터 (게임플레이 수치 아님)
-    private const float FadeSeconds = 0.15f;
-    private const float CardsTop = 340f;
+    private const float FadeSeconds = 0.22f;
+    private const float CardsTop = 370f;
+    private const float OpenStartScale = 0.94f;   // 열 때 책이 이 크기에서 커지며 나타난다
+    private const float ThinCardFrame = 11f;      // 책 전용 틀 두께 배율: 클수록 얇다 (틀 그림 테두리 80 ÷ 11 = 약 7픽셀)
+    private static Sprite _bookFrame;
+    private static Sprite _glowSprite;
+    private const float PortraitCardFrame = 18f; // 초상화 카드(가죽 바탕) 테두리 두께 배율 (카드 그림 테두리 180 ÷ 18 = 약 10픽셀)
+    private const float PortraitMetalFrame = 8f; // 그 위에 두르는 밝은 금속 틀 두께 배율 (틀 그림 테두리 80 ÷ 8 = 약 10픽셀)
+    private const float BoxFrame = 15f;          // 설명 칸 틀 두께 배율 (칸이 커서 슬롯보다 얇게, 약 5픽셀)
+    private const float TraitBoxHeight = 88f;     // 특성 행 상자 높이
+    private const float TraitBoxGap = 8f;
+    private static Sprite _cardFrame;
     private const float DesignWidth = 624f;
     private const float StatButtonWidth = 27f;
     private const float StatButtonGap = 5f;
@@ -36,8 +46,6 @@ public sealed class UI_CharacterBook : MonoBehaviour
     private static readonly Color Gunmetal = new(0.66f, 0.72f, 0.78f);
     private static readonly Color PaperInk = new(0.075f, 0.060f, 0.050f);
     private static readonly Color PaperSubText = new(0.095f, 0.073f, 0.056f);
-    private static readonly Color Good = new(0.58f, 0.86f, 0.42f, 1f);
-    private static readonly Color PaperGood = new(0.11f, 0.19f, 0.07f);
     private static readonly Color DarkFill = new(0.12f, 0.095f, 0.075f);
     private static readonly Color CardFill = new(0.19f, 0.15f, 0.115f);
     private static readonly Color CardHover = new(0.27f, 0.21f, 0.16f);
@@ -204,6 +212,8 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
         _alpha = Mathf.MoveTowards(_alpha, 1f, Time.unscaledDeltaTime / FadeSeconds);
         _group.alpha = _alpha;
+        float settle = 1f - (1f - _alpha) * (1f - _alpha);   // 처음에 빠르고 끝에 느린 ease-out
+        _book.localScale = Vector3.one * Mathf.Lerp(OpenStartScale, 1f, settle);
         AnimateItems();
     }
 
@@ -366,29 +376,75 @@ public sealed class UI_CharacterBook : MonoBehaviour
         float width = PageWidth;
         Color accent = ClassColor(classType);
 
-        string heading = classType switch
-        {
-            ClassType.Berserker => "Berserker",
-            ClassType.Crossbow => "Rogue",
-            ClassType.Mage => "Mage",
-            _ => ClassName(classType),
-        };
-        Label(root, heading, 0f, 0f, width, 64f, 50, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        Label(root, ClassName(classType), 0f, 0f, width, 64f, 50, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
         Label(root, ClassSubtitle(classType), 0f, 62f, width, 28f, 19, PaperSubText, TextAnchor.MiddleLeft, FontStyle.Bold);
 
+        // 초상화는 레벨업 카드처럼 둔다: 카드 그림 전체(가죽 바탕 + 장식 테두리)를 직업색으로 살짝 물들이고,
+        // 위쪽에 분류 글자와 직업색 선, 그 아래에 3D 모델을 놓는다 (그림이 없으면 예전 틀로 둔다)
         const float portraitW = 300f;
-        Panel(root, "CharacterFrame", 0f, 104f, portraitW, 398f, DarkFill, accent, metal: true);
+        const float portraitTop = 104f;
+        const float portraitHeight = 398f;
+        _cardFrame ??= Resources.Load<Sprite>("UILevelUpCard");
+        bool cardPortrait = _cardFrame != null;
+        string portraitLabel = page.Member.IsPlayer ? "플레이어" : "동료";
+        if (cardPortrait)
+        {
+            // 1) 가죽 바탕 카드 (직업색을 입힌다)
+            Image portraitCard = UIKit.CreateImage("CharacterCard", root, _cardFrame, Color.Lerp(Color.white, accent, 0.45f));
+            portraitCard.raycastTarget = false;
+            portraitCard.type = Image.Type.Sliced;
+            portraitCard.fillCenter = true;
+            portraitCard.pixelsPerUnitMultiplier = PortraitCardFrame;
+            Anchor(portraitCard.rectTransform, 0f, portraitTop, portraitW, portraitHeight);
+
+            // 2) 모델 뒤 직업색 빛과 발밑 받침: 어두운 카드에서 캐릭터가 도드라지게 한다
+            // 가운데가 밝고 가장자리로 부드럽게 사라지는 방사형 그림 (한 장을 빛과 발밑 받침에 같이 쓴다)
+            Image glow = UIKit.CreateImage("CharacterGlow", root, GlowSprite(), new Color(accent.r, accent.g, accent.b, 0.42f));
+            glow.raycastTarget = false;
+            Anchor(glow.rectTransform, (portraitW - 250f) * 0.5f, portraitTop + 80f, 250f, 250f);
+            Image ground = UIKit.CreateImage("CharacterGround", root, GlowSprite(), new Color(accent.r, accent.g, accent.b, 0.65f));
+            ground.raycastTarget = false;
+            Anchor(ground.rectTransform, (portraitW - 190f) * 0.5f, portraitTop + 288f, 190f, 40f);
+
+            // 3) 밝은 금속 틀 (책 전용 틀)을 카드 바깥에 두르고 어두운 윤곽을 얹는다
+            Panel(root, "CharacterMetalFrame", 0f, portraitTop, portraitW, portraitHeight, new Color(0f, 0f, 0f, 0f), accent, card: true,
+                cardMultiplier: PortraitMetalFrame);
+
+            // 4) 위 분류 글자와 선(양 끝에 마름모), 아래 직업 이름 판
+            var headline = Color.Lerp(accent, Color.white, 0.3f);
+            Label(root, portraitLabel, 30f, portraitTop + 16f, portraitW - 60f, 30f, 21, headline, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Panel(root, "CharacterCardLine", 46f, portraitTop + 52f, portraitW - 92f, 3f, headline, null);
+            DiamondMark(root, "CharacterCardMarkL", 38f, portraitTop + 53.5f, 9f, accent);
+            DiamondMark(root, "CharacterCardMarkR", portraitW - 38f, portraitTop + 53.5f, 9f, accent);
+            Panel(root, "CharacterPlateLine", 46f, portraitTop + 346f, portraitW - 92f, 2f, headline, null);
+            Label(root, ClassName(classType), 30f, portraitTop + 352f, portraitW - 60f, 30f, 21, Color.Lerp(Theme.Text, Color.white, 0.4f),
+                TextAnchor.MiddleCenter, FontStyle.Bold);
+        }
+        else
+        {
+            Panel(root, "CharacterFrame", 0f, portraitTop, portraitW, portraitHeight, DarkFill, accent, card: true);
+        }
+
         if (_characterPreviews.TryGetValue(classType, out Texture2D characterPreview) && characterPreview != null)
         {
             RawImage preview = new GameObject("FullBodyPreview", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
             preview.transform.SetParent(root, false);
             preview.texture = characterPreview;
             preview.raycastTarget = false;
-            Anchor(preview.rectTransform, 8f, 112f, 284f, 355f);
+            if (cardPortrait)
+            {
+                Anchor(preview.rectTransform, 38f, portraitTop + 62f, 224f, 280f);
+            }
+            else
+            {
+                Anchor(preview.rectTransform, 8f, 112f, 284f, 355f);
+            }
         }
 
-        Label(root, page.Member.IsPlayer ? "플레이어" : "동료", 12f, 472f, portraitW - 24f, 24f, 17,
-            Theme.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+        if (!cardPortrait)
+        {
+            Label(root, portraitLabel, 12f, 472f, portraitW - 24f, 24f, 17, Theme.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+        }
 
         GameObject hero = page.Member.Object;
         MageOrbMana mana = page.OrbMana;
@@ -412,36 +468,51 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
         // 11/26: 보유 뼈 대신 파티 레벨과 특성 포인트
         ILeveling partyLevel = Party.HasPlayer ? Party.Player.Leveling : page.Member.Leveling;
-        Label(root, "레벨 · 특성", 12f, bonesRowTop, 160f, 30f, 19, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
-        Label(root, partyLevel != null ? $"Lv. {partyLevel.Level} · {partyLevel.TraitPoints}P" : "-", portraitW - 172f, bonesRowTop, 160f, 30f, 21,
+        Label(root, "레벨", 12f, bonesRowTop, 160f, 30f, 19, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        Label(root, partyLevel != null ? $"Lv. {partyLevel.Level}" : "-", portraitW - 172f, bonesRowTop, 160f, 30f, 21,
             PaperInk, TextAnchor.MiddleRight, FontStyle.Bold);
 
         // 가운데 열: 패시브와 능력치.
         float colX = portraitW + 20f;
         float colW = width - colX;
         Title(root, "패시브", colX, 104f, colW);
-        PaperPanel(root, "PassivePanel", colX, 146f, colW, 172f);
-        const float passiveInset = 12f;
-        const float iconSize = 52f;
+        FrameBox(root, "PassiveBox", colX, 146f, colW, 214f, null);
+        const float passiveInset = 16f;
+        const float iconSize = 64f;
         float passiveX = colX + passiveInset;
         float nameX = passiveX;
         Sprite passiveIcon = UI_SkillBar.GetIcon(page.Stats, SkillSlot.Passive, page.OrbMana);
         if (passiveIcon != null)
         {
-            Image plate = Panel(root, "PassiveIconFrame", passiveX, 158f, iconSize, iconSize, DarkFill, accent);
+            Image plate = Panel(root, "PassiveIconFrame", passiveX, 160f, iconSize, iconSize, DarkFill, accent, card: true);
             Image icon = UIKit.CreateImage("PassiveIcon", plate.transform, passiveIcon, Color.white);
             icon.preserveAspect = true;
             Anchor(icon.rectTransform, 3f, 3f, iconSize - 6f, iconSize - 6f);
             icon.transform.SetAsFirstSibling();
-            nameX += iconSize + 12f;
+            nameX += iconSize + 14f;
         }
 
-        Label(root, UI_SkillBar.GetName(page.Stats, SkillSlot.Passive, page.OrbMana) ?? "—", nameX, 158f, colX + colW - passiveInset - nameX,
-            iconSize, 22, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
-        Description(root, PassiveEffect(page), passiveX, 220f, colW - passiveInset * 2f, 88f, 14);
+        Label(root, UI_SkillBar.GetName(page.Stats, SkillSlot.Passive, page.OrbMana) ?? "—", nameX, 160f, colX + colW - passiveInset - nameX,
+            iconSize, 26, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        // 설명 문단은 칸 폭에서 줄이 어색하게 꺾이고 잘려서, "항목 · 값" 줄로 나눠 세 직업을 같은 틀에 맞춘다
+        (string Label, string Value)[] passiveRows = PassiveRows(page);
+        const float rowStep = 30f;
+        float rowY = 234f + (4 - passiveRows.Length) * rowStep * 0.5f;
+        float rowW = colW - passiveInset * 2f;
+        for (int i = 0; i < passiveRows.Length; i++)
+        {
+            float y = rowY + i * rowStep;
+            Panel(root, "PassiveRowLine", passiveX, y - 1f, rowW, 1f, new Color(PaperInk.r, PaperInk.g, PaperInk.b, 0.2f), null).raycastTarget = false;
+            Label(root, passiveRows[i].Label, passiveX + 2f, y, rowW * 0.62f, rowStep - 2f, 15, PaperSubText, TextAnchor.MiddleLeft, FontStyle.Normal);
+            Text value = Label(root, passiveRows[i].Value, passiveX + rowW * 0.55f, y, rowW * 0.45f - 2f, rowStep - 2f, 17, ClassInk(classType),
+                TextAnchor.MiddleRight, FontStyle.Bold);
+            value.resizeTextForBestFit = true;
+            value.resizeTextMinSize = 12;
+            value.resizeTextMaxSize = 17;
+        }
 
-        const float statRowStep = 47f;
-        const float statFirstRow = 384f;
+        const float statRowStep = 50f;
+        const float statFirstRow = 424f;
         Title(root, "능력치", colX, statFirstRow - 48f, colW);
         ClassType heroClass = page.Member.Class;
         // 11/26: 레벨 자동 피해 성장은 뺐다. 배율은 능력치 강화(HeroUpgrades)에서만 온다
@@ -451,16 +522,26 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
         const float statsTop = statFirstRow - 6f;
         PaperPanel(root, "StatsPanel", colX, statsTop, colW, panelBottom - statsTop);
-        StatRow(root, upgrades, heroClass, HeroUpgrade.MaxHealth, "최대 체력", maxHp, "0.##", colX, statFirstRow, colW);
-        StatRow(root, upgrades, heroClass, HeroUpgrade.BasicDamage, "기본 공격 피해", basicMultiplier, "×0.00",
-            colX, statFirstRow + statRowStep, colW);
+        // 단계 글자를 옆에 둘 자리는 이 영웅이 강화를 하나라도 했을 때만 비운다 (안 했으면 값을 오른쪽 끝까지 쓴다)
+        bool reserveRank = false;
+        if (upgrades != null && upgrades.Data != null)
+        {
+            foreach (HeroUpgrade upgrade in System.Enum.GetValues(typeof(HeroUpgrade)))
+            {
+                reserveRank |= upgrades.Rank(heroClass, upgrade) > 0;
+            }
+        }
+
+        StatRow(root, upgrades, heroClass, HeroUpgrade.MaxHealth, "최대 체력", maxHp, "0.##", colX, statFirstRow, colW, reserveRank);
+        StatRow(root, upgrades, heroClass, HeroUpgrade.BasicDamage, "기본 피해", basicMultiplier, "×0.00",
+            colX, statFirstRow + statRowStep, colW, reserveRank);
         StatRow(root, upgrades, heroClass, HeroUpgrade.SkillRecovery, mana != null ? "구체 충전 단축" : "스킬 대기 단축",
-            recoveryReduction, "0.##%", colX, statFirstRow + statRowStep * 2f, colW);
+            recoveryReduction, "0.##%", colX, statFirstRow + statRowStep * 2f, colW, reserveRank);
         StatRow(root, upgrades, heroClass, HeroUpgrade.ResourceRecovery, $"{resourceName} 회복",
             mana != null ? mana.ManaRegenPerSecond : resource != null ? resource.RegenPerSecond : null,
-            "0.##'/초'", colX, statFirstRow + statRowStep * 3f, colW);
+            "0.##'/초'", colX, statFirstRow + statRowStep * 3f, colW, reserveRank);
         StatRow(root, upgrades, heroClass, HeroUpgrade.ResourceCapacity, $"최대 {resourceName}",
-            mana != null ? mana.MaxMana : resource != null ? resource.Max : null, "0.##", colX, statFirstRow + statRowStep * 4f, colW);
+            mana != null ? mana.MaxMana : resource != null ? resource.Max : null, "0.##", colX, statFirstRow + statRowStep * 4f, colW, reserveRank);
     }
 
     private void VitalBar(RectTransform root, string label, float current, float maximum, float y, float width, Color fill)
@@ -474,24 +555,39 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
     // 능력치 한 줄: 이름 · 지금 값 · 강화 단계 (보기 전용)
     private void StatRow(RectTransform root, HeroUpgrades upgrades, ClassType heroClass, HeroUpgrade upgrade,
-        string label, float? value, string format, float x, float y, float width)
+        string label, float? value, string format, float x, float y, float width, bool reserveRank)
     {
         int rank = upgrades != null ? upgrades.Rank(heroClass, upgrade) : 0;
-        bool hasRank = upgrades != null && upgrades.MaxRank > 0;
-        float contentWidth = hasRank ? width - StatValueRightInset + 10f : width;
-        float labelWidth = contentWidth * (hasRank ? 0.48f : 0.58f);
+        float contentWidth = reserveRank ? width - StatValueRightInset + 10f : width;
+        float labelWidth = contentWidth * 0.58f;
         float amountWidth = contentWidth - labelWidth - 10f;
-        Label(root, label, x + 12f, y, labelWidth - 12f, 34f, 16, PaperSubText, TextAnchor.MiddleLeft, FontStyle.Normal);
-        Text amount = Label(root, value?.ToString(format) ?? "—", x + labelWidth, y + 5f, amountWidth, 24f, 19,
+        // 레벨업 카드와 같은 능력치 아이콘을 줄 앞에 둔다 (그림이 없으면 글자만)
+        float labelX = x + 12f;
+        Sprite statIcon = Resources.Load<Sprite>("LevelUpIcons/" + upgrade);
+        if (statIcon != null)
+        {
+            // 밝은 아이콘이 양피지에 묻히지 않게 패시브·스킬 칸처럼 어두운 판 위에 얹는다
+            const float iconSize = 38f;
+            Image plate = Panel(root, "StatIconPlate_" + upgrade, x + 8f, y - 2f, iconSize, iconSize, DarkFill, ClassColor(heroClass), card: true);
+            plate.raycastTarget = false;
+            Image statImage = UIKit.CreateImage("StatIcon_" + upgrade, plate.transform, statIcon, Color.white);
+            statImage.raycastTarget = false;
+            statImage.preserveAspect = true;
+            Anchor(statImage.rectTransform, 4f, 4f, iconSize - 8f, iconSize - 8f);
+            labelX += iconSize + 6f;
+        }
+
+        Label(root, label, labelX, y, x + labelWidth - labelX, 34f, 18, PaperSubText, TextAnchor.MiddleLeft, FontStyle.Normal);
+        Text amount = Label(root, value?.ToString(format) ?? "—", x + labelWidth, y + 3f, amountWidth, 28f, 22,
             PaperInk, TextAnchor.MiddleRight, FontStyle.Bold);
         amount.resizeTextForBestFit = true;
         amount.resizeTextMinSize = 12;
-        amount.resizeTextMaxSize = 19;
+        amount.resizeTextMaxSize = 22;
 
         if (rank > 0)
         {
             float rankX = x + width - StatControlsWidth - StatButtonInset;
-            Label(root, $"{rank} / {upgrades.MaxRank}단계", rankX, y, StatControlsWidth, 34f, 14, PaperSubText,
+            Label(root, $"{rank}단계", rankX, y, StatControlsWidth, 34f, 14, PaperSubText,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
         }
     }
@@ -507,6 +603,17 @@ public sealed class UI_CharacterBook : MonoBehaviour
         // 스킬 7칸
         const float slotSize = 80f;
         float step = (width - slotSize) / (SlotOrder.Length - 1);
+        Color slotAccent = ClassColor(page.Member.Class);
+        for (int i = 0; i < SlotOrder.Length; i++)
+        {
+            if (SlotOrder[i] == _selected)
+            {
+                Image halo = UIKit.CreateImage("SlotHalo", root, GlowSprite(), new Color(slotAccent.r, slotAccent.g, slotAccent.b, 0.9f));
+                halo.raycastTarget = false;
+                Anchor(halo.rectTransform, i * step - slotSize * 0.6f, 70f - slotSize * 0.6f, slotSize * 2.2f, slotSize * 2.2f);
+            }
+        }
+
         for (int i = 0; i < SlotOrder.Length; i++)
         {
             BuildSlot(root, page, SlotOrder[i], i * step, 70f, slotSize);
@@ -514,45 +621,162 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
         SkillSlot slot = _selected;
         bool locked = page.Skills != null && !page.Skills.IsUnlocked(slot);
-        Label(root, SkillName(page, slot), 14f, 191f, width - 28f, 30f, 23, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        // 스킬 설명 칸: 이름 · 하는 일 · 수치를 얇은 카드 틀 하나로 묶는다 (안쪽 여백 16)
+        const float infoTop = 188f;
+        const float infoHeight = 132f;
+        const float inset = 18f;
+        FrameBox(root, "SkillInfo", 0f, infoTop, width, infoHeight, null);
+        Label(root, SkillName(page, slot), inset, infoTop + 12f, width - inset * 2f, 30f, 23, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
         string details = locked ? $"Lv. {page.Skills.GetUnlockLevel(slot)}에 해금" : SkillDetails(page, slot);
-        Description(root, details, 14f, 228f, width - 28f, 58f, 14);
-
-        if (!locked)
+        // 수치 줄 위에 스킬이 무엇을 하는지 한두 줄로 먼저 설명한다 (패시브는 수치 줄 자체가 설명이라 따로 쓰지 않는다)
+        string summary = SkillSummary(page.Member.Class, slot);
+        if (summary != null)
         {
-            Title(root, "적용 중인 특성", 0f, 296f, width);
-            TraitData trait = ActiveTrait(page, slot);
-            if (trait != null)
-            {
-                Label(root, trait.DisplayName, 14f, CardsTop, width - 28f, 34f, 22, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
-                string change = TraitChange(trait);
-                if (!string.IsNullOrEmpty(change))
-                {
-                    Label(root, change, 14f, CardsTop + 37f, width - 28f, 26f, 17, PaperGood, TextAnchor.MiddleLeft, FontStyle.Bold);
-                }
+            Description(root, summary, inset, infoTop + 48f, width - inset * 2f, 40f, 14);
+            Description(root, details, inset, infoTop + 92f, width - inset * 2f, 34f, 14);
+        }
+        else
+        {
+            Description(root, details, inset, infoTop + 50f, width - inset * 2f, 76f, 14);
+        }
 
-                Description(root, trait.Description, 14f, CardsTop + 67f, width - 28f, 144f, 15);
+        Title(root, "특성", 0f, CardsTop - 44f, width);
+        BuildTraitList(root, page, slot, locked, width);
+        Label(root, "빈 곳 클릭 / ← →  책장 넘기기     Esc / Tab  닫기", 0f, 680f, width, 28f, 16, PaperInk, TextAnchor.MiddleCenter, FontStyle.Bold);
+    }
+
+    // 이 칸의 특성 목록. 칸의 특성을 배웠으면(그 칸의 특성은 모두 열린다) 이름·효과를 보여 주고 켜진 것을 표시하고,
+    // 아직이면 "? ? ?"로 가린다 (스킬이 잠겨 있어도 가려진 목록을 보여 준다)
+    private void BuildTraitList(RectTransform root, UI_PageData page, SkillSlot slot, bool locked, float width)
+    {
+        var traits = new List<TraitData>();
+        if (page.Book != null)
+        {
+            foreach (TraitData candidate in page.Book.Traits)
+            {
+                if (candidate != null && candidate.Slot == slot)
+                {
+                    traits.Add(candidate);
+                }
+            }
+        }
+
+        if (traits.Count == 0)
+        {
+            Label(root, "이 스킬에는 배울 특성이 없다.", 14f, CardsTop, width - 28f, 38f, 18, PaperSubText, TextAnchor.MiddleLeft, FontStyle.Normal);
+            return;
+        }
+
+        bool owned = page.Book.IsOwned(slot);
+        for (int i = 0; i < traits.Count; i++)
+        {
+            float y = CardsTop + i * (TraitBoxHeight + TraitBoxGap);
+            if (owned)
+            {
+                BuildTraitRow(root, page.Book, traits[i], y, width, page.Member.Class);
             }
             else
             {
-                Label(root, "적용 중인 특성이 없습니다.", 14f, CardsTop, width - 28f, 38f, 18, PaperSubText, TextAnchor.MiddleLeft, FontStyle.Normal);
+                BuildHiddenTraitRow(root, page.Book, traits[i], y, width, locked);
             }
         }
-        Label(root, "빈 곳 클릭 / ← →  책장 넘기기     Esc / Tab  닫기", 0f, 680f, width, 28f, 16, PaperInk, TextAnchor.MiddleCenter, FontStyle.Bold);
+    }
+
+    // 양피지 위 글자로 쓰는 직업색 (밝은 직업색을 어둡게 눌러 가독성을 맞춘다)
+    private static Color ClassInk(ClassType classType)
+    {
+        return Color.Lerp(ClassColor(classType), PaperInk, 0.65f);
+    }
+
+    // 중심 (cx, cy)에 놓는 작은 마름모 보석: 어두운 테두리 위에 색을 얹는다
+    private static void DiamondMark(RectTransform root, string objectName, float cx, float cy, float size, Color color)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            bool outline = i == 0;
+            Image diamond = UIKit.CreateImage(outline ? objectName + "Outline" : objectName, root, null,
+                outline ? new Color(0.06f, 0.05f, 0.05f, 0.9f) : Color.Lerp(color, Color.white, 0.2f));
+            diamond.raycastTarget = false;
+            RectTransform rect = diamond.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(cx, -cy);
+            rect.sizeDelta = Vector2.one * (outline ? size + 3.5f : size);
+            rect.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        }
+    }
+
+    private void BuildTraitRow(RectTransform root, TraitBook book, TraitData trait, float y, float width, ClassType classType)
+    {
+        // 켜진 특성은 직업색을 입힌 틀, 나머지는 중립 틀
+        bool active = book.IsActive(trait);
+        FrameBox(root, "TraitBox", 0f, y, width, TraitBoxHeight, active ? ClassColor(classType) : null);
+        DiamondMark(root, "TraitMark", 26f, y + 20f, 10f, active ? ClassColor(classType) : new Color(0.5f, 0.45f, 0.4f));
+        Label(root, trait.DisplayName, 44f, y + 7f, width - 44f - 130f, 28f, 20, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        Label(root, active ? "적용 중" : "선택 가능", width - 134f, y + 7f, 118f, 28f, active ? 16 : 14, active ? ClassInk(classType) : PaperSubText,
+            TextAnchor.MiddleRight, active ? FontStyle.Bold : FontStyle.Normal);
+
+        // 변화 값은 설명 앞에 붙여 한 상자로 쓴다 (행마다 글자 크기가 달라지지 않게)
+        string change = TraitChange(trait);
+        string text = string.IsNullOrEmpty(change)
+            ? trait.Description
+            : $"<b><color=#{ColorUtility.ToHtmlStringRGB(ClassInk(classType))}>{change}</color></b>  {trait.Description}";
+        Description(root, text, 44f, y + 36f, width - 44f - 18f, TraitBoxHeight - 40f, 12);
+    }
+
+    private void BuildHiddenTraitRow(RectTransform root, TraitBook book, TraitData trait, float y, float width, bool locked)
+    {
+        var hidden = new Color(PaperInk.r, PaperInk.g, PaperInk.b, 0.62f);
+        FrameBox(root, "TraitBox", 0f, y, width, TraitBoxHeight, null);
+        DiamondMark(root, "TraitMark", 26f, y + 20f, 10f, new Color(0.5f, 0.45f, 0.4f));
+        Label(root, "? ? ?", 44f, y + 7f, width - 44f - 18f, 28f, 20, hidden, TextAnchor.MiddleLeft, FontStyle.Bold);
+        Label(root, locked ? "스킬을 해금하면 배울 수 있다." : "아직 해금하지 않은 특성이다.", 44f, y + 38f, width - 44f - 18f, 30f, 15, hidden,
+            TextAnchor.MiddleLeft, FontStyle.Normal);
+    }
+
+    // 설명 칸: 양피지 위에 옅게 깔고 얇은 카드 틀을 두른다. tint가 있으면 틀과 바탕에 그 색을 살짝 입힌다
+    private void FrameBox(RectTransform root, string objectName, float x, float y, float w, float h, Color? tint)
+    {
+        Color fill = tint.HasValue
+            ? new Color(tint.Value.r, tint.Value.g, tint.Value.b, 0.13f)
+            : new Color(PaperInk.r, PaperInk.g, PaperInk.b, 0.055f);
+        Image box = Panel(root, objectName, x, y, w, h, fill, tint ?? Gunmetal, card: true, cardMultiplier: BoxFrame);
+        box.raycastTarget = false;
+    }
+
+    // 가운데가 밝고 가장자리로 부드럽게 사라지는 방사형 그림 (초상화 빛과 선택 칸 빛에 같이 쓴다)
+    private static Sprite GlowSprite()
+    {
+        return _glowSprite ??= UI_StarShine.DrawSprite(64, (x, y) =>
+        {
+            float edge = Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y));
+            return new Color(1f, 1f, 1f, edge * edge * (3f - 2f * edge));
+        });
     }
 
     private void BuildSlot(RectTransform root, UI_PageData page, SkillSlot slot, float x, float y, float size)
     {
         bool selected = slot == _selected;
         bool locked = page.Skills != null && !page.Skills.IsUnlocked(slot);
+        Color accent = ClassColor(page.Member.Class);
         Color fill = locked ? DarkFill : CardFill;
+        if (selected)
+        {
+            // 선택 표시: 칸 뒤 직업색 빛 + 직업색을 섞은 바탕 + 두꺼운 틀 (아래에서 설명 칸으로 이어지는 마름모는 뒤에서 그린다)
+            // (뒤 빛은 옆 칸을 덮지 않도록 BuildRight에서 모든 칸보다 먼저 깐다)
+            Image outline = Panel(root, "SlotOutline_" + slot, x - 4f, y - 4f, size + 8f, size + 8f, Color.Lerp(accent, Color.white, 0.15f), null);
+            outline.raycastTarget = false;
+            fill = Color.Lerp(fill, accent, locked ? 0.15f : 0.38f);
+        }
+
         Image image = Panel(root, "Slot_" + slot, x, y, size, size, fill,
-            selected ? ClassColor(page.Member.Class) : Gunmetal, metal: selected);
+            selected ? accent : Gunmetal, card: true, cardMultiplier: selected ? ThinCardFrame * 0.62f : 0f);
         image.raycastTarget = true;
         Sprite icon = UI_SkillBar.GetIcon(page.Stats, slot, page.OrbMana);
         if (icon != null)
         {
-            Image skillIcon = UIKit.CreateImage("SkillIcon", image.transform, icon, locked ? new Color(0.45f, 0.44f, 0.43f) : Color.white);
+            Image skillIcon = UIKit.CreateImage("SkillIcon", image.transform, icon,
+                locked ? new Color(0.45f, 0.44f, 0.43f) : selected ? Color.white : new Color(0.72f, 0.70f, 0.68f));
             skillIcon.preserveAspect = true;
             Anchor(skillIcon.rectTransform, 8f, 8f, size - 16f, size - 16f);
             skillIcon.transform.SetAsFirstSibling();
@@ -567,10 +791,12 @@ public sealed class UI_CharacterBook : MonoBehaviour
             key += $" · Lv.{page.Skills.GetUnlockLevel(slot)}";
         }
 
-        Label(root, key, x - 3f, y + size + 4f, size + 6f, 22f, 14, PaperInk, TextAnchor.MiddleCenter, FontStyle.Bold);
+        Label(root, key, x - 3f, y + size + 4f, size + 6f, 22f, selected ? 16 : 14, selected ? ClassInk(page.Member.Class) : PaperInk,
+            TextAnchor.MiddleCenter, FontStyle.Bold);
         if (ActiveTrait(page, slot) != null)
         {
-            Panel(root, "Pip", x + size - 17f, y + 6f, 11f, 11f, Good, null);
+            // 특성이 켜진 칸: 칸 오른쪽 위에 직업색 마름모 보석 (HUD의 충전 점과 같은 말씨)
+            DiamondMark(root, "Pip", x + size - 13f, y + 13f, 11f, ClassColor(page.Member.Class));
         }
         UI_ClickTarget click = image.gameObject.AddComponent<UI_ClickTarget>();
         click.Clicked += () =>
@@ -651,6 +877,35 @@ public sealed class UI_CharacterBook : MonoBehaviour
         return slot == SkillSlot.Passive ? "Passive" : UI_SkillSlot.KeyName(slot) ?? slot.ToString();
     }
 
+    // 스킬이 하는 일 한두 줄 (11/26 기획서 「플레이어 상세 기획서 — 스킬 변경 반영판」 기준). 조작 안내(TutorialData)와 같은 말투로 쓰되,
+    // 안내가 옛 스킬 설명이라 다른 곳(광전사 E, 메이지 Q)은 기획서를 따랐다. 이름과 수치는 SkillData에서 읽으므로 여기에는 쓰지 않는다.
+    // 스킬 설명이 데이터(SkillData)로 들어가면 이 표를 지운다
+    private static string SkillSummary(ClassType classType, SkillSlot slot)
+    {
+        return (classType, slot) switch
+        {
+            (ClassType.Berserker, SkillSlot.Basic) => "도끼를 X자로 세 번 이어서 벤다.",
+            (ClassType.Berserker, SkillSlot.Heavy) => "제자리에서 내려찍고 충격파를 일으킨다.",
+            (ClassType.Berserker, SkillSlot.Dodge) => "앞으로 크게 도약하며 피한다. 직후 Q·E를 이어 쓸 수 있다.",
+            (ClassType.Berserker, SkillSlot.Q) => "뛰어올라 내려찍는다.",
+            (ClassType.Berserker, SkillSlot.E) => "빠르게 한 번 크게 베고, 준 피해의 일부를 회복한다.",
+            (ClassType.Berserker, SkillSlot.R) => "거대해져 강해진다. 끝나면 잠시 탈진한다.",
+            (ClassType.Crossbow, SkillSlot.Basic) => "움직이면서 석궁을 연달아 쏜다.",
+            (ClassType.Crossbow, SkillSlot.Heavy) => "앞쪽으로 화살을 부채꼴로 쏟아낸다.",
+            (ClassType.Crossbow, SkillSlot.Dodge) => "멀리 도약해 피한다. 직후 첫 평타가 강해진다.",
+            (ClassType.Crossbow, SkillSlot.Q) => "유도 볼트가 주변 적에게 튕겨 나간다.",
+            (ClassType.Crossbow, SkillSlot.E) => "앞쪽에 화살비를 내린다.",
+            (ClassType.Crossbow, SkillSlot.R) => "시간을 늦추고 사방으로 난사한다. 그동안 무적이다.",
+            (ClassType.Mage, SkillSlot.Basic) => "세 발이 한 점으로 모여 적을 관통한다.",
+            (ClassType.Mage, SkillSlot.Heavy) => "중력장을 만들어 안의 적을 느리게 한다.",
+            (ClassType.Mage, SkillSlot.Dodge) => "짧은 거리를 순간이동한다.",
+            (ClassType.Mage, SkillSlot.Q) => "구슬이 공중에 멈춰 적을 중독시킨다. 중독된 적을 E·R로 맞히면 폭발한다.",
+            (ClassType.Mage, SkillSlot.E) => "폭풍이 터지며 적을 날려 보낸다.",
+            (ClassType.Mage, SkillSlot.R) => "적을 빨아들이는 구체. 멀리 갈수록 강하다.",
+            _ => null,
+        };
+    }
+
     private static string SkillDetails(UI_PageData page, SkillSlot slot)
     {
         if (slot == SkillSlot.Passive)
@@ -678,6 +933,16 @@ public sealed class UI_CharacterBook : MonoBehaviour
             if (orbCost > 0)
             {
                 details.Add($"비전 구체 {orbCost}개");
+            }
+        }
+
+        // 레벨업 보상으로 올린 스킬 랭크와 그 피해 배율
+        if (page.Skills != null && (slot == SkillSlot.Q || slot == SkillSlot.E || slot == SkillSlot.R))
+        {
+            details.Add($"Lv. {rank}");
+            if (rank > 1)
+            {
+                details.Add($"피해 ×{page.Skills.GetDamageMultiplier(slot):0.00}");
             }
         }
 
@@ -715,12 +980,58 @@ public sealed class UI_CharacterBook : MonoBehaviour
         return details.Count > 0 ? string.Join("  ·  ", details) : $"입력 {SlotKey(slot)}";
     }
 
+    // 왼쪽 패시브 칸의 "항목 · 값" 줄 (PassiveEffect와 같은 수치, 최대 4줄)
+    private static (string Label, string Value)[] PassiveRows(UI_PageData page)
+    {
+        MageOrbMana orbMana = page.OrbMana;
+        if (orbMana != null)
+        {
+            return new[]
+            {
+                ("비전 구체 보유", $"최대 {orbMana.Max}개"),
+                ("Q·E·R 비용", "구슬 + 마나"),
+                ("구슬 충전", $"{orbMana.RechargeSeconds:0.##}초마다 1개"),
+            };
+        }
+
+        PassiveData passive = page.Stats != null ? page.Stats.Passive : null;
+        if (passive == null)
+        {
+            return new[] { ("패시브 정보", "없음") };
+        }
+
+        return page.Member.Class switch
+        {
+            ClassType.Berserker => new[]
+            {
+                ("중첩 (기본·강공격 적중)", $"최대 {passive.Get("MaxStacks"):0}"),
+                ("중첩당 기본 피해", $"+{passive.Get("DamageBonusPerStack"):0.##%}"),
+                ("최대 중첩 강공격 범위", $"+{passive.Get("HeavyRangeBonusAtMax"):0.##%}"),
+                ("미적중 시 초기화", $"{passive.Get("ResetSeconds"):0.##}초"),
+            },
+            ClassType.Crossbow => new[]
+            {
+                ("중첩 (기본 사격 적중)", $"최대 {passive.Get("MaxStacks"):0}"),
+                ("중첩당 기본 피해", $"+{passive.Get("DamageBonusPerStack"):0.##%}"),
+                ("중첩당 이동 속도", $"+{passive.Get("MoveBonusPerStack"):0.##%}"),
+                ("미적중 시 초기화", $"{passive.Get("ResetSeconds"):0.##}초"),
+            },
+            ClassType.Mage => new[]
+            {
+                ("직접 처치 시", "대기 시간 단축"),
+                ("최대 단축", $"{passive.Get("MaxReduction"):0.##}초"),
+                ("발동 간격", $"{passive.Get("ProcInterval"):0.##}초"),
+            },
+            _ => new[] { ("패시브 정보", "없음") },
+        };
+    }
+
     private static string PassiveEffect(UI_PageData page)
     {
         MageOrbMana orbMana = page.OrbMana;
         if (orbMana != null)
         {
-            return $"비전 구체를 최대 {orbMana.Max}개 보유합니다.\nQ·E·R은 구슬과 마나를 사용합니다.\n구슬은 {orbMana.RechargeSeconds:0.##}초마다 1개씩 충전됩니다.";
+            return $"비전 구체를 최대 {orbMana.Max}개 보유한다.\nQ·E·R은 구슬과 마나를 사용한다.\n구슬은 {orbMana.RechargeSeconds:0.##}초마다 1개씩 충전된다.";
         }
 
         PassiveData passive = page.Stats != null ? page.Stats.Passive : null;
@@ -737,7 +1048,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
             ClassType.Crossbow => $"기본 사격 적중 시 증오 획득 (최대 {passive.Get("MaxStacks"):0}중첩)\n" +
                 $"중첩당 기본 공격 피해 +{passive.Get("DamageBonusPerStack"):0.##%}, 이동 속도 +{passive.Get("MoveBonusPerStack"):0.##%}\n" +
                 $"{passive.Get("ResetSeconds"):0.##}초간 증오를 얻지 못하면 초기화",
-            ClassType.Mage => $"직접 처치 시 충격파(우클릭)의 대기 시간과 R의 자원 회복 시간 중 긴 쪽을 단축합니다.\n" +
+            ClassType.Mage => $"직접 처치 시 충격파(우클릭)의 대기 시간과 R의 자원 회복 시간 중 긴 쪽을 단축한다.\n" +
                 $"기본 최대 {passive.Get("MaxReduction"):0.##}초 단축 · 발동 간격 {passive.Get("ProcInterval"):0.##}초",
             _ => string.Empty,
         };
@@ -747,9 +1058,9 @@ public sealed class UI_CharacterBook : MonoBehaviour
     {
         return classType switch
         {
-            ClassType.Berserker => "광전사",
-            ClassType.Crossbow => "쌍석궁",
-            ClassType.Mage => "마법사",
+            ClassType.Berserker => "Berserker",
+            ClassType.Crossbow => "Ranger",
+            ClassType.Mage => "Mage",
             _ => classType.ToString(),
         };
     }
@@ -804,19 +1115,34 @@ public sealed class UI_CharacterBook : MonoBehaviour
         rect.sizeDelta = new Vector2(w, h);
     }
 
-    private Image Panel(Transform parent, string objectName, float x, float y, float w, float h, Color fill, Color? border, bool metal = false)
+    // card가 true이면 HUD 스킬 칸·레벨업 카드와 같은 청동 카드 틀(UILevelUpCard)을 얇게 두른다 (두께는 틀 그림 테두리 ÷ ThinCardFrame)
+    private Image Panel(Transform parent, string objectName, float x, float y, float w, float h, Color fill, Color? border, bool metal = false, bool card = false, float cardMultiplier = 0f)
     {
         Image image = UIKit.CreateImage(objectName, parent, null, fill);
         Anchor(image.rectTransform, x, y, w, h);
-        bool useMetal = metal && _metalFrame != null;
-        Sprite frameSprite = useMetal ? _metalFrame : _stoneFrame != null ? _stoneFrame : Theme.Frame;
+        // 얇게 써도 금속으로 읽히도록 카드 틀에서 금속 띠만 모아 밝게 만든 책 전용 틀(UIBookFrame, 9-slice 80)을 쓴다
+        _bookFrame ??= Resources.Load<Sprite>("UIBookFrame");
+        bool useCard = card && _bookFrame != null;
+        bool useMetal = !useCard && metal && _metalFrame != null;
+        Sprite frameSprite = useCard ? _bookFrame : useMetal ? _metalFrame : _stoneFrame != null ? _stoneFrame : Theme.Frame;
         if (border.HasValue && frameSprite != null)
         {
             var agedMetal = new Color(0.88f, 0.82f, 0.73f);
-            Color frameColor = useMetal ? Color.Lerp(agedMetal, border.Value, 0.25f) : border.Value;
+            // 틀은 청동색이라 직업색은 살짝만 섞고, 선택되지 않은 칸(Gunmetal)은 그림 색 그대로 둔다
+            Color frameColor = useCard ? Color.Lerp(Color.white, border.Value, border.Value == Gunmetal ? 0f : 0.35f)
+                : useMetal ? Color.Lerp(agedMetal, border.Value, 0.25f) : border.Value;
             Image frame = UIKit.CreateImage("Frame", image.transform, frameSprite, frameColor);
             frame.fillCenter = false;
-            frame.pixelsPerUnitMultiplier = useMetal ? Mathf.Max(20f, 800f / Mathf.Min(w, h)) : 6f;
+            if (useCard)
+            {
+                frame.type = Image.Type.Sliced;
+                // 밝은 청동이 양피지에 묻히지 않도록 바깥에 어두운 윤곽을 얇게 두른다
+                Outline contour = frame.gameObject.AddComponent<Outline>();
+                contour.effectColor = new Color(0.10f, 0.07f, 0.04f, 0.8f);
+                contour.effectDistance = new Vector2(1f, 1f);
+            }
+
+            frame.pixelsPerUnitMultiplier = useCard ? (cardMultiplier > 0f ? cardMultiplier : ThinCardFrame) : useMetal ? Mathf.Max(20f, 800f / Mathf.Min(w, h)) : 6f;
             UIKit.Stretch(frame.rectTransform);
         }
 
@@ -836,6 +1162,14 @@ public sealed class UI_CharacterBook : MonoBehaviour
         text.alignment = anchor;
         text.horizontalOverflow = HorizontalWrapMode.Wrap;
         text.verticalOverflow = VerticalWrapMode.Truncate;
+        if (style == FontStyle.Normal)
+        {
+            // 가는 글씨는 양피지 위에서 흐려 보여서, 같은 색의 얇은 외곽선으로 획을 굵게 한다
+            Outline stroke = text.gameObject.AddComponent<Outline>();
+            stroke.effectColor = new Color(color.r, color.g, color.b, color.a * 0.55f);
+            stroke.effectDistance = new Vector2(0.6f, 0.6f);
+        }
+
         return text;
     }
 
