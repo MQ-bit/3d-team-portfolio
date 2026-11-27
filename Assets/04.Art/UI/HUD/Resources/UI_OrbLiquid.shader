@@ -163,21 +163,21 @@ Shader "BoneBreaker/UI/OrbLiquid"
                 shade += exp(-dot(toLight, toLight) * 3.0) * 0.12;
                 color.rgb *= shade;
 
-                // 수면 윗면: 질감 위에 빛을 더하고(단색으로 덮지 않는다) 앞쪽으로 갈수록 부드럽게 사라져 몸통과 이어진다.
-                // 앞 가장자리 바로 아래에는 옅은 그늘을 깔아 윗면과 옆면이 꺾이는 느낌만 준다 (딱 떨어지는 선은 없다)
+                // 수면 윗면: 질감 위에 빛을 더한다(단색으로 덮지 않는다). 앞 가장자리에서 빨리 차올라 경계가 드러난다.
+                // 앞 가장자리 바로 아래에는 그늘을 깔아 윗면과 옆면이 꺾이는 대비를 준다
                 float t = (IN.texcoord.y - center) / max(halfHeight * span, 0.0001);   // 앞 -1 ~ 뒤 +1
-                float face = smoothstep(-1.0, -0.35, t) * step(0.0001, halfHeight * span);
+                float face = smoothstep(-1.0, -0.8, t) * step(0.0001, halfHeight * span);
                 float frontY = center - halfHeight * span;
                 float underFront = exp(-max(frontY - IN.texcoord.y, 0.0) / 0.035) * step(IN.texcoord.y, frontY);
-                color.rgb *= 1.0 - underFront * 0.18 * _SurfaceColor.a;
+                color.rgb *= 1.0 - underFront * 0.35 * _SurfaceColor.a;
                 float3 surfaceLight = lerp(_SurfaceColor.rgb, 1.0, 0.15);
-                color.rgb += surfaceLight * face * (0.08 + 0.06 * saturate(t * 0.5 + 0.5)) * _SurfaceColor.a;
+                color.rgb += surfaceLight * face * (0.12 + 0.06 * saturate(t * 0.5 + 0.5)) * _SurfaceColor.a;
 
-                // 수면 테두리 선: 뒤 가장자리(물결 윗선)는 또렷하게, 앞 가장자리는 가늘고 옅게. 둘 다 물결과 같은 곡선이고 움직일 때 더 밝다
+                // 수면 테두리 선: 뒤 가장자리(물결 윗선)는 또렷하게, 앞 가장자리도 또렷하게. 둘 다 물결과 같은 곡선이고 움직일 때 더 밝다
                 float depth = max(edge - IN.texcoord.y, 0.0);
                 float backLine = saturate(1.0 - depth / 0.018);
-                float frontLine = saturate(1.0 - abs(IN.texcoord.y - frontY) / 0.009) * sqrt(span) * step(0.0001, halfHeight);
-                float lineLight = backLine * (0.65 * _SurfaceColor.a + _SurfaceGlow) + frontLine * (0.35 * _SurfaceColor.a + _SurfaceGlow * 0.6);
+                float frontLine = saturate(1.0 - abs(IN.texcoord.y - frontY) / 0.013) * sqrt(span) * step(0.0001, halfHeight);
+                float lineLight = backLine * (0.65 * _SurfaceColor.a + _SurfaceGlow) + frontLine * (0.7 * _SurfaceColor.a + _SurfaceGlow * 0.8);
                 color.rgb = saturate(color.rgb + surfaceLight * lineLight);
 
                 #ifdef UNITY_UI_CLIP_RECT
