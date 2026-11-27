@@ -18,3 +18,4 @@ MonoBehaviour:
   _skillRecoveryPerRank: 0.06
   _resourceRecoveryPerRank: 0.75
   _resourceCapacityPerRank: 15
+  _recoveryGlowMaterial: {fileID: 2100000, guid: f04969a04ba21524ca98d973cb5ad128, type: 2}

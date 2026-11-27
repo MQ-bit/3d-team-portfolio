@@ -35,6 +35,12 @@ namespace BoneBreaker
         [Tooltip("가안. 단계당 직업 자원 최대치 +")]
         [SerializeField, Min(0f)] private float _resourceCapacityPerRank = 15f;
 
+        [Header("연출")]
+        [Tooltip("최대 체력·최대 자원 증강으로 회복될 때 빛 알갱이 재질 (가산 광원 재질, 예: 04.Art/Effects/BoltGlowAdd). 비우면 연출 없음")]
+        [SerializeField] private Material _recoveryGlowMaterial;
+
+        public Material RecoveryGlowMaterial => _recoveryGlowMaterial;
+
         /// <summary>rank 단계일 때의 효과량.</summary>
         public float Bonus(HeroUpgrade upgrade, int rank) => upgrade switch
         {

@@ -63,6 +63,25 @@ public class ClassResource : MonoBehaviour
         return cost <= _current;
     }
 
+    /// <summary>amount만큼 채운다 (최대치까지). 실제로 채운 양을 돌려준다. 11/28: 최대 자원 증강으로 늘어난 만큼 채울 때 쓴다.</summary>
+    public float Restore(float amount)
+    {
+        if (!(amount > 0f))
+        {
+            return 0f;
+        }
+
+        float restored = Mathf.Min(amount, Max - _current);
+        if (restored <= 0f)
+        {
+            return 0f;
+        }
+
+        _current += restored;
+        Changed?.Invoke();
+        return restored;
+    }
+
     /// <summary>코스트만큼 쓴다. 모자라면 쓰지 않고 false.</summary>
     public bool TrySpend(float cost)
     {
