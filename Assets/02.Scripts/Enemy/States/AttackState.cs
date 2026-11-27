@@ -195,14 +195,21 @@ namespace BoneBreaker.Enemy
 
             Transform self = _controller.transform;
             EnemyData data = _controller.Data;
-            float damage = data.AttackDamage * Mathf.Max(0f, _controller.Behaviour.AttackDamageMultiplier);
             // 달려들기는 이미 끝났다: 지금 서 있는 자리에서 판정한다
-            // 넘어지거나 붙잡힌 대상을 때리면 피해 배율 (11/26 송재현, 로그·브루트와 잡몹 연계)
-            if (_controller.HasTarget && TargetSelector.IsIncapacitated(_controller.Target))
-                damage *= Mathf.Max(0f, data.IncapacitatedDamageMultiplier);
+            // 노린 대상에게만 붙는 배율: Rogue 등 뒤(AttackDamageMultiplier)와 넘어지거나 붙잡힌 대상(11/26 송재현, 로그·브루트와 잡몹 연계).
+            // 부채꼴 안의 다른 파티원(구출하러 온 플레이어 등)은 기본 피해만 받는다 (11/27)
+            float bonus = Mathf.Max(0f, _controller.Behaviour.AttackDamageMultiplier);
+            GameObject bonusTarget = null;
+            if (_controller.HasTarget)
+            {
+                bonusTarget = _controller.Target.Object;
+                if (TargetSelector.IsIncapacitated(_controller.Target))
+                    bonus *= Mathf.Max(0f, data.IncapacitatedDamageMultiplier);
+            }
+
             Vector3 origin = self.position;
             int hitCount = EnemyHitbox.HitCone(_controller.gameObject, origin, self.forward, data.AttackRange, _angle,
-                                               damage, DamageKind.Basic, _targetMask);
+                                               data.AttackDamage, DamageKind.Basic, _targetMask, bonusTarget, bonus);
             _controller.Behaviour.OnAttackStruck(hitCount);
         }
 

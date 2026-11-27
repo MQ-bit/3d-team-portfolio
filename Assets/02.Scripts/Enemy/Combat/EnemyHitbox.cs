@@ -31,13 +31,17 @@ namespace BoneBreaker.Enemy
         /// 한 번에 끝나는 부채꼴 공격 (기본 공격). AttackId를 새로 만들고 중복 제거 목록도 안에서 관리한다.
         /// origin에서 forward 기준 angle도, range m 부채꼴 안의 대상에게 피해를 준다. 받아들여진 대상 수를 돌려준다.
         /// </summary>
+        /// bonusTarget(그 오브젝트나 자식)에게만 피해에 bonusMultiplier를 곱한다: 넘어진 대상·등 뒤처럼 노린 대상 한 명 기준 배율이
+        /// 부채꼴 안의 다른 파티원에게 번지지 않게 한다 (11/27).
         public static int HitCone(GameObject attacker, Vector3 origin, Vector3 forward, float range, float angle,
-                                  float damage, DamageKind kind, LayerMask targetMask)
+                                  float damage, DamageKind kind, LayerMask targetMask,
+                                  GameObject bonusTarget = null, float bonusMultiplier = 1f)
         {
             // 적 공격은 시전과 판정이 하나라 CastId = AttackId, Slot = None
             int attackId = AttackIds.Next();
             HitThisAttack.Clear();
-            int hits = HitCone(attacker, origin, forward, range, angle, damage, kind, targetMask, attackId, HitThisAttack);
+            int hits = HitCone(attacker, origin, forward, range, angle, damage, kind, targetMask, attackId, HitThisAttack,
+                               bonusTarget, bonusMultiplier);
             // 다음 판정까지 대상 참조를 붙잡아 두지 않는다
             HitThisAttack.Clear();
             return hits;
@@ -49,7 +53,8 @@ namespace BoneBreaker.Enemy
         /// </summary>
         public static int HitCone(GameObject attacker, Vector3 origin, Vector3 forward, float range, float angle,
                                   float damage, DamageKind kind, LayerMask targetMask,
-                                  int attackId, HashSet<IDamageable> alreadyHit)
+                                  int attackId, HashSet<IDamageable> alreadyHit,
+                                  GameObject bonusTarget = null, float bonusMultiplier = 1f)
         {
             forward.y = 0f;
             forward.Normalize();
@@ -90,7 +95,10 @@ namespace BoneBreaker.Enemy
                     continue;
 
                 // 모양 검사를 통과한 뒤에 중복 제거한다 (한 대상의 다른 콜라이더가 기회를 잃지 않게)
-                if (TryHitOnce(attacker, target, hitPoint, damage, kind, attackId, alreadyHit))
+                float amount = bonusTarget != null && target is Component component && component.transform.IsChildOf(bonusTarget.transform)
+                    ? damage * bonusMultiplier
+                    : damage;
+                if (TryHitOnce(attacker, target, hitPoint, amount, kind, attackId, alreadyHit))
                     hits++;
             }
 
