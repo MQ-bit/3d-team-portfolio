@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 namespace BoneBreaker
@@ -122,11 +123,17 @@ namespace BoneBreaker
             }
         }
 
-        // 마우스 아래 감옥 (감옥 InteractArea 트리거를 맞힌다)
+        // 마우스 아래 감옥 (감옥 InteractArea 트리거를 맞힌다).
+        // UI(확인 판·버튼) 위에서는 감옥을 고르지 않는다: 확인 판 버튼을 누를 때 뒤의 가운데 감옥까지 눌리던 문제
         private int Pick()
         {
             Mouse mouse = Mouse.current;
             if (mouse == null || _camera == null)
+            {
+                return -1;
+            }
+
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
             {
                 return -1;
             }
