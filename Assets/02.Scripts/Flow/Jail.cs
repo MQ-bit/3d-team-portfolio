@@ -13,9 +13,10 @@ namespace BoneBreaker
     /// </summary>
     public class Jail : MonoBehaviour, IInteractable
     {
-        private const string RescuePrompt = "구출";
+        private const string RescuePrompt = "봉인 풀기";
+        private static readonly Vector3 SealAreaSize = new(1.6f, 2f, 1.6f);   // 봉인석 둘레 상호작용 범위 (판정 여유값)
 
-        /// <summary>F를 누른 뒤 자물쇠가 부서지고 창살이 열리기까지 (연출 간격). 창살에 걸린 자물쇠(JailPadlock)가 이 시점에 터진다.</summary>
+        /// <summary>F를 누른 뒤 봉인이 풀리고 창살이 열리기까지 (연출 간격). 문 앞 봉인석(JailSeal)의 수정이 이 시점에 깨진다.</summary>
         public const float UnlockSeconds = 0.58f;
 
         // 구출된 동료가 먼저 걸어 나갈 자리 (감옥 앞 = +X, 창살 문에서 이만큼 밖)와 최대 시간. 판정 여유값
@@ -25,7 +26,7 @@ namespace BoneBreaker
         // 창살이 열리기를 기다리는 최대 시간. 창살 연출이 끊겨도 동료가 감옥 안에 계속 서 있지 않게 한다 (판정 여유값)
         private const float MaxWaitSeconds = 5f;
 
-        /// <summary>F를 눌러 구출을 시작한 감옥. 창살은 UnlockSeconds 뒤에 열린다 → 자물쇠 파괴 연출.</summary>
+        /// <summary>F를 눌러 구출을 시작한 감옥. 창살은 UnlockSeconds 뒤에 열린다 → 봉인석 깨짐 연출.</summary>
         public static event Action<Jail> Unlocking;
 
         [Tooltip("동료가 서는 자리 (감옥 안쪽). 앞쪽(파란 축)이 창살을 본다")]
@@ -47,9 +48,11 @@ namespace BoneBreaker
 
         private Companion _prisoner;
         private bool _isOpened;
-        private Bounds _gateBounds;   // 문틀 크기 (감옥 기준). 구출된 동료가 나올 자리를 여기서 정한다 (자물쇠 자리는 창살에서 잰다)
+        private Bounds _gateBounds;   // 문틀 크기 (감옥 기준). 구출된 동료가 나올 자리를 여기서 정한다 (봉인석 자리는 창살에서 잰다)
 
         public Transform CellPoint => _cellPoint != null ? _cellPoint : transform;
+        /// <summary>창살 (직업 선택 연출이 흔든다).</summary>
+        public Transform Bars => _bars;
         /// <summary>F 안내 글자. 11/26: 뼈 재화를 되돌려 구출은 다시 무료다.</summary>
         public string Prompt => RescuePrompt;
 
@@ -59,7 +62,25 @@ namespace BoneBreaker
         {
             SetPathOpen(false);
             _gateBounds = MeasureLocal(_gateFrame);
-            JailPadlock.Attach(this, _bars);
+            JailSeal.Attach(this, _bars);
+            MoveInteractAreaToSeal();
+        }
+
+        // 11/27: 문 앞 봉인석에 다가가 F를 눌러 연다. 상호작용 트리거를 봉인석 둘레로 옮긴다 (F 안내도 트리거 가운데에 뜬다)
+        private void MoveInteractAreaToSeal()
+        {
+            if (_interactArea == null || _interactArea.transform.parent != transform)
+            {
+                return;
+            }
+
+            _interactArea.transform.localPosition = JailSeal.StoneLocal + Vector3.up * SealAreaSize.y * 0.5f;
+            _interactArea.transform.localRotation = Quaternion.identity;
+            if (_interactArea is BoxCollider box)
+            {
+                box.center = Vector3.zero;
+                box.size = SealAreaSize;
+            }
         }
 
         public void Hold(Companion companion)
@@ -80,7 +101,6 @@ namespace BoneBreaker
             }
 
             _isOpened = true;
-            SoundManager.Play(SoundId.Gimmick_JailChain, transform.position);
             if (_interactArea != null)
             {
                 _interactArea.enabled = false;
@@ -91,7 +111,7 @@ namespace BoneBreaker
         }
 
         /// <summary>
-        /// 동료 없이 자물쇠 파괴 → 창살 열림 연출만 한다 (직업 선택 화면에서 고른 감옥을 열 때).
+        /// 동료 없이 봉인석 깨짐 → 창살 열림 연출만 한다 (직업 선택 화면에서 고른 감옥을 열 때).
         /// </summary>
         public void OpenForCutscene()
         {
@@ -101,7 +121,6 @@ namespace BoneBreaker
             }
 
             _isOpened = true;
-            SoundManager.Play(SoundId.Gimmick_JailChain, transform.position);
             if (_interactArea != null)
             {
                 _interactArea.enabled = false;
@@ -111,7 +130,7 @@ namespace BoneBreaker
             StartCoroutine(OpenAfterUnlock());
         }
 
-        // 자물쇠가 부서지는 순간 창살이 열리고 동료가 합류한다. 자물쇠 연출과 맞추려고 실제 시간으로 기다린다
+        // 봉인석이 깨지는 순간 창살이 열리고 동료가 합류한다. 봉인석 연출과 맞추려고 실제 시간으로 기다린다
         private IEnumerator OpenAfterUnlock()
         {
             yield return new WaitForSecondsRealtime(UnlockSeconds);

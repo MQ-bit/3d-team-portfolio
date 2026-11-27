@@ -34,7 +34,7 @@ public sealed class OpeningCutscene : MonoBehaviour
     private readonly List<Object> _owned = new();
     private float[] _torchIntensity;
     private GameObject _hero;
-    private JailPadlock _padlock;
+    private JailSeal _padlock;
     private float _flash;
     private float _flashIntensity;
     private float _time;
@@ -121,7 +121,7 @@ public sealed class OpeningCutscene : MonoBehaviour
         SoundManager.Play(SoundId.Gimmick_Lever);
         if (_padlock != null)
         {
-            _padlock.Break(PadlockBreakDelay);   // 터지는 소리는 자물쇠가 낸다 (Gimmick_LockBreak)
+            _padlock.Break(PadlockBreakDelay);
         }
         else
         {
@@ -139,7 +139,7 @@ public sealed class OpeningCutscene : MonoBehaviour
     {
         if (_bars != null)
         {
-            _padlock = JailPadlock.Attach(_bars, PadlockScale);
+            _padlock = JailSeal.Attach(_bars, PadlockScale);
         }
     }
 
