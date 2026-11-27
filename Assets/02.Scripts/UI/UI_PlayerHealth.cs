@@ -13,8 +13,6 @@ public class UI_PlayerHealth : MonoBehaviour
     private const float RefreshInterval = 0.25f;
 
     // ---- 맞았을 때 연출 (게임플레이 수치 아님)
-    private const float GhostHoldSeconds = 0.35f;   // 줄어든 부분이 그대로 머무는 시간
-    private const float GhostSpeed = 0.5f;          // 그 뒤 따라 줄어드는 속도 (초당 비율)
     private const float HitFlashSeconds = 0.25f;    // 맞은 순간 테두리가 붉게 번쩍이는 시간
     private const float LowHealthRatio = 0.3f;      // 이 비율 아래면 테두리가 붉게 깜박인다
     private const float LowPulseSpeed = 5f;
@@ -39,7 +37,6 @@ public class UI_PlayerHealth : MonoBehaviour
     private Image _rim;
     private Color _rimColor;
     private float _lastFill = -1f;
-    private float _ghostHoldUntil;
     private float _flashUntil;
     private Text _percent;
     private float _percentShownAt = -100f;
@@ -123,7 +120,6 @@ public class UI_PlayerHealth : MonoBehaviour
         float healthRatio = target != null && !(target is Object dead && dead == null) && target.Max > 0f ? target.Current / target.Max : -1f;
         if (_lastHealthRatio >= 0f && healthRatio >= 0f && healthRatio < _lastHealthRatio - 0.0005f)
         {
-            _ghostHoldUntil = now + GhostHoldSeconds;
             _flashUntil = now + HitFlashSeconds;
             _percentShownAt = now;
         }
@@ -137,9 +133,10 @@ public class UI_PlayerHealth : MonoBehaviour
         _lastHealthRatio = healthRatio;
         UpdatePercent(now);
 
+        // 잔상을 남기지 않는다 (자원 구슬과 같다): 남기면 수면 위에 밝은 층이 따로 떠 보인다. 액체가 부드럽게 내려가는 것으로 충분
+        _ghost.fillAmount = fill;
         _refill.Update(_lastFill >= 0f ? _lastFill : fill, RecoverySurfaceColor);
         _lastFill = fill;
-        _ghost.fillAmount = UI_OrbRefill.DrainGhost(_ghost.fillAmount, fill, _ghostHoldUntil, now, GhostSpeed);
 
         if (_rim != null)
         {

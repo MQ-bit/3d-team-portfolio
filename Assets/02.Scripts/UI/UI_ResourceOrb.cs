@@ -16,8 +16,6 @@ public class UI_ResourceOrb : MonoBehaviour
     private const float RefreshInterval = 0.25f;
 
     // ---- 연출 파라미터 (게임플레이 수치 아님)
-    private const float GhostHoldSeconds = 0.35f;   // 줄어든 부분이 그대로 머무는 시간
-    private const float GhostSpeed = 0.5f;          // 그 뒤 따라 줄어드는 속도 (초당 비율)
     private const float BreathSpeed = 1.2f;
     private const float BreathDepth = 0.06f;
     // 자원이 줄면 남은 %를 체력 구슬(UI_PlayerHealth)과 같은 방식으로 잠깐 띄운다
@@ -46,7 +44,6 @@ public class UI_ResourceOrb : MonoBehaviour
     private Color _liquidTint = Color.white;
     private UI_OrbRefill _refill;
     private Image _ghost;
-    private float _ghostHoldUntil;
     private float _lastFill = -1f;
     private float _nextRefreshTime;
     private GameObject _current;
@@ -135,13 +132,11 @@ public class UI_ResourceOrb : MonoBehaviour
         if (_lastFill < 0f)
         {
             _fill.fillAmount = _ghost.fillAmount = ratio;
-            _ghostHoldUntil = 0f;
             _refill.Reset();
         }
 
         if (_lastFill >= 0f && ratio < _lastFill - 0.002f)
         {
-            _ghostHoldUntil = now + GhostHoldSeconds;
             _percentShownAt = now;
         }
 
@@ -150,8 +145,9 @@ public class UI_ResourceOrb : MonoBehaviour
         float shown = _fill.fillAmount;
         // 차오를 때와 줄어들 때 같은 속도·곡선
         _fill.fillAmount = ratio < shown ? UI_OrbRefill.SmoothFall(shown, ratio) : UI_OrbRefill.SmoothRise(shown, ratio);
+        // 자원은 잔상을 남기지 않는다: 계속 차오르는 중에 쓰면 잔상이 수면 위에 따로 떠 보인다 (액체가 부드럽게 내려가는 것으로 충분)
+        _ghost.fillAmount = _fill.fillAmount;
         _refill.Update(shown, _surfaceColor);
-        _ghost.fillAmount = UI_OrbRefill.DrainGhost(_ghost.fillAmount, _fill.fillAmount, _ghostHoldUntil, now, GhostSpeed);
 
         // 마나가 숨 쉬듯 아주 조금 밝아졌다 어두워진다
         float breath = 1f - BreathDepth * (0.5f + 0.5f * Mathf.Sin(now * BreathSpeed));
@@ -287,19 +283,6 @@ internal sealed class UI_OrbRefill
         const float snapThreshold = 0.0005f;
         float blend = 1f - Mathf.Exp(-response * Time.unscaledDeltaTime);
         return shown - target > snapThreshold ? Mathf.Lerp(shown, target, blend) : target;
-    }
-
-    // 잔상층: 멈춰 있다가 천천히 출발해 빨라지고, 채움에 가까워지면 느려지며 닿는다 (일정 속도로 내려가지 않게)
-    public static float DrainGhost(float ghost, float fill, float holdUntil, float now, float speed)
-    {
-        if (ghost <= fill || now < holdUntil)
-        {
-            return Mathf.Max(ghost, fill);
-        }
-
-        float rampUp = Mathf.Clamp01((now - holdUntil) / 0.3f);
-        float slowDown = Mathf.Clamp((ghost - fill) / 0.1f, 0.15f, 1f);
-        return Mathf.MoveTowards(ghost, fill, speed * 1.5f * rampUp * rampUp * slowDown * Time.unscaledDeltaTime);
     }
 
     public void Reset()
