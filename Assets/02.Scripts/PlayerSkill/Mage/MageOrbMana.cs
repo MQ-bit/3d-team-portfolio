@@ -167,6 +167,20 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
         return amount;
     }
 
+    /// <summary>마나를 amount만큼 채운다 (최대 마나까지, 구슬은 그대로). 실제로 채운 양을 돌려준다. 11/28 (송재현): 최대 마나 증강으로 늘어난 만큼 채울 때 쓴다.</summary>
+    public float RestoreMana(float amount)
+    {
+        float restored = amount > 0f ? Mathf.Min(amount, MaxMana - _mana) : 0f;
+        if (restored <= 0f)
+        {
+            return 0f;
+        }
+
+        _mana += restored;
+        Changed?.Invoke();
+        return restored;
+    }
+
     public void Refill()
     {
         _mana = MaxMana;
