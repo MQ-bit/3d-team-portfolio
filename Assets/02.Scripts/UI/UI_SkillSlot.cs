@@ -10,6 +10,7 @@ using UnityEngine.UI;
 /// 충전이 여럿인 칸(회피 2회 등)은 오른쪽 아래에 남은 충전 수를 보여 준다. 충전이 남아 있으면 쿨타임이 돌아도 쓸 수 있으므로
 /// 어둡게 덮지 않고 테두리 게이지만 채운다. 다 써서 못 쓸 때만 덮고 아이콘을 어둡게 한다. 다시 쓸 수 있게 되면 칸 뒤가 금색으로 번쩍인다.
 /// 패시브 칸은 같은 자리에 중첩 수를 보여 준다 (광전사 투지, 쌍석궁 증오. 최대면 밝게). 중첩이 없는 패시브(메이지 여세)는 띄우지 않는다.
+/// 11/28 (송재현): 아직 잠긴 Q·E·R 칸은 아이콘 위에 해금 레벨("Lv. N", SkillRules)을 띄운다. 열리면 사라진다.
 /// </summary>
 public class UI_SkillSlot : MonoBehaviour
 {
@@ -28,6 +29,9 @@ public class UI_SkillSlot : MonoBehaviour
     private float _unlockFlashUntil;
     private Image _unlockFrame;
     private Text _unlockLabel;
+    // 잠긴 칸 위 해금 레벨 글자 (연출 값)
+    private const int LockLevelFontSize = 20;
+    private Text _lockLevelLabel;
 
     [SerializeField] private SkillSlot _slot;
     [SerializeField] private Image _icon;
@@ -425,6 +429,42 @@ public class UI_SkillSlot : MonoBehaviour
         if (_slot == SkillSlot.Q || _slot == SkillSlot.E || _slot == SkillSlot.R)
         {
             RefreshUnlockFlash();
+            RefreshLockLevel();
+        }
+    }
+
+    // 잠긴 칸이면 언제 배우는지 레벨을 띄운다. 해금 레벨은 SkillBook(SkillRules)에서 읽는다
+    private void RefreshLockLevel()
+    {
+        bool locked = _book != null && !_book.IsUnlocked(_slot);
+        int level = locked && _book is SkillBook skillBook ? skillBook.GetUnlockLevel(_slot) : 0;
+        bool visible = level > 0;
+        if (!visible && _lockLevelLabel == null)
+        {
+            return;
+        }
+
+        if (_lockLevelLabel == null)
+        {
+            _lockLevelLabel = UIKit.CreateText("SkillLockLevel", transform, string.Empty, LockLevelFontSize, UIKit.Theme.Text, FontStyle.Bold);
+            _lockLevelLabel.alignment = TextAnchor.MiddleCenter;
+            _lockLevelLabel.raycastTarget = false;
+            UIKit.Stretch(_lockLevelLabel.rectTransform);
+            _lockLevelLabel.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f);
+        }
+
+        if (_lockLevelLabel.gameObject.activeSelf != visible)
+        {
+            _lockLevelLabel.gameObject.SetActive(visible);
+        }
+
+        if (visible)
+        {
+            string text = $"Lv. {level}";
+            if (_lockLevelLabel.text != text)
+            {
+                _lockLevelLabel.text = text;
+            }
         }
     }
 
