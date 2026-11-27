@@ -135,7 +135,7 @@ namespace BoneBreaker
             if (stats == null)
                 return false;
 
-            ICompanionThreat target = CombatRegistry.IsAlive(_attackTarget)
+            ICompanionThreat target = CanSee(_attackTarget)
                 ? _attackTarget
                 : NearestThreat(transform.position, DetectRange, true);
             if (target == null)
@@ -410,12 +410,12 @@ namespace BoneBreaker
         private void UpdateAlerts()
         {
             // 적이 없으면 체력이 낮아도 조용히 있는다
-            if (_health.Ratio < _profile.RetreatHpRatio && CombatRegistry.CountNear(transform.position, TiredAlertRange) > 0)
+            if (_health.Ratio < _profile.RetreatHpRatio && CombatRegistry.CountNear(transform.position, TiredAlertRange, true) > 0)
                 Alert("tired", "버거워!");
 
             foreach (ICompanionThreat threat in CombatRegistry.Threats)
             {
-                if (!threat.IsSpecial || AnnouncedThreats.Contains(threat) || !CombatRegistry.IsAlive(threat))
+                if (!threat.IsSpecial || AnnouncedThreats.Contains(threat) || !CombatRegistry.IsNoticed(threat))
                     continue;
 
                 if (CombatRegistry.FlatSqr(threat.PingTransform.position - transform.position) > 14f * 14f)
@@ -470,7 +470,7 @@ namespace BoneBreaker
             float now = Time.time;
             Vector3 me = transform.position;
             float hp = _health.Ratio;
-            int enemiesNearMe = CombatRegistry.CountNear(me, Data.NearEnemyRadius);
+            int enemiesNearMe = CombatRegistry.CountNear(me, Data.NearEnemyRadius, true);
             Transform player = Party.HasPlayer ? Party.Player.Object.transform : null;
             Vector3 playerPos = player != null ? player.position : me;
             ICompanionThreat playerTarget = CombatRegistry.PlayerTarget(Data);
@@ -480,7 +480,7 @@ namespace BoneBreaker
 
             // 따라가기
             float followScore = 0.15f + 0.6f * Mathf.Clamp01((PlayerDistance() - FollowDistance) / 9f)
-                + (CombatRegistry.CountNear(me, Data.CalmRadius) == 0 ? 0.25f : 0f);
+                + (CombatRegistry.CountNear(me, Data.CalmRadius, true) == 0 ? 0.25f : 0f);
             _candidates.Add(new Candidate { Action = CompanionAction.Follow, Score = followScore, Label = "따라가기" });
 
             // 물러나기 (생존 우선, Q1): 기준 체력 아래에서 적에게 둘러싸이면 핑 보너스를 1/5로 줄이고 물러나기가 이긴다
@@ -510,7 +510,7 @@ namespace BoneBreaker
             // 공격 후보
             foreach (ICompanionThreat threat in CombatRegistry.Threats)
             {
-                if (!CombatRegistry.IsAlive(threat))
+                if (!CanSee(threat))
                     continue;
 
                 Vector3 pos = threat.PingTransform.position;
@@ -811,6 +811,26 @@ namespace BoneBreaker
             return ping.Strength(now) * _profile.PingMultiplier(ping.Type);
         }
 
+        /// <summary>
+        /// 노릴 수 있는 적인지: 알아챌 수 있거나(CombatRegistry.IsNoticed), 은신 중이어도 플레이어가 그 적에게 직접 핑을 찍었다 (11/27).
+        /// 핑은 플레이어가 위치를 알려 준 것이라 그 적만은 숨어 있어도 친다. 범위 핑은 숨은 적을 알려 주지 않는다.
+        /// </summary>
+        private static bool CanSee(ICompanionThreat threat)
+        {
+            if (CombatRegistry.IsNoticed(threat))
+                return true;
+            if (!CombatRegistry.IsAlive(threat))
+                return false;
+
+            foreach (Ping ping in PingBoard.Active)
+            {
+                if (ping.HasTarget && ping.Target == threat)
+                    return true;
+            }
+
+            return false;
+        }
+
         private bool IsPingedThreat(ICompanionThreat threat)
         {
             foreach (Ping ping in PingBoard.Active)
@@ -862,7 +882,7 @@ namespace BoneBreaker
         private bool ShouldStayWithPlayer(Vector3 playerPos)
         {
             Ping action = PingBoard.ActionPing();
-            if (action == null || !Party.HasPlayer || CombatRegistry.CountNear(playerPos, Data.StayThreatRadius) < Data.StayMinEnemies)
+            if (action == null || !Party.HasPlayer || CombatRegistry.CountNear(playerPos, Data.StayThreatRadius, true) < Data.StayMinEnemies)
                 return false;
 
             if (CombatRegistry.FlatSqr(action.Position - playerPos) < Data.StayPingDistance * Data.StayPingDistance)
@@ -977,7 +997,7 @@ namespace BoneBreaker
                 return false;
 
             float risk = CombatRegistry.Risk(ping.Position, _health.Current, Data) * _profile.RiskScale;
-            return _profile.EntersCrowd ? CombatRegistry.CountNear(ping.Position, 4f) >= 4 : risk >= 0.6f;
+            return _profile.EntersCrowd ? CombatRegistry.CountNear(ping.Position, 4f, true) >= 4 : risk >= 0.6f;
         }
 
         private void OnPingEnded(Ping ping, bool completed)
@@ -1114,7 +1134,7 @@ namespace BoneBreaker
 
         private void ExecuteAttack(Vector3 me)
         {
-            if (!CombatRegistry.IsAlive(_attackTarget))
+            if (!CanSee(_attackTarget))
             {
                 Think(true);
                 return;
@@ -1194,7 +1214,7 @@ namespace BoneBreaker
 
         private void TryAttack(ICompanionThreat target)
         {
-            if (!CombatRegistry.IsAlive(target) || Time.time < _nextAttackTime)
+            if (!CanSee(target) || Time.time < _nextAttackTime)
                 return;
 
             Vector3 me = transform.position;
@@ -1240,11 +1260,32 @@ namespace BoneBreaker
         // 위험 경고를 피하는 중이면 회피(Space)로 빠져나간다. 몸은 지금 걷는 방향(경고 밖)으로 구른다
         private void TryDodgeRoll()
         {
-            if (_dodgeSkill == null || Time.time < _nextDodgeTime)
+            if (_dodgeSkill == null || Time.time < _nextDodgeTime || IsUnwarnedPounceTarget())
                 return;
 
             if (_motor.TryDodge())
                 _nextDodgeTime = Time.time + _dodgeSkill.Get(Stat.Cooldown, 1);
+        }
+
+        /// <summary>
+        /// Rogue가 나를 덮치는 중(조준·도약)인데 그 Rogue에 회피 핑이 없으면 true (11/27).
+        /// 이때는 회피(구르기·메이지 순간이동)를 쓰지 않는다: 스스로는 덮치기를 피하지 못하고, 플레이어가 회피 핑으로 알려 줘야 피한다.
+        /// </summary>
+        private bool IsUnwarnedPounceTarget()
+        {
+            foreach (ICompanionThreat threat in CombatRegistry.Threats)
+            {
+                if (threat.PingKind != PingTargetKind.Rogue || threat.CurrentTarget != gameObject || !(threat is Component component))
+                    continue;
+
+                if (component.TryGetComponent(out Enemy.RogueBehaviour rogue) && component.TryGetComponent(out Enemy.EnemyController enemy)
+                    && enemy.CurrentState == rogue.PounceState && !IsAlerted(component.gameObject))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool Blocked(Vector3 from, Vector3 to)
@@ -1473,7 +1514,7 @@ namespace BoneBreaker
             float bestSqr = radius * radius;
             foreach (ICompanionThreat threat in CombatRegistry.Threats)
             {
-                if (!CombatRegistry.IsAlive(threat) || IsExcluded(threat))
+                if (!CombatRegistry.IsNoticed(threat) || IsExcluded(threat))
                     continue;
 
                 float sqr = CombatRegistry.FlatSqr(threat.PingTransform.position - position);
@@ -1504,7 +1545,7 @@ namespace BoneBreaker
             float bestSqr = radius * radius;
             foreach (ICompanionThreat threat in CombatRegistry.Threats)
             {
-                if (!CombatRegistry.IsAlive(threat))
+                if (!CombatRegistry.IsNoticed(threat))
                     continue;
 
                 float sqr = CombatRegistry.FlatSqr(threat.PingTransform.position - position);
@@ -1524,7 +1565,7 @@ namespace BoneBreaker
             int count = 0;
             foreach (ICompanionThreat threat in CombatRegistry.Threats)
             {
-                if (!CombatRegistry.IsAlive(threat) || CombatRegistry.FlatSqr(threat.PingTransform.position - position) > radius * radius)
+                if (!CombatRegistry.IsNoticed(threat) || CombatRegistry.FlatSqr(threat.PingTransform.position - position) > radius * radius)
                     continue;
 
                 sum += threat.PingTransform.position;

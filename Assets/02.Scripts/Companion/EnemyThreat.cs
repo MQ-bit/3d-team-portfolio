@@ -12,13 +12,35 @@ namespace BoneBreaker
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(EnemyController))]
-    public class EnemyThreat : MonoBehaviour, ICompanionThreat
+    public class EnemyThreat : MonoBehaviour, ICompanionThreat, IConcealable
     {
         private const float MinAttackInterval = 0.1f;
 
         private EnemyController _enemy;
 
         private EnemyController Enemy => _enemy != null ? _enemy : _enemy = GetComponent<EnemyController>();
+
+        // 같은 오브젝트의 은신 판정 (Rogue만 있다). 동료 AI는 CombatRegistry.IsNoticed로 이걸 본다
+        private IConcealable _concealable;
+        private bool _concealableLooked;
+
+        public bool IsConcealed
+        {
+            get
+            {
+                if (!_concealableLooked)
+                {
+                    _concealableLooked = true;
+                    foreach (IConcealable concealable in GetComponents<IConcealable>())
+                    {
+                        if (!ReferenceEquals(concealable, this))
+                            _concealable = concealable;
+                    }
+                }
+
+                return _concealable != null && _concealable.IsConcealed;
+            }
+        }
 
         public PingTargetKind PingKind
         {
