@@ -16127,6 +16127,9 @@ MonoBehaviour:
   _drainPrefab: {fileID: 3230347469598753096, guid: 3fdfc7ba2af9a88438f568da95720af5, type: 3}
   _absorbPrefab: {fileID: 5089475087664277812, guid: cb3ddc7599800b8498a8dc64eb7726a9, type: 3}
   _pulsePrefab: {fileID: 6438971944119134891, guid: 361abfa7add075d41aadda7e9379b340, type: 3}
+  _whirlPrefab: {fileID: 0}
+  _sparkPrefab: {fileID: 3750157265992470894, guid: 69dd896ed17a75c499d15d1046a030b7, type: 3}
+  _sheenPrefab: {fileID: 2070000655074215839, guid: 342bc3824ccd9c64094e3371550dfffc, type: 3}
 --- !u!1 &8355108980175622080
 GameObject:
   m_ObjectHideFlags: 0

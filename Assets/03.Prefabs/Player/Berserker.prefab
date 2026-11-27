@@ -1305,6 +1305,7 @@ MonoBehaviour:
   _landingRocks: {fileID: 853955894185240966, guid: 10eba7320a5d35a42853dc4e79d506b3, type: 3}
   _craterZone: {fileID: 575842470937628742, guid: 710c0e6c0ef98824fa2bc74cc2391679, type: 3}
   _craterSlowStatus: {fileID: 11400000, guid: ce4974751ad1df449bfd0829e3b00c91, type: 2}
+  _heavyLandingDust: {fileID: 4403072430510274571, guid: 31ed7ebb3aa94334abeca644d226a0a6, type: 3}
 --- !u!114 &7447046665315378499
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1807,6 +1808,8 @@ MonoBehaviour:
   _absorbPrefab: {fileID: 5089475087664277812, guid: cb3ddc7599800b8498a8dc64eb7726a9, type: 3}
   _pulsePrefab: {fileID: 6438971944119134891, guid: 361abfa7add075d41aadda7e9379b340, type: 3}
   _whirlPrefab: {fileID: 1311699447083160529, guid: 35cb56c8d31c1dc4bb9b6f6bafd3cadd, type: 3}
+  _sparkPrefab: {fileID: 0}
+  _sheenPrefab: {fileID: 0}
 --- !u!1 &2914743015663865193
 GameObject:
   m_ObjectHideFlags: 0
