@@ -24,6 +24,8 @@ public partial class BerserkerAttack
     private const float ComboAdvanceRatio = 0.7f;
     // 앞 타가 FullBody(3타 회전·내려찍기)였을 때 그 모션을 걷어 내는 시간
     private const float FullBodyToBasicBlend = 0.12f;
+    // 3타 도끼 빛 밝기 (대지 베기를 1로 본 비율, 연출 파라미터)
+    private const float FinisherGlowStrength = 0.6f;
 
     private float _nextBasicTime;   // 이 시각부터 다음 평타를 시작할 수 있다
 
@@ -62,9 +64,18 @@ public partial class BerserkerAttack
         _nextBasicTime = Time.time + interval * ComboAdvanceRatio;
         // 1·2타는 준비·복귀 동작을 제외하고 도끼가 타격하는 구간에만 잔상을 남긴다.
         if (_swingIndex < 2)
+        {
             _swingTrail.Begin(_hitTime - interval * 0.16f, _hitTime, _hitTime + interval * 0.14f, heavy: false, _swingIndex);
+        }
         else
+        {
+            // 3타(마무리 회전 베기)는 궤적을 굵고 밝게 그리고, 베는 순간 도끼가 살짝 달아올라 번쩍인다 (대지 베기 빛보다 약하게, 불씨 없이)
             _swingTrail.Begin(_hitTime - interval * 0.22f, _hitTime, _hitTime + interval * 0.22f, heavy: false, _swingIndex);
+            if (_axeGlow != null)
+            {
+                _axeGlow.Play(_hitTime, FinisherGlowStrength, false);
+            }
+        }
         // 휘두름 소리는 잔상이 시작하는 시점에 내서 타격(적중음)보다 앞서 들리게 한다. 같은 순간에 내면 두 소리가 겹쳐 뭉개진다
         float swingAt = _hitTime - interval * (_swingIndex < 2 ? 0.16f : 0.22f);
         SoundManager.PlayTuned(BasicSwingSounds[_swingIndex], transform.position, gameObject, 1f, 1f, Mathf.Max(0f, swingAt - Time.time));

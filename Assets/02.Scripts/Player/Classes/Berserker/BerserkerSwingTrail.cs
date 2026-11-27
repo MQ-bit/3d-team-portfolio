@@ -18,9 +18,12 @@ public sealed class BerserkerSwingTrail
     public static readonly Vector3 BasicBandOuter = new Vector3(0f, 0.30f, 0f);
     public static readonly Vector3 HeavyBandInner = new Vector3(0f, -0.47f, -0.3f);
     public static readonly Vector3 HeavyBandOuter = new Vector3(0f, 0.30f, 0.3f);
+    // 3타(마무리 회전 베기)는 띠를 날 바깥·손잡이 쪽으로 더 벌려 1·2타보다 굵게 보이게 한다 (약 1.4배)
+    public static readonly Vector3 FinisherBandInner = new Vector3(0f, -0.62f, 0f);
+    public static readonly Vector3 FinisherBandOuter = new Vector3(0f, 0.45f, 0f);
 
     private const float ComboLifetime = 0.3f;
-    private const float FinisherLifetime = 0.38f;
+    private const float FinisherLifetime = 0.42f;
 
     // 띠 양 끝이 사라지는 시점 (수명 대비). 가운데는 수명 끝까지 남아 꼬리처럼 길게 보인다
     private const float EdgeLifeRatio = 0.6f;
@@ -30,6 +33,8 @@ public sealed class BerserkerSwingTrail
     private readonly Vector3 _anchor;   // 날 중심의 로컬 위치(프리팹 기본값)
     private readonly BakedSweepData _heavySweep;
     private readonly Gradient _color = CreateGradient();
+    private readonly Gradient _finisherColor = CreateFinisherGradient();
+    private Gradient _current;
     private BladeRibbon _ribbon;
     private BakedSweepPlayer _baked;
     private bool _active;
@@ -84,6 +89,27 @@ public sealed class BerserkerSwingTrail
         return gradient;
     }
 
+    /// <summary>3타 잔상 색: 같은 광전사 색이지만 중심이 더 희고 밝게 빛나고, 진하게 오래 남는다.</summary>
+    public static Gradient CreateFinisherGradient()
+    {
+        var gradient = new Gradient();
+        gradient.SetKeys(
+            new[]
+            {
+                new GradientColorKey(new Color(1f, 0.93f, 0.78f), 0f),
+                new GradientColorKey(new Color(1f, 0.5f, 0.16f), 0.3f),
+                new GradientColorKey(new Color(0.75f, 0.16f, 0.04f), 1f)
+            },
+            new[]
+            {
+                new GradientAlphaKey(1f, 0f),
+                new GradientAlphaKey(0.85f, 0.3f),
+                new GradientAlphaKey(0.4f, 0.7f),
+                new GradientAlphaKey(0f, 1f)
+            });
+        return gradient;
+    }
+
     /// <summary>새 휘두름을 시작한다. 이전 잔상은 지워 두 공격 사이에 선이 이어지지 않게 한다. from~until 사이에만 그린다. speed는 모션 속도 배율(구운 궤적에만 쓴다).</summary>
     public void Begin(float from, float hit, float until, bool heavy, int swingIndex, float speed = 1f)
     {
@@ -102,9 +128,12 @@ public sealed class BerserkerSwingTrail
         else if (_source != null)
         {
             _ribbon ??= new BladeRibbon(_owner, _source, _anchor);
-            _ribbon.SetLifetime(heavy ? HeavyLifetime : (swingIndex == 2 ? FinisherLifetime : ComboLifetime));
+            bool finisher = !heavy && swingIndex == 2;
+            _ribbon.SetLifetime(heavy ? HeavyLifetime : (finisher ? FinisherLifetime : ComboLifetime));
             if (heavy) _ribbon.SetBand(HeavyBandInner, HeavyBandOuter);
+            else if (finisher) _ribbon.SetBand(FinisherBandInner, FinisherBandOuter);
             else _ribbon.SetBand(BasicBandInner, BasicBandOuter);
+            _current = finisher ? _finisherColor : _color;
         }
     }
 
@@ -122,7 +151,7 @@ public sealed class BerserkerSwingTrail
         if (_useBaked)
             _baked.Update(now);
         else
-            _ribbon?.Update(_active && now >= _from && now < _until, now, _color, _from, _hit, _until);
+            _ribbon?.Update(_active && now >= _from && now < _until, now, _current ?? _color, _from, _hit, _until);
     }
 
     public void Dispose()
