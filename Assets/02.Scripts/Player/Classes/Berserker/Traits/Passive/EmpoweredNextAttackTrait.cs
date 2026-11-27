@@ -59,6 +59,12 @@ public class EmpoweredNextAttackTrait : TraitBehaviour
 
             if (report.Info.Slot == _trait._triggerSlot)
             {
+                // 강화가 새로 준비될 때만 발밑 펄스로 알린다 (이미 준비된 채 다시 맞히면 시간만 새로 센다)
+                if (Time.time > _armedUntil)
+                {
+                    TraitFeedback.Pulse(_host);
+                }
+
                 _armedUntil = Time.time + _trait._windowSeconds;
                 return;
             }
@@ -83,6 +89,7 @@ public class EmpoweredNextAttackTrait : TraitBehaviour
             if (!report.Result.IsKilled)
             {
                 SkillDamage.DealBonus(_host.Combat, report, _trait._bonusRatio);
+                TraitFeedback.Proc(_host, report);
             }
         }
     }

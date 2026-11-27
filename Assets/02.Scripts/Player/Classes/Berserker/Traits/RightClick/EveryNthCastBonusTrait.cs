@@ -79,6 +79,7 @@ public class EveryNthCastBonusTrait : TraitBehaviour
             if (report.Info.CastId == _boostedCastId && !report.Result.IsKilled)
             {
                 SkillDamage.DealBonus(_host.Combat, report, _trait._bonusRatio);
+                TraitFeedback.Proc(_host, report);
             }
         }
     }

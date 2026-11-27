@@ -3,7 +3,8 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary>
-    /// MG20 패시브 여세: 직접 처치하면 쿨 중인 충격파·마력 구체(R) 중 남은 시간이 긴 쪽(같으면 R)의 쿨을 줄인다.
+    /// MG20 패시브 여세: 직접 처치하면 쿨 중인 우클릭(중력장)·마력 구체(R) 중 남은 시간이 긴 쪽(같으면 R)의 쿨을 줄인다.
+    /// R은 구슬·마나를 쓰는 자원 칸이라, R 쪽 감소는 구슬 회복을 그만큼 앞당긴다 (SkillCooldowns.Reduce → MageOrbMana.Advance).
     /// 입력에 의존하지 않아 플레이어와 동료가 같이 쓴다.
     /// </summary>
     [RequireComponent(typeof(MageAttack))]

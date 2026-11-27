@@ -30,6 +30,7 @@ public class BerserkerCombatSigilTrait : TraitBehaviour
     // 베기별 회복 누적은 캐릭터마다 따로여야 하므로 에셋이 아니라 바인딩이 들고 있는다
     private sealed class Binding : IDisposable
     {
+        private readonly TraitHost _host;
         private readonly ICombatEvents _combat;
         private readonly IHealth _health;
         private readonly float _healRatio;
@@ -40,6 +41,7 @@ public class BerserkerCombatSigilTrait : TraitBehaviour
 
         public Binding(TraitHost host, float healRatio, float maxHealPerSwingRatio)
         {
+            _host = host;
             _combat = host.Combat;
             _health = host.Health;
             _healRatio = healRatio;
@@ -74,7 +76,12 @@ public class BerserkerCombatSigilTrait : TraitBehaviour
                 return;
 
             // Heal은 실제 회복량을 돌려준다. 체력이 가득 차 있으면 0이라 상한을 쓰지 않는다
-            _castHealed += _health.Heal(heal);
+            float healed = _health.Heal(heal);
+            _castHealed += healed;
+            if (healed > 0f)
+            {
+                TraitFeedback.Heal(_host, report);
+            }
         }
     }
 }

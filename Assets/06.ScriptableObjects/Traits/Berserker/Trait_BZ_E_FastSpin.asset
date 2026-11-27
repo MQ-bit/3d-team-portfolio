@@ -17,12 +17,17 @@ MonoBehaviour:
   _tier: 1
   _cost: 2
   _choiceIndex: 1
-  _displayName: "\uBE60\uB978 \uD68C\uC804"
-  _description: "\uC18C\uC6A9\uB3CC\uC774 \uC911 \uC774\uB3D9 \uC18D\uB3C4\uAC00
-    \uAE30\uBCF8\uC758 85%\uC5D0\uC11C 100%\uB85C \uC62C\uB77C\uAC04\uB2E4."
+  _displayName: "\uAE4A\uC740 \uBC1C\uB3C4"
+  _description: "\uBC1C\uB3C4 \uBCA0\uAE30 \uB54C \uC55E\uC73C\uB85C \uB514\uB514\uB294
+    \uAC70\uB9AC\uAC00 0.8m\uC5D0\uC11C 1.6m\uB85C, \uBCA0\uAE30 \uBC18\uACBD\uC774
+    2.8m\uC5D0\uC11C 3.2m\uB85C \uB298\uC5B4\uB09C\uB2E4. (\uAC00\uC548)"
   _modifiers:
   - Slot: 4
-    Key: MoveSpeedMul
-    Op: 2
-    Value: 1
+    Key: StepDistance
+    Op: 0
+    Value: 0.8
+  - Slot: 4
+    Key: Radius
+    Op: 0
+    Value: 0.4
   _behaviour: {fileID: 0}

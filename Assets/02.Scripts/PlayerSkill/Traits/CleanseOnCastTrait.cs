@@ -39,7 +39,13 @@ public class CleanseOnCastTrait : TraitBehaviour
         {
             if (context.Slot == _trait._slot)
             {
+                // 실제로 걸려 있던 상태를 풀 때만 사방으로 퍼지는 공기 파동으로 보여 준다
+                bool had = _host.Status.Has(_trait._status);
                 _host.Status.Remove(_trait._status);
+                if (had)
+                {
+                    TraitFeedback.Whirl(_host);
+                }
             }
         }
     }
