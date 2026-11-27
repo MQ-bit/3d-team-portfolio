@@ -22,6 +22,11 @@ public partial class RogueAttack
     private const int Right = 0;
     private const int Left = 1;
 
+    // 특성 "사냥꾼의 연사"처럼 평타 간격이 기본보다 짧으면, 끊김 없이 이 발 수만큼 쏠 때마다 발밑에 금빛 리듬 고리를 퍼뜨린다 (연출 파라미터)
+    private const int RhythmShots = 4;
+    // 다음 발이 간격의 이 배수 안에 나가야 연속으로 본다 (연출 파라미터)
+    private const float RhythmGapScale = 2f;
+
     private float _moveScale;
     private float _damage;
     private float _range;
@@ -36,6 +41,8 @@ public partial class RogueAttack
     private bool _hasShotAimPoint;
     private float _shotPitch;   // 입력 순간의 경사 각도 (오르막이면 +). 볼트가 지형을 따라 날아가게 한다
     private float _shotRange;
+    private int _rhythmCount;
+    private float _rhythmDeadline;
     internal LongRangeVolleyTrait LongRangeVolley { get; set; }
 
     public float BasicRange => _range * (LongRangeVolley != null ? LongRangeVolley.RangeMultiplier(_hatred) : 1f);
@@ -77,6 +84,25 @@ public partial class RogueAttack
         _actionEndTime = Time.time + interval;
         _aim.Hold(interval);
         SetSlowed(true, _moveScale);
+        PlayRhythm(interval);
+    }
+
+    // 평타 간격이 기본보다 짧을 때만(공속 특성) 연속 RhythmShots발마다 발밑 펄스 (TraitFeedbackPlayer가 직업 색으로 칠한다)
+    private void PlayRhythm(float interval)
+    {
+        float baseInterval = _basic.Get(IntervalKey, 1) / Mathf.Max(_basic.Get(AttackSpeedMulKey, 1, 1f), 0.01f);
+        if (interval >= baseInterval - 0.001f)
+        {
+            _rhythmCount = 0;
+            return;
+        }
+
+        _rhythmCount = Time.time <= _rhythmDeadline ? _rhythmCount + 1 : 1;
+        _rhythmDeadline = Time.time + interval * RhythmGapScale;
+        if (_rhythmCount % RhythmShots == 0)
+        {
+            TraitFeedback.Pulse(gameObject);
+        }
     }
 
     private void FireBolt(int side)

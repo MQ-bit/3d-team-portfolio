@@ -2,6 +2,8 @@
 
 적·플레이어·동료가 함께 쓰는 상태 이상 수신기다. 기존 `IStatusReceiver` 계약의 실제 구현이고, 인터페이스·`StatusEffect`·`StatusType`은 바뀌지 않았다.
 
+> 버프·효과별 연출(`StatusDef`, `StatusVfxPresenter`)이 추가됐다. [StatusEffect.md](StatusEffect.md)를 함께 본다.
+
 | 새 파일 | 내용 |
 |---|---|
 | `Common/StatusReceiver.cs` | 수신기 컴포넌트 (겹침·만료·알림 처리) |

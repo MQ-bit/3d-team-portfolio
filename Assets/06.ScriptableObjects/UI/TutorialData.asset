@@ -15,8 +15,12 @@ MonoBehaviour:
   _seenKeyPrefix: Tutorial.Hint.
   _theme: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
   _startDelay: 1.2
-  _inputLockSeconds: 0.4
-  _gapSeconds: 1.5
+  _gapSeconds: 4
+  _minShowSeconds: 1.5
+  _readSeconds: 2.5
+  _readSecondsPerChar: 0.07
+  _maxReadSeconds: 6
+  _actionWaitSeconds: 12
   _combatRadius: 12
   _hints:
   - Id: Berserker.Intro
@@ -27,15 +31,13 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "광전사"
-    Body: "도끼를 휘두르는 근접 전사예요."
+    Title: "이동"
+    Body: "WASD로 움직여 봐."
     Keys:
     - W
     - A
     - S
     - D
-    Target: 0
-    Placement: 0
   - Id: Crossbow.Intro
     Class: 2
     Trigger: 0
@@ -44,15 +46,13 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "쌍석궁"
-    Body: "거리를 두고 쏘는 원거리 사수예요."
+    Title: "이동"
+    Body: "WASD로 움직여 봐."
     Keys:
     - W
     - A
     - S
     - D
-    Target: 0
-    Placement: 0
   - Id: Mage.Intro
     Class: 3
     Trigger: 0
@@ -61,15 +61,13 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "메이지"
-    Body: "넓은 범위를 다루는 마법사예요."
+    Title: "이동"
+    Body: "WASD로 움직여 봐."
     Keys:
     - W
     - A
     - S
     - D
-    Target: 0
-    Placement: 0
   - Id: Any.Goal
     Class: 0
     Trigger: 0
@@ -79,23 +77,8 @@ MonoBehaviour:
     OnlyInCombat: 0
     Urgent: 0
     Title: "목표"
-    Body: "동료를 구하고 탈출구로!\n초상화 표시가 갇힌 동료예요."
+    Body: "갇힌 동료를 구해서 같이 나가자!"
     Keys: []
-    Target: 0
-    Placement: 0
-  - Id: Any.Bones
-    Class: 0
-    Trigger: 16
-    After:
-    Slot: 7
-    Count: 0
-    OnlyInCombat: 0
-    Urgent: 0
-    Title: "경험치"
-    Body: "적이 떨어뜨린 구슬을 모아 레벨을 올려요. Q · E · R은 레벨이 오르면 열려요."
-    Keys: []
-    Target: 4
-    Placement: 3
   - Id: Berserker.Attack
     Class: 1
     Trigger: 2
@@ -105,12 +88,10 @@ MonoBehaviour:
     OnlyInCombat: 0
     Urgent: 0
     Title: "공격"
-    Body: "좌클릭 {Basic} · 우클릭 {Heavy}"
+    Body: "좌클릭·우클릭으로 공격!"
     Keys:
     - "좌클릭"
     - "우클릭"
-    Target: 9
-    Placement: 2
   - Id: Crossbow.Attack
     Class: 2
     Trigger: 2
@@ -120,12 +101,10 @@ MonoBehaviour:
     OnlyInCombat: 0
     Urgent: 0
     Title: "공격"
-    Body: "좌클릭 {Basic} · 우클릭 {Heavy}"
+    Body: "좌클릭·우클릭으로 공격!"
     Keys:
     - "좌클릭"
     - "우클릭"
-    Target: 9
-    Placement: 2
   - Id: Mage.Attack
     Class: 3
     Trigger: 2
@@ -135,12 +114,10 @@ MonoBehaviour:
     OnlyInCombat: 0
     Urgent: 0
     Title: "공격"
-    Body: "좌클릭 {Basic} · 우클릭 {Heavy}"
+    Body: "좌클릭·우클릭으로 공격!"
     Keys:
     - "좌클릭"
     - "우클릭"
-    Target: 9
-    Placement: 2
   - Id: Berserker.Dodge
     Class: 1
     Trigger: 3
@@ -150,11 +127,9 @@ MonoBehaviour:
     OnlyInCombat: 0
     Urgent: 0
     Title: "회피"
-    Body: "{Dodge} — 쓰는 동안 무적이에요."
+    Body: "Space로 회피!"
     Keys:
     - Space
-    Target: 8
-    Placement: 2
   - Id: Crossbow.Dodge
     Class: 2
     Trigger: 3
@@ -164,11 +139,9 @@ MonoBehaviour:
     OnlyInCombat: 0
     Urgent: 0
     Title: "회피"
-    Body: "{Dodge} — 쓰는 동안 무적이에요."
+    Body: "Space로 회피!"
     Keys:
     - Space
-    Target: 8
-    Placement: 2
   - Id: Mage.Dodge
     Class: 3
     Trigger: 3
@@ -178,50 +151,9 @@ MonoBehaviour:
     OnlyInCombat: 0
     Urgent: 0
     Title: "회피"
-    Body: "{Dodge} — 쓰는 순간 무적이에요."
+    Body: "Space로 회피!"
     Keys:
     - Space
-    Target: 8
-    Placement: 2
-  - Id: Berserker.Passive
-    Class: 1
-    Trigger: 4
-    After:
-    Slot: 7
-    Count: 15
-    OnlyInCombat: 0
-    Urgent: 0
-    Title: "{Passive}"
-    Body: "맞힐수록 평타가 세져요."
-    Keys: []
-    Target: 13
-    Placement: 2
-  - Id: Crossbow.Passive
-    Class: 2
-    Trigger: 4
-    After:
-    Slot: 7
-    Count: 15
-    OnlyInCombat: 0
-    Urgent: 0
-    Title: "{Passive}"
-    Body: "계속 맞히면 피해와 속도가 올라요."
-    Keys: []
-    Target: 13
-    Placement: 2
-  - Id: Mage.Passive
-    Class: 3
-    Trigger: 4
-    After:
-    Slot: 7
-    Count: 15
-    OnlyInCombat: 0
-    Urgent: 0
-    Title: "마법 구슬"
-    Body: "Q · E · R은 구슬을 써요. 구슬은 다시 차요."
-    Keys: []
-    Target: 7
-    Placement: 2
   - Id: Any.SkillShop
     Class: 0
     Trigger: 5
@@ -230,14 +162,9 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "특성"
-    Body: "레벨이 올랐어요! 빛나는 칸을 눌러 특성을 골라요."
-    Keys:
-    - Ctrl+Q
-    - Ctrl+E
-    - Ctrl+R
-    Target: 7
-    Placement: 2
+    Title: "레벨 업"
+    Body: "레벨이 오르면 특성 카드가 떠. 고른 특성은 그 스킬에 붙어."
+    Keys: []
   - Id: Berserker.Q
     Class: 1
     Trigger: 6
@@ -246,12 +173,10 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "{Q}"
-    Body: "뛰어올라 내려찍어요."
+    Title: "Q 스킬"
+    Body: "새 스킬이 열렸어! Q를 눌러 봐."
     Keys:
     - Q
-    Target: 10
-    Placement: 2
   - Id: Berserker.E
     Class: 1
     Trigger: 6
@@ -260,12 +185,10 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "{E}"
-    Body: "돌며 베고, 피해만큼 회복해요."
+    Title: "E 스킬"
+    Body: "새 스킬이 열렸어! E를 눌러 봐."
     Keys:
     - E
-    Target: 11
-    Placement: 2
   - Id: Berserker.R
     Class: 1
     Trigger: 6
@@ -274,12 +197,10 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "{R}"
-    Body: "거대해져 강해져요. 끝나면 잠시 탈진!"
+    Title: "R 스킬"
+    Body: "새 스킬이 열렸어! R을 눌러 봐."
     Keys:
     - R
-    Target: 12
-    Placement: 2
   - Id: Crossbow.Q
     Class: 2
     Trigger: 6
@@ -288,12 +209,10 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "{Q}"
-    Body: "유도 볼트가 주변 적에게 튕겨요."
+    Title: "Q 스킬"
+    Body: "새 스킬이 열렸어! Q를 눌러 봐."
     Keys:
     - Q
-    Target: 10
-    Placement: 2
   - Id: Crossbow.E
     Class: 2
     Trigger: 6
@@ -302,12 +221,10 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "{E}"
-    Body: "앞쪽에 화살비를 내려요."
+    Title: "E 스킬"
+    Body: "새 스킬이 열렸어! E를 눌러 봐."
     Keys:
     - E
-    Target: 11
-    Placement: 2
   - Id: Crossbow.R
     Class: 2
     Trigger: 6
@@ -316,12 +233,10 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "{R}"
-    Body: "시간을 늦추고 사방으로 난사! 그동안 무적."
+    Title: "R 스킬"
+    Body: "새 스킬이 열렸어! R을 눌러 봐."
     Keys:
     - R
-    Target: 12
-    Placement: 2
   - Id: Mage.Q
     Class: 3
     Trigger: 6
@@ -330,12 +245,10 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "{Q}"
-    Body: "조준한 곳을 광선이 휩쓸어요."
+    Title: "Q 스킬"
+    Body: "새 스킬이 열렸어! Q를 눌러 봐."
     Keys:
     - Q
-    Target: 10
-    Placement: 2
   - Id: Mage.E
     Class: 3
     Trigger: 6
@@ -344,12 +257,10 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "{E}"
-    Body: "폭풍이 터지며 적을 날려 보내요."
+    Title: "E 스킬"
+    Body: "새 스킬이 열렸어! E를 눌러 봐."
     Keys:
     - E
-    Target: 11
-    Placement: 2
   - Id: Mage.R
     Class: 3
     Trigger: 6
@@ -358,26 +269,10 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "{R}"
-    Body: "적을 빨아들이는 구체. 멀리 갈수록 강해요."
+    Title: "R 스킬"
+    Body: "새 스킬이 열렸어! R을 눌러 봐."
     Keys:
     - R
-    Target: 12
-    Placement: 2
-  - Id: Any.Book
-    Class: 0
-    Trigger: 4
-    After:
-    Slot: 7
-    Count: 60
-    OnlyInCombat: 0
-    Urgent: 0
-    Title: "캐릭터 책"
-    Body: "특성을 배워 스킬을 강화해요."
-    Keys:
-    - Tab
-    Target: 0
-    Placement: 0
   - Id: Any.Jail
     Class: 0
     Trigger: 7
@@ -387,135 +282,21 @@ MonoBehaviour:
     OnlyInCombat: 0
     Urgent: 0
     Title: "동료 구출"
-    Body: "F를 눌러 감옥을 열어요."
+    Body: "F로 감옥을 열어 줘!"
     Keys:
     - F
-    Target: 0
-    Placement: 0
-  - Id: Any.CompanionJoined
+  - Id: Any.Ping
     Class: 0
     Trigger: 11
     After:
     Slot: 7
     Count: 0
-    OnlyInCombat: 0
-    Urgent: 0
-    Title: "동료 합류"
-    Body: "동료가 따라오며 함께 싸워요."
-    Keys: []
-    Target: 6
-    Placement: 0
-  - Id: Any.Command
-    Class: 0
-    Trigger: 1
-    After: Any.CompanionJoined
-    Slot: 7
-    Count: 0
     OnlyInCombat: 1
     Urgent: 0
     Title: "동료 지시"
-    Body: "동료 스킬을 써요. 칸이 반짝일 때가 기회!"
-    Keys:
-    - "1"
-    - "2"
-    Target: 6
-    Placement: 0
-  - Id: Any.Ping
-    Class: 0
-    Trigger: 1
-    After: Any.Command
-    Slot: 7
-    Count: 0
-    OnlyInCombat: 1
-    Urgent: 0
-    Title: "핑"
-    Body: "짧게: 공격 지시 · 꾹: 핑 휠"
+    Body: "G를 눌러 공격 지시! 꾹 누르면 다른 지시도 돼."
     Keys:
     - G
-    Target: 0
-    Placement: 0
-  - Id: Any.CompanionGrabbed
-    Class: 0
-    Trigger: 12
-    After:
-    Slot: 7
-    Count: 0
-    OnlyInCombat: 0
-    Urgent: 1
-    Title: "동료가 붙잡혔다!"
-    Body: "다가가서 풀어 주세요."
-    Keys:
-    - F
-    Target: 0
-    Placement: 0
-  - Id: Any.CompanionDowned
-    Class: 0
-    Trigger: 13
-    After:
-    Slot: 7
-    Count: 0
-    OnlyInCombat: 0
-    Urgent: 0
-    Title: "동료가 쓰러졌다"
-    Body: "잠시 뒤 포탈로 돌아와요."
-    Keys: []
-    Target: 6
-    Placement: 0
-  - Id: Any.Wall
-    Class: 0
-    Trigger: 8
-    After:
-    Slot: 7
-    Count: 0
-    OnlyInCombat: 0
-    Urgent: 0
-    Title: "막힌 벽"
-    Body: "꾹 눌러 열어요. 적이 몰려와요!"
-    Keys:
-    - F
-    Target: 0
-    Placement: 0
-  - Id: Any.Altar
-    Class: 0
-    Trigger: 9
-    After:
-    Slot: 7
-    Count: 0
-    OnlyInCombat: 0
-    Urgent: 0
-    Title: "회복 제단"
-    Body: "켜면 원 안에서 회복돼요. 한 번만!"
-    Keys:
-    - F
-    Target: 0
-    Placement: 0
-  - Id: Any.Lever
-    Class: 0
-    Trigger: 10
-    After:
-    Slot: 7
-    Count: 0
-    OnlyInCombat: 0
-    Urgent: 0
-    Title: "탈출구 레버"
-    Body: "당기면 문이 열리기 시작해요."
-    Keys:
-    - F
-    Target: 0
-    Placement: 0
-  - Id: Any.EscapeHold
-    Class: 0
-    Trigger: 14
-    After:
-    Slot: 7
-    Count: 0
-    OnlyInCombat: 0
-    Urgent: 0
-    Title: "버텨라!"
-    Body: "문이 열릴 때까지 버티세요."
-    Keys: []
-    Target: 0
-    Placement: 0
   - Id: Any.Wayfinder
     Class: 0
     Trigger: 15
@@ -524,8 +305,6 @@ MonoBehaviour:
     Count: 0
     OnlyInCombat: 0
     Urgent: 0
-    Title: "길을 잃었나요?"
-    Body: "저를 따라오세요!"
+    Title: "길 안내"
+    Body: "나를 따라와!"
     Keys: []
-    Target: 14
-    Placement: 0

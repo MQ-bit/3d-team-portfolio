@@ -22,7 +22,7 @@ namespace BoneBreaker
         [Tooltip("동료 몸 테두리 빛 재질 (04.Art/VFX/Materials/M_CompanionOutline, 11/26). 비우면 테두리 없음")]
         [SerializeField] private Material _outlineMaterial;
         [Tooltip("연출 값. 테두리 직업색 밝기 배율 (1보다 크면 블룸으로 빛난다)")]
-        [SerializeField, Min(0f)] private float _outlineIntensity = 2f;
+        [SerializeField, Min(0f)] private float _outlineIntensity = 0.45f;
 
         private readonly List<Companion> _spawned = new List<Companion>();
 

@@ -30,8 +30,8 @@ public class VenomOrbSkill : SkillBehaviour
     [SerializeField] private float _auraFadeSeconds = 1f;
     [Tooltip("다가온 적에게 날아가는 검보라 조각 (비행 연출, SkillProjectile이 붙는다)")]
     [SerializeField] private GameObject _shardPrefab;
-    [Tooltip("중독된 적 몸에 붙는 보라 기운")]
-    [SerializeField] private MagicPoisonMark _markPrefab;
+    [Tooltip("마법 중독 효과 (종류 Marked, 유지 연출: 몸에 붙는 보라 기운). 비우면 연출 없는 기본 표식")]
+    [SerializeField] private StatusDef _poisonStatus;
     [Tooltip("중독된 적을 다른 마법이 맞혔을 때 터지는 보라 폭발")]
     [SerializeField] private GameObject _detonatePrefab;
     [Tooltip("중독이 터질 때: 몸에서 흘러나온 보라 가스가 머리 위로 빨려 들어간 뒤 터지는 연출. 있으면 _detonatePrefab 대신 쓰고, 추가 피해도 터지는 순간에 준다")]
@@ -183,8 +183,11 @@ public class VenomOrbSkill : SkillBehaviour
 
         SkillFacing.FaceAim(_aim, transform.position, ground, context.Value(SkillKeys.Windup));
 
-        yield return SpellPreparation.Wait(_preparation, this, context.Value(SkillKeys.Windup),
-                                           () => PlayCastMotion(context));
+        // 특성 "빠른 영창"처럼 준비 시간이 줄면 그 비율만큼 마법진이 빨리 돌고 테두리에 빛이 감돈다
+        float windup = context.Value(SkillKeys.Windup);
+        float baseWindup = context.Skill != null ? context.Skill.Get(SkillKeys.Windup, context.Rank, windup) : windup;
+        float haste = windup > 0f ? baseWindup / windup : 1f;
+        yield return SpellPreparation.Wait(_preparation, this, windup, () => PlayCastMotion(context), haste);
 
         // 캐스팅은 여기서 끝난다. 구슬 비행·기운은 시전과 따로 돌아 마법사가 움직이거나 다음 마법을 써도 이어진다
         var run = new SphereRun { Launch = new MageOrbLaunch.Launch() };
@@ -242,7 +245,7 @@ public class VenomOrbSkill : SkillBehaviour
             foreach (IDamageable target in _targets)
             {
                 SkillDamage.Deal(context, target, context.Value(SkillKeys.Damage), DamageKind.Skill);
-                MagicPoison.Apply(context, target, poisonSeconds, _markPrefab);
+                MagicPoison.Apply(context, target, poisonSeconds, _poisonStatus);
             }
 
             float auraRadius = context.Value(SkillKeys.AuraRadius);
@@ -324,7 +327,7 @@ public class VenomOrbSkill : SkillBehaviour
             }
 
             SkillDamage.Deal(context, hit, context.Value(SkillKeys.ShardDamage), DamageKind.SkillTick);
-            MagicPoison.Apply(context, hit, context.Value(SkillKeys.PoisonDuration), _markPrefab);
+            MagicPoison.Apply(context, hit, context.Value(SkillKeys.PoisonDuration), _poisonStatus);
         });
     }
 

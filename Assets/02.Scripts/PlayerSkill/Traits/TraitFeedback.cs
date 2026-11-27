@@ -9,6 +9,9 @@ using UnityEngine;
 /// </summary>
 public static class TraitFeedback
 {
+    // 위력 불티를 몸 중심에서 캐릭터 쪽으로 내어 띄우는 거리(m, 연출 파라미터)
+    private const float SparkSurfaceOffset = 0.45f;
+
     /// <summary>특성이 이 캐릭터의 이 슬롯 대기시간을 줄이거나 초기화했다 (HUD 스킬 칸 반짝임).</summary>
     public static event Action<GameObject, SkillSlot> SkillBoosted;
 
@@ -65,40 +68,62 @@ public static class TraitFeedback
     /// <summary>스킬 칸이 따로 없는 변화(유지 시간 연장, 중첩 획득 등): 발밑 펄스만.</summary>
     public static void Pulse(in TraitHost host)
     {
-        if (TryGet(host.Owner, out TraitFeedbackPlayer player))
+        Pulse(host.Owner);
+    }
+
+    /// <summary>수정값만 있는 특성(사냥꾼의 연사 등)처럼 TraitHost가 없는 쪽에서 부르는 발밑 펄스.</summary>
+    public static void Pulse(GameObject owner)
+    {
+        if (TryGet(owner, out TraitFeedbackPlayer player))
         {
             player.PlayPulse();
         }
     }
 
-    /// <summary>B 상태 버프형 (이동 속도): 발밑 반딧불이 오라의 세기 0~1. 0이면 꺼진다. source는 특성마다 다른 키.</summary>
-    public static void SpeedAura(GameObject owner, object source, float intensity)
+    /// <summary>
+    /// B 상태 버프형 (이동 속도·보호 등): 특성이 건 버프를 상태 효과로 건다. 연출은 status(StatusDef)에 연결된 유지 연출을 StatusVfxPresenter가 띄운다.
+    /// 출처는 캐릭터 자신이다. seconds가 0이면 Unbuff로 풀 때까지 유지한다. status가 비어 있으면 아무것도 하지 않는다.
+    /// </summary>
+    public static void Buff(GameObject owner, StatusDef status, float seconds, float intensity = 1f)
     {
-        if (TryGet(owner, out TraitFeedbackPlayer player))
+        if (owner != null && status != null && owner.TryGetComponent(out IStatusReceiver receiver))
         {
-            player.SetSpeedAura(source, intensity);
+            receiver.Apply(new StatusEffect(status, seconds, owner, 0f, null, DamageKind.Skill, intensity));
         }
     }
 
-    /// <summary>B 상태 버프형 (보호): 몸이 서서히 흑철로 변하기 시작한다 (회피 시작). 끝나는 시각은 Harden이 정한다.</summary>
-    public static void HardenBegin(in TraitHost host)
+    /// <summary>Buff로 건 상태 효과를 푼다.</summary>
+    public static void Unbuff(GameObject owner, StatusDef status)
+    {
+        if (owner != null && status != null && owner.TryGetComponent(out IStatusReceiver receiver))
+        {
+            receiver.Remove(status, owner);
+        }
+    }
+
+    /// <summary>G 수치형 (위력): 위력이 오른 공격이 맞은 대상에 작은 불티.</summary>
+    public static void Spark(in TraitHost host, in HitReport report)
     {
         if (TryGet(host.Owner, out TraitFeedbackPlayer player))
         {
-            player.BeginHarden();
+            // 맞은 적은 하얗게 번쩍여 몸 안의 불티가 묻힌다: 몸 표면 쪽(캐릭터를 향한 쪽)으로 조금 내어 띄운다
+            Vector3 center = CenterOf(report);
+            Vector3 toOwner = host.Owner.transform.position - center;
+            toOwner.y = 0f;
+            player.PlaySpark(toOwner.sqrMagnitude > 0.01f ? center + toOwner.normalized * SparkSurfaceOffset : center);
         }
     }
 
-    /// <summary>B 상태 버프형 (보호): 지금부터 seconds 동안 흑철을 유지한 뒤 원래대로 돌아간다 (재질만 바꾼다).</summary>
-    public static void Harden(in TraitHost host, float seconds)
+    /// <summary>D 자원 회복: 다시 차오른 구슬 표면에 빛이 비쳐 반들반들 빛난다.</summary>
+    public static void Sheen(in TraitHost host, Transform orb)
     {
         if (TryGet(host.Owner, out TraitFeedbackPlayer player))
         {
-            player.PlayHarden(seconds);
+            player.PlaySheen(orb);
         }
     }
 
-    /// <summary>B 상태 버프형 (해제): 둔화가 풀리는 순간 사방으로 퍼지는 공기 파동.</summary>
+    /// <summary>둔화를 풀어 내는 순간 사방으로 퍼지는 공기 파동.</summary>
     public static void Whirl(in TraitHost host)
     {
         if (TryGet(host.Owner, out TraitFeedbackPlayer player))

@@ -125,9 +125,21 @@ public class HungeringBoltSkill : SkillBehaviour
             claimed.Add(target);
         }
 
-        DamageInfo damage = MakeDamage(cast, cast.Value(SkillKeys.FirstHitDamage), muzzle);
+        float firstHit = cast.Value(SkillKeys.FirstHitDamage);
+        // 특성(꿰뚫는 첫발 등)으로 첫 타격 피해가 기본보다 크면, 첫 타격이 맞는 순간 강화 섬광을 함께 띄운다
+        float baseFirstHit = cast.Skill != null ? cast.Skill.Get(SkillKeys.FirstHitDamage, cast.Rank, firstHit) : firstHit;
+        bool empowered = firstHit > baseFirstHit + 0.01f;
+        DamageInfo damage = MakeDamage(cast, firstHit, muzzle);
         ArrowProjectile.Fire(_arrowPrefab, muzzle, direction, damage, target, cast.Value(SkillKeys.ProjectileSpeed),
-                             cast.Value(SkillKeys.MaxDistance), 1f, (hit, point) => Split(cast, hit, point, 2, _splitScale, claimed));
+                             cast.Value(SkillKeys.MaxDistance), 1f, (hit, point) =>
+                             {
+                                 if (empowered)
+                                 {
+                                     TraitFeedback.Proc(gameObject, point);
+                                 }
+
+                                 Split(cast, hit, point, 2, _splitScale, claimed);
+                             });
 
         yield return new WaitForSeconds(ReleaseHoldSeconds);
     }

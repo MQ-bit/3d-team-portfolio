@@ -16,3 +16,4 @@ MonoBehaviour:
   _kind: 0
   _damageMultiplier: 0.7
   _interval: 6
+  _status: {fileID: 11400000, guid: 7406ebdc5ca39c4cc149126ebaeb4227, type: 2}

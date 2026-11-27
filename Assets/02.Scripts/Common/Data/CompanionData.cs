@@ -160,21 +160,21 @@ namespace BoneBreaker
         {
             new CompanionClassProfile
             {
-                Class = ClassType.Berserker, DisplayName = "광전사", Tint = new Color(0.85f, 0.35f, 0.3f),
+                Class = ClassType.Berserker, DisplayName = "Berserker", Tint = new Color(0.85f, 0.35f, 0.3f),
                 IsRanged = false, AttackRange = 2f, EngageDistance = 1.6f, AttackInterval = 0.9f, SplashRadius = 0f,
                 RiskScale = 0.4f, RetreatHpRatio = 0.15f, EntersCrowd = true, PingScale = new[] { 1.2f, 1.0f, 1.2f, 0.8f },
                 AdaptedLine = "뚫고 간다!", StayLine = "여기서 지킬게!",
             },
             new CompanionClassProfile
             {
-                Class = ClassType.Crossbow, DisplayName = "쌍석궁", Tint = new Color(0.3f, 0.75f, 0.35f),
+                Class = ClassType.Crossbow, DisplayName = "Ranger", Tint = new Color(0.3f, 0.75f, 0.35f),
                 IsRanged = true, AttackRange = 7.5f, EngageDistance = 5f, AttackInterval = 0.45f, SplashRadius = 0f,
                 RiskScale = 1.2f, RetreatHpRatio = 0.3f, EntersCrowd = false, PingScale = new[] { 1.0f, 1.0f, 0.9f, 1.2f },
                 AdaptedLine = "밖에서 쏠게!", StayLine = "네 옆에서 쏠게!",
             },
             new CompanionClassProfile
             {
-                Class = ClassType.Mage, DisplayName = "메이지", Tint = new Color(0.55f, 0.4f, 0.95f),
+                Class = ClassType.Mage, DisplayName = "Mage", Tint = new Color(0.55f, 0.4f, 0.95f),
                 IsRanged = true, AttackRange = 7.5f, EngageDistance = 5.5f, AttackInterval = 0.6f, SplashRadius = 1.5f,
                 RiskScale = 1.5f, RetreatHpRatio = 0.3f, EntersCrowd = false, PingScale = new[] { 1.0f, 1.0f, 0.9f, 1.3f },
                 AdaptedLine = "여기서 터뜨릴게.", StayLine = "곁에서 지킬게.",

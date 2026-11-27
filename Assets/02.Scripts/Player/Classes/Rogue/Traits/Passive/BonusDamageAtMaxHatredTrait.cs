@@ -14,6 +14,8 @@ public class BonusDamageAtMaxHatredTrait : TraitBehaviour
     [SerializeField] private SkillSlot[] _slots = Array.Empty<SkillSlot>();
     [Tooltip("피해 증가 비율 (0.1 = +10%)")]
     [SerializeField, Min(0f)] private float _bonusRatio;
+    [Tooltip("증오 최대 중첩인 동안 거는 버프 효과 (양손 석궁에 금빛 불꽃). 응징 사격과 같은 에셋을 쓴다. 비우면 표시하지 않는다")]
+    [SerializeField] private StatusDef _status;
 
     /// <summary>피해 증가 비율. 확인 화면이 기댓값으로 읽는다.</summary>
     public float BonusRatio => _bonusRatio;
@@ -28,6 +30,7 @@ public class BonusDamageAtMaxHatredTrait : TraitBehaviour
         private readonly BonusDamageAtMaxHatredTrait _trait;
         private readonly TraitHost _host;
         private readonly RogueHatred _hatred;
+        private bool _shown;
 
         public Binding(BonusDamageAtMaxHatredTrait trait, TraitHost host, RogueHatred hatred)
         {
@@ -35,11 +38,42 @@ public class BonusDamageAtMaxHatredTrait : TraitBehaviour
             _host = host;
             _hatred = hatred;
             _host.Combat.HitLanded += OnHitLanded;
+            _hatred.StacksChanged += UpdateBuff;
+            UpdateBuff();
         }
 
         public void Dispose()
         {
             _host.Combat.HitLanded -= OnHitLanded;
+            if (_hatred != null)
+            {
+                _hatred.StacksChanged -= UpdateBuff;
+            }
+
+            if (_shown)
+            {
+                TraitFeedback.Unbuff(_host.Owner, _trait._status);
+            }
+        }
+
+        // 증오 최대인 동안 버프 표시를 켠다 (피해 증가는 적중 때 따로 확인한다)
+        private void UpdateBuff()
+        {
+            bool maxed = _hatred.IsMaxed;
+            if (maxed == _shown)
+            {
+                return;
+            }
+
+            _shown = maxed;
+            if (maxed)
+            {
+                TraitFeedback.Buff(_host.Owner, _trait._status, 0f);
+            }
+            else
+            {
+                TraitFeedback.Unbuff(_host.Owner, _trait._status);
+            }
         }
 
         private void OnHitLanded(HitReport report)

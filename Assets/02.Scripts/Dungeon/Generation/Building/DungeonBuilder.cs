@@ -381,6 +381,15 @@ namespace BoneBreaker.Generation
                 // 횃불은 안쪽 면이 카메라를 향하는 북·동쪽 바깥벽에만 단다
                 bool torchSide = !neighborWalkable && (dir == Dir.N || dir == Dir.E);
                 PlaceWall(tile, dir, level, torchSide);
+
+                // 11/27: 높이가 두 단 이상 차이 나면 낮은 쪽 벽 꼭대기가 높은 쪽 바닥과 같아져 위에서 떨어질 수 있었다 (시드 44693).
+                // 높은 쪽 바닥 높이에도 벽을 하나 더 세운다
+                int high = neighborWalkable ? Mathf.Max(t.Level, n.Level) : level;
+                if (high - level >= 2)
+                {
+                    PlaceWall(tile, dir, high, false);
+                }
+
                 return;
             }
 

@@ -2,7 +2,8 @@ namespace BoneBreaker
 {
     /// <summary>
     /// 상태 이상을 받는 쪽의 거부·감쇄 규칙 (적의 경직 내성, 지금 경직 불가 등).
-    /// StatusReceiver와 같은 GameObject에 있으면 Apply 때 물어본다. 없으면 그대로 받는다.
+    /// StatusReceiver와 같은 GameObject에 있으면 Apply 때 모두 물어본다 (하나라도 거부하면 받지 않는다). 없으면 그대로 받는다.
+    /// 버프(StatusDef.Category == Buff)는 묻지 않는다. 상태 이상 면역이 버프까지 막지 않게 하기 위해서다.
     /// </summary>
     public interface IStatusFilter
     {

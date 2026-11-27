@@ -43,6 +43,8 @@ namespace BoneBreaker
         private const float WobbleMeters = 0.25f;
         private const float WobbleSpeed = 2.4f;
         private const float FadeSeconds = 1f;
+        // 말을 마친 안내자가 그 자리에서 작아지며 사라지는 시간 (11/27, 날아가며 흩어지지 않게)
+        private const float VanishSeconds = 0.2f;
         private const float LightRange = 5f;
         private const float LightIntensity = 2.5f;
         // 위치에서 NavMesh를 찾는 반경 (판정 여유값)
@@ -99,6 +101,7 @@ namespace BoneBreaker
         private float _playerRemaining = float.PositiveInfinity;
         private float _waitTimer;
         private float _fadeTimer;
+        private float _vanishTimer;
 
         // 안내자로 말하는 중 (상황 안내 카드가 떠 있는 동안)
         private bool _narrating;
@@ -134,7 +137,14 @@ namespace BoneBreaker
                 CreateGuide();
             }
 
+            if (_vanishTimer > 0f)
+            {
+                wasVisible = true;
+            }
+
             _fadeTimer = 0f;
+            _vanishTimer = 0f;
+            _guide.transform.localScale = Vector3.one;
             _guide.SetActive(true);
             if (!wasVisible && Party.HasPlayer && Party.Player.Object != null)
             {
@@ -149,7 +159,7 @@ namespace BoneBreaker
             ShowGuideEffects();
         }
 
-        /// <summary>안내 카드가 닫히면 흩어진다 (길 안내 중이면 계속 길을 비춘다).</summary>
+        /// <summary>안내가 닫히면 플레이어 곁 그 자리에서 작아지며 바로 사라진다 (길 안내 중이면 계속 길을 비춘다).</summary>
         public void EndNarration()
         {
             if (!_narrating)
@@ -160,7 +170,7 @@ namespace BoneBreaker
             _narrating = false;
             if (!_guiding && _guide != null && _guide.activeSelf)
             {
-                Dismiss();
+                Vanish();
             }
         }
 
@@ -340,7 +350,7 @@ namespace BoneBreaker
             if (Party.Player.Health != null && Party.Player.Health.Current <= 0f)
             {
                 // 죽으면 (게임 오버 화면 뒤에 남지 않게) 바로 거둔다. 부활하면 판정을 다시 시작한다
-                if (_guiding || _fadeTimer > 0f || _narrating)
+                if (_guiding || _fadeTimer > 0f || _vanishTimer > 0f || _narrating)
                 {
                     HideGuideNow();
                 }
@@ -368,9 +378,48 @@ namespace BoneBreaker
             {
                 Hover(player);
             }
+            else if (_vanishTimer > 0f)
+            {
+                TickVanish(player);
+            }
             else if (_fadeTimer > 0f)
             {
                 Fade();
+            }
+        }
+
+        // 꼬리·반짝이를 바로 지워 남은 빛이 떠다니지 않게 한다
+        private void Vanish()
+        {
+            _lostTimer = 0f;
+            _vanishTimer = VanishSeconds;
+            if (_trail != null)
+            {
+                _trail.emitting = false;
+                _trail.Clear();
+            }
+
+            if (_sparkles != null)
+            {
+                _sparkles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+        }
+
+        // 플레이어 곁을 따라가며 작아지고 어두워진다
+        private void TickVanish(Vector3 player)
+        {
+            Hover(player);
+            _vanishTimer -= Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(_vanishTimer / VanishSeconds);
+            _guide.transform.localScale = Vector3.one * t;
+            if (_light != null)
+            {
+                _light.intensity = LightIntensity * t;
+            }
+
+            if (_vanishTimer <= 0f)
+            {
+                HideGuideNow();
             }
         }
 
@@ -610,7 +659,9 @@ namespace BoneBreaker
             _travelled = 0f;
             _waitTimer = 0f;
             _fadeTimer = 0f;
+            _vanishTimer = 0f;
             _guiding = true;
+            _guide.transform.localScale = Vector3.one;
             _guide.transform.position = _route[0];
             _guide.SetActive(true);
             if (_trail != null)
@@ -752,8 +803,10 @@ namespace BoneBreaker
             _guiding = false;
             _narrating = false;
             _fadeTimer = 0f;
+            _vanishTimer = 0f;
             if (_guide != null)
             {
+                _guide.transform.localScale = Vector3.one;
                 _guide.SetActive(false);
             }
         }

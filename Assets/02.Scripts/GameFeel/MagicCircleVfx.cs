@@ -37,6 +37,13 @@ public class MagicCircleVfx : MonoBehaviour
     [SerializeField] private Color _burstColor = new(0.78f, 0.45f, 1f, 1f);
     [SerializeField] private Color _abortBurstColor = new(0.32f, 0.08f, 0.48f, 1f);
 
+    [Header("빠른 준비 (영창 시간이 줄었을 때)")]
+    [Tooltip("준비가 빨라진 비율(기본 ÷ 이번)에서 1을 뺀 값에 곱해 회전을 빠르게 한다. 1.43배 빠르면 1 + 0.43 × 이 값 배로 돈다")]
+    [SerializeField] private float _hasteSpinGain = 6f;
+    [Tooltip("빨라진 준비 동안 테두리를 따라 초당 피어오르는 빛 입자 수")]
+    [SerializeField] private float _rimRate = 120f;
+    [SerializeField] private Color _rimColor = new(0.92f, 0.7f, 1f, 1f);
+
     private static readonly Dictionary<Texture2D, Vector2[]> PointCache = new();
 
     private Material _dissolve;
@@ -52,6 +59,8 @@ public class MagicCircleVfx : MonoBehaviour
     private float _vanishTime = -1f;
     private float _vanishDuration;
     private float _destroyAt = -1f;
+    private bool _hasted;
+    private float _rimDebt;
 
     /// <summary>follow 발밑에서 drawSeconds 동안 마법진을 그리기 시작한다.</summary>
     public void Begin(Transform follow, float drawSeconds)
@@ -75,6 +84,20 @@ public class MagicCircleVfx : MonoBehaviour
         _projector.size = new Vector3(_size, _size, _projector.size.z);
         Place();
         Draw();
+    }
+
+    /// <summary>
+    /// 준비가 빨라진 비율(기본 준비 시간 ÷ 이번 준비 시간). 1보다 크면 마법진이 그만큼 더 빨리 돌고, 그리는 동안 테두리를 따라 빛 입자가 감돈다.
+    /// </summary>
+    public void SetHaste(float haste)
+    {
+        if (haste <= 1.01f)
+        {
+            return;
+        }
+
+        _hasted = true;
+        _spinSpeed *= 1f + (haste - 1f) * _hasteSpinGain;
     }
 
     /// <summary>마법진을 거둔다. 선 위에서 입자가 흩어지고 데칼은 디졸브로 사라진다.</summary>
@@ -104,6 +127,7 @@ public class MagicCircleVfx : MonoBehaviour
             float t = Mathf.Clamp01(_elapsed / _drawSeconds);
             _progress = 1f - (1f - t) * (1f - t);
             Place();
+            EmitRim();
         }
         else
         {
@@ -153,6 +177,33 @@ public class MagicCircleVfx : MonoBehaviour
         _dissolve.SetFloat(OpacityId, _opacity);
         Graphics.Blit(_pattern, _target, _dissolve);
         _projector.enabled = _progress > 0.001f && _opacity > 0.001f;
+    }
+
+    // 빨라진 준비: 테두리 위에서 회전 방향으로 스치며 떠오르는 빛 입자 (그려진 만큼만)
+    private void EmitRim()
+    {
+        if (!_hasted || _particles == null)
+        {
+            return;
+        }
+
+        _rimDebt += _rimRate * Time.deltaTime;
+        int count = (int)_rimDebt;
+        _rimDebt -= count;
+        float radius = _size * 0.5f * Mathf.Lerp(0.6f, 0.98f, _progress);
+        var emit = new ParticleSystem.EmitParams { startColor = _rimColor, applyShapeToPosition = false };
+        float tangentSpeed = _spinSpeed * Mathf.Deg2Rad * radius;
+        for (int i = 0; i < count; i++)
+        {
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+            // 위에서 볼 때 yaw가 늘면 시계 방향으로 돈다: 접선도 같은 방향
+            var tangent = new Vector3(outward.z, 0f, -outward.x);
+            emit.position = transform.position + outward * radius + Vector3.up * 0.05f;
+            emit.velocity = Vector3.up * Random.Range(0.6f, 1.6f) + tangent * (tangentSpeed * Random.Range(0.3f, 0.6f));
+            emit.startSize = Random.Range(0.05f, 0.11f);
+            _particles.Emit(emit, 1);
+        }
     }
 
     // 문양 선 위의 점에서 입자를 띄운다: 위로 떠오르며 바깥으로 퍼진다

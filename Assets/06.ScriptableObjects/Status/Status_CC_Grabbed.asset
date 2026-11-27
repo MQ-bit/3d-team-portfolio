@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 957a57906b5ad2f327fab8546dbf1795, type: 3}
+  m_Name: Status_CC_Grabbed
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.StatusDef
+  _category: 2
+  _hasType: 1
+  _type: 1
+  _stacking: 0
+  _loopVfx: {fileID: 1460943626117171305, guid: 85d0a86b75b16c842880468d8277508c, type: 3}
+  _anchor: 0
+  _applyVfx: {fileID: 0}
+  _removeVfx: {fileID: 0}
+  _tintWithOwnerColor: 0

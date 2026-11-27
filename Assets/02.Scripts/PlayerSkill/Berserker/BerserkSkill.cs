@@ -44,6 +44,10 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
     [Tooltip("큰 모델용 애니메이터 컨트롤러 (같은 상태 구조의 Override)")]
     [SerializeField] private RuntimeAnimatorController _largeController;
 
+    [Header("상태 효과")]
+    [Tooltip("광폭화 동안 거는 버프 효과 (버프 목록·Has 확인용, 변신 연출은 아래 연출 항목이 맡는다). 비우면 걸지 않는다")]
+    [SerializeField] private StatusDef _berserkStatus;
+
     [Header("연출")]
     [SerializeField] private Material _afterimageMaterial;
     [Tooltip("변신·복귀 순간 발밑에 재생 (재생이 끝나면 스스로 사라진다)")]
@@ -360,6 +364,11 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
         _buffed = true;
         _damageBonus = context.Value(SkillKeys.DamageBonus);
         ClearStatuses();
+        // 버프 목록에 광폭화를 올린다 (수치·변신 연출은 이 스킬이 그대로 맡는다). 버프라 상태 이상 면역에 막히지 않는다
+        if (_status != null && _berserkStatus != null)
+        {
+            _status.Apply(new StatusEffect(_berserkStatus, 0f, gameObject));
+        }
         StartAura(Time.time + context.Value(SkillKeys.Duration));
         SwapAttacks(true);
 
@@ -424,6 +433,7 @@ public class BerserkSkill : SkillBehaviour, IStatusFilter
         _buffed = false;
         _damageBonus = 0f;
         _lifestealRate = 0f;
+        _status?.Remove(_berserkStatus, gameObject);
         StopAura();
         SwapAttacks(false);
 

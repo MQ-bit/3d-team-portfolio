@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 핑 버프 (11/26 기획 변경). 살아 있는 핑마다 파티(플레이어·동료)에게 미미한 버프를 주고, 받는 쪽 발밑에 핑 색 고리를 띄운다.
+    /// 핑 버프 (11/26 기획 변경). 살아 있는 핑마다 파티(플레이어·동료)에게 미미한 버프를 주고, 받는 쪽에 상태 효과를 건다.
     /// - 이동 핑: 핑 쪽으로 움직이면 이동속도 증가 (도착하면 끝)
     /// - 위험 핑: 핑 근처에서 핑 반대쪽으로 움직이면 이동속도 증가
     /// - 방어 핑: 핑 공간 안에 있으면 받는 피해 감소
@@ -12,13 +12,11 @@ namespace BoneBreaker
     /// 동료가 핑에 반응하는 행동은 그대로 두고 버프만 더한다. 이동속도는 PlayerMovement 배율(조종 중인 몸)과
     /// NavAgentMotor 배율(동료 몸)에 함께 걸어, 어느 쪽이 움직이든 같게 한다. 피해는 Health 수정자로 건다.
     /// 수치는 PingBuffData(가안). PingSystem이 켜질 때 붙인다.
+    /// 버프가 걸려 있는 동안 PingBuffData의 StatusDef를 상태 효과로 건다 (출처 = 이 오브젝트, 무기한). 발밑 고리 연출은 StatusDef의
+    /// 유지 연출(PingRingVfx)이 맡는다. 속도 배율과 피해 수정자는 여기서 그대로 적용한다 (상태 효과 안내 문서의 동료·핑 항목).
     /// </summary>
     public sealed class PingBuffs : MonoBehaviour
     {
-        private const int CircleSegments = 32;
-        private const float GroundOffset = 0.06f;  // 연출값: 바닥과 겹쳐 깜빡이지 않게 띄우는 높이
-        private const float RingRadius = 0.7f;     // 연출값
-        private const float RingWidth = 0.07f;     // 연출값
         private const float MovingSpeed = 0.5f;    // 이보다 느리면 움직이지 않는 것으로 본다 (판정 여유값)
 
         private sealed class Member
@@ -27,10 +25,10 @@ namespace BoneBreaker
             public Health Health;
             public PlayerMovement Movement;
             public NavAgentMotor Motor;
+            public StatusReceiver Status;   // 연출·확인용. 없으면(프로토타입 수신기 등) 효과만 적용하고 고리는 없다
             public Vector3 LastPosition;
             public bool Defended;
             public bool Sped;
-            public LineRenderer Ring;
             public DefendModifier Modifier;
         }
 
@@ -53,13 +51,12 @@ namespace BoneBreaker
         }
 
         private PingBuffData _data;
-        private Material _lineMaterial;
         private readonly Dictionary<GameObject, Member> _members = new Dictionary<GameObject, Member>();
         private readonly List<GameObject> _gone = new List<GameObject>();
         private readonly AttackModifier _attackModifier = new AttackModifier();
         private readonly HashSet<Health> _marked = new HashSet<Health>();
         private readonly HashSet<Health> _nextMarked = new HashSet<Health>();
-        private readonly Dictionary<Health, LineRenderer> _enemyRings = new Dictionary<Health, LineRenderer>();
+        private readonly Dictionary<Health, StatusReceiver> _enemyStatus = new Dictionary<Health, StatusReceiver>();
         private readonly List<Health> _unmark = new List<Health>();
 
         public void Init(PingBuffData data)
@@ -124,6 +121,7 @@ namespace BoneBreaker
                     Health = party[i].Health as Health,
                     Movement = obj.GetComponent<PlayerMovement>(),
                     Motor = obj.GetComponent<NavAgentMotor>(),
+                    Status = obj.GetComponent<StatusReceiver>(),
                     LastPosition = obj.transform.position,
                 };
                 member.Modifier = new DefendModifier { Owner = member, Reduction = _data.DefendDamageReduction };
@@ -149,6 +147,21 @@ namespace BoneBreaker
                 Release(_members[obj]);
                 _members.Remove(obj);
             }
+        }
+
+        /// <summary>합류한 동료가 한 명이라도 있는지 (쓰러진 동료 포함). 없으면 핑 버프와 방어 범위 원을 띄우지 않는다.</summary>
+        public static bool HasCompanion()
+        {
+            IReadOnlyList<PartyMember> party = Party.Members;
+            for (int i = 0; i < party.Count; i++)
+            {
+                if (!party[i].IsPlayer && party[i].Object != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool IsInParty(GameObject obj)
@@ -193,18 +206,18 @@ namespace BoneBreaker
             }
 
             SetSpeed(member, 1f);
-            if (member.Ring != null)
-            {
-                Destroy(member.Ring.gameObject);
-            }
+            SetStatus(member.Status, _data.MoveStatus, false);
+            SetStatus(member.Status, _data.AvoidStatus, false);
+            SetStatus(member.Status, _data.DefendStatus, false);
         }
 
         private void UpdateMember(Member member, Vector3 position, Vector3 velocity)
         {
-            bool alive = member.Health == null || member.Health.IsAlive;
+            // 핑은 동료에게 내리는 지시라서, 합류한 동료가 없으면 버프를 주지 않는다
+            bool alive = (member.Health == null || member.Health.IsAlive) && HasCompanion();
             float speedBonus = 0f;
             bool defended = false;
-            Color ringColor = default;
+            StatusDef speedStatus = null;
             bool moving = velocity.sqrMagnitude > MovingSpeed * MovingSpeed;
             Vector3 moveDir = moving ? velocity.normalized : Vector3.zero;
 
@@ -212,7 +225,7 @@ namespace BoneBreaker
             for (int i = 0; alive && i < pings.Count; i++)
             {
                 Ping ping = pings[i];
-                Vector3 toPing = ping.Position - position;
+                Vector3 toPing = ping.Point - position;   // 바닥 공간과 같게 찍은 땅 자리 기준 (대상을 따라가지 않는다)
                 toPing.y = 0f;
                 switch (ping.Type)
                 {
@@ -222,7 +235,7 @@ namespace BoneBreaker
                             && Vector3.Angle(moveDir, toPing) <= _data.MoveAngle && _data.MoveSpeedBonus > speedBonus)
                         {
                             speedBonus = _data.MoveSpeedBonus;
-                            ringColor = PingNames.ColorOf(ping.Type);
+                            speedStatus = _data.MoveStatus;
                         }
 
                         break;
@@ -231,7 +244,7 @@ namespace BoneBreaker
                             && Vector3.Angle(moveDir, -toPing) <= _data.AvoidAngle && _data.AvoidSpeedBonus > speedBonus)
                         {
                             speedBonus = _data.AvoidSpeedBonus;
-                            ringColor = PingNames.ColorOf(ping.Type);
+                            speedStatus = _data.AvoidStatus;
                         }
 
                         break;
@@ -240,10 +253,6 @@ namespace BoneBreaker
                         if (toPing.sqrMagnitude <= radius * radius)
                         {
                             defended = true;
-                            if (speedBonus <= 0f)
-                            {
-                                ringColor = PingNames.ColorOf(ping.Type);
-                            }
                         }
 
                         break;
@@ -252,20 +261,26 @@ namespace BoneBreaker
 
             member.Defended = defended;
             SetSpeed(member, 1f + speedBonus);
-            bool show = speedBonus > 0f || defended;
-            if (show && member.Ring == null)
+            SetStatus(member.Status, _data.MoveStatus, speedStatus == _data.MoveStatus && speedStatus != null);
+            SetStatus(member.Status, _data.AvoidStatus, speedStatus == _data.AvoidStatus && speedStatus != null);
+            SetStatus(member.Status, _data.DefendStatus, defended);
+        }
+
+        // 걸려 있어야 하는데 없으면 걸고, 아니면 푼다. 수신기가 사망·비활성화로 효과를 지워도 다음 프레임에 다시 맞춘다
+        private void SetStatus(StatusReceiver status, StatusDef def, bool wanted)
+        {
+            if (status == null || def == null || wanted == status.Has(def))
             {
-                member.Ring = CreateRing("PingBuffRing");
+                return;
             }
 
-            if (member.Ring != null)
+            if (wanted)
             {
-                member.Ring.enabled = show;
-                if (show)
-                {
-                    member.Ring.startColor = member.Ring.endColor = ringColor;
-                    SetCircle(member.Ring, position, RingRadius);
-                }
+                status.Apply(new StatusEffect(def, 0f, gameObject));
+            }
+            else
+            {
+                status.Remove(def, gameObject);
             }
         }
 
@@ -304,7 +319,7 @@ namespace BoneBreaker
         private void UpdateAttackMarks()
         {
             _nextMarked.Clear();
-            IReadOnlyList<Ping> pings = PingBoard.Active;
+            IReadOnlyList<Ping> pings = HasCompanion() ? PingBoard.Active : System.Array.Empty<Ping>();
             IReadOnlyList<ICompanionThreat> threats = CombatRegistry.Threats;
             float radiusSqr = _data.AttackGroupRadius * _data.AttackGroupRadius;
             for (int i = 0; i < pings.Count; i++)
@@ -320,7 +335,7 @@ namespace BoneBreaker
                     _nextMarked.Add(pingedHealth);
                 }
 
-                Vector3 center = ping.Position;
+                Vector3 center = ping.Point;   // 찍은 땅 자리의 무리 (바닥 공간과 같다)
                 for (int t = 0; t < threats.Count; t++)
                 {
                     ICompanionThreat threat = threats[t];
@@ -357,12 +372,10 @@ namespace BoneBreaker
                 if (_marked.Add(health))
                 {
                     health.AddModifier(_attackModifier);
-                    LineRenderer ring = CreateRing("PingAttackRing");
-                    ring.startColor = ring.endColor = PingNames.ColorOf(PingType.Attack);
-                    _enemyRings[health] = ring;
+                    _enemyStatus[health] = health.GetComponent<StatusReceiver>();
                 }
 
-                SetCircle(_enemyRings[health], health.transform.position, RingRadius * 1.3f);
+                SetStatus(_enemyStatus[health], _data.AttackStatus, true);
             }
         }
 
@@ -376,51 +389,10 @@ namespace BoneBreaker
                 health.RemoveModifier(_attackModifier);
             }
 
-            if (_enemyRings.TryGetValue(health, out LineRenderer ring))
+            if (_enemyStatus.TryGetValue(health, out StatusReceiver status))
             {
-                if (ring != null)
-                {
-                    Destroy(ring.gameObject);
-                }
-
-                _enemyRings.Remove(health);
-            }
-        }
-
-        // ---------------------------------------------------------------- 고리
-
-        private LineRenderer CreateRing(string ringName)
-        {
-            if (_lineMaterial == null)
-            {
-                var shader = Shader.Find("Sprites/Default");
-                if (shader == null)
-                {
-                    shader = Shader.Find("Universal Render Pipeline/Unlit");
-                }
-
-                _lineMaterial = new Material(shader);
-            }
-
-            var go = new GameObject(ringName);
-            go.transform.SetParent(transform, false);
-            LineRenderer line = go.AddComponent<LineRenderer>();
-            line.sharedMaterial = _lineMaterial;
-            line.loop = true;
-            line.useWorldSpace = true;
-            line.widthMultiplier = RingWidth;
-            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            line.receiveShadows = false;
-            line.positionCount = CircleSegments;
-            return line;
-        }
-
-        private static void SetCircle(LineRenderer line, Vector3 center, float radius)
-        {
-            for (int i = 0; i < CircleSegments; i++)
-            {
-                float angle = i * Mathf.PI * 2f / CircleSegments;
-                line.SetPosition(i, center + new Vector3(Mathf.Cos(angle) * radius, GroundOffset, Mathf.Sin(angle) * radius));
+                SetStatus(status, _data.AttackStatus, false);
+                _enemyStatus.Remove(health);
             }
         }
     }

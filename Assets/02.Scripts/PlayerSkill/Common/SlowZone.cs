@@ -17,6 +17,7 @@ public class SlowZone : MonoBehaviour
 
     private GameObject _caster;
     private SkillData _skill;
+    private StatusDef _status;
     private float _radius;
     private float _speedMultiplier;
     private float _endTime;
@@ -25,9 +26,10 @@ public class SlowZone : MonoBehaviour
     /// <summary>
     /// center에 radius 크기의 지대를 seconds 동안 둔다. slowRatio는 이동 속도 감소 비율 (0.25 = 25% 감소).
     /// visual이 있으면 지대의 자식으로 만들어 지대가 사라질 때 같이 지운다 (바닥 표시 연출).
+    /// status가 있으면 그 효과(종류가 Slow인 StatusDef)로 걸어 지대 전용 연출을 붙이고, 없으면 공용 둔화로 건다.
     /// </summary>
     public static void Spawn(GameObject caster, SkillData skill, Vector3 center, float radius, float seconds, float slowRatio,
-                             GameObject visual = null)
+                             GameObject visual = null, StatusDef status = null)
     {
         if (seconds <= 0f || radius <= 0f || slowRatio <= 0f)
         {
@@ -43,6 +45,7 @@ public class SlowZone : MonoBehaviour
 
         zone._caster = caster;
         zone._skill = skill;
+        zone._status = status;
         zone._radius = radius;
         zone._speedMultiplier = Mathf.Clamp01(1f - slowRatio);
         zone._endTime = Time.time + seconds;
@@ -67,7 +70,10 @@ public class SlowZone : MonoBehaviour
         {
             if (target is Component component && component.TryGetComponent(out IStatusReceiver receiver))
             {
-                receiver.Apply(new StatusEffect(StatusType.Slow, RefreshInterval + LingerSeconds, _speedMultiplier, _caster, _skill));
+                float seconds = RefreshInterval + LingerSeconds;
+                receiver.Apply(_status != null
+                    ? new StatusEffect(_status, seconds, _caster, _speedMultiplier, _skill)
+                    : new StatusEffect(StatusType.Slow, seconds, _speedMultiplier, _caster, _skill));
             }
         }
     }
