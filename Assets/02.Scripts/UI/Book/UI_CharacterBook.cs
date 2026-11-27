@@ -505,7 +505,8 @@ public sealed class UI_CharacterBook : MonoBehaviour
         ClassType heroClass = page.Member.Class;
         // 11/26: 레벨 자동 피해 성장은 뺐다. 배율은 능력치 강화(HeroUpgrades)에서만 온다
         HeroUpgrades upgrades = HeroUpgrades.Current;
-        float basicMultiplier = 1f + HeroUpgrades.CurrentBonus(heroClass, HeroUpgrade.BasicDamage);
+        // 11/28: 배율(×1.04) 대신 늘어난 비율(+4%)로 보여 준다
+        float basicBonus = HeroUpgrades.CurrentBonus(heroClass, HeroUpgrade.BasicDamage);
         float recoveryReduction = HeroUpgrades.CurrentBonus(heroClass, HeroUpgrade.SkillRecovery);
 
         const float statsTop = statFirstRow - 6f;
@@ -521,7 +522,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         }
 
         StatRow(root, upgrades, heroClass, HeroUpgrade.MaxHealth, "최대 체력", maxHp, "0.##", colX, statFirstRow, colW, reserveRank);
-        StatRow(root, upgrades, heroClass, HeroUpgrade.BasicDamage, "기본 피해", basicMultiplier, "×0.00",
+        StatRow(root, upgrades, heroClass, HeroUpgrade.BasicDamage, "기본 피해", basicBonus, "+0.#%",
             colX, statFirstRow + statRowStep, colW, reserveRank);
         StatRow(root, upgrades, heroClass, HeroUpgrade.SkillRecovery, mana != null ? "구체 충전 가속" : "스킬 가속",
             recoveryReduction, "0.##%", colX, statFirstRow + statRowStep * 2f, colW, reserveRank);
@@ -1016,7 +1017,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
             details.Add($"Lv. {rank}");
             if (rank > 1)
             {
-                details.Add($"피해 ×{page.Skills.GetDamageMultiplier(slot):0.00}");
+                details.Add($"피해 {page.Skills.GetDamageMultiplier(slot) - 1f:+0.#%}");
             }
         }
 

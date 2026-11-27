@@ -20,19 +20,20 @@ namespace BoneBreaker
     [CreateAssetMenu(menuName = "BoneBreaker/Hero Upgrade Data", fileName = "HeroUpgradeData")]
     public sealed class HeroUpgradeData : ScriptableObject
     {
+        // 11/28: 단계당 효과를 모두 1.5배로 올렸다 (가안)
         // 11/27: 단계 상한을 없앴다 (레벨업 보상으로 계속 올릴 수 있다). 스킬 대기 감소만 Bonus에서 0.9로 막는다
         [Tooltip("가안. 단계당 최대 체력 +")]
-        [SerializeField, Min(0f)] private float _healthPerRank = 15f;
-        [Tooltip("가안. 단계당 평타·강공격 피해 배율 + (0.05 = +5%)")]
-        [SerializeField, Min(0f)] private float _basicDamagePerRank = 0.05f;
+        [SerializeField, Min(0f)] private float _healthPerRank = 22.5f;
+        [Tooltip("가안. 단계당 평타·강공격 피해 배율 + (0.075 = +7.5%)")]
+        [SerializeField, Min(0f)] private float _basicDamagePerRank = 0.075f;
         [Tooltip("가안. 단계당 Q·E·R 피해 배율 +")]
-        [SerializeField, Min(0f)] private float _skillDamagePerRank = 0.05f;
+        [SerializeField, Min(0f)] private float _skillDamagePerRank = 0.075f;
         [Tooltip("가안. 단계당 스킬 대기(메이지는 구체 충전) 시간 감소 비율 (최대 0.9)")]
-        [SerializeField, Range(0f, 1f)] private float _skillRecoveryPerRank = 0.04f;
+        [SerializeField, Range(0f, 1f)] private float _skillRecoveryPerRank = 0.06f;
         [Tooltip("가안. 단계당 직업 자원 초당 회복 +")]
-        [SerializeField, Min(0f)] private float _resourceRecoveryPerRank = 0.5f;
+        [SerializeField, Min(0f)] private float _resourceRecoveryPerRank = 0.75f;
         [Tooltip("가안. 단계당 직업 자원 최대치 +")]
-        [SerializeField, Min(0f)] private float _resourceCapacityPerRank = 10f;
+        [SerializeField, Min(0f)] private float _resourceCapacityPerRank = 15f;
 
         /// <summary>rank 단계일 때의 효과량.</summary>
         public float Bonus(HeroUpgrade upgrade, int rank) => upgrade switch

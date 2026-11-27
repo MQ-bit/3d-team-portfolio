@@ -181,15 +181,15 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         HeroUpgrades upgrades = HeroUpgrades.Current;
         if (upgrades != null && upgrades.Data != null)
         {
-            AddStatOption(pool, hero, upgrades, HeroUpgrade.MaxHealth, "최대 체력", "최대 체력이 증가하고 늘어난 만큼 회복한다.", "0", "체", hero.Health?.Max ?? 0f);
-            AddStatOption(pool, hero, upgrades, HeroUpgrade.BasicDamage, "기본 공격", "좌클릭·우클릭 피해 배율이 증가한다.", "×0.00", "공", 1f);
+            AddStatOption(pool, hero, upgrades, HeroUpgrade.MaxHealth, "최대 체력", "최대 체력이 증가하고 늘어난 만큼 회복한다.", "0.#", "체", hero.Health?.Max ?? 0f);
+            AddStatOption(pool, hero, upgrades, HeroUpgrade.BasicDamage, "기본 공격", "좌클릭·우클릭 피해가 증가한다.", PercentFormat, "공");
             if (hero.Class == ClassType.Mage)
             {
-                AddStatOption(pool, hero, upgrades, HeroUpgrade.SkillRecovery, "구슬 회복 시간 감소", "마법 구슬이 더 빨리 회복된다.", "0%", "속");
+                AddStatOption(pool, hero, upgrades, HeroUpgrade.SkillRecovery, "구슬 회복 시간 감소", "마법 구슬이 더 빨리 회복된다.", "0.#%", "속");
             }
             else
             {
-                AddStatOption(pool, hero, upgrades, HeroUpgrade.SkillRecovery, "스킬 대기시간 감소", "스킬 대기시간이 줄어든다.", "0%", "속");
+                AddStatOption(pool, hero, upgrades, HeroUpgrade.SkillRecovery, "스킬 대기시간 감소", "스킬 대기시간이 줄어든다.", "0.#%", "속");
             }
             // 직업 고유 자원 이름으로 쓴다 (광전사 분노, 쌍석궁 기력, 마법사 마나)
             string resourceName = hero.Object.TryGetComponent(out MageOrbMana _) ? "마나"
@@ -246,15 +246,17 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         hero.Object.TryGetComponent(out MageOrbMana orbMana);
         string name = UI_SkillBar.GetName(stats, slot, orbMana) ?? slot.ToString();
         int rank = skills.GetRank(slot);
-        float current = skills.GetDamageMultiplier(slot, rank);
-        float next = skills.GetDamageMultiplier(slot, rank + 1);
-        string change = $"{current.ToString(SkillMultiplierFormat)} → <color=#{ColorUtility.ToHtmlStringRGB(DeltaColor)}>{next.ToString(SkillMultiplierFormat)}</color>\n"
-            + $"<size=18>({DeltaText(next - current, SkillMultiplierFormat)})</size>";
+        // 11/28: 배율(×1.10) 대신 늘어난 비율(+10%)로 보여 준다
+        float current = skills.GetDamageMultiplier(slot, rank) - 1f;
+        float next = skills.GetDamageMultiplier(slot, rank + 1) - 1f;
+        string change = $"{current.ToString(PercentFormat)} → <color=#{ColorUtility.ToHtmlStringRGB(DeltaColor)}>{next.ToString(PercentFormat)}</color>\n"
+            + $"<size=18>({DeltaText(next - current, PercentFormat)})</size>";
         pool.Add(new Option(RewardKind.Skill, UI_SkillBar.GetIcon(stats, slot, orbMana), name, change,
             $"{name}의 피해가 증가한다.", () => skills.TryRankUp(slot), null, $"Lv.{rank + 1}"));
     }
 
-    private const string SkillMultiplierFormat = "×0.00";
+    // 11/28: 피해 배율은 "×1.04" 대신 늘어난 비율 "+4%"로 통일한다
+    private const string PercentFormat = "+0.#%";
 
     private static void AddStatOption(List<Option> options, PartyMember hero, HeroUpgrades upgrades,
         HeroUpgrade upgrade, string title, string description, string format, string glyph, float baseline = 0f)
