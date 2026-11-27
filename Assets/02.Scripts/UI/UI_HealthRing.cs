@@ -26,6 +26,11 @@ public class UI_HealthRing : MonoBehaviour
     private const float HealGlowSeconds = 0.7f;
     private const float IdleBreathSpeed = 1.6f;      // 풀피에서도 채움이 아주 조금 숨 쉰다
     private const float MarkerEdgeFade = 0.012f;    // 거의 비었거나 가득 찼을 땐 마커를 숨긴다
+    private const float FlowSpeed = 14f;             // 띠 안 기포가 아래(6시)에서 위로 올라가는 속도 (도/초)
+    private const float FlowRiseBoost = 4f;          // 값이 늘어나는 동안 흐름이 이만큼 빨라진다
+    private const float FlowAlpha = 0.42f;
+    private const float FlowRiseAlpha = 0.4f;        // 늘어나는 동안 더 밝아지는 양
+    private const int FlowBubbleCount = 34;
 
     private static readonly Color TrackColor = new(0.11f, 0.05f, 0.055f);
     private static readonly Vector2 MarkerSize = new(9f, 5f);
@@ -37,6 +42,8 @@ public class UI_HealthRing : MonoBehaviour
     private static readonly Color HealGlowColor = new(1f, 0.84f, 0.45f);
     private static Sprite _glintSprite;
     private static Sprite _haloSprite;
+    private static Sprite _flowSprite;
+    private static Vector3[] _bubbles;
     private static readonly Color CriticalFillColor = new(1f, 0.26f, 0.31f);
     private static readonly Color CriticalMarkerColor = new(1f, 0.72f, 0.73f);
 
@@ -45,6 +52,8 @@ public class UI_HealthRing : MonoBehaviour
     private Image[] _ghost;
     private Image[] _marker;
     private Image _halo;
+    private Image[] _flow;               // 채움 안에서만 보이는 기포·흐름 층 (채움 반쪽마다 하나, 마스크로 잘린다)
+    private float _flowAngle;
     private Vector2 _center;
     private float _radius;
     private Image _track;
@@ -73,11 +82,29 @@ public class UI_HealthRing : MonoBehaviour
             _glintSprite = UI_StarShine.DrawSprite(64, GlintPixel);
         }
 
+        if (_flowSprite == null)
+        {
+            _flowSprite = UI_StarShine.DrawSprite(256, FlowPixel);
+        }
+
         // 링 바깥으로 번지는 후광: 체력이 낮거나 맞았을 때 붉게, 회복하면 금빛으로
         Image track = UIKit.CreateImage("RingTrack", parent, band, TrackColor);
         UIKit.Place(track.rectTransform, anchor, position, size);
         Image[] ghost = CreateHalves("RingGhost", parent, band, GhostColor, anchor, position, size);
         Image[] fill = CreateHalves("RingFill", parent, band, FillColor, anchor, position, size);
+        // 채움 반쪽을 마스크로 써서 기포 층이 차 있는 구간에서만 보이게 한다 (채움 이미지가 Filled라 마스크도 같이 줄고 는다)
+        var flow = new Image[2];
+        for (int i = 0; i < 2; i++)
+        {
+            fill[i].gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            flow[i] = UIKit.CreateImage("RingFlow", fill[i].transform, _flowSprite, Color.clear);
+            flow[i].raycastTarget = false;
+            RectTransform rect = flow[i].rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
         Image halo = UIKit.CreateImage("RingHalo", parent, _haloSprite, Color.clear);
         UIKit.Place(halo.rectTransform, anchor, position, size);
 
@@ -95,6 +122,7 @@ public class UI_HealthRing : MonoBehaviour
         ring._ghost = ghost;
         ring._marker = marker;
         ring._halo = halo;
+        ring._flow = flow;
         ring._center = position;
         ring._radius = size.x * 0.5f * BandRadiusRatio;
     }
@@ -124,6 +152,50 @@ public class UI_HealthRing : MonoBehaviour
         float core = Mathf.Clamp01(1f - Mathf.Abs(y) * 4.5f) * Mathf.Clamp01(1f - x * x);
         float haze = Mathf.Clamp01(1f - Mathf.Sqrt(x * x * 0.55f + y * y * 1.6f));
         return new Color(1f, 1f, 1f, Mathf.Clamp01(core + haze * haze * 0.5f));
+    }
+
+    // 띠 안의 액체 결: 띠를 따라 흐르는 옅은 물결과 크기가 제각각인 기포. 띠 밖은 투명하다 (회전해도 모양이 같은 둥근 그림)
+    private static Color FlowPixel(float x, float y)
+    {
+        const float inner = 0.864f;
+        const float outer = 0.965f;
+        float r = Mathf.Sqrt(x * x + y * y);
+        if (r < inner || r > outer)
+        {
+            return Color.clear;
+        }
+
+        if (_bubbles == null)
+        {
+            // 고정 시드: 그림이 매번 같다. (각도, 띠 안 깊이 0~1, 반지름)
+            var random = new System.Random(7);
+            _bubbles = new Vector3[FlowBubbleCount];
+            for (int i = 0; i < _bubbles.Length; i++)
+            {
+                _bubbles[i] = new Vector3((float)random.NextDouble() * Mathf.PI * 2f, 0.2f + (float)random.NextDouble() * 0.6f,
+                    0.007f + (float)random.NextDouble() * 0.011f);
+            }
+        }
+
+        float depth = (r - inner) / (outer - inner);
+        float edge = Mathf.Clamp01(Mathf.Min(depth, 1f - depth) * 6f);
+        float theta = Mathf.Atan2(y, x);
+        float ripple = 0.5f + 0.5f * Mathf.Sin(theta * 22f + depth * 9f);
+        float alpha = ripple * ripple * 0.18f * edge;
+        foreach (Vector3 bubble in _bubbles)
+        {
+            float br = inner + bubble.y * (outer - inner);
+            float dx = x - Mathf.Cos(bubble.x) * br;
+            float dy = y - Mathf.Sin(bubble.x) * br;
+            float d = Mathf.Sqrt(dx * dx + dy * dy) / bubble.z;
+            if (d < 1f)
+            {
+                // 테두리가 밝고 안이 옅은 기포
+                alpha = Mathf.Max(alpha, Mathf.Lerp(0.35f, 1f, d * d) * (1f - Mathf.SmoothStep(0.8f, 1f, d)));
+            }
+        }
+
+        return new Color(1f, 1f, 1f, alpha);
     }
 
     // 링 띠 중앙에서 밝아지고 띠 가장자리에서 사라진다.
@@ -264,6 +336,7 @@ public class UI_HealthRing : MonoBehaviour
         UpdateMarkers(fill, now, flash, low, baseMarkerColor);
 
         float heal = Mathf.Clamp01((_healUntil - now) / HealGlowSeconds);
+        UpdateFlow(baseFillColor, heal);
         Color recoveryGlow = _resourceMode ? _flashColor : HealGlowColor;
         Color halo = heal > 0f ? recoveryGlow : _dangerColor;
         float lowHalo = _resourceMode ? 0f : low * 0.5f;
@@ -300,6 +373,20 @@ public class UI_HealthRing : MonoBehaviour
     private void Apply(Image[] halves, float ratio)
     {
         halves[0].fillAmount = halves[1].fillAmount = HalfAngle(ratio) / (2f * Mathf.PI);
+    }
+
+    // 띠 안 기포가 아래(6시)에서 양쪽으로 올라간다: 왼쪽 반은 시계 방향, 오른쪽 반은 반시계 방향으로 돈다.
+    // 값이 늘어나는 동안(회복·자원 충전) 흐름이 빨라지고 밝아져 차오르는 느낌을 준다
+    private void UpdateFlow(Color baseFillColor, float rise)
+    {
+        _flowAngle = (_flowAngle + Time.unscaledDeltaTime * FlowSpeed * (1f + rise * FlowRiseBoost)) % 360f;
+        var color = Color.Lerp(baseFillColor, Color.white, 0.6f);
+        color.a = FlowAlpha + rise * FlowRiseAlpha;
+        for (int i = 0; i < 2; i++)
+        {
+            _flow[i].color = color;
+            _flow[i].rectTransform.localRotation = Quaternion.Euler(0f, 0f, i == 0 ? -_flowAngle : _flowAngle);
+        }
     }
 
     // 채움의 양 끝: 액체 수평선이 링과 만나는 두 자리

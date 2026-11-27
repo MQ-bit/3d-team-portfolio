@@ -18,6 +18,10 @@ public class UI_PlayerHealth : MonoBehaviour
     private const float HitFlashSeconds = 0.25f;    // 맞은 순간 테두리가 붉게 번쩍이는 시간
     private const float LowHealthRatio = 0.3f;      // 이 비율 아래면 테두리가 붉게 깜박인다
     private const float LowPulseSpeed = 5f;
+    private const float PercentHoldSeconds = 1.2f;  // 맞은 뒤 남은 체력 % 글자가 또렷이 보이는 시간
+    private const float PercentFadeSeconds = 0.5f;
+    private const float PercentPopSeconds = 0.18f;  // 맞는 순간 글자가 커졌다 돌아오는 시간
+    private const float PercentPopScale = 1.3f;
     private static readonly Color GhostColor = new(1f, 0.72f, 0.55f, 0.9f);
     private static readonly Color HitRimColor = new(1f, 0.30f, 0.26f, 1f);
     private static readonly Color RecoverySurfaceColor = new(0.86f, 0.14f, 0.19f);
@@ -34,9 +38,25 @@ public class UI_PlayerHealth : MonoBehaviour
     private float _lastFill = -1f;
     private float _ghostHoldUntil;
     private float _flashUntil;
+    private Text _percent;
+    private float _percentShownAt = -100f;
 
     private void Awake()
     {
+        // 구슬 가운데에 맞았을 때만 남은 체력 %를 띄운다 (평소엔 숨김)
+        _percent = UIKit.CreateText("DamagePercent", transform, string.Empty, 24, Color.white, FontStyle.Bold);
+        _percent.alignment = TextAnchor.MiddleCenter;
+        _percent.raycastTarget = false;
+        _percent.horizontalOverflow = HorizontalWrapMode.Overflow;
+        RectTransform percentRect = _percent.rectTransform;
+        percentRect.anchorMin = percentRect.anchorMax = new Vector2(0.5f, 0.5f);
+        percentRect.sizeDelta = new Vector2(140f, 40f);
+        percentRect.anchoredPosition = Vector2.zero;
+        Outline outline = _percent.gameObject.AddComponent<Outline>();
+        outline.effectColor = new Color(0.15f, 0.02f, 0.02f, 0.9f);
+        outline.effectDistance = new Vector2(1.5f, -1.5f);
+        _percent.color = Color.clear;
+
         Transform fillArea = transform.Find("FillArea");
         _fill = fillArea != null ? fillArea.GetComponentInChildren<Image>() : null;
         Transform frame = transform.Find("Frame");
@@ -95,7 +115,10 @@ public class UI_PlayerHealth : MonoBehaviour
         {
             _ghostHoldUntil = now + GhostHoldSeconds;
             _flashUntil = now + HitFlashSeconds;
+            _percentShownAt = now;
         }
+
+        UpdatePercent(now);
 
         _refill.Update(_lastFill >= 0f ? _lastFill : fill, RecoverySurfaceColor);
         _lastFill = fill;
@@ -113,6 +136,27 @@ public class UI_PlayerHealth : MonoBehaviour
             float flash = Mathf.Clamp01((_flashUntil - now) / HitFlashSeconds);
             _rim.color = Color.Lerp(_rimColor, HitRimColor, Mathf.Max(flash, LowHealthPulse(now) * 0.8f));
         }
+    }
+
+    // 맞은 순간 남은 체력 %가 커졌다 돌아오고, 잠시 보인 뒤 흐려진다 (낮은 체력이면 붉은 기를 띤다)
+    private void UpdatePercent(float now)
+    {
+        IHealth health = _gauge.Health;
+        float age = now - _percentShownAt;
+        float visible = 1f - Mathf.Clamp01((age - PercentHoldSeconds) / PercentFadeSeconds);
+        if (health == null || (health is Object unityObject && unityObject == null) || health.Max <= 0f || visible <= 0f)
+        {
+            _percent.color = Color.clear;
+            return;
+        }
+
+        float ratio = Mathf.Clamp01(health.Current / health.Max);
+        _percent.text = $"{ratio * 100f:0.0}%";
+        float pop = Mathf.Clamp01(age / PercentPopSeconds);
+        _percent.rectTransform.localScale = Vector3.one * Mathf.Lerp(PercentPopScale, 1f, pop * pop * (3f - 2f * pop));
+        var color = Color.Lerp(Color.white, new Color(1f, 0.72f, 0.66f), ratio < LowHealthRatio ? 1f : 0f);
+        color.a = visible;
+        _percent.color = color;
     }
 
     // 체력이 낮을수록(살아 있을 때만) 0~1로 깜박이는 값
