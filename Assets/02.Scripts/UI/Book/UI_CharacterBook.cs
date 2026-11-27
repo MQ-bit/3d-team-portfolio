@@ -92,7 +92,6 @@ public sealed class UI_CharacterBook : MonoBehaviour
     private SkillSlot _selected = SkillSlot.Q;
     private float _alpha;
     private GameObject _body;
-    private bool _disabledInput;
     private bool _openRequested;
     [SerializeField] private GameObject _berserkerPreviewModel;
     [SerializeField] private GameObject _roguePreviewModel;
@@ -245,14 +244,9 @@ public sealed class UI_CharacterBook : MonoBehaviour
         _alpha = 0f;
         _group.alpha = 0f;
 
+        // 시간을 멈추면 PlayerDeviceInput이 입력을 비워 책 클릭이 공격으로 나가지 않는다.
+        // 몸의 입력 컴포넌트는 끄지 않는다: 끄면 PlayerMovement.OnDisable이 공중 도약(광전사 Q)을 끊는다
         TimeControl.Set(this, 0f);
-        // 책을 누르는 클릭이 공격으로 나가지 않게 몸의 입력을 끈다 (다른 곳이 이미 꺼 뒀으면 건드리지 않는다)
-        _disabledInput = _body.TryGetComponent(out PlayerMovement movement) && movement.enabled;
-        if (_disabledInput)
-        {
-            CharacterInput.SetEnabled(_body, false);
-        }
-
         _canvas.gameObject.SetActive(true);
         BuildPages();
     }
@@ -271,12 +265,6 @@ public sealed class UI_CharacterBook : MonoBehaviour
         }
 
         TimeControl.Release(this);
-        if (_disabledInput && _body != null)
-        {
-            CharacterInput.SetEnabled(_body, true);
-        }
-
-        _disabledInput = false;
         _body = null;
     }
 
@@ -535,7 +523,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         StatRow(root, upgrades, heroClass, HeroUpgrade.MaxHealth, "최대 체력", maxHp, "0.##", colX, statFirstRow, colW, reserveRank);
         StatRow(root, upgrades, heroClass, HeroUpgrade.BasicDamage, "기본 피해", basicMultiplier, "×0.00",
             colX, statFirstRow + statRowStep, colW, reserveRank);
-        StatRow(root, upgrades, heroClass, HeroUpgrade.SkillRecovery, mana != null ? "구체 충전 단축" : "스킬 대기 단축",
+        StatRow(root, upgrades, heroClass, HeroUpgrade.SkillRecovery, mana != null ? "구체 충전 가속" : "스킬 가속",
             recoveryReduction, "0.##%", colX, statFirstRow + statRowStep * 2f, colW, reserveRank);
         StatRow(root, upgrades, heroClass, HeroUpgrade.ResourceRecovery, $"{resourceName} 회복",
             mana != null ? mana.ManaRegenPerSecond : resource != null ? resource.RegenPerSecond : null,
@@ -549,7 +537,8 @@ public sealed class UI_CharacterBook : MonoBehaviour
         float ratio = maximum > 0f ? Mathf.Clamp01(current / maximum) : 0f;
         Label(root, label, 12f, y, 100f, 28f, 18, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
         Label(root, $"{current:0} / {maximum:0}", width - 150f, y, 138f, 28f, 18, PaperInk, TextAnchor.MiddleRight, FontStyle.Bold);
-        Panel(root, label + "Track", 12f, y + 30f, width - 24f, 18f, DarkFill, Gunmetal);
+        // 바 테두리는 스킬 칸과 같은 책 금속 틀을 아주 얇게 두른다 (예전 회색 틀은 책 틀과 색이 달랐다)
+        Panel(root, label + "Track", 12f, y + 30f, width - 24f, 18f, DarkFill, Gunmetal, card: true, cardMultiplier: 26f);
         Panel(root, label + "Fill", 15f, y + 33f, (width - 30f) * ratio, 12f, fill, null);
     }
 
@@ -626,27 +615,67 @@ public sealed class UI_CharacterBook : MonoBehaviour
         const float infoHeight = 132f;
         const float inset = 18f;
         FrameBox(root, "SkillInfo", 0f, infoTop, width, infoHeight, null);
-        Label(root, SkillName(page, slot), inset, infoTop + 12f, width - inset * 2f, 30f, 23, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        // 이름 · (구분선) · 하는 일 · (구분선) · 수치 순으로 세 칸을 같은 간격으로 나눈다
+        float innerWidth = width - inset * 2f;
+        var ruleColor = new Color(PaperInk.r, PaperInk.g, PaperInk.b, 0.38f);
+        Label(root, SkillName(page, slot), inset, infoTop + 9f, innerWidth, 34f, 23, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        Panel(root, "SkillInfoRule1", inset, infoTop + 46f, innerWidth, 1f, ruleColor, null).raycastTarget = false;
         string details = locked ? $"Lv. {page.Skills.GetUnlockLevel(slot)}에 해금" : SkillDetails(page, slot);
+        // 수치는 직업색 굵은 글씨로 눈에 띄게 한다
+        string ink = ColorUtility.ToHtmlStringRGB(ClassInk(page.Member.Class));
+        details = System.Text.RegularExpressions.Regex.Replace(details, @"(\d[\d.,]*(?:%|m|초)?)", $"<b><color=#{ink}>$1</color></b>");
         // 수치 줄 위에 스킬이 무엇을 하는지 한두 줄로 먼저 설명한다 (패시브는 수치 줄 자체가 설명이라 따로 쓰지 않는다)
         string summary = SkillSummary(page.Member.Class, slot);
-        if (summary != null)
+        if (slot == SkillSlot.Passive)
         {
-            Description(root, summary, inset, infoTop + 48f, width - inset * 2f, 40f, 14);
-            Description(root, details, inset, infoTop + 92f, width - inset * 2f, 34f, 14);
+            // 패시브는 문장 대신 왼쪽 페이지와 같은 "항목 · 값"을 2열 격자로 보여 준다 (최대 4칸 = 2줄)
+            (string Label, string Value)[] rows = PassiveRows(page);
+            const float gridTop = infoTop + 52f;
+            const float cellH = 34f;
+            const float colGap = 20f;
+            float cellW = (innerWidth - colGap) * 0.5f;
+            int gridRows = (rows.Length + 1) / 2;
+            for (int i = 0; i < rows.Length; i++)
+            {
+                float cx = inset + (i % 2) * (cellW + colGap);
+                float cy = gridTop + (i / 2) * cellH;
+                if (i % 2 == 0 && i > 0)
+                {
+                    Panel(root, "PassiveGridRule", inset, cy, innerWidth, 1f, new Color(PaperInk.r, PaperInk.g, PaperInk.b, 0.2f), null).raycastTarget = false;
+                }
+
+                Label(root, rows[i].Label, cx, cy, cellW * 0.68f, cellH, 15, PaperSubText, TextAnchor.MiddleLeft, FontStyle.Normal);
+                Text value = Label(root, rows[i].Value, cx + cellW * 0.45f, cy, cellW * 0.55f, cellH, 17, ClassInk(page.Member.Class),
+                    TextAnchor.MiddleRight, FontStyle.Bold);
+                value.resizeTextForBestFit = true;
+                value.resizeTextMinSize = 12;
+                value.resizeTextMaxSize = 17;
+            }
+
+            Panel(root, "PassiveGridDivider", inset + cellW + colGap * 0.5f, gridTop + 5f, 1f, gridRows * cellH - 10f,
+                new Color(PaperInk.r, PaperInk.g, PaperInk.b, 0.2f), null).raycastTarget = false;
+        }
+        else if (summary != null)
+        {
+            // 각 구간(선 사이) 안에서 글자를 세로 가운데에 둔다: 설명 47~91, 수치 92~127
+            Description(root, summary, inset, infoTop + 49f, innerWidth, 40f, 14, TextAnchor.MiddleLeft);
+            Panel(root, "SkillInfoRule2", inset, infoTop + 91f, innerWidth, 1f, ruleColor, null).raycastTarget = false;
+            Description(root, details, inset, infoTop + 94f, innerWidth, 31f, 14, TextAnchor.MiddleLeft);
         }
         else
         {
-            Description(root, details, inset, infoTop + 50f, width - inset * 2f, 76f, 14);
+            Description(root, details, inset, infoTop + 50f, innerWidth, 75f, 14, TextAnchor.MiddleLeft);
         }
 
         Title(root, "특성", 0f, CardsTop - 44f, width);
         BuildTraitList(root, page, slot, locked, width);
-        Label(root, "빈 곳 클릭 / ← →  책장 넘기기     Esc / Tab  닫기", 0f, 680f, width, 28f, 16, PaperInk, TextAnchor.MiddleCenter, FontStyle.Bold);
+        // 왼쪽 페이지 패널과 같은 y=680 하단 선을 긋고, 안내 글자는 그 선 아래 가운데에 둔다
+        PaperPanel(root, "TraitsPanel", 0f, CardsTop - 6f, width, 680f - (CardsTop - 6f));
+        Label(root, "빈 곳 클릭 / ← →  책장 넘기기     Esc / Tab  닫기", 0f, 692f, width, 26f, 15, PaperSubText, TextAnchor.MiddleCenter, FontStyle.Bold);
     }
 
-    // 이 칸의 특성 목록. 칸의 특성을 배웠으면(그 칸의 특성은 모두 열린다) 이름·효과를 보여 주고 켜진 것을 표시하고,
-    // 아직이면 "? ? ?"로 가린다 (스킬이 잠겨 있어도 가려진 목록을 보여 준다)
+    // 이 칸의 특성 목록. 배운 특성(여러 개 가능, 모두 켜짐)은 이름·효과를 보여 주고,
+    // 아직 안 배운 특성은 "? ? ?"로 가린다 (스킬이 잠겨 있어도 가려진 목록을 보여 준다)
     private void BuildTraitList(RectTransform root, UI_PageData page, SkillSlot slot, bool locked, float width)
     {
         var traits = new List<TraitData>();
@@ -667,17 +696,18 @@ public sealed class UI_CharacterBook : MonoBehaviour
             return;
         }
 
-        bool owned = page.Book.IsOwned(slot);
+        // 특성마다 따로 배운다: 배운 특성은 보여 주고, 아직 안 배운 특성은 가린다
+        Sprite slotIcon = UI_SkillBar.GetIcon(page.Stats, slot, page.OrbMana);
         for (int i = 0; i < traits.Count; i++)
         {
             float y = CardsTop + i * (TraitBoxHeight + TraitBoxGap);
-            if (owned)
+            if (page.Book.IsLearned(traits[i]))
             {
-                BuildTraitRow(root, page.Book, traits[i], y, width, page.Member.Class);
+                BuildTraitRow(root, page.Book, traits[i], slotIcon, y, width, page.Member.Class);
             }
             else
             {
-                BuildHiddenTraitRow(root, page.Book, traits[i], y, width, locked);
+                BuildHiddenTraitRow(root, traits[i], y, width, locked);
             }
         }
     }
@@ -706,31 +736,75 @@ public sealed class UI_CharacterBook : MonoBehaviour
         }
     }
 
-    private void BuildTraitRow(RectTransform root, TraitBook book, TraitData trait, float y, float width, ClassType classType)
+    // 특성 행: 왼쪽 아이콘 판(스킬 칸 아이콘 + 직업색 마름모 배지) · 이름 · 상태 알약 · 설명 · 변화 값 칩
+    private const float TraitPlateSize = 52f;
+    private const float TraitPlateX = 16f;
+
+    private void BuildTraitRow(RectTransform root, TraitBook book, TraitData trait, Sprite slotIcon, float y, float width, ClassType classType)
     {
         // 켜진 특성은 직업색을 입힌 틀, 나머지는 중립 틀
         bool active = book.IsActive(trait);
-        FrameBox(root, "TraitBox", 0f, y, width, TraitBoxHeight, active ? ClassColor(classType) : null);
-        DiamondMark(root, "TraitMark", 26f, y + 20f, 10f, active ? ClassColor(classType) : new Color(0.5f, 0.45f, 0.4f));
-        Label(root, trait.DisplayName, 44f, y + 7f, width - 44f - 130f, 28f, 20, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
-        Label(root, active ? "적용 중" : "선택 가능", width - 134f, y + 7f, 118f, 28f, active ? 16 : 14, active ? ClassInk(classType) : PaperSubText,
-            TextAnchor.MiddleRight, active ? FontStyle.Bold : FontStyle.Normal);
+        Color accent = ClassColor(classType);
+        FrameBox(root, "TraitBox", 0f, y, width, TraitBoxHeight, active ? accent : null);
 
-        // 변화 값은 설명 앞에 붙여 한 상자로 쓴다 (행마다 글자 크기가 달라지지 않게)
+        float plateY = y + (TraitBoxHeight - TraitPlateSize) * 0.5f;
+        Image plate = Panel(root, "TraitIconPlate", TraitPlateX, plateY, TraitPlateSize, TraitPlateSize, DarkFill, active ? accent : Gunmetal, card: true);
+        plate.raycastTarget = false;
+        if (slotIcon != null)
+        {
+            Image icon = UIKit.CreateImage("TraitIcon", plate.transform, slotIcon, active ? Color.white : new Color(0.72f, 0.70f, 0.68f));
+            icon.raycastTarget = false;
+            icon.preserveAspect = true;
+            Anchor(icon.rectTransform, 4f, 4f, TraitPlateSize - 8f, TraitPlateSize - 8f);
+            icon.transform.SetAsFirstSibling();
+        }
+
+        // 스킬 칸의 특성 표시(칸 안 오른쪽 위 직업색 마름모)와 같은 자리·모양으로, 칸 크기 비율(52/80)에 맞춘다
+        if (active)
+        {
+            DiamondMark(root, "TraitMark", TraitPlateX + TraitPlateSize - 9f, plateY + 9f, 8f, accent);
+        }
+
+        float textX = TraitPlateX + TraitPlateSize + 14f;
+        const float pillW = 78f;
+        const float pillH = 22f;
+        float pillX = width - 16f - pillW;
+        Image pill = Panel(root, "TraitPill", pillX, y + 11f, pillW, pillH,
+            active ? Color.Lerp(accent, PaperInk, 0.35f) : new Color(PaperInk.r, PaperInk.g, PaperInk.b, 0.10f), null);
+        pill.raycastTarget = false;
+        Label(root, active ? "적용 중" : "선택 가능", pillX, y + 11f, pillW, pillH, 13, active ? Color.white : PaperSubText,
+            TextAnchor.MiddleCenter, FontStyle.Bold);
+        Label(root, trait.DisplayName, textX, y + 8f, pillX - textX - 8f, 28f, 20, PaperInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+        // 변화 값(피해 +15% 등)은 설명 문장에서 빼 오른쪽 칩으로 보여 준다
         string change = TraitChange(trait);
-        string text = string.IsNullOrEmpty(change)
-            ? trait.Description
-            : $"<b><color=#{ColorUtility.ToHtmlStringRGB(ClassInk(classType))}>{change}</color></b>  {trait.Description}";
-        Description(root, text, 44f, y + 36f, width - 44f - 18f, TraitBoxHeight - 40f, 12);
+        bool hasChip = !string.IsNullOrEmpty(change);
+        const float chipW = 118f;
+        float descriptionWidth = width - textX - 16f - (hasChip ? chipW + 10f : 0f);
+        Description(root, UIKit.PlayerText(trait.Description), textX, y + 40f, descriptionWidth, TraitBoxHeight - 46f, 12);
+        if (hasChip)
+        {
+            float chipX = width - 16f - chipW;
+            Panel(root, "TraitChip", chipX, y + 44f, chipW, 30f, new Color(accent.r, accent.g, accent.b, 0.16f), null).raycastTarget = false;
+            Text chip = Label(root, change, chipX + 4f, y + 44f, chipW - 8f, 30f, 17, ClassInk(classType), TextAnchor.MiddleCenter, FontStyle.Bold);
+            chip.resizeTextForBestFit = true;
+            chip.resizeTextMinSize = 11;
+            chip.resizeTextMaxSize = 17;
+        }
     }
 
-    private void BuildHiddenTraitRow(RectTransform root, TraitBook book, TraitData trait, float y, float width, bool locked)
+    private void BuildHiddenTraitRow(RectTransform root, TraitData trait, float y, float width, bool locked)
     {
         var hidden = new Color(PaperInk.r, PaperInk.g, PaperInk.b, 0.62f);
         FrameBox(root, "TraitBox", 0f, y, width, TraitBoxHeight, null);
-        DiamondMark(root, "TraitMark", 26f, y + 20f, 10f, new Color(0.5f, 0.45f, 0.4f));
-        Label(root, "? ? ?", 44f, y + 7f, width - 44f - 18f, 28f, 20, hidden, TextAnchor.MiddleLeft, FontStyle.Bold);
-        Label(root, locked ? "스킬을 해금하면 배울 수 있다." : "아직 해금하지 않은 특성이다.", 44f, y + 38f, width - 44f - 18f, 30f, 15, hidden,
+        float plateY = y + (TraitBoxHeight - TraitPlateSize) * 0.5f;
+        Image plate = Panel(root, "TraitIconPlate", TraitPlateX, plateY, TraitPlateSize, TraitPlateSize, DarkFill, Gunmetal, card: true);
+        plate.raycastTarget = false;
+        Label(root, "?", TraitPlateX, plateY, TraitPlateSize, TraitPlateSize, 28, new Color(0.62f, 0.58f, 0.52f), TextAnchor.MiddleCenter, FontStyle.Bold);
+
+        float textX = TraitPlateX + TraitPlateSize + 14f;
+        Label(root, "? ? ?", textX, y + 8f, width - textX - 16f, 28f, 20, hidden, TextAnchor.MiddleLeft, FontStyle.Bold);
+        Label(root, locked ? "스킬을 해금하면 배울 수 있다." : "아직 해금하지 않은 특성이다.", textX, y + 40f, width - textX - 16f, 30f, 15, hidden,
             TextAnchor.MiddleLeft, FontStyle.Normal);
     }
 
@@ -932,7 +1006,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
             int orbCost = cooldowns.GetOrbCost(slot);
             if (orbCost > 0)
             {
-                details.Add($"비전 구체 {orbCost}개");
+                details.Add($"마법 구슬 {orbCost}개");
             }
         }
 
@@ -988,9 +1062,10 @@ public sealed class UI_CharacterBook : MonoBehaviour
         {
             return new[]
             {
-                ("비전 구체 보유", $"최대 {orbMana.Max}개"),
+                ("마법 구슬", $"최대 {orbMana.Max}개"),
+                ("구슬 회복", $"{orbMana.RechargeSeconds:0.##}초마다 1개"),
+                ("마나", $"{orbMana.MaxMana:0} · 초당 {orbMana.ManaRegenPerSecond:0.##}"),
                 ("Q·E·R 비용", "구슬 + 마나"),
-                ("구슬 충전", $"{orbMana.RechargeSeconds:0.##}초마다 1개"),
             };
         }
 
@@ -1016,12 +1091,6 @@ public sealed class UI_CharacterBook : MonoBehaviour
                 ("중첩당 이동 속도", $"+{passive.Get("MoveBonusPerStack"):0.##%}"),
                 ("미적중 시 초기화", $"{passive.Get("ResetSeconds"):0.##}초"),
             },
-            ClassType.Mage => new[]
-            {
-                ("직접 처치 시", "대기 시간 단축"),
-                ("최대 단축", $"{passive.Get("MaxReduction"):0.##}초"),
-                ("발동 간격", $"{passive.Get("ProcInterval"):0.##}초"),
-            },
             _ => new[] { ("패시브 정보", "없음") },
         };
     }
@@ -1031,7 +1100,8 @@ public sealed class UI_CharacterBook : MonoBehaviour
         MageOrbMana orbMana = page.OrbMana;
         if (orbMana != null)
         {
-            return $"비전 구체를 최대 {orbMana.Max}개 보유한다.\nQ·E·R은 구슬과 마나를 사용한다.\n구슬은 {orbMana.RechargeSeconds:0.##}초마다 1개씩 충전된다.";
+            return $"마법 구슬을 최대 {orbMana.Max}개 보유하고 {orbMana.RechargeSeconds:0.##}초마다 1개씩 회복한다.\n" +
+                $"마나는 최대 {orbMana.MaxMana:0}, 초당 {orbMana.ManaRegenPerSecond:0.##} 회복한다. Q·E·R은 구슬과 마나를 쓴다.";
         }
 
         PassiveData passive = page.Stats != null ? page.Stats.Passive : null;
@@ -1048,8 +1118,6 @@ public sealed class UI_CharacterBook : MonoBehaviour
             ClassType.Crossbow => $"기본 사격 적중 시 증오 획득 (최대 {passive.Get("MaxStacks"):0}중첩)\n" +
                 $"중첩당 기본 공격 피해 +{passive.Get("DamageBonusPerStack"):0.##%}, 이동 속도 +{passive.Get("MoveBonusPerStack"):0.##%}\n" +
                 $"{passive.Get("ResetSeconds"):0.##}초간 증오를 얻지 못하면 초기화",
-            ClassType.Mage => $"직접 처치 시 충격파(우클릭)의 대기 시간과 R의 자원 회복 시간 중 긴 쪽을 단축한다.\n" +
-                $"기본 최대 {passive.Get("MaxReduction"):0.##}초 단축 · 발동 간격 {passive.Get("ProcInterval"):0.##}초",
             _ => string.Empty,
         };
     }
@@ -1173,10 +1241,11 @@ public sealed class UI_CharacterBook : MonoBehaviour
         return text;
     }
 
-    private static void Description(Transform parent, string content, float x, float y, float width, float height, int minSize)
+    private static void Description(Transform parent, string content, float x, float y, float width, float height, int minSize,
+        TextAnchor anchor = TextAnchor.UpperLeft)
     {
         const int fontSize = 18;
-        Text text = Label(parent, content, x, y, width, height, fontSize, PaperSubText, TextAnchor.UpperLeft, FontStyle.Normal);
+        Text text = Label(parent, content, x, y, width, height, fontSize, PaperSubText, anchor, FontStyle.Normal);
         text.lineSpacing = 1.18f;
         text.resizeTextForBestFit = true;
         text.resizeTextMinSize = minSize;

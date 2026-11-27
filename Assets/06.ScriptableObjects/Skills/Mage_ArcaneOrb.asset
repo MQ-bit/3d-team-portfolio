@@ -43,9 +43,6 @@ MonoBehaviour:
   - Key: Windup
     Values:
     - 0.8
-  - Key: Cooldown
-    Values:
-    - 65
   - Key: ProjectileSpeed
     Values:
     - 3.5

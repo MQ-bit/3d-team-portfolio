@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using BoneBreaker;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 [RequireComponent(typeof(PlayerLeveling))]
@@ -76,8 +77,6 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     private Canvas _canvas;
     private CanvasGroup _group;
     private GameObject _panelPrefab;
-    private GameObject _body;
-    private bool _restoreInput;
     private float _openedAt;
     private float _pickedAt;
     private UI_Card _picked;
@@ -115,8 +114,46 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
             return;
         }
 
-        // 후보는 지금 얻을 수 있는 것만 모은다: 배울 수 있는 특성(해금된 칸, 아직 안 배운 칸), 해금된 Q·E·R의 다음 랭크, 최대가 아닌 능력치 강화.
-        // 어떤 항목이든 이전 단계를 거쳐야만 후보가 되므로 뒷단계가 먼저 뜨지 않는다
+        List<Option> options = BuildOptions(hero);
+        string heroName = hero.Class switch
+        {
+            ClassType.Berserker => "Berserker",
+            ClassType.Crossbow => "Ranger",
+            _ => "Mage",
+        };
+        if (options.Count == 0)
+        {
+            _pendingRewards = 0;
+        }
+        else if (Show(heroName, hero.Class, options))
+        {
+            _pendingRewards--;
+            AutoPickForCompanions();
+        }
+    }
+
+    // 동료는 카드를 띄우지 않고, 플레이어와 같은 규칙으로 만든 후보 3장 중 하나를 스스로 고른다 (보상 하나당 한 번)
+    private static void AutoPickForCompanions()
+    {
+        foreach (PartyMember member in Party.Members)
+        {
+            if (member.IsPlayer || member.Object == null || member.Health?.IsAlive == false)
+            {
+                continue;
+            }
+
+            List<Option> options = BuildOptions(member);
+            if (options.Count > 0)
+            {
+                options[UnityEngine.Random.Range(0, options.Count)].Apply();
+            }
+        }
+    }
+
+    // 후보는 지금 얻을 수 있는 것만 모은다: 배울 수 있는 특성(해금된 칸, 아직 안 배운 칸), 해금된 Q·E·R의 다음 랭크, 최대가 아닌 능력치 강화.
+    // 어떤 항목이든 이전 단계를 거쳐야만 후보가 되므로 뒷단계가 먼저 뜨지 않는다
+    private static List<Option> BuildOptions(PartyMember hero)
+    {
         var traits = new List<Option>();
         var pool = new List<Option>();
         if (hero.Object.TryGetComponent(out TraitBook book) && hero.Object.TryGetComponent(out SkillBook skills))
@@ -132,7 +169,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
                 hero.Object.TryGetComponent(out MageOrbMana traitOrbMana);
                 Sprite icon = UI_SkillBar.GetIcon(hero.Object.GetComponent<PlayerMovement>()?.ClassStats, trait.Slot, traitOrbMana);
                 traits.Add(new Option(RewardKind.Trait, icon, trait.DisplayName,
-                    "<size=22>새 특성</size>", trait.Description, () => book.TryLearn(trait)));
+                    "<size=22>새 특성</size>", UIKit.PlayerText(trait.Description), () => book.TryLearn(trait)));
             }
 
             foreach (SkillSlot slot in SkillRankSlots)
@@ -144,7 +181,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         HeroUpgrades upgrades = HeroUpgrades.Current;
         if (upgrades != null && upgrades.Data != null)
         {
-            AddStatOption(pool, hero, upgrades, HeroUpgrade.MaxHealth, "최대 체력", "최대 체력이 증가한다.", "0", "체", hero.Health?.Max ?? 0f);
+            AddStatOption(pool, hero, upgrades, HeroUpgrade.MaxHealth, "최대 체력", "최대 체력이 증가하고 늘어난 만큼 회복한다.", "0", "체", hero.Health?.Max ?? 0f);
             AddStatOption(pool, hero, upgrades, HeroUpgrade.BasicDamage, "기본 공격", "좌클릭·우클릭 피해 배율이 증가한다.", "×0.00", "공", 1f);
             if (hero.Class == ClassType.Mage)
             {
@@ -183,21 +220,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         }
 
         Shuffle(options);
-
-        string heroName = hero.Class switch
-        {
-            ClassType.Berserker => "Berserker",
-            ClassType.Crossbow => "Ranger",
-            _ => "Mage",
-        };
-        if (options.Count == 0)
-        {
-            _pendingRewards = 0;
-        }
-        else if (Show(heroName, hero.Class, options))
-        {
-            _pendingRewards--;
-        }
+        return options;
     }
 
     private static readonly SkillSlot[] SkillRankSlots = { SkillSlot.Q, SkillSlot.E, SkillSlot.R };
@@ -307,14 +330,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
             BuildCard(template, options[index], center + Vector2.right * offset);
         }
 
-
-        _body = PartyControl.Controlled;
-        _restoreInput = _body != null && _body.TryGetComponent(out PlayerMovement movement) && movement.enabled;
-        if (_restoreInput)
-        {
-            CharacterInput.SetEnabled(_body, false);
-        }
-
+        // 몸의 입력 컴포넌트는 끄지 않는다: 끄면 PlayerMovement.OnDisable이 공중 도약(광전사 Q)을 끊는다. 멈춘 동안 입력은 PlayerDeviceInput이 비운다
         _openedAt = Time.unscaledTime;
         TimeControl.Set(this, 0f);
         IsVisible = true;
@@ -508,7 +524,13 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
 
         float age = now - _openedAt;
         _group.alpha = Mathf.Clamp01(age / EnterSeconds);
-        _group.interactable = age >= EnterSeconds + (_cards.Count - 1) * StaggerSeconds;
+        // 공격하며 좌클릭을 누르던 중에 카드가 떠도 확인 없이 골라지지 않게: 잠깐 기다린 뒤, 좌클릭이 떼어져 있을 때만 받기 시작한다
+        // (켜지는 순간 버튼이 떼어져 있으므로 이후의 클릭은 카드를 보고 새로 누른 것이다)
+        if (!_group.interactable && age >= EnterSeconds + (_cards.Count - 1) * StaggerSeconds && age >= UIKit.Theme.LevelUpPickLockSeconds
+            && (Mouse.current == null || !Mouse.current.leftButton.isPressed))
+        {
+            _group.interactable = true;
+        }
         bool anyHovered = false;
         foreach (UI_Card card in _cards)
         {
@@ -549,13 +571,6 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
 
         TimeControl.Release(this);
         IsVisible = false;
-        if (_restoreInput && _body != null)
-        {
-            CharacterInput.SetEnabled(_body, true);
-        }
-
-        _restoreInput = false;
-        _body = null;
         _picked = null;
         _cards.Clear();
     }

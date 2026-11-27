@@ -13,14 +13,19 @@ public class UI_PlayerHealth : MonoBehaviour
     private const float RefreshInterval = 0.25f;
 
     // ---- 맞았을 때 연출 (게임플레이 수치 아님)
-    private const float GhostHoldSeconds = 0.35f;   // 줄어든 부분이 그대로 머무는 시간
-    private const float GhostSpeed = 0.5f;          // 그 뒤 따라 줄어드는 속도 (초당 비율)
     private const float HitFlashSeconds = 0.25f;    // 맞은 순간 테두리가 붉게 번쩍이는 시간
     private const float LowHealthRatio = 0.3f;      // 이 비율 아래면 테두리가 붉게 깜박인다
     private const float LowPulseSpeed = 5f;
+    private const float PercentHoldSeconds = 1.2f;  // 맞은 뒤 남은 체력 % 글자가 또렷이 보이는 시간
+    private const float PercentFadeSeconds = 0.5f;
+    private const float PercentPopSeconds = 0.18f;  // 맞는 순간 글자가 커졌다 돌아오는 시간
+    private const float PercentPopScale = 1.3f;
     private static readonly Color GhostColor = new(1f, 0.72f, 0.55f, 0.9f);
     private static readonly Color HitRimColor = new(1f, 0.30f, 0.26f, 1f);
-    private static readonly Color RecoverySurfaceColor = new(0.86f, 0.14f, 0.19f);
+    private static readonly Color RecoverySurfaceColor = new(0.74f, 0.12f, 0.15f);   // 체력 액체 빨강에 맞춘 수면 색
+    // 구슬 % 글자: 경험치 바 레벨 글자(ExpBarOverlay)와 같은 뼈색·검은 윤곽 (자원 구슬도 같은 값을 쓴다)
+    internal static readonly Color PercentColor = new(0.84f, 0.79f, 0.68f, 1f);
+    internal static readonly Color PercentOutlineColor = new(0f, 0f, 0f, 0.8f);
 
     [SerializeField] private UI_HealthGauge _gauge;
 
@@ -32,11 +37,28 @@ public class UI_PlayerHealth : MonoBehaviour
     private Image _rim;
     private Color _rimColor;
     private float _lastFill = -1f;
-    private float _ghostHoldUntil;
     private float _flashUntil;
+    private Text _percent;
+    private float _percentShownAt = -100f;
+    private float _lastHealthRatio = -1f;
+    private const float HealShowStep = 0.005f;      // 한 프레임에 이만큼(0.5%) 넘게 오르면 회복으로 보고 %를 띄운다
 
     private void Awake()
     {
+        // 구슬 가운데에 맞았을 때만 남은 체력 %를 띄운다 (평소엔 숨김)
+        _percent = UIKit.CreateText("DamagePercent", transform, string.Empty, 24, Color.white, FontStyle.Bold);
+        _percent.alignment = TextAnchor.MiddleCenter;
+        _percent.raycastTarget = false;
+        _percent.horizontalOverflow = HorizontalWrapMode.Overflow;
+        RectTransform percentRect = _percent.rectTransform;
+        percentRect.anchorMin = percentRect.anchorMax = new Vector2(0.5f, 0.5f);
+        percentRect.sizeDelta = new Vector2(140f, 40f);
+        percentRect.anchoredPosition = Vector2.zero;
+        Outline outline = _percent.gameObject.AddComponent<Outline>();
+        outline.effectColor = PercentOutlineColor;
+        outline.effectDistance = new Vector2(1.5f, -1.5f);
+        _percent.color = Color.clear;
+
         Transform fillArea = transform.Find("FillArea");
         _fill = fillArea != null ? fillArea.GetComponentInChildren<Image>() : null;
         Transform frame = transform.Find("Frame");
@@ -50,9 +72,12 @@ public class UI_PlayerHealth : MonoBehaviour
             _ghost.color = GhostColor;
             _ghost.transform.SetAsFirstSibling();
             _refill = new UI_OrbRefill(_fill);
+            _refill.AddWaveLayer(_ghost);
             _gauge.SmoothRecovery = true;
         }
     }
+
+    private void OnDestroy() => _refill?.Dispose();
 
     private void OnEnable()
     {
@@ -73,6 +98,7 @@ public class UI_PlayerHealth : MonoBehaviour
             _current = controlled;
             _gauge.Bind(controlled.GetComponent<IHealth>());
             _lastFill = -1f;
+            _lastHealthRatio = -1f;   // 조종 캐릭터가 바뀐 비율 차이를 회복으로 보지 않게
             if (_refill != null)
             {
                 _refill.Reset();
@@ -91,28 +117,55 @@ public class UI_PlayerHealth : MonoBehaviour
 
         float now = Time.unscaledTime;
         float fill = _fill.fillAmount;
-        if (_lastFill >= 0f && fill < _lastFill - 0.002f)
+        // 피격·회복은 채움이 아니라 실제 체력으로 판단한다 (채움은 여러 프레임에 걸쳐 흘러내리므로 매 프레임 다시 걸린다)
+        IHealth target = _gauge.Health;
+        float healthRatio = target != null && !(target is Object dead && dead == null) && target.Max > 0f ? target.Current / target.Max : -1f;
+        if (_lastHealthRatio >= 0f && healthRatio >= 0f && healthRatio < _lastHealthRatio - 0.0005f)
         {
-            _ghostHoldUntil = now + GhostHoldSeconds;
             _flashUntil = now + HitFlashSeconds;
+            _percentShownAt = now;
         }
 
+        // 회복(포션·흡혈·최대 체력 강화)으로 한 번에 오를 때도 %를 띄운다. 프레임당 조금씩 차는 자연 회복은 띄우지 않는다
+        if (_lastHealthRatio >= 0f && healthRatio > _lastHealthRatio + HealShowStep)
+        {
+            _percentShownAt = now;
+        }
+
+        _lastHealthRatio = healthRatio;
+        UpdatePercent(now);
+
+        // 잔상을 남기지 않는다 (자원 구슬과 같다): 남기면 수면 위에 밝은 층이 따로 떠 보인다. 액체가 부드럽게 내려가는 것으로 충분
+        _ghost.fillAmount = fill;
         _refill.Update(_lastFill >= 0f ? _lastFill : fill, RecoverySurfaceColor);
         _lastFill = fill;
-        if (_ghost.fillAmount < fill)
-        {
-            _ghost.fillAmount = fill;
-        }
-        else if (now >= _ghostHoldUntil)
-        {
-            _ghost.fillAmount = Mathf.MoveTowards(_ghost.fillAmount, fill, GhostSpeed * Time.unscaledDeltaTime);
-        }
 
         if (_rim != null)
         {
             float flash = Mathf.Clamp01((_flashUntil - now) / HitFlashSeconds);
             _rim.color = Color.Lerp(_rimColor, HitRimColor, Mathf.Max(flash, LowHealthPulse(now) * 0.8f));
         }
+    }
+
+    // 맞은 순간 남은 체력 %가 커졌다 돌아오고, 잠시 보인 뒤 흐려진다 (낮은 체력이면 붉은 기를 띤다)
+    private void UpdatePercent(float now)
+    {
+        IHealth health = _gauge.Health;
+        float age = now - _percentShownAt;
+        float visible = 1f - Mathf.Clamp01((age - PercentHoldSeconds) / PercentFadeSeconds);
+        if (health == null || (health is Object unityObject && unityObject == null) || health.Max <= 0f || visible <= 0f)
+        {
+            _percent.color = Color.clear;
+            return;
+        }
+
+        float ratio = Mathf.Clamp01(health.Current / health.Max);
+        _percent.text = $"{ratio * 100f:0.0}%";
+        float pop = Mathf.Clamp01(age / PercentPopSeconds);
+        _percent.rectTransform.localScale = Vector3.one * Mathf.Lerp(PercentPopScale, 1f, pop * pop * (3f - 2f * pop));
+        Color color = PercentColor;
+        color.a = visible;
+        _percent.color = color;
     }
 
     // 체력이 낮을수록(살아 있을 때만) 0~1로 깜박이는 값

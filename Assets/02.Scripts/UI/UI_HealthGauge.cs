@@ -53,9 +53,11 @@ public class UI_HealthGauge : MonoBehaviour
             return;
         }
 
-        if (SmoothRecovery && targetFill > _fill.fillAmount)
+        // 구슬(플레이어 체력)은 액체처럼 차오르고 흘러내린다. 파티 초상화는 아래의 따라가기 속도를 쓴다
+        if (SmoothRecovery)
         {
-            _fill.fillAmount = UI_OrbRefill.SmoothRise(_fill.fillAmount, targetFill);
+            // 피해도 회복처럼: 차오를 때와 같은 속도·곡선으로 부드럽게 내려간다
+            _fill.fillAmount = UI_OrbRefill.SmoothTo(_fill.fillAmount, targetFill);
             return;
         }
 

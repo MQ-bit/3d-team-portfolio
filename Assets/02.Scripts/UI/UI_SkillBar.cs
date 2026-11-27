@@ -245,9 +245,10 @@ public class UI_SkillBar : MonoBehaviour
 
     internal static Sprite GetIcon(ClassStatsData classStats, SkillSlot slot, MageOrbMana orbMana)
     {
-        if (slot == SkillSlot.Passive && orbMana != null && orbMana.PassiveDisplay != null)
+        // 메이지 패시브(마법 시스템)는 마법진 고리 위 구슬 3개 아이콘을 쓴다 (UI_SkillSlot.MagicSystemIcon)
+        if (slot == SkillSlot.Passive && orbMana != null)
         {
-            return orbMana.PassiveDisplay.Icon;
+            return UI_SkillSlot.MagicSystemIcon;
         }
 
         if (classStats == null)

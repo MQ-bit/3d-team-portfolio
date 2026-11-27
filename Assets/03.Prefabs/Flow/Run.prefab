@@ -776,9 +776,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ExpBarOverlay
   _offset: {x: 0, y: 128}
   _size: {x: 560, y: 8}
-  _backColor: {r: 0, g: 0, b: 0, a: 0.55}
-  _fillColor: {r: 0.95, g: 0.88, b: 0.62, a: 1}
-  _textColor: {r: 0.95, g: 0.88, b: 0.62, a: 1}
+  _backColor: {r: 0.03, g: 0.027, b: 0.025, a: 0.92}
+  _fillColor: {r: 0.74, g: 0.68, b: 0.55, a: 1}
+  _textColor: {r: 0.84, g: 0.79, b: 0.68, a: 1}
   _font: {fileID: 0}
   _fontSize: 22
   _sortingOrder: 15

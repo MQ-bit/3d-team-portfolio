@@ -64,7 +64,4 @@ MonoBehaviour:
   - Key: ZoneAmplify
     Values:
     - 1.5
-  - Key: Cooldown
-    Values:
-    - 6
   _effectPrefab: {fileID: 0}

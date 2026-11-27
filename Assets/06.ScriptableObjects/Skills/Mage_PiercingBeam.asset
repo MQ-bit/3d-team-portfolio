@@ -58,9 +58,6 @@ MonoBehaviour:
   - Key: MaxSweepSpeed
     Values:
     - 130
-  - Key: Cooldown
-    Values:
-    - 10
   - Key: OrbCost
     Values:
     - 1

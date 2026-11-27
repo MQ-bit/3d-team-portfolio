@@ -64,12 +64,17 @@ public class UI_SkillSlot : MonoBehaviour
     private const float RiseStacksPerSecond = 14f;   // 중첩이 쌓일 때 보이는 값이 따라가는 속도 (빠르게)
     private const float DrainSeconds = 3.5f;           // 중첩이 사라질 때 가득 찬 상태에서 비는 데 걸리는 시간 (서서히)
     private const float FillEdgeHeight = 2f;
-    // 마법사 패시브: 마름모 안 네 꼭짓점 자리에 마법 구슬(MageOrbMana)을 그린다
-    // 네 꼭짓점 자리에 다 놓을 수 있는 가장 큰 크기: 자리를 대각선 절반(h)의 반쯤(OrbReach 0.5)에 두면 구슬 반지름은
-    // 이웃 구슬과 (h/2)/√2 ≈ 15, 테두리와도 (h/2)/√2 ≈ 15까지가 한계다. 겹침을 피하려고 바닥판 지름 27(반지름 13.5)로 둔다.
-    private const float OrbSize = 23f;
-    private const float OrbBaseSize = 27f;
-    private const float OrbReach = 0.5f;           // 마름모 꼭짓점까지 거리(대각선의 절반)에 대한 구슬 자리의 비율
+    // 마법사 패시브: 책 아이콘(MagicSystemIcon)과 같은 모양으로, 칸에는 마법진 고리를 깔고 그 고리 위 삼각형 자리에 실제 마법 구슬을 그린다
+    // 비율은 아이콘 반폭 기준: 고리 반지름 0.56, 구슬 반지름 0.21 (HUD 칸 60이면 고리 16.8, 구슬 지름 약 12.6)
+    private const float MagicRingRadius = 0.56f;
+    private const float MagicOrbRadius = 0.21f;
+    private const float OrbCoreRatio = 0.85f;       // 바닥판 지름에 대한 알맹이 지름
+    private const float HudOrbRadius = 0.36f;       // HUD 구슬 반지름 (칸 반폭 기준): 마름모 테두리에 걸치도록 책 아이콘보다 크게
+    private const float VertexOrbInset = 1.1f;      // 꼭짓점 쪽 구슬을 반지름의 이만큼 안으로 들인다 (위 구슬이 덜 튀어나오게)
+    private const float RingGlowSpeed = 1.8f;       // 구슬 고리 빛이 숨 쉬는 속도
+    private static Sprite _ringGlowSprite;
+    private static Sprite _ringLineSprite;
+    private const float OrbitSpriteRadius = 0.8f;   // 고리 그림 안에서 고리 반지름 (빛이 바깥으로 번질 여백)
     private const float OrbHeldFlickerSpeed = 14f;
     private static Sprite _pipSprite;
     private static Sprite _orbDisc;
@@ -122,6 +127,10 @@ public class UI_SkillSlot : MonoBehaviour
     private float _fillShown;
     private float _shownStacks;           // 화면에 보여 주는 중첩 수 (쌓일 땐 빠르게 오르고, 줄어들 땐 서서히 내려간다)
     private MageOrbMana _orbMana;         // 마법사면 구슬 수를 보여 준다 (중첩 대신)
+    private Image _ringGlow;              // 마법사 패시브: 구슬 고리 둘레에서 숨 쉬는 보라 빛
+    private Image _ringLine;              // 마법사 패시브: 구슬 3개를 꿰는 가는 빛줄
+    private Sprite _squareMaskSprite;     // 패시브 칸 원래(마름모) 바탕 그림, 원형에서 되돌릴 때 쓴다
+    private static Sprite _roundMaskSprite;
     private readonly System.Collections.Generic.List<UI_OrbView> _orbs = new();
 
     public SkillSlot Slot => _slot;
@@ -476,7 +485,8 @@ public class UI_SkillSlot : MonoBehaviour
             return;
         }
 
-        _icon.sprite = icon;
+        // 메이지 패시브: HUD는 고리만 깔고 실제 구슬을 그 위에 그린다 (책·카드는 구슬까지 그려진 아이콘)
+        _icon.sprite = icon == MagicSystemIcon ? MagicSystemRing : icon;
         _icon.color = icon != null ? Color.white : Color.clear;
     }
 
@@ -612,9 +622,11 @@ public class UI_SkillSlot : MonoBehaviour
         RebuildOrbs(_orbMana != null ? _orbMana.Max : 0);
         if (_icon != null)
         {
-            // 마법사는 구슬이 칸을 채우니 패시브 그림(여세)은 지우고, 다른 직업은 그림을 보여 준다
-            _icon.enabled = _orbMana == null;
+            // 마법사도 아이콘(마법진 고리)을 보여 주고 그 위에 구슬을 올린다
+            _icon.enabled = true;
         }
+
+        ApplyRoundPassive(_orbMana != null);
         _shownStacks = _stacks != null ? _stacks() : _orbMana != null ? _orbMana.Count + _orbMana.ReservedCount : 0;
     }
 
@@ -669,32 +681,76 @@ public class UI_SkillSlot : MonoBehaviour
         }
     }
 
-    // 구슬 자리: 마름모 안 꼭짓점 위치. 3개는 왼쪽·위·오른쪽, 4개는 거기에 아래를 더한다
-    private static Vector2 OrbPosition(int index, int count, float reach)
+    // 구슬 자리: 책 아이콘과 같은 방향(3개면 위·왼쪽 아래·오른쪽 아래)으로, 마름모 테두리(|x|+|y| = 반대각선) 위에 걸친다.
+    // 꼭짓점 방향(위)은 테두리가 뾰족해 많이 튀어나오므로, 꼭짓점에 가까울수록 구슬 반지름만큼 안으로 들인다
+    private static Vector2 OrbPosition(int index, int count, float diamondHalf, float orbRadius)
     {
-        if (count == 1)
-        {
-            return Vector2.zero;
-        }
+        float angle = (90f + index * 360f / Mathf.Max(count, 1)) * Mathf.Deg2Rad;
+        var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+        float spread = Mathf.Abs(direction.x) + Mathf.Abs(direction.y);   // 꼭짓점 방향 1, 변 가운데 방향 √2
+        float vertexness = Mathf.Clamp01(1f - (spread - 1f) / 0.4142f);
+        return direction * (diamondHalf / spread - orbRadius * VertexOrbInset * vertexness);
+    }
 
-        if (count == 2)
-        {
-            return index == 0 ? new Vector2(-reach, 0f) : new Vector2(reach, 0f);
-        }
+    private static Sprite _magicSystemIcon;
+    private static Sprite _magicSystemRing;
 
-        if (count <= 4)
+    /// <summary>
+    /// 마법 시스템(메이지 패시브) 아이콘: 빛나는 마법진 고리 위에 마법 구슬 3개가 삼각형으로 놓인 문양.
+    /// 다른 스킬 아이콘처럼 투명 바탕의 빛나는 보라 문양이라 아이콘 칸(어두운 판) 안에 그대로 들어간다.
+    /// </summary>
+    internal static Sprite MagicSystemIcon => _magicSystemIcon ??= UI_StarShine.DrawSprite(128, (u, v) => MagicSystemIconPixel(u, v, true));
+
+    // HUD 패시브 칸용: 고리만 그리고 구슬은 실제 구슬 수(켜짐·깜박임·충전)를 그 자리에 올린다
+    private static Sprite MagicSystemRing => _magicSystemRing ??= UI_StarShine.DrawSprite(128, (u, v) => MagicSystemIconPixel(u, v, false));
+
+    private static Color MagicSystemIconPixel(float u, float v, bool withOrbs)
+    {
+        const float orbRadius = MagicOrbRadius;
+        const float ringRadius = MagicRingRadius;
+        const float ringWidth = 0.035f;
+        // 코드로 만든 텍스처는 선형 색으로 읽혀 밝게 뜨므로, 다른 아이콘 색과 같아 보이도록 .linear로 바꿔 쓴다
+        Color line = Color.Lerp(MageAccent, Color.white, withOrbs ? 0.25f : 0.45f).linear;
+        float r = Mathf.Sqrt(u * u + v * v);
+
+        // 마법진 고리: 가는 빛줄과 둘레로 번지는 옅은 빛, 안쪽에 더 옅은 고리 하나.
+        // HUD용은 큰 고리를 칸 테두리 위 별도 층(RebuildOrbs의 _ringLine)에 그려 구슬을 꿰므로 여기선 빼고 안쪽 무늬만 그린다
+        float ring = withOrbs ? Mathf.Clamp01(1f - Mathf.Abs(r - ringRadius) / ringWidth) : 0f;
+        float ringGlow = withOrbs ? Mathf.Clamp01(1f - Mathf.Abs(r - ringRadius) / 0.16f) : 0f;
+        // 안쪽 옅은 고리: 아이콘은 큰 고리의 0.62, HUD는 원래 고리 자리(MagicRingRadius)
+        float innerRadius = withOrbs ? ringRadius * 0.62f : MagicRingRadius;
+        float inner = Mathf.Clamp01(1f - Mathf.Abs(r - innerRadius) / (withOrbs ? 0.02f : 0.03f)) * (withOrbs ? 0.45f : 0.6f);
+        float centerGlow = Mathf.Clamp01(1f - r / 0.32f);
+        float alpha = Mathf.Max(ring, ringGlow * ringGlow * 0.35f, inner, centerGlow * centerGlow * 0.5f);
+        Color color = line;
+
+        // 구슬 3개: 위·왼쪽 아래·오른쪽 아래 (고리 위), 둘레로 빛이 번진다
+        for (int i = 0; withOrbs && i < 3; i++)
         {
-            return index switch
+            float angle = (90f + i * 120f) * Mathf.Deg2Rad;
+            float du = u - Mathf.Cos(angle) * ringRadius;
+            float dv = v - Mathf.Sin(angle) * ringRadius;
+            float d = Mathf.Sqrt(du * du + dv * dv);
+            float halo = Mathf.Clamp01(1f - d / (orbRadius * 1.7f));
+            alpha = Mathf.Max(alpha, halo * halo * 0.6f);
+            if (d > orbRadius)
             {
-                0 => new Vector2(-reach, 0f),
-                1 => new Vector2(0f, reach),
-                2 when count == 4 => new Vector2(0f, -reach),
-                _ => new Vector2(reach, 0f),
-            };
+                continue;
+            }
+
+            // 가운데가 밝고 왼쪽 위에 반짝임이 있는 알맹이, 가장자리는 밝은 테두리
+            float t = d / orbRadius;
+            float highlight = Mathf.Clamp01(1f - Mathf.Sqrt((du / orbRadius + 0.32f) * (du / orbRadius + 0.32f)
+                + (dv / orbRadius - 0.34f) * (dv / orbRadius - 0.34f)) / 0.36f);
+            float shade = Mathf.Lerp(0.8f, 1f, 1f - t);
+            color = t > 0.86f
+                ? Color.Lerp(MageAccent, Color.white, 0.55f).linear
+                : Color.Lerp(Color.Lerp(MageAccent, Color.white, 0.2f) * shade, Color.white, highlight * 0.6f).linear;
+            alpha = 1f;
         }
 
-        float angle = (180f - index * 360f / count) * Mathf.Deg2Rad;
-        return new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * reach;
+        color.a = alpha;
+        return color;
     }
 
     private static void EnsureOrbSprites()
@@ -735,30 +791,49 @@ public class UI_SkillSlot : MonoBehaviour
         }
 
         _orbs.Clear();
-        if (count <= 0 || transform.parent is not RectTransform cell)
+        bool show = count > 0 && transform.parent is RectTransform;
+        if (_ringLine != null)
+        {
+            _ringLine.enabled = _ringGlow.enabled = show;
+        }
+
+        if (!show || transform.parent is not RectTransform cell)
         {
             return;
         }
 
         EnsureOrbSprites();
-        float reach = ((RectTransform)transform).rect.size.x * 0.7071f * OrbReach;
+        // 칸은 45도 돌아 있어 셀 기준 마름모 반대각선은 반폭 × √2다. 구슬은 그 테두리 위에 걸친다
+        float half = ((RectTransform)transform).rect.size.x * 0.5f;
+        float reach = half * 1.4142f;
+        float orbBaseSize = half * HudOrbRadius * 2f;
+        float orbSize = orbBaseSize * OrbCoreRatio;
+
+        // 구슬들을 꿰는 원형 고리: 구슬 중심까지의 평균 거리를 반지름으로, 칸(테두리)보다 위·구슬보다 아래에 깐다
+        float orbit = 0f;
+        for (int i = 0; i < count; i++)
+        {
+            orbit += OrbPosition(i, count, reach, orbBaseSize * 0.5f).magnitude / count;
+        }
+
+        EnsureOrbitRing(cell, orbit);
         for (int i = 0; i < count; i++)
         {
             RectTransform root = UI_StarShine.CreateRect("PassiveOrb", cell);
-            root.sizeDelta = Vector2.one * OrbBaseSize;
-            root.anchoredPosition = OrbPosition(i, count, reach);
+            root.sizeDelta = Vector2.one * orbBaseSize;
+            root.anchoredPosition = OrbPosition(i, count, reach, orbBaseSize * 0.5f);
 
             // 어두운 바닥판 위에 알맹이·테두리·회복 진행 테두리를 쌓는다
             Image back = UI_StarShine.CreateImage("Base", root, _orbDisc);
             back.color = new Color(0.05f, 0.03f, 0.08f, 0.96f);
-            back.rectTransform.sizeDelta = Vector2.one * OrbBaseSize;
+            back.rectTransform.sizeDelta = Vector2.one * orbBaseSize;
             var view = new UI_OrbView { Root = root };
             view.Core = UI_StarShine.CreateImage("Core", root, _orbCore);
-            view.Core.rectTransform.sizeDelta = Vector2.one * OrbSize;
+            view.Core.rectTransform.sizeDelta = Vector2.one * orbSize;
             view.Ring = UI_StarShine.CreateImage("Ring", root, _orbRing);
-            view.Ring.rectTransform.sizeDelta = Vector2.one * OrbBaseSize;
+            view.Ring.rectTransform.sizeDelta = Vector2.one * orbBaseSize;
             view.Progress = UI_StarShine.CreateImage("Progress", root, _orbRing);
-            view.Progress.rectTransform.sizeDelta = Vector2.one * OrbBaseSize;
+            view.Progress.rectTransform.sizeDelta = Vector2.one * orbBaseSize;
             view.Progress.type = Image.Type.Filled;
             view.Progress.fillMethod = Image.FillMethod.Radial360;
             view.Progress.fillOrigin = (int)Image.Origin360.Top;
@@ -767,12 +842,85 @@ public class UI_SkillSlot : MonoBehaviour
         }
     }
 
+    // 마법사 패시브 칸만 원형: 마름모 바탕(IconMask)을 원으로 바꾸고 청동 마름모 테두리를 끈다 (구슬을 꿰는 고리가 원 테두리가 된다).
+    // 다른 직업이면 원래 마름모로 되돌린다
+    private void ApplyRoundPassive(bool round)
+    {
+        if (_slot != SkillSlot.Passive || transform.Find("IconMask") is not RectTransform maskRect
+            || !maskRect.TryGetComponent(out Image mask))
+        {
+            return;
+        }
+
+        if (_squareMaskSprite == null && mask.sprite != RoundMaskSprite)
+        {
+            _squareMaskSprite = mask.sprite;
+        }
+
+        mask.sprite = round ? RoundMaskSprite : _squareMaskSprite;
+        // Start보다 먼저 묶일 수 있어 _border 대신 직접 찾는다
+        if (transform.Find("Border") is RectTransform borderRect && borderRect.TryGetComponent(out Image border))
+        {
+            border.enabled = !round;
+        }
+    }
+
+    private static Sprite RoundMaskSprite => _roundMaskSprite ??= UI_StarShine.DrawSprite(128, (u, v) =>
+        new Color(1f, 1f, 1f, Mathf.Clamp01((1f - Mathf.Sqrt(u * u + v * v)) * 64f)));
+
+    // 구슬 고리 층: 숨 쉬는 빛 띠와 가는 빛줄 두 장. 칸 바로 다음 순서에 둬서 칸 테두리 위, 구슬 아래에 그려진다
+    private void EnsureOrbitRing(RectTransform cell, float orbit)
+    {
+        if (_ringLine == null)
+        {
+            _ringGlowSprite ??= UI_StarShine.DrawSprite(64, (u, v) =>
+            {
+                float band = Mathf.Clamp01(1f - Mathf.Abs(Mathf.Sqrt(u * u + v * v) - OrbitSpriteRadius) / 0.1f);
+                return new Color(1f, 1f, 1f, band * band * (3f - 2f * band));
+            });
+            _ringLineSprite ??= UI_StarShine.DrawSprite(128, (u, v) =>
+            {
+                float d = Mathf.Abs(Mathf.Sqrt(u * u + v * v) - OrbitSpriteRadius);
+                float line = Mathf.Clamp01(1f - d / 0.03f);
+                float soft = Mathf.Clamp01(1f - d / 0.09f);
+                return new Color(1f, 1f, 1f, Mathf.Max(line, soft * soft * 0.4f));
+            });
+            _ringGlow = CreateOrbitImage("OrbitGlow", cell, _ringGlowSprite);
+            _ringLine = CreateOrbitImage("OrbitLine", cell, _ringLineSprite);
+        }
+
+        float size = orbit * 2f / OrbitSpriteRadius;
+        _ringGlow.rectTransform.sizeDelta = _ringLine.rectTransform.sizeDelta = Vector2.one * size;
+        int index = transform.GetSiblingIndex();
+        _ringGlow.transform.SetSiblingIndex(index + 1);
+        _ringLine.transform.SetSiblingIndex(index + 2);
+        _ringLine.color = Color.Lerp(_accent, Color.white, 0.45f);
+    }
+
+    private static Image CreateOrbitImage(string objectName, RectTransform cell, Sprite sprite)
+    {
+        Image image = UIKit.CreateImage(objectName, cell, sprite, Color.clear);
+        image.raycastTarget = false;
+        // 셀의 레이아웃 그룹이 위치를 건드리지 않게 한다
+        image.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+        RectTransform rect = image.rectTransform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = Vector2.zero;
+        return image;
+    }
+
     // 켜진 구슬은 밝게, 시전이 잡아 둔 구슬은 깜박이게, 다시 생기는 구슬은 커지며 테두리가 한 바퀴 돌고, 빈 구슬은 어둡게
     private void RefreshOrbs()
     {
         if (_orbMana == null)
         {
             return;
+        }
+
+        if (_ringGlow != null)
+        {
+            float breath = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * RingGlowSpeed);
+            _ringGlow.color = new Color(_accent.r, _accent.g, _accent.b, Mathf.Lerp(0.15f, 0.32f, breath));
         }
 
         int max = _orbMana.Max;

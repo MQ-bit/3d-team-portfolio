@@ -122,6 +122,17 @@ namespace BoneBreaker
             return image;
         }
 
+        /// <summary>
+        /// 에셋 설명을 화면에 보여 줄 문장으로 바꾼다: 기획 표시용 "(가안)"·"(가안, …)"을 뺀다.
+        /// 에셋에는 팀 규칙대로 가안 표시를 남기고, 플레이어 화면에서만 지운다.
+        /// </summary>
+        public static string PlayerText(string text)
+        {
+            return string.IsNullOrEmpty(text)
+                ? text
+                : System.Text.RegularExpressions.Regex.Replace(text, @"\s*\(가안[^)]*\)", string.Empty).Trim();
+        }
+
         public static Text CreateText(string name, Transform parent, string content, int size, Color color, FontStyle style = FontStyle.Normal)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Text));
