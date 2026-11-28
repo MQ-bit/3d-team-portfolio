@@ -1,4 +1,3 @@
-using BoneBreaker.Indicators;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -12,8 +11,7 @@ namespace BoneBreaker
     /// 휠 배치: 왼쪽 공격, 위 회피, 오른쪽 이동, 아래 방어.
     /// 핑은 공통 창구 Pings.Board로만 찍는다 (대상 붙이기는 보드가 맡는다, 공통 인터페이스 8-1).
     /// 11/28: 핑 위치는 스킬 조준과 같은 계산(SkillAimView.CursorOnGround, 조종 영웅 발 높이 평면)으로 정한다.
-    /// 예전엔 커서 레이가 처음 닿는 면에 찍어 벽 윗면에 핑이 올라갔다. 누르는 동안 그 자리에 핑이 붙는 범위(PingSnapRadius)를
-    /// 스킬 범위처럼 바닥 표시(GroundIndicator, 조종 영웅 직업 색)로 보여 주고, 휠에서 고른 핑 종류 색으로 바꾼다.
+    /// 예전엔 커서 레이가 처음 닿는 면에 찍어 벽 윗면에 핑이 올라갔다. 찍은 뒤의 범위는 PingBuffZones가 바닥 표시(GroundIndicator)로 그린다.
     /// </summary>
     public class PingInput : MonoBehaviour
     {
@@ -36,7 +34,6 @@ namespace BoneBreaker
         private Vector2 _wheelCenter;
         private Vector3 _worldPoint;
         private Key _openKey;
-        private GroundIndicator _area;
 
         public bool IsOpen => _open;
 
@@ -105,15 +102,6 @@ namespace BoneBreaker
             if (_slowed && Time.unscaledTime - _shownAt > _rules.PingWheelMaxSeconds)
                 SetSlow(false);
 
-            // 바닥 표시 색을 휠에서 가리키는 핑 종류로 (가운데 = 취소는 직업 색)
-            if (_wheelShown && _area != null)
-            {
-                if (TryPick(offset, out PingType hovered))
-                    TintArea(hovered);
-                else
-                    _area.ResetColor();
-            }
-
             if (!held)
             {
                 bool quickTap = !_wheelShown;
@@ -155,7 +143,6 @@ namespace BoneBreaker
             _wheelShown = false;
             _openedAt = Time.unscaledTime;
             _wheelCenter = screen;
-            ShowArea(Party.Player.Class);
         }
 
         private void Close()
@@ -163,25 +150,6 @@ namespace BoneBreaker
             _open = false;
             _wheelShown = false;
             SetSlow(false);
-            GroundIndicator.Release(ref _area);
-        }
-
-        // 핑이 붙는 범위를 스킬 범위처럼 바닥에 보인다. 색은 지금 고른 핑 종류 (톡 누르기 = 공격)
-        private void ShowArea(ClassType classType)
-        {
-            SkillAimView aim = SkillAimView.Current;
-            IndicatorStyle style = aim != null ? aim.GetStyle(classType) : null;
-            if (style == null)
-                return;
-
-            _area = GroundIndicator.Get(style, gameObject).Circle(_worldPoint, _rules.PingSnapRadius).SetFill(1f);
-            TintArea(PingType.Attack);
-        }
-
-        private void TintArea(PingType type)
-        {
-            if (_area != null)
-                _area.SetColor(PingNames.ColorOf(type));
         }
 
         private void SetSlow(bool slow)

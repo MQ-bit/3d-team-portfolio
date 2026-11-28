@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BoneBreaker.Indicators;
 using UnityEngine;
 
 namespace BoneBreaker
@@ -11,14 +12,13 @@ namespace BoneBreaker
     /// - 공격 핑: 무리 반경의 옅은 원판 + 테두리 (안의 적이 받는 피해 증가)
     /// - 이동 핑: 도착 반경(MoveArriveDistance)의 옅은 원판 + 테두리, 핑으로 모이는 물결, 플레이어에서 핑까지 옅은 안내 선 (핑 쪽으로 가면 빨라짐)
     /// 핑이 약해질수록(Strength) 함께 옅어진다. 반경은 PingBuffData(가안)에서 읽고, 색·투명도·물결 속도는 연출 파라미터.
+    /// 11/28 (송재현): 원판·테두리를 스킬 범위와 같은 바닥 표시(GroundIndicator, 조종 영웅 직업 스타일 + 핑 색)로 바꿨다.
+    /// 차오른 정도(Fill)가 핑 세기(Strength)라서 핑이 약해질수록 비워진다. 물결·안내 선은 그대로 둔다.
     /// </summary>
     public sealed class PingBuffZones : MonoBehaviour
     {
         private const int Segments = 48;
         private const float GroundOffset = 0.15f;      // 연출값: 울퉁불퉁한 바닥 타일과 겹쳐 줄무늬가 생기지 않게 띄운다
-        private const float DiscCenterAlpha = 0.03f;   // 연출값: 원판 가운데 투명도
-        private const float DiscEdgeAlpha = 0.13f;     // 연출값: 원판 가장자리 투명도
-        private const float OutlineAlpha = 0.35f;      // 연출값
         private const float RippleAlpha = 0.4f;        // 연출값
         private const float GuideAlpha = 0.3f;         // 연출값
         private const float RippleSeconds = 1.8f;      // 연출값: 물결 한 번의 길이
@@ -29,10 +29,7 @@ namespace BoneBreaker
         private sealed class Zone
         {
             public GameObject Root;
-            public Mesh Mesh;
-            public Color[] Colors;
-            public Transform Disc;
-            public LineRenderer Outline;
+            public GroundIndicator Area;
             public LineRenderer Ripple;
             public LineRenderer Guide;
         }
@@ -95,7 +92,6 @@ namespace BoneBreaker
         {
             float radius;
             int rippleDirection;   // 1 = 바깥으로, -1 = 안으로
-            bool outline = true;
             switch (ping.Type)
             {
                 case PingType.Defend:
@@ -105,7 +101,6 @@ namespace BoneBreaker
                 case PingType.Avoid:
                     radius = _data.AvoidRange;
                     rippleDirection = 1;
-                    outline = false;   // 12m는 넓어서 테두리 없이 옅게만
                     break;
                 case PingType.Attack:
                     if (!IsEnemyOrGround(ping.Kind))
@@ -135,19 +130,26 @@ namespace BoneBreaker
             Vector3 center = ping.Point;   // 찍은 땅 자리에 고정 (대상을 따라가지 않는다)
             center.y += GroundOffset;
 
-            zone.Disc.gameObject.SetActive(radius > 0f);
+            // 바닥 범위: 스킬 범위와 같은 바닥 표시. 차오른 정도 = 핑 세기 (약해질수록 비워진다)
             if (radius > 0f)
             {
-                zone.Disc.position = center;
-                zone.Disc.localScale = new Vector3(radius, 1f, radius);
-                SetDiscColor(zone, color, fade);
-            }
+                if (zone.Area == null)
+                {
+                    IndicatorStyle style = ZoneStyle();
+                    if (style != null)
+                    {
+                        zone.Area = GroundIndicator.Get(style, gameObject);
+                    }
+                }
 
-            zone.Outline.enabled = outline && radius > 0f;
-            if (zone.Outline.enabled)
+                if (zone.Area != null)
+                {
+                    zone.Area.Circle(ping.Point, radius).SetFill(fade).SetColor(color);
+                }
+            }
+            else
             {
-                SetCircle(zone.Outline, center, radius);
-                SetAlpha(zone.Outline, color, OutlineAlpha * fade);
+                GroundIndicator.Release(ref zone.Area);
             }
 
             // 물결: 버프를 받는 방향으로 흐른다
@@ -196,17 +198,6 @@ namespace BoneBreaker
             var zone = new Zone { Root = new GameObject("PingBuffZone") };
             zone.Root.transform.SetParent(transform, false);
 
-            var disc = new GameObject("Disc");
-            disc.transform.SetParent(zone.Root.transform, false);
-            zone.Disc = disc.transform;
-            zone.Mesh = CreateDiscMesh(out zone.Colors);
-            disc.AddComponent<MeshFilter>().sharedMesh = zone.Mesh;
-            MeshRenderer renderer = disc.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = GetMaterial();
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-
-            zone.Outline = CreateLine(zone.Root, "Outline", true);
             zone.Ripple = CreateLine(zone.Root, "Ripple", true);
             if (guide)
             {
@@ -219,54 +210,18 @@ namespace BoneBreaker
 
         private static void Release(Zone zone)
         {
+            GroundIndicator.Release(ref zone.Area);
             if (zone.Root != null)
             {
                 Destroy(zone.Root);
             }
-
-            if (zone.Mesh != null)
-            {
-                Destroy(zone.Mesh);
-            }
         }
 
-        // 반지름 1인 원판. 가운데 정점 하나 + 둘레 Segments개. 색은 SetDiscColor가 칠한다
-        private static Mesh CreateDiscMesh(out Color[] colors)
+        // 바닥 표시 모양: 스킬 조준과 같은 조종 영웅 직업 스타일 (색은 핑 색으로 덮는다). 조준기가 없는 씬이면 null
+        private static IndicatorStyle ZoneStyle()
         {
-            var vertices = new Vector3[Segments + 1];
-            colors = new Color[Segments + 1];
-            int[] triangles = new int[Segments * 3];
-            vertices[0] = Vector3.zero;
-            for (int i = 0; i < Segments; i++)
-            {
-                float angle = i * Mathf.PI * 2f / Segments;
-                vertices[i + 1] = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                triangles[i * 3] = 0;
-                triangles[i * 3 + 1] = (i + 1) % Segments + 1;
-                triangles[i * 3 + 2] = i + 1;
-            }
-
-            var mesh = new Mesh { name = "PingBuffZoneDisc" };
-            mesh.vertices = vertices;
-            mesh.colors = colors;
-            mesh.triangles = triangles;
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
-        private static void SetDiscColor(Zone zone, Color color, float fade)
-        {
-            Color center = color;
-            center.a = DiscCenterAlpha * fade;
-            Color edge = color;
-            edge.a = DiscEdgeAlpha * fade;
-            zone.Colors[0] = center;
-            for (int i = 1; i < zone.Colors.Length; i++)
-            {
-                zone.Colors[i] = edge;
-            }
-
-            zone.Mesh.colors = zone.Colors;
+            SkillAimView aim = SkillAimView.Current;
+            return aim != null && Party.HasPlayer ? aim.GetStyle(Party.Player.Class) : null;
         }
 
         private LineRenderer CreateLine(GameObject parent, string lineName, bool loop)
