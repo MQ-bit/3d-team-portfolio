@@ -17,7 +17,7 @@ namespace BoneBreaker
     /// 11/28 (송재현) 전체 지도: 미니맵을 클릭하면 화면 가운데에 맵 전체를 크게 띄운다 (같은 텍스처·같은 아이콘 규칙, 가 본 곳만 밝다).
     /// 캐릭터 책처럼 열려 있는 동안 게임을 멈추고(TimeControl, 멈춘 동안 조작 입력이 비워진다) 아무 곳이나 클릭하거나 Esc를 누르면 닫는다.
     /// </summary>
-    public sealed class MinimapView : MonoBehaviour, IPointerClickHandler
+    public sealed class MinimapView : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
     {
         // 전체 지도 연출 값: 캔버스 정렬(HUD 위·결과 화면 아래), 지도가 차지할 최대 크기(기준 해상도 px), 판 여백, 아이콘 배율
         private const int FullMapSortingOrder = 90;
@@ -116,6 +116,7 @@ namespace BoneBreaker
 
         private void OnDisable()
         {
+            UIPointerBlock.Exit(this);
             CloseFullMap();
         }
 
@@ -230,6 +231,11 @@ namespace BoneBreaker
         }
 
         // ── 전체 지도 ──
+
+        // 미니맵 위에서는 좌·우클릭이 공격으로 나가지 않는다 (눌러서 전체 지도를 열 때 평타가 나가지 않게)
+        public void OnPointerEnter(PointerEventData eventData) => UIPointerBlock.Enter(this);
+
+        public void OnPointerExit(PointerEventData eventData) => UIPointerBlock.Exit(this);
 
         public void OnPointerClick(PointerEventData eventData)
         {
