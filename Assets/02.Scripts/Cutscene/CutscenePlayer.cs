@@ -6,7 +6,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 컷신 씬(오프닝·엔딩) 공용 진행기. Timeline을 재생하고, 끝나면 다음 씬을 불러온다.
-/// - 건너뛸 수 없다 (11/28 송재현). 대신 마우스 버튼(패드 A)을 누르고 있으면 2배속으로 재생하고, 그동안 안내 자리에 "▶▶ 2배속"을 띄운다.
+/// - 건너뛸 수 없다 (11/28 송재현). 대신 마우스 버튼(패드 A)을 누르고 있으면 2배속으로 재생하고, 그동안 오른쪽 위에 배속 중 표시(UI_SpeedBadge)를 띄운다.
+///   안내 자리에는 시작하고 잠깐만 배속 방법을 알려 준다.
 /// - 카메라 진동: 연출 코드가 Shake를 부르면 Timeline이 움직이는 카메라 리그의 자식(카메라)만 흔든다.
 /// 연출 코드(OpeningCutscene 등)가 재생 전에 할 일(캐릭터 배치·바인딩)이 있으면 autoPlay를 끄고 Play를 직접 부른다.
 /// 끝나면 Finished를 한 번 올린다 (엔딩 뒤 결과 화면 등). 다음 씬을 비워 두면 Finished만 올린다.
@@ -15,7 +16,6 @@ using UnityEngine.UI;
 public sealed class CutscenePlayer : MonoBehaviour
 {
     private const float FastSpeed = 2f;
-    private const string FastHintText = "▶▶ 2배속";
     private const string IntroHintText = "클릭하고 있으면 2배속";
     private const float IntroHintSeconds = 3f;
     private const float ShakeFrequency = 22f;
@@ -28,7 +28,7 @@ public sealed class CutscenePlayer : MonoBehaviour
     [SerializeField] private Transform _shakeTarget;
     [Tooltip("화면을 덮는 검은 판 (11/28: 건너뛰기를 없애 지금은 쓰지 않는다)")]
     [SerializeField] private CanvasGroup _fade;
-    [Tooltip("배속 안내 (누르고 있는 동안 뜬다)")]
+    [Tooltip("배속 방법 안내 (시작하고 잠깐 뜬다)")]
     [SerializeField] private CanvasGroup _skipHint;
     [Tooltip("끝나면 불러올 씬. 비우면 불러오지 않는다")]
     [SerializeField] private string _nextScene;
@@ -156,6 +156,7 @@ public sealed class CutscenePlayer : MonoBehaviour
             return;
         }
 
+        UI_SpeedBadge.Report(_speed > 1f);
         float speed = AnyHeld() ? FastSpeed : 1f;
         if (!Mathf.Approximately(speed, _speed) && _director != null && _director.playableGraph.IsValid()
             && _director.playableGraph.GetRootPlayableCount() > 0)
@@ -166,14 +167,14 @@ public sealed class CutscenePlayer : MonoBehaviour
 
         if (_skipHint != null)
         {
-            // 시작하고 잠깐은 배속 방법을 알려 주고, 그 뒤로는 누르고 있는 동안만 배속 표시
+            // 시작하고 잠깐 배속 방법을 알려 준다 (배속 중 표시는 UI_SpeedBadge가 띄운다)
             bool intro = Time.unscaledTime < _introHintUntil && _speed <= 1f;
             if (_hintText != null)
             {
-                _hintText.text = intro ? IntroHintText : FastHintText;
+                _hintText.text = IntroHintText;
             }
 
-            float target = _speed > 1f || intro ? 1f : 0f;
+            float target = intro ? 1f : 0f;
             _skipHint.alpha = Mathf.MoveTowards(_skipHint.alpha, target, Time.unscaledDeltaTime * 6f);
         }
     }

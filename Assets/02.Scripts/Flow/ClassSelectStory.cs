@@ -178,6 +178,7 @@ namespace BoneBreaker
         {
             // 연출 중에만, 누르고 있는 동안 2배속. 경비병 애니메이션 그래프도 같은 배속으로 돈다
             _speed = (!Ready || _escaping) && Time.unscaledTime >= _speedArmedAt && CutscenePlayer.AnyHeld() ? FastSpeed : 1f;
+            UI_SpeedBadge.Report(_speed > 1f);   // 배속 중 표시 (11/28 송재현)
             if (_guardGraph.IsValid() && _guardGraph.GetRootPlayableCount() > 0)
             {
                 _guardGraph.GetRootPlayable(0).SetSpeed(_speed);

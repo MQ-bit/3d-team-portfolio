@@ -25,6 +25,8 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     private const int TipHintSize = 16;
     private static readonly Color TipFill = new(0.06f, 0.05f, 0.05f, 0.94f);
     private static readonly Color TipBorder = new(0.62f, 0.55f, 0.45f, 0.9f);
+    private const int TipSortingOrder = 300;   // HUD·안내·미니맵 전체 지도(90)보다 앞
+    private static readonly Vector3[] Corners = new Vector3[4];
     private static RectTransform _tip;
     private static Text _tipText;
     private static UI_SkillSlot _tipOwner;
@@ -286,12 +288,12 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         _tipText.text = text;
         _tip.sizeDelta = new Vector2(TipWidth, _tipText.preferredHeight + 22f);
 
-        // 칸 바로 위 가운데. 화면 밖으로 나가지 않게 좌우를 자른다
+        // 칸 가운데 위. 체력·자원 구슬과 받침 등 하단 HUD 전체보다 위에 띄우고, 화면 밖으로 나가지 않게 좌우를 자른다
         var slotRect = (RectTransform)transform;
-        Vector3[] corners = new Vector3[4];
-        slotRect.GetWorldCorners(corners);
+        slotRect.GetWorldCorners(Corners);
         var parent = (RectTransform)_tip.parent;
-        Vector2 top = parent.InverseTransformPoint((corners[1] + corners[2]) * 0.5f);
+        Vector2 top = parent.InverseTransformPoint((Corners[1] + Corners[2]) * 0.5f);
+        top.y = Mathf.Max(top.y, BottomHudTop(parent));
         Rect bounds = parent.rect;
         float half = TipWidth * 0.5f + 8f;
         top.x = Mathf.Clamp(top.x, bounds.xMin + half, bounds.xMax - half);
@@ -299,6 +301,24 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         _tip.SetAsLastSibling();
         _tip.gameObject.SetActive(true);
         _tipOwner = this;
+    }
+
+    // 하단 HUD(맨 위 캔버스 바로 아래 자식 중 화면 아래에 붙은 것: 스킬바·체력·자원·구슬 받침)의 가장 높은 윗변 (parent 기준)
+    private float BottomHudTop(RectTransform parent)
+    {
+        float top = float.NegativeInfinity;
+        foreach (Transform child in parent)
+        {
+            if (child == _tip || !child.gameObject.activeInHierarchy || child is not RectTransform rect || rect.anchorMax.y > 0.01f)
+            {
+                continue;
+            }
+
+            rect.GetWorldCorners(Corners);
+            top = Mathf.Max(top, parent.InverseTransformPoint(Corners[1]).y, parent.InverseTransformPoint(Corners[2]).y);
+        }
+
+        return top;
     }
 
     private void HideTip()
@@ -334,6 +354,10 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         _tip = border.rectTransform;
         _tip.anchorMin = _tip.anchorMax = new Vector2(0.5f, 0.5f);
         _tip.pivot = new Vector2(0.5f, 0f);
+        // 따로 맨 앞에 그린다 (다른 HUD 캔버스·안내 말풍선에 가리지 않게). 레이캐스터가 없어 마우스를 가로채지 않는다
+        Canvas tipCanvas = _tip.gameObject.AddComponent<Canvas>();
+        tipCanvas.overrideSorting = true;
+        tipCanvas.sortingOrder = TipSortingOrder;
         Image fill = UIKit.CreateImage("Fill", _tip, null, TipFill);
         UIKit.Stretch(fill.rectTransform, 2f);
         _tipText = UIKit.CreateText("Text", _tip, string.Empty, TipBodySize, UIKit.Theme.Text);
