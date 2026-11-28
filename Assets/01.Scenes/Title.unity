@@ -249,6 +249,12 @@ MonoBehaviour:
     \uB358\uC804\uC744 \uD0C8\uCD9C\uD558\uB77C"
   _classSelectSceneName: ClassSelect
   _background: {fileID: 0}
+  _sentinel: {fileID: 21300000, guid: ffa7332fd3a04564db5259ae54850fce, type: 3}
+  _sentinelBase: {fileID: 21300000, guid: b020287af0d43dc4799761b8b8c666ba, type: 3}
+  _skull: {fileID: 21300000, guid: 5b832bad0ac20aa48aaf6b4b75179c37, type: 3}
+  _titleLogo: {fileID: 21300000, guid: 49cda49fbbecf9c43a68d45edd113e95, type: 3}
+  _menuFrame: {fileID: 21300000, guid: 6fbfce2a80bc23940882bb1bcf1878c7, type: 3}
+  _menuDivider: {fileID: 21300000, guid: 602497f8a223ea7428e67f1d02215a98, type: 3}
 --- !u!114 &719163818
 MonoBehaviour:
   m_ObjectHideFlags: 0
