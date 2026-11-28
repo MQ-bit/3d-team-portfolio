@@ -33,15 +33,15 @@ MonoBehaviour:
   _specialMinGapSeconds: 4
   _specialRules:
   - Type: 1
-    UnlockProgress: 0.2
+    UnlockProgress: 0.1
     MaxAtOnce: 1
     RespawnSeconds: 6
   - Type: 2
-    UnlockProgress: 0.4
+    UnlockProgress: 0.3
     MaxAtOnce: 1
     RespawnSeconds: 6
   - Type: 4
-    UnlockProgress: 0.6
+    UnlockProgress: 0.5
     MaxAtOnce: 1
     RespawnSeconds: 6
   _bomberUnlockProgress: 0.5
