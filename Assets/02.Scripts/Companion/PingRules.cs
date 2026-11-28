@@ -263,9 +263,52 @@ namespace BoneBreaker
                 Duration = 10f,
                 Replies = new[] { "뒤 정리하고 간다!", "먼저 갈게!", "이동할게." },
             };
-            t[(PingType.Move, PingTargetKind.Minion)] = Invalid("…", "싸우려면 공격으로!");
-            t[(PingType.Move, PingTargetKind.Brute)] = Invalid("…", "싸우려면 공격으로!");
-            t[(PingType.Move, PingTargetKind.Rogue)] = Invalid("…", "싸우려면 공격으로!");
+            // 11/28 (송재현): 적에 찍은 이동 = "저 적한테 붙어" (예전에는 의미 없음 "싸우려면 공격으로!").
+            // 공격 핑과 비슷하게 그 적(무리)의 공격 점수를 올리되, 먼저 그 적 곁(대상 위치, Leash 안)까지 달려가 붙어서 싸운다.
+            // 공격 핑보다 집중은 조금 약하고(FocusBonus 0.6), 대신 자리 잡기(Anchor)가 있어 멀리 있는 적에게도 바로 다가간다
+            t[(PingType.Move, PingTargetKind.Minion)] = new PingRule
+            {
+                PlayerLine = "저 무리 쪽으로 붙어!",
+                SoloLine = "저 무리까지 같이 달려가 줄 동료가 있으면 좋을 텐데…",
+                Anchor = PingAnchor.Point,
+                AnchorBonus = 0.9f,
+                Leash = 3f,
+                Focus = PingFocus.Area,
+                AreaRadius = 4f,
+                FocusBonus = 0.6f,
+                End = PingEnd.ClusterThin,
+                Hold = 2f,
+                Duration = 7f,
+                Replies = new[] { "달려든다!", "가까이서 쏠게!", "가서 터뜨릴게." },
+            };
+            t[(PingType.Move, PingTargetKind.Brute)] = new PingRule
+            {
+                PlayerLine = "{0}한테 붙어!",
+                SoloLine = "{0}한테 같이 붙어 줄 동료가 있었으면…",
+                Anchor = PingAnchor.Point,
+                AnchorBonus = 0.9f,
+                Leash = 3f,
+                Focus = PingFocus.Single,
+                FocusBonus = 0.6f,
+                End = PingEnd.TargetDead,
+                Hold = 2f,
+                Duration = 6f,
+                Replies = new[] { "코앞까지 간다!", "붙어서 쏠게!", "가까이 갈게." },
+            };
+            t[(PingType.Move, PingTargetKind.Rogue)] = new PingRule
+            {
+                PlayerLine = "{0} 쫓아가!",
+                SoloLine = "{0}를 같이 쫓아 줄 동료가 있었으면…",
+                Anchor = PingAnchor.Point,
+                AnchorBonus = 0.9f,
+                Leash = 3f,
+                Focus = PingFocus.Single,
+                FocusBonus = 0.7f,
+                End = PingEnd.TargetDead,
+                Hold = 2f,
+                Duration = 6f,
+                Replies = new[] { "놓치지 않는다!", "따라붙을게!", "쫓아갈게." },
+            };
             t[(PingType.Move, PingTargetKind.Ally)] = new PingRule
             {
                 PlayerLine = "{0}한테 가!",
