@@ -40,10 +40,29 @@ namespace BoneBreaker
             Open
         }
 
+        // 글자 연출 (게임플레이 수치 아님, 실제 시간). 레벨업 카드 등장·구슬 % 팝과 같은 말씨
+        private const float EnterSeconds = 0.24f;
+        private const float EnterStartScale = 0.93f;
+        private const float ExitSeconds = 0.5f;
+        private const float PopSeconds = 0.18f;
+        private const float PopScale = 1.12f;          // 초가 바뀔 때
+        private const float UrgentSeconds = 5f;        // 이 초부터 붉게 강조
+        private const float UrgentPopScale = 1.28f;
+        private const float UrgentColorBlend = 0.6f;   // 대기 금색에 HUD 빨강을 섞는 정도
+        private const float OpenPopSeconds = 0.32f;
+        private const float OpenPopScale = 1.35f;
+        private static readonly Color ShadeColor = new Color(0f, 0f, 0f, 0.6f);
+
         private Phase _phase = Phase.Waiting;
         private float _remaining;
         private float _openedAt;
         private Text _label;
+        private CanvasGroup _group;
+        private float _shownAt;
+        private int _shownSecond = -1;
+        private float _popAt = float.NegativeInfinity;
+        private float _popScale = 1f;
+        private float _popSeconds = PopSeconds;
 
         public bool IsHolding => _phase == Phase.Holding;
         public bool IsOpen => _phase == Phase.Open;
@@ -82,6 +101,8 @@ namespace BoneBreaker
                 _label = CreateLabel();
             }
 
+            _shownAt = Time.unscaledTime;
+
             Debug.Log($"[EscapeHoldout] 버티기 시작 ({_remaining:F0}초)", this);
             HoldStarted?.Invoke(this);
             GameEvents.RaiseGimmickStarted(GimmickKind.EscapeHold);
@@ -103,13 +124,59 @@ namespace BoneBreaker
                         break;
                     }
 
-                    _label.text = string.Format(HoldingFormat, Mathf.CeilToInt(_remaining));
+                    ShowSecond(Mathf.CeilToInt(_remaining));
                     break;
 
                 case Phase.Open:
                     UpdateOpen();
                     break;
             }
+
+            Animate();
+        }
+
+        // 초가 바뀔 때만 글자를 바꾸고 팝한다. 마지막 몇 초는 붉게, 더 크게
+        private void ShowSecond(int second)
+        {
+            if (second == _shownSecond)
+            {
+                return;
+            }
+
+            _shownSecond = second;
+            bool urgent = second <= UrgentSeconds;
+            _label.text = string.Format(HoldingFormat, second);
+            _label.color = urgent ? Color.Lerp(_holdingColor, UIKit.Theme.HudRed, UrgentColorBlend) : _holdingColor;
+            Pop(urgent ? UrgentPopScale : PopScale, PopSeconds);
+        }
+
+        private void Pop(float scale, float seconds)
+        {
+            _popAt = Time.unscaledTime;
+            _popScale = scale;
+            _popSeconds = seconds;
+        }
+
+        // 등장(페이드 + 살짝 커짐), 팝, 열린 뒤 페이드 아웃
+        private void Animate()
+        {
+            if (_label == null || !_label.gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            float now = Time.unscaledTime;
+            float enter = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((now - _shownAt) / EnterSeconds));
+            float alpha = enter;
+            if (_phase == Phase.Open)
+            {
+                alpha *= 1f - Mathf.Clamp01((now - _openedAt - _openTextSeconds) / ExitSeconds);
+            }
+
+            _group.alpha = alpha;
+            float pop = 1f - Mathf.Clamp01((now - _popAt) / _popSeconds);
+            float scale = Mathf.Lerp(EnterStartScale, 1f, enter) * (1f + (_popScale - 1f) * pop * pop);
+            _label.rectTransform.localScale = Vector3.one * scale;
         }
 
         private void Open()
@@ -121,6 +188,7 @@ namespace BoneBreaker
             {
                 _label.text = OpenText;
                 _label.color = _openColor;
+                Pop(OpenPopScale, OpenPopSeconds);
             }
 
             Debug.Log("[EscapeHoldout] 탈출구 열림", this);
@@ -128,51 +196,45 @@ namespace BoneBreaker
             GameEvents.RaiseGimmickEnded(GimmickKind.EscapeHold, true);
         }
 
-        // 안내 글자는 잠시 보여 준 뒤 숨긴다
+        // 안내 글자는 잠시 보여 준 뒤 흐려지며 숨긴다 (흐려지는 것은 Animate가 한다)
         private void UpdateOpen()
         {
             float elapsed = Time.unscaledTime - _openedAt;
-            if (_label != null && elapsed > _openTextSeconds)
+            if (_label != null && elapsed > _openTextSeconds + ExitSeconds)
             {
-                _label.gameObject.SetActive(false);
+                _group.gameObject.SetActive(false);
             }
         }
 
-        // 클릭을 받지 않는 오버레이 캔버스와 글자 하나를 만든다 (GraphicRaycaster 없음). BoneCounter와 같은 방식
+        // 클릭을 받지 않는 오버레이 캔버스에 그늘과 글자를 만든다. 튜토리얼 카드처럼 둥근 그늘 위에 외곽선 글자를 얹어 벽 무늬 위에서도 읽히게 한다
         private Text CreateLabel()
         {
-            var canvasObject = new GameObject("EscapeHoldoutCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
-            canvasObject.transform.SetParent(transform, false);
+            UIKit.CreateCanvas("EscapeHoldoutCanvas", transform, _sortingOrder, out _group);
+            _group.alpha = 0f;
+            _group.blocksRaycasts = false;
+            _group.interactable = false;
+            Transform root = _group.transform;
 
-            Canvas canvas = canvasObject.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = _sortingOrder;
+            // 글자 윗변이 예전과 같은 자리(_offset)에 오게 하고, 팝은 가운데를 기준으로 커지게 한다
+            float height = _fontSize * 1.5f;
+            Vector2 center = _offset + new Vector2(0f, -height * 0.5f);
+            var anchor = new Vector2(0.5f, 1f);
 
-            CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            Image shade = UIKit.CreateImage("Shade", root, UIKit.SoftGlow, ShadeColor);
+            UIKit.Place(shade.rectTransform, anchor, center, new Vector2(_fontSize * 17f, height * 2.2f));
 
-            var textObject = new GameObject("Countdown", typeof(RectTransform), typeof(Text), typeof(Outline));
-            textObject.transform.SetParent(canvasObject.transform, false);
+            Text text = UIKit.CreateText("Countdown", root, string.Empty, _fontSize, _holdingColor, FontStyle.Bold);
+            if (_font != null)
+            {
+                text.font = _font;
+            }
 
-            RectTransform rect = textObject.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(0.5f, 1f);
-            rect.anchorMax = new Vector2(0.5f, 1f);
-            rect.pivot = new Vector2(0.5f, 1f);
-            rect.anchoredPosition = _offset;
-            rect.sizeDelta = new Vector2(800f, _fontSize * 1.5f);
-
-            Text text = textObject.GetComponent<Text>();
-            text.font = _font != null ? _font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.fontSize = _fontSize;
-            text.fontStyle = FontStyle.Bold;
-            text.alignment = TextAnchor.UpperCenter;
-            text.color = _holdingColor;
-            text.raycastTarget = false;
-            text.horizontalOverflow = HorizontalWrapMode.Overflow;
-
-            textObject.GetComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+            UIKit.Place(text.rectTransform, anchor, center, new Vector2(800f, height));
+            text.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+            // 새긴 글자 그림자 (레벨업 카드 Engrave와 같은 값)
+            Shadow engrave = text.gameObject.AddComponent<Shadow>();
+            engrave.effectColor = new Color(0f, 0f, 0f, 0.9f);
+            engrave.effectDistance = new Vector2(1.5f, -1.5f);
             return text;
         }
     }
