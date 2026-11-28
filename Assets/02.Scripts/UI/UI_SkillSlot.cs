@@ -1,5 +1,6 @@
 using BoneBreaker;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
@@ -11,9 +12,24 @@ using UnityEngine.UI;
 /// 어둡게 덮지 않고 테두리 게이지만 채운다. 다 써서 못 쓸 때만 덮고 아이콘을 어둡게 한다. 다시 쓸 수 있게 되면 칸 뒤가 금색으로 번쩍인다.
 /// 패시브 칸은 같은 자리에 중첩 수를 보여 준다 (광전사 투지, 쌍석궁 증오. 최대면 밝게). 중첩이 없는 패시브(메이지 여세)는 띄우지 않는다.
 /// 11/28 (송재현): 아직 잠긴 Q·E·R 칸은 아이콘 위에 해금 레벨("Lv. N", SkillRules)을 띄운다. 열리면 사라진다.
+/// 11/28 (송재현): 칸에 마우스를 올리면 칸 위에 이름·키·한두 줄 설명(UI_CharacterBook.Summary)을 띄우고, 클릭하면 Tab 책을 그 칸을 고른 채로 연다.
+/// 설명 판은 모든 칸이 하나를 같이 쓴다 (HUD 맨 위 캔버스에 붙는다).
 /// </summary>
-public class UI_SkillSlot : MonoBehaviour
+public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
 {
+    // 마우스 설명 판 (연출 값, HUD 기준 px)
+    private const float TipWidth = 340f;
+    private const float TipGap = 14f;
+    private const int TipTitleSize = 24;
+    private const int TipBodySize = 20;
+    private const int TipHintSize = 16;
+    private static readonly Color TipFill = new(0.06f, 0.05f, 0.05f, 0.94f);
+    private static readonly Color TipBorder = new(0.62f, 0.55f, 0.45f, 0.9f);
+    private static RectTransform _tip;
+    private static Text _tipText;
+    private static UI_SkillSlot _tipOwner;
+    private ClassType? _classType;
+
     // 남은 시간이 이보다 짧으면 소수점 한 자리로 표시한다
     private const float DecimalThreshold = 1f;
     // 쿨타임이 끝난 순간 게이지가 반짝이는 연출 (실제 시간 초, 가장 커졌을 때의 배율)
@@ -149,6 +165,12 @@ public class UI_SkillSlot : MonoBehaviour
 
     private void Awake()
     {
+        // 마우스 설명·클릭을 받는다 (아이콘이 칸을 꽉 채운다)
+        if (_icon != null)
+        {
+            _icon.raycastTarget = true;
+        }
+
         // 아이콘 그림이 칸(마스크)을 빈틈없이 채운다: 정사각형 그림을 칸의 긴 변에 맞춘다
         if (_icon != null)
         {
@@ -202,6 +224,123 @@ public class UI_SkillSlot : MonoBehaviour
         BuildChargeBadge();
         BuildUltimateStyle();
         BuildPassiveStyle();
+    }
+
+    private void OnDisable()
+    {
+        HideTip();
+    }
+
+    // ---------------------------------------------------------------- 마우스 설명·클릭
+
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        ShowTip();
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        HideTip();
+    }
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (eventData.button != PointerEventData.InputButton.Left)
+        {
+            return;
+        }
+
+        HideTip();
+        UI_CharacterBook book = FindFirstObjectByType<UI_CharacterBook>();   // 누를 때만 찾는다 (씬에 하나)
+        if (book != null)
+        {
+            book.OpenAt(_slot);
+        }
+    }
+
+    private void ShowTip()
+    {
+        if (TimeControl.IsPaused || Time.timeScale <= 0f || string.IsNullOrEmpty(SkillName) || !EnsureTip())
+        {
+            return;
+        }
+
+        string key = _slot == SkillSlot.Passive ? "패시브" : KeyName(_slot);
+        string text = $"<b><size={TipTitleSize}>{SkillName}</size></b>  <color=#B8AC98>{key}</color>";
+        string summary = _classType.HasValue ? UI_CharacterBook.Summary(_classType.Value, _slot) : null;
+        if (!string.IsNullOrEmpty(summary))
+        {
+            text += $"\n{summary}";
+        }
+
+        if (_book != null && !_book.IsUnlocked(_slot) && _book is SkillBook skillBook)
+        {
+            text += $"\n<color=#E8B04A>Lv. {skillBook.GetUnlockLevel(_slot)}에 해금</color>";
+        }
+
+        text += $"\n<size={TipHintSize}><color=#8F8678>클릭하면 자세히 (Tab)</color></size>";
+        _tipText.text = text;
+        _tip.sizeDelta = new Vector2(TipWidth, _tipText.preferredHeight + 22f);
+
+        // 칸 바로 위 가운데. 화면 밖으로 나가지 않게 좌우를 자른다
+        var slotRect = (RectTransform)transform;
+        Vector3[] corners = new Vector3[4];
+        slotRect.GetWorldCorners(corners);
+        var parent = (RectTransform)_tip.parent;
+        Vector2 top = parent.InverseTransformPoint((corners[1] + corners[2]) * 0.5f);
+        Rect bounds = parent.rect;
+        float half = TipWidth * 0.5f + 8f;
+        top.x = Mathf.Clamp(top.x, bounds.xMin + half, bounds.xMax - half);
+        _tip.anchoredPosition = top + new Vector2(0f, TipGap);
+        _tip.SetAsLastSibling();
+        _tip.gameObject.SetActive(true);
+        _tipOwner = this;
+    }
+
+    private void HideTip()
+    {
+        if (_tipOwner != this)
+        {
+            return;
+        }
+
+        _tipOwner = null;
+        if (_tip != null)
+        {
+            _tip.gameObject.SetActive(false);
+        }
+    }
+
+    // 설명 판은 처음 쓸 때 HUD 맨 위 캔버스에 한 번 만든다 (어두운 판 + 얇은 테두리 + 글)
+    private bool EnsureTip()
+    {
+        if (_tip != null)
+        {
+            return true;
+        }
+
+        Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas == null)
+        {
+            return false;
+        }
+
+        Transform root = canvas.rootCanvas.transform;
+        Image border = UIKit.CreateImage("SkillTip", root, null, TipBorder);
+        _tip = border.rectTransform;
+        _tip.anchorMin = _tip.anchorMax = new Vector2(0.5f, 0.5f);
+        _tip.pivot = new Vector2(0.5f, 0f);
+        Image fill = UIKit.CreateImage("Fill", _tip, null, TipFill);
+        UIKit.Stretch(fill.rectTransform, 2f);
+        _tipText = UIKit.CreateText("Text", _tip, string.Empty, TipBodySize, UIKit.Theme.Text);
+        _tipText.alignment = TextAnchor.UpperLeft;
+        _tipText.supportRichText = true;
+        _tipText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        _tipText.verticalOverflow = VerticalWrapMode.Overflow;
+        _tipText.lineSpacing = 1.1f;
+        UIKit.Stretch(_tipText.rectTransform, 12f);
+        _tip.gameObject.SetActive(false);
+        return true;
     }
 
     private void OnDestroy()
@@ -425,6 +564,12 @@ public class UI_SkillSlot : MonoBehaviour
 
     private void Update()
     {
+        // 책·결과 화면 등으로 게임이 멈추면 마우스 설명을 거둔다
+        if (_tipOwner == this && (TimeControl.IsPaused || Time.timeScale <= 0f))
+        {
+            HideTip();
+        }
+
         RefreshCooldown();
         if (_slot == SkillSlot.Q || _slot == SkillSlot.E || _slot == SkillSlot.R)
         {
@@ -533,6 +678,7 @@ public class UI_SkillSlot : MonoBehaviour
     public void Bind(SkillCooldowns cooldowns, ClassType? classType)
     {
         _cooldowns = cooldowns;
+        _classType = classType;
         _ringColor = classType switch
         {
             ClassType.Berserker => new Color(0.96f, 0.36f, 0.22f, _defaultRingColor.a),

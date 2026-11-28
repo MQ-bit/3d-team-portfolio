@@ -220,6 +220,34 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
     internal void RequestOpen() => _openRequested = true;
 
+    // 열 때 먼저 고를 칸 (HUD 스킬 칸을 눌러 열 때). 없으면 기본 칸
+    private SkillSlot? _openSlot;
+
+    /// <summary>HUD 스킬 칸을 눌러 책을 연다: 조종 중인 영웅 페이지에서 그 칸을 골라 둔 채로 연다 (11/28 송재현). 이미 열려 있으면 무시.</summary>
+    internal void OpenAt(SkillSlot slot)
+    {
+        _openSlot = slot;
+        Open();
+        _openSlot = null;
+    }
+
+    /// <summary>스킬 칸 한두 줄 설명 (HUD 스킬 칸 마우스 설명이 쓴다). 패시브는 짧은 문장으로 따로 적는다. 없으면 null.</summary>
+    internal static string Summary(ClassType classType, SkillSlot slot)
+    {
+        if (slot != SkillSlot.Passive)
+        {
+            return SkillSummary(classType, slot);
+        }
+
+        return classType switch
+        {
+            ClassType.Berserker => "기본·강공격을 맞힐수록 투지가 쌓여 기본 공격이 강해진다.",
+            ClassType.Crossbow => "기본 사격을 맞힐수록 증오가 쌓여 피해와 이동 속도가 오른다.",
+            ClassType.Mage => "Q·E·R은 마법 구슬과 마나를 쓴다. 구슬은 시간이 지나면 다시 생긴다.",
+            _ => null,
+        };
+    }
+
     private void Open()
     {
         // 다른 화면(조작 안내, 특성 팝업, 결과 화면)이 게임을 멈춘 동안이나 조종 중인 영웅이 쓰러진 동안에는 열지 않는다.
@@ -240,6 +268,11 @@ public sealed class UI_CharacterBook : MonoBehaviour
         _body = Party.Player.Object;
         _index = Mathf.Max(0, _members.FindIndex(m => m.IsPlayer));
         _selected = DefaultSlot(GetPage(_index));
+        if (_openSlot.HasValue && System.Array.IndexOf(SlotOrder, _openSlot.Value) >= 0)
+        {
+            _selected = _openSlot.Value;
+        }
+
         _open = true;
         _alpha = 0f;
         _group.alpha = 0f;
