@@ -144,7 +144,8 @@ namespace BoneBreaker
 
                 if (zone.Area != null)
                 {
-                    zone.Area.Circle(ping.Point, radius).SetFill(fade).SetColor(color);
+                    // 채움은 핑 세기 그대로 (넓은 위험 핑도 처음엔 꽉 찼다가 비워진다)
+                    zone.Area.Circle(ping.Point, radius).SetFill(ping.Strength(now)).SetColor(color);
                 }
             }
             else

@@ -58,8 +58,8 @@ namespace BoneBreaker
 
             if (mouse != null)
             {
-                // 11/28 (송재현): 마우스가 HUD 스킬 칸 위면(칸을 눌러 책을 여는 중) 좌·우클릭을 공격으로 넘기지 않는다
-                bool overHud = UI_SkillSlot.PointerOverSlot;
+                // 11/28 (송재현): 마우스가 클릭을 받는 HUD 칸(스킬 칸·미니맵) 위면 좌·우클릭을 공격으로 넘기지 않는다
+                bool overHud = UIPointerBlock.Active;
                 intent.BasicHeld = mouse.leftButton.isPressed && !overHud;
                 // 11/27: 우클릭(광전사·마법사·쌍석궁)도 스킬처럼 누르는 동안 조준하고 떼면 시전한다
                 // 조준기에는 누름·뗌을 그대로 넘겨(조준이 걸린 채 남지 않게) 시전만 막는다
