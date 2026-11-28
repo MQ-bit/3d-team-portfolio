@@ -183,6 +183,8 @@ public class ArcaneOrbSkill : SkillBehaviour
         pull.Begin(gameObject, cast.Value(SkillKeys.PullRadius), cast.Value(SkillKeys.PullSpeed));
         // 빨아들이는 동안 약한 지속 피해, 마무리는 폭발 한 번
         pull.SetTickDamage(cast, cast.Value(SkillKeys.TickDamage), cast.Value(SkillKeys.TickInterval));
+        // 11/28 (송재현): 빨아들이는 동안 구체를 따라가는 소리 (큐는 있었지만 부르는 곳이 없었다). 터지거나 끊기면 끈다
+        SoundHandle pullSound = SoundManager.PlayLoop(SoundId.Skill_Orb_Pull, orb.gameObject, gameObject);
 
         // 조작 중인 캐릭터가 쏜 구체만 카메라가 따라간다 (동료가 쏜 구체는 화면을 뺏지 않는다)
         // 카메라를 돌려주는 것은 OnFinished가 맡는다 (폭발을 보여 준 뒤, 또는 사망·붙잡힘으로 끊긴 순간)
@@ -200,6 +202,7 @@ public class ArcaneOrbSkill : SkillBehaviour
                            {
                                arrived = true;
                                pull.enabled = false;
+                               SoundManager.Stop(pullSound);
                                // 왜곡 띠는 구체와 함께 지워지지 않고 남은 꼬리가 마저 사라진다
                                if (wakes != null)
                                {
@@ -236,6 +239,9 @@ public class ArcaneOrbSkill : SkillBehaviour
             elapsed += Time.deltaTime;
             yield return null;
         }
+
+        // 터지지 않고 끝났을 때(시간 초과·구체가 밖에서 지워짐)도 끌어당기는 소리를 끈다
+        SoundManager.Stop(pullSound);
 
         if (!arrived)
         {
@@ -338,6 +344,8 @@ public class ArcaneOrbSkill : SkillBehaviour
     {
         float power = Power(context, traveled);
         float damage = Mathf.Lerp(context.Value(SkillKeys.MinDamage), context.Value(SkillKeys.MaxDamage), power);
+        // 11/28 (송재현): 폭발 소리 (큐는 있었지만 부르는 곳이 없었다)
+        SoundManager.Play(SoundId.Skill_Orb_Explode, center, context.Caster);
         float radius = Mathf.Lerp(context.Value(SkillKeys.MinRadius), context.Value(SkillKeys.MaxRadius), power);
 
         if (_explosionPrefab != null)
