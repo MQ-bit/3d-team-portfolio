@@ -51,13 +51,19 @@ namespace BoneBreaker
         private const float UrgentColorBlend = 0.6f;   // 대기 금색에 HUD 빨강을 섞는 정도
         private const float OpenPopSeconds = 0.32f;
         private const float OpenPopScale = 1.35f;
-        private static readonly Color ShadeColor = new Color(0f, 0f, 0f, 0.6f);
+        // 청동 명판: 적 체력바와 같은 틀(UILevelUpCard)을 테두리만 쓰고, 바탕은 반투명이라 뒤 플레이 화면이 비친다. 글자 길이에 딱 맞춘다
+        private static readonly Color PlaqueBackColor = new Color(0.06f, 0.05f, 0.045f, 0.6f);
+        private static readonly Color PlaqueRimColor = new Color(1f, 0.86f, 0.80f, 1f);   // UI_TargetBar 특수 몬스터 틀과 같은 청동
+        private const float PlaqueFrameMultiplier = 18f;   // 틀(9-slice 180) 두께: 180 ÷ 18 = 10px
+        private const float PlaquePaddingX = 30f;
+        private const float PlaqueHeightRatio = 1.3f;      // 글자 크기 대비 명판 높이
 
         private Phase _phase = Phase.Waiting;
         private float _remaining;
         private float _openedAt;
         private Text _label;
         private CanvasGroup _group;
+        private RectTransform _plaque;
         private float _shownAt;
         private int _shownSecond = -1;
         private float _popAt = float.NegativeInfinity;
@@ -147,7 +153,14 @@ namespace BoneBreaker
             bool urgent = second <= UrgentSeconds;
             _label.text = string.Format(HoldingFormat, second);
             _label.color = urgent ? Color.Lerp(_holdingColor, UIKit.Theme.HudRed, UrgentColorBlend) : _holdingColor;
+            FitPlaque();
             Pop(urgent ? UrgentPopScale : PopScale, PopSeconds);
+        }
+
+        // 명판 폭을 지금 글자 길이에 맞춘다 (자릿수·문구가 바뀌면 다시)
+        private void FitPlaque()
+        {
+            _plaque.sizeDelta = new Vector2(_label.preferredWidth + PlaquePaddingX * 2f, _fontSize * PlaqueHeightRatio);
         }
 
         private void Pop(float scale, float seconds)
@@ -174,9 +187,10 @@ namespace BoneBreaker
             }
 
             _group.alpha = alpha;
+            // 명판은 등장 때만 살짝 커지고, 팝은 글자만 튄다 (판은 차분하게)
+            _plaque.localScale = Vector3.one * Mathf.Lerp(EnterStartScale, 1f, enter);
             float pop = 1f - Mathf.Clamp01((now - _popAt) / _popSeconds);
-            float scale = Mathf.Lerp(EnterStartScale, 1f, enter) * (1f + (_popScale - 1f) * pop * pop);
-            _label.rectTransform.localScale = Vector3.one * scale;
+            _label.rectTransform.localScale = Vector3.one * (1f + (_popScale - 1f) * pop * pop);
         }
 
         private void Open()
@@ -188,6 +202,7 @@ namespace BoneBreaker
             {
                 _label.text = OpenText;
                 _label.color = _openColor;
+                FitPlaque();
                 Pop(OpenPopScale, OpenPopSeconds);
             }
 
@@ -206,7 +221,7 @@ namespace BoneBreaker
             }
         }
 
-        // 클릭을 받지 않는 오버레이 캔버스에 그늘과 글자를 만든다. 튜토리얼 카드처럼 둥근 그늘 위에 외곽선 글자를 얹어 벽 무늬 위에서도 읽히게 한다
+        // 클릭을 받지 않는 오버레이 캔버스에 청동 명판과 글자를 만든다. 명판은 글자 크기에 딱 맞는 얇은 띠라 플레이 화면을 거의 가리지 않는다
         private Text CreateLabel()
         {
             UIKit.CreateCanvas("EscapeHoldoutCanvas", transform, _sortingOrder, out _group);
@@ -220,16 +235,28 @@ namespace BoneBreaker
             Vector2 center = _offset + new Vector2(0f, -height * 0.5f);
             var anchor = new Vector2(0.5f, 1f);
 
-            Image shade = UIKit.CreateImage("Shade", root, UIKit.SoftGlow, ShadeColor);
-            UIKit.Place(shade.rectTransform, anchor, center, new Vector2(_fontSize * 17f, height * 2.2f));
+            _plaque = new GameObject("Plaque", typeof(RectTransform)).GetComponent<RectTransform>();
+            _plaque.SetParent(root, false);
+            UIKit.Place(_plaque, anchor, center, new Vector2(_fontSize * 8f, _fontSize * PlaqueHeightRatio));
+            Image back = UIKit.CreateImage("Back", _plaque, null, PlaqueBackColor);
+            UIKit.Stretch(back.rectTransform);
+            Sprite card = Resources.Load<Sprite>("UILevelUpCard");
+            if (card != null)
+            {
+                Image rim = UIKit.CreateImage("Rim", _plaque, card, PlaqueRimColor);
+                rim.type = Image.Type.Sliced;
+                rim.fillCenter = false;   // 테두리만. 가운데는 반투명 바탕이 비친다
+                rim.pixelsPerUnitMultiplier = PlaqueFrameMultiplier;
+                UIKit.Stretch(rim.rectTransform);
+            }
 
-            Text text = UIKit.CreateText("Countdown", root, string.Empty, _fontSize, _holdingColor, FontStyle.Bold);
+            Text text = UIKit.CreateText("Countdown", _plaque, string.Empty, _fontSize, _holdingColor, FontStyle.Bold);
             if (_font != null)
             {
                 text.font = _font;
             }
 
-            UIKit.Place(text.rectTransform, anchor, center, new Vector2(800f, height));
+            UIKit.Place(text.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(800f, height));
             text.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
             // 새긴 글자 그림자 (레벨업 카드 Engrave와 같은 값)
             Shadow engrave = text.gameObject.AddComponent<Shadow>();
