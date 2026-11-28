@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using BoneBreaker.Generation;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace BoneBreaker
@@ -12,9 +14,17 @@ namespace BoneBreaker
     /// 대상은 이미 관리 중인 목록(Party, CombatRegistry, DungeonLayout)에서 읽는다 (물리 쿼리 없음).
     /// HUD의 MiniMap 칸에 붙이고, 지도 이미지(RawImage)와 아이콘을 올릴 칸(마스크)을 연결한다.
     /// 생성 맵이 없는 씬(고정 맵 등)에서는 지도 이미지를 끈다.
+    /// 11/28 (송재현) 전체 지도: 미니맵을 클릭하면 화면 가운데에 맵 전체를 크게 띄운다 (같은 텍스처·같은 아이콘 규칙, 가 본 곳만 밝다).
+    /// 캐릭터 책처럼 열려 있는 동안 게임을 멈추고(TimeControl, 멈춘 동안 조작 입력이 비워진다) 아무 곳이나 클릭하거나 Esc를 누르면 닫는다.
     /// </summary>
-    public sealed class MinimapView : MonoBehaviour
+    public sealed class MinimapView : MonoBehaviour, IPointerClickHandler
     {
+        // 전체 지도 연출 값: 캔버스 정렬(HUD 위·결과 화면 아래), 지도가 차지할 최대 크기(기준 해상도 px), 판 여백, 아이콘 배율
+        private const int FullMapSortingOrder = 90;
+        private static readonly Vector2 FullMapMaxSize = new Vector2(1500f, 820f);
+        private const float FullMapPadding = 36f;
+        private const float FullMapIconScale = 1.3f;
+
         // 텍스처 둘레에 비워 두는 타일 수. 보기 영역이 맵 밖으로 나가면 텍스처 가장자리 픽셀이 늘어나 보이므로(Clamp),
         // 가장자리를 항상 투명하게 둬서 맵이 없는 곳이 칠해지지 않게 한다
         private const int MarginTiles = 1;
@@ -33,7 +43,21 @@ namespace BoneBreaker
         [SerializeField] private Image _stoneBacking;
         private static Sprite _stoneSprite;
 
-        private readonly List<Image> _icons = new List<Image>();
+        // 미니맵 칸과 전체 지도는 같은 텍스처를 보여 주고, 아이콘은 각자 칸에 따로 놓는다
+        private sealed class IconSet
+        {
+            public RawImage Image;
+            public RectTransform Layer;
+            public readonly List<Image> Icons = new List<Image>();
+            public int Count;
+            public Rect Uv;
+            public float Scale = 1f;
+        }
+
+        private readonly IconSet _mini = new IconSet();
+        private readonly IconSet _full = new IconSet();
+        private GameObject _fullMap;
+        private bool _fullOpen;
         private readonly List<GimmickWall> _gates = new List<GimmickWall>();
         private DungeonGenerator _generator;
         private MapPlan _plan;
@@ -42,10 +66,8 @@ namespace BoneBreaker
         private bool[,] _revealed;
         private float _tileSize;
         private int _maxLevel;
-        private Rect _viewUv;
         private Sprite _circle;
         private Sprite _arrow;
-        private int _iconCount;
 
         private void Start()
         {
@@ -55,6 +77,12 @@ namespace BoneBreaker
                 enabled = false;
                 return;
             }
+
+            _mini.Image = _mapImage;
+            _mini.Layer = _iconLayer;
+            // 미니맵을 클릭받는다 (클릭은 부모인 이 오브젝트의 OnPointerClick으로 올라온다)
+            _mapImage.raycastTarget = true;
+            UIKit.EnsureEventSystem();
 
             if (_stoneBacking != null)
             {
@@ -86,8 +114,18 @@ namespace BoneBreaker
             return new Color(shade, shade * 0.97f, shade * 0.95f);
         }
 
+        private void OnDisable()
+        {
+            CloseFullMap();
+        }
+
         private void OnDestroy()
         {
+            if (_fullMap != null)
+            {
+                Destroy(_fullMap);
+            }
+
             if (_generator != null)
             {
                 _generator.Generated -= OnGenerated;
@@ -139,6 +177,13 @@ namespace BoneBreaker
             _revealed = new bool[_plan.TilesX, _plan.TilesY];
             _mapImage.texture = _texture;
             _mapImage.color = Color.white;
+            if (_fullMap != null)
+            {
+                // 맵을 다시 만들면 크기가 바뀌므로 다음에 열 때 새로 짠다
+                CloseFullMap();
+                Destroy(_fullMap);
+                _fullMap = null;
+            }
 
             _gates.Clear();
             foreach (Transform point in _generator.Layout.BlockedWallPoints)
@@ -162,7 +207,134 @@ namespace BoneBreaker
             Vector3 local = _generator.transform.InverseTransformPoint(player.position);
             Reveal(local);
             UpdateView(local);
-            DrawIcons(player);
+            DrawIcons(player, _mini);
+            if (_fullOpen)
+            {
+                DrawIcons(player, _full);
+            }
+        }
+
+        private void Update()
+        {
+            if (!_fullOpen)
+            {
+                return;
+            }
+
+            // 결과 화면 등 다른 곳이 시간을 멈춘 채 남지 않게, 조종 영웅이 사라지면 닫는다
+            Keyboard keyboard = Keyboard.current;
+            if ((keyboard != null && keyboard.escapeKey.wasPressedThisFrame) || !Party.HasPlayer || Party.Player.Object == null)
+            {
+                CloseFullMap();
+            }
+        }
+
+        // ── 전체 지도 ──
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left)
+            {
+                OpenFullMap();
+            }
+        }
+
+        private void OpenFullMap()
+        {
+            // 결과 화면·레벨업 카드처럼 이미 멈춘 동안에는 열지 않는다
+            if (_fullOpen || _plan == null || _texture == null || TimeControl.IsPaused || Time.timeScale <= 0f || !Party.HasPlayer)
+            {
+                return;
+            }
+
+            if (_fullMap == null)
+            {
+                BuildFullMap();
+            }
+
+            _fullOpen = true;
+            _fullMap.SetActive(true);
+            TimeControl.Set(this, 0f);
+            DrawIcons(Party.Player.Object.transform, _full);
+        }
+
+        private void CloseFullMap()
+        {
+            if (!_fullOpen)
+            {
+                return;
+            }
+
+            _fullOpen = false;
+            if (_fullMap != null)
+            {
+                _fullMap.SetActive(false);
+            }
+
+            TimeControl.Release(this);
+        }
+
+        // 어두운 막 + 돌 판 + 맵 전체(같은 텍스처) + 아이콘 칸 + 제목·닫기 안내. 맵 비율에 맞춰 판 크기를 정한다
+        private void BuildFullMap()
+        {
+            UIThemeData theme = UIKit.Theme;
+            // 미니맵 칸이 아니라 HUD 맨 위 캔버스 아래에 둬야 화면을 꽉 채운다
+            Canvas hud = GetComponentInParent<Canvas>();
+            Transform parent = hud != null ? hud.rootCanvas.transform : transform;
+            Canvas canvas = UIKit.CreateCanvas("FullMapCanvas", parent, FullMapSortingOrder, out CanvasGroup group);
+            if (!canvas.isRootCanvas)
+            {
+                // HUD 캔버스 안에 만들어지므로 화면을 꽉 채우고 정렬 순서는 따로 갖는다
+                canvas.overrideSorting = true;
+                canvas.sortingOrder = FullMapSortingOrder;
+                UIKit.Stretch((RectTransform)canvas.transform);
+            }
+
+            _fullMap = canvas.gameObject;
+            Transform root = group.transform;
+
+            // 아무 곳이나 클릭하면 닫는다 (지도 위 포함)
+            Image dim = UIKit.CreateImage("Dim", root, null, theme.Dim);
+            dim.raycastTarget = true;
+            UIKit.Stretch(dim.rectTransform);
+            Button close = dim.gameObject.AddComponent<Button>();
+            close.transition = Selectable.Transition.None;
+            close.onClick.AddListener(CloseFullMap);
+
+            float aspect = (float)_texture.width / _texture.height;
+            Vector2 mapSize = FullMapMaxSize;
+            if (mapSize.x / mapSize.y > aspect)
+            {
+                mapSize.x = mapSize.y * aspect;
+            }
+            else
+            {
+                mapSize.y = mapSize.x / aspect;
+            }
+
+            RectTransform box = UIKit.CreateFramedPanel("Frame", root, new Vector2(0f, -20f), mapSize + Vector2.one * FullMapPadding * 2f).rectTransform;
+
+            RawImage map = new GameObject("Map", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            map.transform.SetParent(box, false);
+            map.texture = _texture;
+            map.uvRect = new Rect(0f, 0f, 1f, 1f);
+            map.raycastTarget = false;
+            UIKit.Place(map.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, mapSize);
+
+            var layer = new GameObject("Icons", typeof(RectTransform)).GetComponent<RectTransform>();
+            layer.SetParent(box, false);
+            UIKit.Place(layer, new Vector2(0.5f, 0.5f), Vector2.zero, mapSize);
+
+            Text title = UIKit.CreateTitle("Title", root, "지도", theme.HeadingSize);
+            UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(600f, 70f));
+            Text hint = UIKit.CreateText("Hint", root, "클릭 또는 Esc로 닫기", theme.SmallSize, theme.SubText);
+            UIKit.Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(600f, 36f));
+
+            _full.Image = map;
+            _full.Layer = layer;
+            _full.Uv = map.uvRect;
+            _full.Scale = FullMapIconScale;
+            _fullMap.SetActive(false);
         }
 
         // 플레이어 주변 반경 안에서 실제로 보이는 타일만 밝히고, 새로 밝힌 타일만 텍스처에 그린다.
@@ -300,8 +472,8 @@ namespace BoneBreaker
             float w = viewWidth / TextureMeters(_plan.TilesX);
             float h = viewHeight / TextureMeters(_plan.TilesY);
             Vector2 center = ToUv(local);
-            _viewUv = new Rect(center.x - w * 0.5f, center.y - h * 0.5f, w, h);
-            _mapImage.uvRect = _viewUv;
+            _mini.Uv = new Rect(center.x - w * 0.5f, center.y - h * 0.5f, w, h);
+            _mapImage.uvRect = _mini.Uv;
         }
 
         // 텍스처 가장자리에 둔 빈 여백(MarginTiles)까지 포함한 텍스처 좌표
@@ -314,16 +486,16 @@ namespace BoneBreaker
         private float TextureMeters(int tiles) => (tiles + MarginTiles * 2) * _tileSize;
 
         // 뒤에 그린 아이콘이 위에 온다: 적 → 목표 → 동료 → 플레이어
-        private void DrawIcons(Transform player)
+        private void DrawIcons(Transform player, IconSet set)
         {
-            _iconCount = 0;
+            set.Count = 0;
             if (_data.ShowEnemies)
             {
                 foreach (ICompanionThreat threat in CombatRegistry.Threats)
                 {
                     if (CombatRegistry.IsAlive(threat) && threat.PingTransform != null && IsRevealed(threat.PingTransform.position))
                     {
-                        PlaceIcon(threat.PingTransform.position, threat.IsSpecial ? _data.SpecialEnemy : _data.Enemy, null, 0f);
+                        PlaceIcon(set, threat.PingTransform.position, threat.IsSpecial ? _data.SpecialEnemy : _data.Enemy, null, 0f);
                     }
                 }
             }
@@ -333,7 +505,7 @@ namespace BoneBreaker
             {
                 if (jail != null && jail.CanInteract(player.gameObject))
                 {
-                    PlaceObjective(jail.transform.position, _data.Jail);
+                    PlaceObjective(set, jail.transform.position, _data.Jail);
                 }
             }
 
@@ -341,67 +513,67 @@ namespace BoneBreaker
             {
                 if (gate != null && !gate.IsOpened)
                 {
-                    PlaceObjective(gate.transform.position, _data.Gate);
+                    PlaceObjective(set, gate.transform.position, _data.Gate);
                 }
             }
 
             if (layout.EscapePoint != null)
             {
-                PlaceObjective(layout.EscapePoint.position, _data.Escape);
+                PlaceObjective(set, layout.EscapePoint.position, _data.Escape);
             }
 
             foreach (PartyMember member in Party.Members)
             {
                 if (!member.IsPlayer && member.Object != null)
                 {
-                    PlaceIcon(member.Object.transform.position, _data.Companion, null, 0f);
+                    PlaceIcon(set, member.Object.transform.position, _data.Companion, null, 0f);
                 }
             }
 
-            PlaceIcon(player.position, _data.Player, PlayerSprite, -player.eulerAngles.y);
+            PlaceIcon(set, player.position, _data.Player, PlayerSprite, -player.eulerAngles.y);
 
-            for (int i = _iconCount; i < _icons.Count; i++)
+            for (int i = set.Count; i < set.Icons.Count; i++)
             {
-                if (_icons[i].gameObject.activeSelf)
+                if (set.Icons[i].gameObject.activeSelf)
                 {
-                    _icons[i].gameObject.SetActive(false);
+                    set.Icons[i].gameObject.SetActive(false);
                 }
             }
         }
 
-        private void PlaceObjective(Vector3 world, IconStyle style)
+        private void PlaceObjective(IconSet set, Vector3 world, IconStyle style)
         {
             if (!_data.HideUnexploredObjectives || IsRevealed(world))
             {
-                PlaceIcon(world, style, null, 0f);
+                PlaceIcon(set, world, style, null, 0f);
             }
         }
 
-        private void PlaceIcon(Vector3 world, IconStyle style, Sprite sprite, float rotation)
+        private void PlaceIcon(IconSet set, Vector3 world, IconStyle style, Sprite sprite, float rotation)
         {
             Vector2 uv = ToUv(_generator.transform.InverseTransformPoint(world));
-            float nx = (uv.x - _viewUv.x) / _viewUv.width;
-            float ny = (uv.y - _viewUv.y) / _viewUv.height;
+            float nx = (uv.x - set.Uv.x) / set.Uv.width;
+            float ny = (uv.y - set.Uv.y) / set.Uv.height;
             if (nx < 0f || nx > 1f || ny < 0f || ny > 1f)
             {
                 return;
             }
 
-            Image icon = NextIcon();
-            Rect rect = _mapImage.rectTransform.rect;
+            Image icon = NextIcon(set);
+            Rect rect = set.Image.rectTransform.rect;
             icon.sprite = sprite != null ? sprite : IconSprite;
             icon.color = style.Color;
-            icon.rectTransform.sizeDelta = new Vector2(style.Size, style.Size);
+            icon.rectTransform.sizeDelta = new Vector2(style.Size, style.Size) * set.Scale;
             icon.rectTransform.anchoredPosition = new Vector2((nx - 0.5f) * rect.width, (ny - 0.5f) * rect.height);
             icon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, rotation);
         }
 
-        private Image NextIcon()
+        private Image NextIcon(IconSet set)
         {
-            if (_iconCount == _icons.Count)
+            if (set.Count == set.Icons.Count)
             {
                 var iconObject = new GameObject("MinimapIcon", typeof(RectTransform), typeof(Image));
-                iconObject.transform.SetParent(_iconLayer, false);
+                iconObject.transform.SetParent(set.Layer, false);
                 Image image = iconObject.GetComponent<Image>();
                 image.raycastTarget = false;
                 image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
@@ -409,10 +581,10 @@ namespace BoneBreaker
                 outline.effectColor = IconOutlineColor;
                 outline.effectDistance = IconOutlineDistance;
                 outline.useGraphicAlpha = true;
-                _icons.Add(image);
+                set.Icons.Add(image);
             }
 
-            Image icon = _icons[_iconCount++];
+            Image icon = set.Icons[set.Count++];
             if (!icon.gameObject.activeSelf)
             {
                 icon.gameObject.SetActive(true);
