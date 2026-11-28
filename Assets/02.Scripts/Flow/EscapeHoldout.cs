@@ -55,8 +55,8 @@ namespace BoneBreaker
         private static readonly Color PlaqueBackColor = new Color(0.06f, 0.05f, 0.045f, 0.6f);
         private static readonly Color PlaqueRimColor = new Color(1f, 0.86f, 0.80f, 1f);   // UI_TargetBar 특수 몬스터 틀과 같은 청동
         private const float PlaqueFrameMultiplier = 18f;   // 틀(9-slice 180) 두께: 180 ÷ 18 = 10px
-        private const float PlaquePaddingX = 30f;
-        private const float PlaqueHeightRatio = 1.3f;      // 글자 크기 대비 명판 높이
+        private const float PlaquePaddingX = 40f;
+        private const float PlaqueHeightRatio = 1.6f;      // 글자 크기 대비 명판 높이 (위아래 여유)
 
         private Phase _phase = Phase.Waiting;
         private float _remaining;
@@ -108,6 +108,7 @@ namespace BoneBreaker
             }
 
             _shownAt = Time.unscaledTime;
+            FitPlaque(string.Format(HoldingFormat, Mathf.CeilToInt(_remaining)));
 
             Debug.Log($"[EscapeHoldout] 버티기 시작 ({_remaining:F0}초)", this);
             HoldStarted?.Invoke(this);
@@ -153,14 +154,18 @@ namespace BoneBreaker
             bool urgent = second <= UrgentSeconds;
             _label.text = string.Format(HoldingFormat, second);
             _label.color = urgent ? Color.Lerp(_holdingColor, UIKit.Theme.HudRed, UrgentColorBlend) : _holdingColor;
-            FitPlaque();
             Pop(urgent ? UrgentPopScale : PopScale, PopSeconds);
         }
 
-        // 명판 폭을 지금 글자 길이에 맞춘다 (자릿수·문구가 바뀌면 다시)
-        private void FitPlaque()
+        // 명판 크기는 시작할 때 한 번만 정한다: 가장 긴 숫자(시작 시간)의 문구와 열림 문구 중 긴 쪽.
+        // 자릿수가 줄거나 열림 문구로 바뀌어도 판이 출렁이지 않는다
+        private void FitPlaque(string longestHolding)
         {
-            _plaque.sizeDelta = new Vector2(_label.preferredWidth + PlaquePaddingX * 2f, _fontSize * PlaqueHeightRatio);
+            _label.text = OpenText;
+            float width = _label.preferredWidth;
+            _label.text = longestHolding;
+            width = Mathf.Max(width, _label.preferredWidth);
+            _plaque.sizeDelta = new Vector2(width + PlaquePaddingX * 2f, _fontSize * PlaqueHeightRatio);
         }
 
         private void Pop(float scale, float seconds)
@@ -202,7 +207,6 @@ namespace BoneBreaker
             {
                 _label.text = OpenText;
                 _label.color = _openColor;
-                FitPlaque();
                 Pop(OpenPopScale, OpenPopSeconds);
             }
 
