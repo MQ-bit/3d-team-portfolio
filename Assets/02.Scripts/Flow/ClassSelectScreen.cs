@@ -22,12 +22,12 @@ namespace BoneBreaker
     /// UI는 이 컴포넌트가 붙은 Canvas 아래에 실행할 때 만든다 (배치·크기는 연출 값).
     /// 11/23 다듬음: 카드가 차례로 떠오르고, 마우스를 올리면 뜨며 뒤가 빛난다. (11/27: 1·2·3 키 고르기와 안내 글은 뺐다. 마우스로만 고른다)
     /// 고르면 그 카드가 커지고 나머지는 어두워진 뒤 잠깐 있다가 넘어간다. 배경에는 불티가 천천히 올라간다.
-    /// 11/26 재확인 (송재현): 고르면 바로 시작하지 않고 "○○로 결정할까요?" 확인 판([결정]·[잠시만])을 띄운다.
-    /// [결정]·같은 직업 다시 누르기 = 시작, [잠시만]·다른 직업 고르기 = 바꾸기. (11/27: Enter·Space·Esc 키는 뺐다. 마우스로만)
+    /// 11/26 재확인 (송재현): 고르면 바로 시작하지 않고 "○○로 결정할까요?" 확인 판([확인]·[취소], 11/28 이름 바꿈)을 띄운다.
+    /// [확인]·같은 직업 다시 누르기 = 시작, [취소]·다른 직업 고르기 = 바꾸기. (11/27: Enter·Space·Esc 키는 뺐다. 마우스로만)
     /// 3D 무대(ClassSelectStage)를 연결하면 카드 대신 감옥 세 칸에서 고른다: 이 화면은 제목·안내와
     /// 가리킨 직업의 설명 판(이름·포지션·특징)만 위에 그린다. 고르면 그 감옥이 열리는 것을 보여 준 뒤 넘어간다.
-    /// 11/28 (송재현): 설명 판을 넓혀 오른쪽에 그 직업의 스킬(키·이름·한 줄 설명)을 모두 보여 준다.
-    /// 이름은 GameConfig의 직업 데이터(SkillData 표시 이름), 설명은 캐릭터 책과 같은 문장(UI_CharacterBook.Summary)을 쓴다.
+    /// 11/28 (송재현): 설명 판을 넓혀 오른쪽에 그 직업의 스킬 아이콘 일곱 칸(ClassSkillPreview)을 늘어놓는다.
+    /// 아이콘에 마우스를 올리면 짧은 시전 영상(SkillPreviewData)과 이름·설명이 뜬다. 한 번 가리킨 직업 설명은 다른 직업을 가리킬 때까지 닫지 않는다.
     /// </summary>
     public class ClassSelectScreen : MonoBehaviour
     {
@@ -39,8 +39,8 @@ namespace BoneBreaker
         private const float CardStagger = 0.12f;       // 카드가 하나씩 나타나는 간격
         private const float SelectHoldSeconds = 0.45f; // 고른 카드를 보여 준 뒤 넘어가기까지
         private const int EmberCount = 26;
-        private const float InfoWidth = 1500f;        // 가리킨 직업 설명 판
-        private const float InfoHeight = 320f;
+        private const float InfoWidth = 1420f;        // 가리킨 직업 설명 판
+        private const float InfoHeight = 250f;
         private const float InfoLeftWidth = 380f;
         // 색·글자 크기·마우스 반응은 UITheme(UIKit.Theme)에서 읽는다
 
@@ -57,6 +57,8 @@ namespace BoneBreaker
         [SerializeField] private ClassSelectStage _stage;
         [Tooltip("이야기 연출 (오프닝 도입·봉인 풀림). 연결하면 고른 뒤 봉인이 풀리는 연출을 보여 주고 오프닝 씬 없이 바로 던전으로 간다")]
         [SerializeField] private ClassSelectStory _story;
+        [Tooltip("스킬 아이콘에 마우스를 올리면 보여 줄 시전 영상 (06.ScriptableObjects/UI/SkillPreviews). 비우면 이름·설명만")]
+        [SerializeField] private SkillPreviewData _skillPreviews;
 
         [Header("HUD 에셋")]
         [SerializeField] private Sprite _background;
@@ -69,7 +71,7 @@ namespace BoneBreaker
         private Text _infoName;
         private Text _infoPosition;
         private Text _infoFeature;
-        private Text _infoSkills;
+        private ClassSkillPreview _infoSkills;
         private float _infoTarget;
         // 재확인 중인 직업과 확인 판
         private ClassType? _pending;
@@ -90,10 +92,11 @@ namespace BoneBreaker
             }
         }
 
+        // 한 번 가리킨 직업 설명은 다른 직업을 가리킬 때까지 그대로 둔다 (감옥을 벗어나도, 설명 판·스킬 아이콘으로 내려가도. 11/28 송재현)
         // 확인 판이 떠 있는 동안에는 고른 직업 설명을 그대로 둔다
         private void OnStageHovered(ClassType? classType)
         {
-            if (!_pending.HasValue)
+            if (classType.HasValue && !_pending.HasValue)
                 ShowInfo(classType);
         }
 
@@ -280,32 +283,32 @@ namespace BoneBreaker
             frame.rectTransform.anchoredPosition = new Vector2(0f, 40f + InfoHeight * 0.5f);
             _info = frame.gameObject.AddComponent<CanvasGroup>();
             _info.alpha = 0f;
-            _info.blocksRaycasts = false;
+            _info.blocksRaycasts = false;   // 보일 때만 마우스를 받는다 (ShowInfo)
+            frame.raycastTarget = true;   // 판 위에서는 뒤의 감옥을 가리키지 않는다
             RectTransform box = frame.rectTransform;
 
             // 왼쪽: 이름·포지션·특징
             float leftX = -InfoWidth * 0.5f + 40f + InfoLeftWidth * 0.5f;
             _infoName = UIKit.CreateText("Name", box, string.Empty, theme.HeadingSize, theme.Accent, FontStyle.Bold);
-            UIKit.Place(_infoName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, 80f), new Vector2(InfoLeftWidth, 64f));
+            UIKit.Place(_infoName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, 66f), new Vector2(InfoLeftWidth, 64f));
             _infoPosition = UIKit.CreateText("Position", box, string.Empty, theme.BodySize - 4, theme.Text);
-            UIKit.Place(_infoPosition.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, 28f), new Vector2(InfoLeftWidth, 36f));
+            UIKit.Place(_infoPosition.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, 16f), new Vector2(InfoLeftWidth, 36f));
             _infoFeature = UIKit.CreateText("Feature", box, string.Empty, theme.SmallSize - 2, theme.SubText);
             _infoFeature.horizontalOverflow = HorizontalWrapMode.Wrap;
             _infoFeature.alignment = TextAnchor.UpperCenter;
-            UIKit.Place(_infoFeature.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, -62f), new Vector2(InfoLeftWidth, 130f));
+            UIKit.Place(_infoFeature.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, -60f), new Vector2(InfoLeftWidth, 100f));
 
-            // 오른쪽: 스킬 일곱 칸 (키·이름·한 줄 설명)
+            // 오른쪽: 스킬 아이콘 일곱 칸 (마우스를 올리면 영상·설명)
             float rightWidth = InfoWidth - InfoLeftWidth - 120f;
             float rightX = InfoWidth * 0.5f - 40f - rightWidth * 0.5f;
             Image line = UIKit.CreateImage("Divider", box, null, new Color(theme.SubText.r, theme.SubText.g, theme.SubText.b, 0.35f));
             UIKit.Place(line.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(rightX - rightWidth * 0.5f - 20f, 0f), new Vector2(2f, InfoHeight - 60f));
-            _infoSkills = UIKit.CreateText("Skills", box, string.Empty, theme.SmallSize - 4, theme.Text);
-            _infoSkills.alignment = TextAnchor.MiddleLeft;
-            _infoSkills.supportRichText = true;
-            _infoSkills.horizontalOverflow = HorizontalWrapMode.Wrap;
-            _infoSkills.verticalOverflow = VerticalWrapMode.Overflow;
-            _infoSkills.lineSpacing = 1.15f;
-            UIKit.Place(_infoSkills.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(rightX, 0f), new Vector2(rightWidth, InfoHeight - 40f));
+            var rowGo = new GameObject("Skills", typeof(RectTransform));
+            var row = (RectTransform)rowGo.transform;
+            row.SetParent(box, false);
+            UIKit.Place(row, new Vector2(0.5f, 0.5f), new Vector2(rightX, 0f), new Vector2(ClassSkillPreview.RowWidth, InfoHeight - 40f));
+            _infoSkills = rowGo.AddComponent<ClassSkillPreview>();
+            _infoSkills.Build(row, root, _config, _skillPreviews);
         }
 
         private void ShowInfo(ClassType? classType)
@@ -316,8 +319,10 @@ namespace BoneBreaker
             }
 
             _infoTarget = classType.HasValue ? 1f : 0f;
+            _info.blocksRaycasts = classType.HasValue;
             if (!classType.HasValue)
             {
+                _infoSkills?.HidePopup();
                 return;
             }
 
@@ -331,46 +336,9 @@ namespace BoneBreaker
                 _infoName.text = DisplayName(info.Class);
                 _infoPosition.text = info.Position;
                 _infoFeature.text = info.Feature;
-                _infoSkills.text = SkillLines(info.Class);
+                _infoSkills.Show(info.Class);
                 return;
             }
-        }
-
-        // 스킬 칸 순서: 조작 → 스킬 → 패시브
-        private static readonly SkillSlot[] InfoSlots =
-        {
-            SkillSlot.Basic, SkillSlot.Heavy, SkillSlot.Dodge, SkillSlot.Q, SkillSlot.E, SkillSlot.R, SkillSlot.Passive,
-        };
-
-        // 한 줄에 한 칸: [키] 이름  설명
-        private string SkillLines(ClassType classType)
-        {
-            ClassStatsData stats = _config != null ? _config.GetClass(classType) : null;
-            var builder = new System.Text.StringBuilder();
-            foreach (SkillSlot slot in InfoSlots)
-            {
-                string summary = UI_CharacterBook.Summary(classType, slot);
-                string name = UI_SkillBar.GetName(stats, slot, null);
-                if (string.IsNullOrEmpty(summary) && string.IsNullOrEmpty(name))
-                {
-                    continue;
-                }
-
-                if (builder.Length > 0)
-                {
-                    builder.Append('\n');
-                }
-
-                builder.Append("<color=#E8B04A><b>").Append(UI_SkillSlot.KeyName(slot)).Append("</b></color>  ");
-                if (!string.IsNullOrEmpty(name))
-                {
-                    builder.Append("<b>").Append(name).Append("</b>  ");
-                }
-
-                builder.Append("<color=#C9BFAE>").Append(summary).Append("</color>");
-            }
-
-            return builder.ToString();
         }
 
         private string DisplayName(ClassType classType)
@@ -385,7 +353,6 @@ namespace BoneBreaker
             _pending = null;
             if (_confirm != null)
                 _confirm.SetActive(false);
-            ShowInfo(null);
         }
 
         // 화면 가운데 확인 판: 질문 한 줄 + [시작] [다시 고르기]
@@ -399,8 +366,8 @@ namespace BoneBreaker
             RectTransform box = frame.rectTransform;
             _confirmText = UIKit.CreateText("Question", box, string.Empty, 40, UIKit.Theme.Accent, FontStyle.Bold);
             UIKit.Place(_confirmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(700f, 60f));
-            UIKit.CreateButton("결정", box, new Vector2(-150f, -55f), Confirm);
-            UIKit.CreateButton("잠시만", box, new Vector2(150f, -55f), CancelConfirm);
+            UIKit.CreateButton("확인", box, new Vector2(-150f, -55f), Confirm);
+            UIKit.CreateButton("취소", box, new Vector2(150f, -55f), CancelConfirm);
             _confirm.SetActive(false);
         }
 

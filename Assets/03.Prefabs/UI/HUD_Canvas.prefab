@@ -5180,6 +5180,7 @@ GameObject:
   - component: {fileID: 7555004280219205018}
   - component: {fileID: 6439473451044908056}
   - component: {fileID: 2988043175655757852}
+  - component: {fileID: 4417305229716284113}
   m_Layer: 5
   m_Name: HUD_Canvas
   m_TagString: Untagged
@@ -8044,3 +8045,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UI_BottomHudFade
   _fadedAlpha: 0.35
   _fadeSeconds: 0.2
+--- !u!114 &4417305229716284113
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7889838753263034707}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b039dadd690947d0aae43c6fd11f9471, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UI_PauseMenu
+  _titleSceneName: Title

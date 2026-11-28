@@ -17,7 +17,8 @@ namespace BoneBreaker
     ///   재도전(결과 화면 → 직업 선택)에서는 도입 없이 바로 고른다.
     /// - 봉인 풀림 (고른 뒤, ClassSelectScreen이 PlayEscape를 부른다): 경비병이 고른 방에 들어와 봉인석을 닦다가 깨뜨린다 →
     ///   창살이 오르고 악당이 걸어 나오며, 경비병은 놀라 도망친다 → 던전으로.
-    /// 건너뛸 수 없다 (11/28 송재현). 마우스 버튼(패드 A)을 누르고 있으면 2배속으로 흐른다 (오프닝·엔딩 CutscenePlayer와 같은 입력). 자막은 인스펙터에서 고친다. 시간·위치는 모두 연출 값이다.
+    /// 마우스 버튼(패드 A)을 누르고 있으면 2배속으로 흐른다 (오프닝·엔딩 CutscenePlayer와 같은 입력, 11/28 송재현).
+    /// 11/28: Esc를 누르면 건너뛰기 확인 창(UI_SkipConfirm)을 띄우고 그동안 멈춘다. [확인]이면 검게 가린 뒤 건너뛴다. 자막은 인스펙터에서 고친다. 시간·위치는 모두 연출 값이다.
     /// 위치는 감옥 기준 좌표로 적는다: 앞(창살 쪽, 카메라 쪽) = +X, 옆 = ±Z. 감옥 상자는 ±2.5, 방 바닥은 그 앞 2.5 ~ 6.5.
     /// </summary>
     public class ClassSelectStory : MonoBehaviour
@@ -50,6 +51,7 @@ namespace BoneBreaker
         private const float IntroCameraEnd = 15.6f;
         private const float IntroSeconds = 16.1f;
         private const float ClearFadeSeconds = 0.3f;
+        private const float SkipFadeSeconds = 0.3f;
         private const float SpeedArmDelay = 0.5f;       // 시작 직후 입력은 배속으로 치지 않는다 (직업을 고른 그 클릭이 바로 배속이 되지 않게)
         private const float FastSpeed = 2f;
 
@@ -133,6 +135,7 @@ namespace BoneBreaker
         private PlayableGraph _guardGraph;
         private float _shake;
         private bool _escaping;
+        private bool _skip;
         private float _speedArmedAt;
         private float _speed = 1f;
 
@@ -177,7 +180,15 @@ namespace BoneBreaker
         private void Update()
         {
             // 연출 중에만, 누르고 있는 동안 2배속. 경비병 애니메이션 그래프도 같은 배속으로 돈다
-            _speed = (!Ready || _escaping) && Time.unscaledTime >= _speedArmedAt && CutscenePlayer.AnyHeld() ? FastSpeed : 1f;
+            bool playing = (!Ready || _escaping) && !_skip;
+            if (playing && UI_SkipConfirm.Poll())
+            {
+                _skip = true;   // 확인 창에서 [확인]: 도는 연출이 검게 가린 뒤 건너뛴다
+            }
+
+            // 확인 창이 떠 있는 동안은 멈춘다
+            _speed = playing && UI_SkipConfirm.IsOpen ? 0f
+                : playing && Time.unscaledTime >= _speedArmedAt && CutscenePlayer.AnyHeld() && !UI_SkipConfirm.JustClosed ? FastSpeed : 1f;
             UI_SpeedBadge.Report(_speed > 1f);   // 배속 중 표시 (11/28 송재현)
             if (_guardGraph.IsValid() && _guardGraph.GetRootPlayableCount() > 0)
             {
@@ -222,6 +233,17 @@ namespace BoneBreaker
             float time = 0f;
             while (time < IntroSeconds)
             {
+                if (_skip)
+                {
+                    yield return SkipFade();
+                    if (guardOn)
+                    {
+                        HideGuard();
+                    }
+
+                    break;
+                }
+
                 time += Time.unscaledDeltaTime * _speed;
 
                 // 검은 화면 → 밝아짐, 방과 방 사이는 잠깐 검게 끊는다
@@ -273,6 +295,7 @@ namespace BoneBreaker
         // 고를 수 있는 상태: 글자를 띄운다. 경비병은 고른 방에 들어올 때까지 숨긴다
         private void FinishIntro()
         {
+            _skip = false;
             Ready = true;
             _stage.InputEnabled = true;
             _screen.SetOverlayVisible(true, false);
@@ -341,6 +364,7 @@ namespace BoneBreaker
         public IEnumerator PlayEscape(ClassType classType)
         {
             _escaping = true;
+            _skip = false;
             _speedArmedAt = Time.unscaledTime + SpeedArmDelay;
             _stage.InputEnabled = false;
             _screen.SetOverlayVisible(false, false);
@@ -372,6 +396,12 @@ namespace BoneBreaker
             float end = walkSeconds + EscapeEnd;
             while (time < end)
             {
+                if (_skip)
+                {
+                    yield return SkipFade();
+                    yield break;
+                }
+
                 time += Time.unscaledDeltaTime * _speed;
                 float local = time - walkSeconds;   // 경비병이 칸 앞에 도착한 뒤 흐른 시간
 
@@ -526,6 +556,19 @@ namespace BoneBreaker
         }
 
         // ──────────────────────────────── 화면
+
+        // 건너뛸 때 검게 가린다
+        private IEnumerator SkipFade()
+        {
+            float start = _black.color.a;
+            float t = 0f;
+            while (t < 1f)
+            {
+                t += Time.unscaledDeltaTime / SkipFadeSeconds;
+                _black.color = new Color(0f, 0f, 0f, Mathf.Lerp(start, 1f, t));
+                yield return null;
+            }
+        }
 
         private void UpdateCaption(Line[] lines, float time)
         {

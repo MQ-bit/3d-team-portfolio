@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace BoneBreaker
 {
@@ -77,6 +78,13 @@ namespace BoneBreaker
 
         [Header("줄이기 효과")]
         [SerializeField] private DuckSettings[] _ducks = new DuckSettings[0];
+
+        [Header("연출 배속")]
+        [Tooltip("오프닝·엔딩 2배속 중 소리를 보낼 믹서 그룹 (05.Audio/FastForward). 소리를 2배 빠르게 내면서 Pitch Shifter(0.5)로 높이를 원래대로 되돌린다. 11/28 송재현")]
+        [SerializeField] private AudioMixerGroup _fastForwardGroup;
+
+        /// <summary>2배속 중 소리 높이를 되돌리는 믹서 그룹. 없으면 null (그때는 높이도 함께 오른다).</summary>
+        public AudioMixerGroup FastForwardGroup => _fastForwardGroup;
 
         public int MaxVoices => _maxVoices;
         public float StopFadeSeconds => _stopFadeSeconds;

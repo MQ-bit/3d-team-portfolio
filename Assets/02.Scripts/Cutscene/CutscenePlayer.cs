@@ -7,7 +7,8 @@ using UnityEngine.UI;
 /// <summary>
 /// 컷신 씬(오프닝·엔딩) 공용 진행기. Timeline을 재생하고, 끝나면 다음 씬을 불러온다.
 /// - 건너뛸 수 없다 (11/28 송재현). 대신 마우스 버튼(패드 A)을 누르고 있으면 2배속으로 재생하고, 그동안 오른쪽 위에 배속 중 표시(UI_SpeedBadge)를 띄운다.
-///   안내 자리에는 시작하고 잠깐만 배속 방법을 알려 준다.
+///   안내 자리에는 시작하고 잠깐만 배속·건너뛰기 방법을 알려 준다.
+/// - 11/28 (송재현): Esc를 누르면 "정말 스킵하시겠습니까?" 확인 창(UI_SkipConfirm)을 띄우고 그동안 멈춘다. [확인]이면 검게 가린 뒤 건너뛴다.
 /// - 카메라 진동: 연출 코드가 Shake를 부르면 Timeline이 움직이는 카메라 리그의 자식(카메라)만 흔든다.
 /// 연출 코드(OpeningCutscene 등)가 재생 전에 할 일(캐릭터 배치·바인딩)이 있으면 autoPlay를 끄고 Play를 직접 부른다.
 /// 끝나면 Finished를 한 번 올린다 (엔딩 뒤 결과 화면 등). 다음 씬을 비워 두면 Finished만 올린다.
@@ -16,7 +17,8 @@ using UnityEngine.UI;
 public sealed class CutscenePlayer : MonoBehaviour
 {
     private const float FastSpeed = 2f;
-    private const string IntroHintText = "클릭하고 있으면 2배속";
+    private const string IntroHintText = "클릭하고 있으면 2배속 · Esc 건너뛰기";
+    private const float SkipFadeSeconds = 0.35f;
     private const float IntroHintSeconds = 3f;
     private const float ShakeFrequency = 22f;
     private const float ShakeDamping = 2.6f;
@@ -26,7 +28,7 @@ public sealed class CutscenePlayer : MonoBehaviour
     [SerializeField] private bool _autoPlay = true;
     [Tooltip("진동을 줄 카메라 (Timeline이 움직이는 카메라 리그의 자식)")]
     [SerializeField] private Transform _shakeTarget;
-    [Tooltip("화면을 덮는 검은 판 (11/28: 건너뛰기를 없애 지금은 쓰지 않는다)")]
+    [Tooltip("화면을 덮는 검은 판. 건너뛸 때 이것으로 가린다")]
     [SerializeField] private CanvasGroup _fade;
     [Tooltip("배속 방법 안내 (시작하고 잠깐 뜬다)")]
     [SerializeField] private CanvasGroup _skipHint;
@@ -37,6 +39,7 @@ public sealed class CutscenePlayer : MonoBehaviour
     private float _shakeTime;
     private float _speed = 1f;
     private float _introHintUntil = float.NegativeInfinity;
+    private float _skipFade = -1f;
     private Text _hintText;
     private bool _finished;
 
@@ -156,8 +159,37 @@ public sealed class CutscenePlayer : MonoBehaviour
             return;
         }
 
+        // 건너뛰기: 검게 가린 뒤 끝낸다
+        if (_skipFade >= 0f)
+        {
+            _skipFade += Time.unscaledDeltaTime / SkipFadeSeconds;
+            if (_fade != null)
+            {
+                _fade.alpha = Mathf.Max(_fade.alpha, Mathf.Clamp01(_skipFade));
+            }
+
+            if (_skipFade >= 1f)
+            {
+                Finish();
+            }
+
+            return;
+        }
+
+        if (UI_SkipConfirm.Poll())
+        {
+            _skipFade = 0f;
+            if (_director != null)
+            {
+                _director.Pause();
+            }
+
+            return;
+        }
+
         UI_SpeedBadge.Report(_speed > 1f);
-        float speed = AnyHeld() ? FastSpeed : 1f;
+        // 확인 창이 떠 있는 동안은 멈춘다
+        float speed = UI_SkipConfirm.IsOpen ? 0f : AnyHeld() && !UI_SkipConfirm.JustClosed ? FastSpeed : 1f;
         if (!Mathf.Approximately(speed, _speed) && _director != null && _director.playableGraph.IsValid()
             && _director.playableGraph.GetRootPlayableCount() > 0)
         {
