@@ -9,6 +9,13 @@ using UnityEngine.UI;
 public class UI_MinimapStyle : MonoBehaviour
 {
     private static readonly Color Shade = new Color(0.03f, 0.024f, 0.02f, 1f);
+    private const string BoneFrameName = "TitleMenuFrame";   // 04.Art/UI/Title/Resources
+    private const float BoneFrameMultiplier = 4.5f;          // 9-slice 96 → 약 21px 두께 (얇게, 모서리 뼈는 보이게)
+    private static readonly Vector2 MinimapSize = new Vector2(300f, 210f);   // 프리팹 250×175의 1.2배. EscapeHoldout.TrackerPosition이 이 아래에 붙는다
+    private const string BoneBarName = "TitleMenuDivider";   // 아래 테두리 가로 뼈 (04.Art/UI/Title/Resources)
+    private const float BoneBarWidth = 1.08f;                // 미니맵 폭 대비 (양 끝 관절이 테두리 밖으로 살짝 나오게)
+    private const float BoneBarHeight = 26f;
+    private const float BoneBarLift = 3f;                    // 아래 테두리 한가운데에 얹히게
 
     [Tooltip("틀 두께 배율. 클수록 얇다 (틀 그림 테두리 80 ÷ 배율 = 두께 px)")]
     [SerializeField] private float _frameMultiplier = 5.5f;
@@ -19,6 +26,8 @@ public class UI_MinimapStyle : MonoBehaviour
 
     private void Awake()
     {
+        // 미니맵 칸을 키운다 (HUD 프리팹은 250×175 그대로 두고 실행할 때). 지도·아이콘은 MinimapView가 칸 크기를 매번 읽어 따라온다
+        ((RectTransform)transform).sizeDelta = MinimapSize;
         Transform mask = transform.Find("Mask");
         if (mask != null)
         {
@@ -38,8 +47,38 @@ public class UI_MinimapStyle : MonoBehaviour
         }
 
         // 책과 같은 밝은 금속 틀(UIBookFrame, 9-slice 80)에 장식 모서리가 있다. 그림이 없으면 기존 틀을 그대로 둔다
-        Sprite metal = Resources.Load<Sprite>("UIBookFrame");
+        // 뼈 프레임(시작 화면 메뉴 판과 같은 로우폴리 돌 테두리 + 모서리 뼈, 9-slice 96)이 있으면 그것을 쓴다
+        Sprite bone = Resources.Load<Sprite>(BoneFrameName);
         Transform frame = transform.Find("Frame");
+        if (bone != null && frame != null && frame.TryGetComponent(out Image boneImage))
+        {
+            boneImage.sprite = bone;
+            boneImage.type = Image.Type.Sliced;
+            boneImage.fillCenter = false;
+            boneImage.pixelsPerUnitMultiplier = BoneFrameMultiplier;
+            boneImage.color = Color.white;
+            boneImage.material = null;   // 기존 테두리의 흑백 재질(HUD_FrameGrayscale)을 빼야 모서리 뼈가 상아색으로 보인다
+            frame.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.6f);
+
+            // 레벨업 뼈 카드의 이름 띠처럼 아래 테두리를 가로지르는 상아색 뼈 한 줄 (테두리 위에 얹는다)
+            Sprite boneBar = Resources.Load<Sprite>(BoneBarName);
+            if (boneBar != null)
+            {
+                Image bar = UIKit.CreateImage("BoneBar", transform, boneBar, Color.white);
+                bar.raycastTarget = false;
+                bar.preserveAspect = true;
+                RectTransform barRect = bar.rectTransform;
+                barRect.anchorMin = barRect.anchorMax = new Vector2(0.5f, 0f);
+                barRect.pivot = new Vector2(0.5f, 0.5f);
+                barRect.anchoredPosition = new Vector2(0f, BoneBarLift);
+                barRect.sizeDelta = new Vector2(((RectTransform)transform).rect.width * BoneBarWidth, BoneBarHeight);
+                bar.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.6f);
+            }
+
+            return;
+        }
+
+        Sprite metal = Resources.Load<Sprite>("UIBookFrame");
         if (metal != null && frame != null && frame.TryGetComponent(out Image frameImage))
         {
             frameImage.sprite = metal;
