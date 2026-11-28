@@ -367,8 +367,14 @@ namespace BoneBreaker
             }
         }
 
-        // 마우스 커서가 가리키는 바닥 (캐릭터 발 높이 평면)
-        private static Vector3 CursorOnGround(Vector3 origin)
+        /// <summary>직업별 바닥 표시 색. 핑 조준(PingInput)도 같은 색을 쓴다. 없으면 null.</summary>
+        public IndicatorStyle GetStyle(ClassType classType)
+        {
+            return _styles != null ? _styles.Get(classType) : null;
+        }
+
+        /// <summary>마우스 커서가 가리키는 바닥 (캐릭터 발 높이 평면). 스킬 조준과 핑 조준(PingInput)이 같이 쓴다.</summary>
+        public static Vector3 CursorOnGround(Vector3 origin)
         {
             ControlIntent intent = PlayerDeviceInput.Current;
             if (!intent.HasAimRay)
