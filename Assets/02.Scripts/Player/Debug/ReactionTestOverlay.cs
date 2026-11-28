@@ -636,6 +636,8 @@ public class ReactionTestOverlay : MonoBehaviour
                 leveling.AddExpToNextLevel();
             }
         }
+
+        DrawEscapeCountdownTest(y + 194f);
 #endif
         if (_characterBook != null && controlled != null
             && GUI.Button(new Rect(782f, y + 108f, 156f, 26f), "캐릭터 책 (Tab)"))
@@ -651,6 +653,54 @@ public class ReactionTestOverlay : MonoBehaviour
             healTarget.Heal(healTarget.Max * testHealRatio);
         }
     }
+
+#if UNITY_EDITOR
+    // 탈출 카운트다운 UI(EscapeHoldout) 확인용. 실제 카운트다운은 레버를 처음 당길 때 한 번만 시작하므로, 누를 때마다 새 확인용 오브젝트로 다시 띄운다
+    private EscapeHoldout _testHoldout;
+    private const float TestHoldoutLastSeconds = 5.5f;   // "남은 5초로": 붉은 강조가 시작되는 5초 바로 앞
+
+    private void DrawEscapeCountdownTest(float row)
+    {
+        GUI.Label(new Rect(10f, row, 265f, 26f), "탈출 카운트다운 UI");
+        if (GUI.Button(new Rect(280f, row, 140f, 26f), "탈출 카운트다운"))
+        {
+            StartTestHoldout();
+        }
+
+        if (_testHoldout != null && _testHoldout.IsHolding && GUI.Button(new Rect(428f, row, 100f, 26f), "남은 5초로"))
+        {
+            SetTestHoldoutRemaining(TestHoldoutLastSeconds);
+        }
+    }
+
+    // shortcut: EscapeHoldout의 private 필드(_rules, _remaining)를 리플렉션으로 채운다. 에디터 확인용이라 공개 API를 늘리지 않는다
+    private const System.Reflection.BindingFlags PrivateField = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+
+    private void StartTestHoldout()
+    {
+        if (_testHoldout != null)
+        {
+            Destroy(_testHoldout.gameObject);
+        }
+
+        string[] found = UnityEditor.AssetDatabase.FindAssets("t:CombatRulesData");
+        CombatRulesData rules = found.Length > 0
+            ? UnityEditor.AssetDatabase.LoadAssetAtPath<CombatRulesData>(UnityEditor.AssetDatabase.GUIDToAssetPath(found[0]))
+            : null;
+        // Awake가 규칙 없음 오류를 내지 않게 꺼 둔 채로 규칙을 넣고 켠다
+        var go = new GameObject("EscapeHoldout (테스트)");
+        go.SetActive(false);
+        _testHoldout = go.AddComponent<EscapeHoldout>();
+        typeof(EscapeHoldout).GetField("_rules", PrivateField)?.SetValue(_testHoldout, rules);
+        go.SetActive(true);
+        _testHoldout.Begin();
+    }
+
+    private void SetTestHoldoutRemaining(float seconds)
+    {
+        typeof(EscapeHoldout).GetField("_remaining", PrivateField)?.SetValue(_testHoldout, seconds);
+    }
+#endif
 
     private static void DrawSkillHudTest(GameObject controlled, float y)
     {
