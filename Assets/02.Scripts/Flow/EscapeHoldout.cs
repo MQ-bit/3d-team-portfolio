@@ -242,7 +242,8 @@ namespace BoneBreaker
                 _bannerGroup.alpha = openEnter * (1f - Mathf.Clamp01((openAge - _openTextSeconds) / ExitSeconds));
                 _bannerRoot.anchoredPosition = BannerCenter;
                 _bannerRoot.localScale = Vector3.one * Mathf.Lerp(EnterStartScale, 1f, openEnter);
-                _trackerGroup.alpha = 1f - Mathf.Clamp01(openAge / TrackerExitSeconds);
+                // 지금보다 밝아지지 않게: 마지막 10초에 이미 사라진 미니맵 밑 표시가 열림 순간 다시 번쩍 나타나지 않는다
+                _trackerGroup.alpha = Mathf.Min(_trackerGroup.alpha, 1f - Mathf.Clamp01(openAge / TrackerExitSeconds));
             }
             else
             {
