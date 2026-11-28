@@ -90,7 +90,7 @@ namespace BoneBreaker
             return true;
         }
 
-        // 결과 기록: 처치 · 도달 레벨 · 플레이 시간 · 구출한 동료. 연결된 기록만 채우고, 디버그 로그에도 같은 값을 남긴다 (JH40 완료 기준)
+        // 결과 기록: 처치 · 도달 레벨 · 플레이 시간 · 동료 점수(11/28, 구출한 동료 대신). 연결된 기록만 채우고, 디버그 로그에도 같은 값을 남긴다 (JH40 완료 기준)
         private RunSummary BuildSummary(RunState result)
         {
             RunSummary summary = RunSummary.Empty;
@@ -109,11 +109,18 @@ namespace BoneBreaker
                 summary.Level = Party.Player.Leveling.Level;
             }
 
-            DungeonLayout layout = FindFirstObjectByType<DungeonLayout>();   // 판이 끝날 때 한 번
-            summary.RescueTotal = layout != null ? layout.JailPoints.Count : 0;
-            summary.Rescued = Mathf.Clamp(Party.Members.Count - 1, 0, summary.RescueTotal);
+            // 동료 점수: 도움(연계 공격) 횟수와 동료 피격 비율로 매긴다 (CompanionScoreTracker, 판이 끝날 때 한 번 찾는다)
+            CompanionScoreTracker tracker = FindFirstObjectByType<CompanionScoreTracker>();
+            if (tracker != null && tracker.HadCompanions)
+            {
+                int assists = _runStats != null ? _runStats.ComboHits : 0;
+                summary.CompanionAssists = assists;
+                summary.CompanionHitRatio = tracker.CompanionHitRatio;
+                summary.CompanionScore = tracker.Score(assists);
+            }
 
-            Debug.Log($"[ResultScreen] {result}: 처치 {summary.Kills}, 시간 {summary.PlayTime}, 레벨 {summary.Level}, 구출 {summary.Rescued}/{summary.RescueTotal}", this);
+            Debug.Log($"[ResultScreen] {result}: 처치 {summary.Kills}, 시간 {summary.PlayTime}, 레벨 {summary.Level}, " +
+                      $"동료 점수 {summary.CompanionScore} (도움 {summary.CompanionAssists}, 동료 피격 {summary.CompanionHitRatio:P0})", this);
             return summary;
         }
     }
