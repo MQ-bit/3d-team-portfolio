@@ -26,6 +26,8 @@ namespace BoneBreaker
     /// [결정]·같은 직업 다시 누르기 = 시작, [잠시만]·다른 직업 고르기 = 바꾸기. (11/27: Enter·Space·Esc 키는 뺐다. 마우스로만)
     /// 3D 무대(ClassSelectStage)를 연결하면 카드 대신 감옥 세 칸에서 고른다: 이 화면은 제목·안내와
     /// 가리킨 직업의 설명 판(이름·포지션·특징)만 위에 그린다. 고르면 그 감옥이 열리는 것을 보여 준 뒤 넘어간다.
+    /// 11/28 (송재현): 설명 판을 넓혀 오른쪽에 그 직업의 스킬(키·이름·한 줄 설명)을 모두 보여 준다.
+    /// 이름은 GameConfig의 직업 데이터(SkillData 표시 이름), 설명은 캐릭터 책과 같은 문장(UI_CharacterBook.Summary)을 쓴다.
     /// </summary>
     public class ClassSelectScreen : MonoBehaviour
     {
@@ -37,6 +39,9 @@ namespace BoneBreaker
         private const float CardStagger = 0.12f;       // 카드가 하나씩 나타나는 간격
         private const float SelectHoldSeconds = 0.45f; // 고른 카드를 보여 준 뒤 넘어가기까지
         private const int EmberCount = 26;
+        private const float InfoWidth = 1500f;        // 가리킨 직업 설명 판
+        private const float InfoHeight = 320f;
+        private const float InfoLeftWidth = 380f;
         // 색·글자 크기·마우스 반응은 UITheme(UIKit.Theme)에서 읽는다
 
         [Tooltip("선택 후 불러올 던전 씬 이름 (Build Settings에 들어 있어야 한다)")]
@@ -64,6 +69,7 @@ namespace BoneBreaker
         private Text _infoName;
         private Text _infoPosition;
         private Text _infoFeature;
+        private Text _infoSkills;
         private float _infoTarget;
         // 재확인 중인 직업과 확인 판
         private ClassType? _pending;
@@ -257,7 +263,7 @@ namespace BoneBreaker
         private void BuildStageOverlay(RectTransform root, UIThemeData theme)
         {
             UIKit.CreateShadeBand("TopShade", root, true, 200f);
-            UIKit.CreateShadeBand("BottomShade", root, false, 290f);
+            UIKit.CreateShadeBand("BottomShade", root, false, 400f);
 
             Text title = UIKit.CreateTitle("Title", root, "누구의 감옥을 청소할까?");
             UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -80f), new Vector2(1200f, 90f));
@@ -268,22 +274,38 @@ namespace BoneBreaker
             Text notice = UIKit.CreateText("Notice", root, "오래된 봉인은 손길 한 번에도 무너질 수 있다.", theme.BodySize - 4, theme.SubText);
             UIKit.Place(notice.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -162f), new Vector2(1600f, 40f));
 
-            Image frame = UIKit.CreateFramedPanel("Info", root, Vector2.zero, new Vector2(820f, 170f));
+            Image frame = UIKit.CreateFramedPanel("Info", root, Vector2.zero, new Vector2(InfoWidth, InfoHeight));
             frame.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             frame.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            frame.rectTransform.anchoredPosition = new Vector2(0f, 175f);
+            frame.rectTransform.anchoredPosition = new Vector2(0f, 40f + InfoHeight * 0.5f);
             _info = frame.gameObject.AddComponent<CanvasGroup>();
             _info.alpha = 0f;
             _info.blocksRaycasts = false;
             RectTransform box = frame.rectTransform;
 
+            // 왼쪽: 이름·포지션·특징
+            float leftX = -InfoWidth * 0.5f + 40f + InfoLeftWidth * 0.5f;
             _infoName = UIKit.CreateText("Name", box, string.Empty, theme.HeadingSize, theme.Accent, FontStyle.Bold);
-            UIKit.Place(_infoName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-210f, 22f), new Vector2(340f, 64f));
+            UIKit.Place(_infoName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, 80f), new Vector2(InfoLeftWidth, 64f));
             _infoPosition = UIKit.CreateText("Position", box, string.Empty, theme.BodySize - 4, theme.Text);
-            UIKit.Place(_infoPosition.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-210f, -32f), new Vector2(340f, 36f));
-            _infoFeature = UIKit.CreateText("Feature", box, string.Empty, theme.SmallSize, theme.SubText);
+            UIKit.Place(_infoPosition.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, 28f), new Vector2(InfoLeftWidth, 36f));
+            _infoFeature = UIKit.CreateText("Feature", box, string.Empty, theme.SmallSize - 2, theme.SubText);
             _infoFeature.horizontalOverflow = HorizontalWrapMode.Wrap;
-            UIKit.Place(_infoFeature.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(170f, 0f), new Vector2(420f, 120f));
+            _infoFeature.alignment = TextAnchor.UpperCenter;
+            UIKit.Place(_infoFeature.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, -62f), new Vector2(InfoLeftWidth, 130f));
+
+            // 오른쪽: 스킬 일곱 칸 (키·이름·한 줄 설명)
+            float rightWidth = InfoWidth - InfoLeftWidth - 120f;
+            float rightX = InfoWidth * 0.5f - 40f - rightWidth * 0.5f;
+            Image line = UIKit.CreateImage("Divider", box, null, new Color(theme.SubText.r, theme.SubText.g, theme.SubText.b, 0.35f));
+            UIKit.Place(line.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(rightX - rightWidth * 0.5f - 20f, 0f), new Vector2(2f, InfoHeight - 60f));
+            _infoSkills = UIKit.CreateText("Skills", box, string.Empty, theme.SmallSize - 4, theme.Text);
+            _infoSkills.alignment = TextAnchor.MiddleLeft;
+            _infoSkills.supportRichText = true;
+            _infoSkills.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _infoSkills.verticalOverflow = VerticalWrapMode.Overflow;
+            _infoSkills.lineSpacing = 1.15f;
+            UIKit.Place(_infoSkills.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(rightX, 0f), new Vector2(rightWidth, InfoHeight - 40f));
         }
 
         private void ShowInfo(ClassType? classType)
@@ -309,8 +331,46 @@ namespace BoneBreaker
                 _infoName.text = DisplayName(info.Class);
                 _infoPosition.text = info.Position;
                 _infoFeature.text = info.Feature;
+                _infoSkills.text = SkillLines(info.Class);
                 return;
             }
+        }
+
+        // 스킬 칸 순서: 조작 → 스킬 → 패시브
+        private static readonly SkillSlot[] InfoSlots =
+        {
+            SkillSlot.Basic, SkillSlot.Heavy, SkillSlot.Dodge, SkillSlot.Q, SkillSlot.E, SkillSlot.R, SkillSlot.Passive,
+        };
+
+        // 한 줄에 한 칸: [키] 이름  설명
+        private string SkillLines(ClassType classType)
+        {
+            ClassStatsData stats = _config != null ? _config.GetClass(classType) : null;
+            var builder = new System.Text.StringBuilder();
+            foreach (SkillSlot slot in InfoSlots)
+            {
+                string summary = UI_CharacterBook.Summary(classType, slot);
+                string name = UI_SkillBar.GetName(stats, slot, null);
+                if (string.IsNullOrEmpty(summary) && string.IsNullOrEmpty(name))
+                {
+                    continue;
+                }
+
+                if (builder.Length > 0)
+                {
+                    builder.Append('\n');
+                }
+
+                builder.Append("<color=#E8B04A><b>").Append(UI_SkillSlot.KeyName(slot)).Append("</b></color>  ");
+                if (!string.IsNullOrEmpty(name))
+                {
+                    builder.Append("<b>").Append(name).Append("</b>  ");
+                }
+
+                builder.Append("<color=#C9BFAE>").Append(summary).Append("</color>");
+            }
+
+            return builder.ToString();
         }
 
         private string DisplayName(ClassType classType)

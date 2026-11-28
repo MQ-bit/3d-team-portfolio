@@ -119,10 +119,12 @@ public sealed class EndingEpilogue : MonoBehaviour
         }
 
         // 누르고 있으면 2배속 (엔딩 컷신과 같은 입력)
-        _age += Time.unscaledDeltaTime * (CutscenePlayer.AnyHeld() ? 2f : 1f);
+        bool fast = CutscenePlayer.AnyHeld();
+        _age += Time.unscaledDeltaTime * (fast ? 2f : 1f);
         float age = _age;
         float lastLineAt = FirstLineDelay + (_texts.Count - 1) * LineInterval;
         bool allShown = age >= lastLineAt + LineFadeSeconds;
+        UI_SpeedBadge.Report(fast && !allShown && _closingAt < 0f);   // 줄이 뜨는 동안만 배속 중 표시 (11/28 송재현)
 
         if (_closingAt >= 0f)
         {
