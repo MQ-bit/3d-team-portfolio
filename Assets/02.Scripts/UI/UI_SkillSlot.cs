@@ -28,6 +28,10 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     private static RectTransform _tip;
     private static Text _tipText;
     private static UI_SkillSlot _tipOwner;
+    private static UI_SkillSlot _pointerSlot;
+
+    /// <summary>마우스가 HUD 스킬 칸 위에 있는지. 있으면 PlayerDeviceInput이 좌·우클릭을 공격으로 넘기지 않는다 (칸을 눌러 책을 열 때 평타가 나가지 않게).</summary>
+    public static bool PointerOverSlot => _pointerSlot != null;
     private ClassType? _classType;
 
     // 남은 시간이 이보다 짧으면 소수점 한 자리로 표시한다
@@ -228,6 +232,11 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 
     private void OnDisable()
     {
+        if (_pointerSlot == this)
+        {
+            _pointerSlot = null;
+        }
+
         HideTip();
     }
 
@@ -235,11 +244,17 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 
     public void OnPointerEnter(PointerEventData eventData)
     {
+        _pointerSlot = this;
         ShowTip();
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
+        if (_pointerSlot == this)
+        {
+            _pointerSlot = null;
+        }
+
         HideTip();
     }
 
