@@ -13,7 +13,7 @@ namespace BoneBreaker
         [Header("헤맴 판정 (가안)")]
         [Tooltip("탈출구까지 남은 길을 다시 재는 간격 (초)")]
         [SerializeField, Min(0.1f)] private float _checkInterval = 1f;
-        [Tooltip("남은 길이 가장 짧았던 기록보다 이만큼(m) 더 줄어야 진척으로 본다")]
+        [Tooltip("가안. 헤맴 시간을 마지막으로 되돌린 뒤 최단 기록(최대 진행률)이 이만큼(m) 쌓여야 진척으로 본다. 클수록 조금씩만 나아가도 길잡이가 뜬다 (11/28 4 → 15)")]
         [SerializeField, Min(0f)] private float _progressStepMeters = 4f;
         [Tooltip("진행률(최단 기록)이 이만큼(초) 오르지 않으면 길잡이를 띄운다")]
         [SerializeField, Min(1f)] private float _lostSeconds = 40f;
