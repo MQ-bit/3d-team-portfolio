@@ -234,6 +234,19 @@ public class ReactionTestOverlay : MonoBehaviour
             _slow = !_slow;
             Time.timeScale = _slow ? _slowScale : 1f;
         }
+
+#if UNITY_EDITOR
+        // UI 확인 키는 숫자 키에 차례로 단다 (이 씬에서 숫자 키는 비어 있다). 1 탈출 카운트다운, 2 남은 5초로
+        if (keyboard.digit1Key.wasPressedThisFrame)
+        {
+            StartTestHoldout();
+        }
+
+        if (keyboard.digit2Key.wasPressedThisFrame && _testHoldout != null && _testHoldout.IsHolding)
+        {
+            SetTestHoldoutRemaining(TestHoldoutLastSeconds);
+        }
+#endif
     }
 
     private void Hit(GameObject target)
@@ -662,12 +675,12 @@ public class ReactionTestOverlay : MonoBehaviour
 
     private void DrawEscapeCountdownTest(float row)
     {
-        if (GUI.Button(new Rect(800f, row, 150f, 26f), "탈출 카운트다운"))
+        if (GUI.Button(new Rect(800f, row, 170f, 26f), "1 탈출 카운트다운"))
         {
             StartTestHoldout();
         }
 
-        if (_testHoldout != null && _testHoldout.IsHolding && GUI.Button(new Rect(958f, row, 100f, 26f), "남은 5초로"))
+        if (_testHoldout != null && _testHoldout.IsHolding && GUI.Button(new Rect(978f, row, 120f, 26f), "2 남은 5초로"))
         {
             SetTestHoldoutRemaining(TestHoldoutLastSeconds);
         }
