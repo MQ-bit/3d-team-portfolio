@@ -51,12 +51,17 @@ namespace BoneBreaker
         private const float UrgentColorBlend = 0.6f;   // 대기 금색에 HUD 빨강을 섞는 정도
         private const float OpenPopSeconds = 0.32f;
         private const float OpenPopScale = 1.35f;
-        // 청동 명판: 적 체력바와 같은 틀(UILevelUpCard)을 테두리만 쓰고, 바탕은 반투명이라 뒤 플레이 화면이 비친다. 글자 길이에 딱 맞춘다
-        private static readonly Color PlaqueBackColor = new Color(0.06f, 0.05f, 0.045f, 0.6f);
-        private static readonly Color PlaqueRimColor = new Color(1f, 0.86f, 0.80f, 1f);   // UI_TargetBar 특수 몬스터 틀과 같은 청동
-        private const float PlaqueFrameMultiplier = 18f;   // 틀(9-slice 180) 두께: 180 ÷ 18 = 10px
-        private const float PlaquePaddingX = 40f;
-        private const float PlaqueHeightRatio = 1.6f;      // 글자 크기 대비 명판 높이 (위아래 여유)
+        // 숫자가 주인공: "탈출구 개방까지"는 작은 뼈색, 숫자는 크게 (문구는 그대로, 크기만 나눈다)
+        private const float NumberSizeRatio = 1.25f;       // _fontSize 대비 숫자 크기
+        private const float PrefixSizeRatio = 0.7f;        // _fontSize 대비 앞 문구 크기
+        private const float PrefixAlpha = 0.85f;
+        // 띠: 네모 틀 대신 양끝으로 사라지는 반투명 띠 + 위아래 가는 청동 선 + 양끝 청동 마름모 (뒤 플레이 화면이 비친다)
+        private static readonly Color BandColor = new Color(0.06f, 0.05f, 0.045f, 0.62f);
+        private static readonly Color BronzeColor = new Color(0.80f, 0.62f, 0.40f, 1f);
+        private const float BandPaddingX = 70f;            // 글자 양옆 여백 (띠가 양끝에서 흐려지는 몫 포함)
+        private const float BandHeightRatio = 1.35f;       // 숫자 크기 대비 띠 높이
+        private const float BronzeLineHeight = 2f;
+        private const float CapSize = 14f;                 // 양끝 마름모 크기
 
         private Phase _phase = Phase.Waiting;
         private float _remaining;
@@ -108,7 +113,7 @@ namespace BoneBreaker
             }
 
             _shownAt = Time.unscaledTime;
-            FitPlaque(string.Format(HoldingFormat, Mathf.CeilToInt(_remaining)));
+            FitPlaque(Mathf.CeilToInt(_remaining));
 
             Debug.Log($"[EscapeHoldout] 버티기 시작 ({_remaining:F0}초)", this);
             HoldStarted?.Invoke(this);
@@ -152,21 +157,36 @@ namespace BoneBreaker
 
             _shownSecond = second;
             bool urgent = second <= UrgentSeconds;
-            _label.text = string.Format(HoldingFormat, second);
+            _label.text = HoldingText(second);
+            // 글자 색은 숫자에만 적용된다 (앞 문구는 HoldingText가 뼈색으로 따로 칠한다)
             _label.color = urgent ? Color.Lerp(_holdingColor, UIKit.Theme.HudRed, UrgentColorBlend) : _holdingColor;
             Pop(urgent ? UrgentPopScale : PopScale, PopSeconds);
         }
 
-        // 명판 크기는 시작할 때 한 번만 정한다: 가장 긴 숫자(시작 시간)의 문구와 열림 문구 중 긴 쪽.
-        // 자릿수가 줄거나 열림 문구로 바뀌어도 판이 출렁이지 않는다
-        private void FitPlaque(string longestHolding)
+        // HoldingFormat("탈출구 개방까지 {0}")을 그대로 쓰되, 앞 문구는 작은 뼈색으로, 숫자는 큰 글자로 나눠 그린다
+        private string HoldingText(int second)
         {
-            _label.text = OpenText;
-            float width = _label.preferredWidth;
-            _label.text = longestHolding;
-            width = Mathf.Max(width, _label.preferredWidth);
-            _plaque.sizeDelta = new Vector2(width + PlaquePaddingX * 2f, _fontSize * PlaqueHeightRatio);
+            string prefix = HoldingFormat.Replace("{0}", string.Empty).TrimEnd();
+            Color prefixColor = UIKit.Theme.Text;
+            prefixColor.a = PrefixAlpha;
+            int prefixSize = Mathf.RoundToInt(_fontSize * PrefixSizeRatio);
+            return $"<size={prefixSize}><color=#{ColorUtility.ToHtmlStringRGBA(prefixColor)}>{prefix}</color></size> {second}";
         }
+
+        private string OpenRichText => $"<size={_fontSize}>{OpenText}</size>";
+
+        // 띠 크기는 시작할 때 한 번만 정한다: 가장 긴 숫자(시작 시간)의 문구와 열림 문구 중 긴 쪽.
+        // 자릿수가 줄거나 열림 문구로 바뀌어도 띠가 출렁이지 않는다
+        private void FitPlaque(int longestSecond)
+        {
+            _label.text = OpenRichText;
+            float width = _label.preferredWidth;
+            _label.text = HoldingText(longestSecond);
+            width = Mathf.Max(width, _label.preferredWidth);
+            _plaque.sizeDelta = new Vector2(width + BandPaddingX * 2f, NumberSize * BandHeightRatio);
+        }
+
+        private int NumberSize => Mathf.RoundToInt(_fontSize * NumberSizeRatio);
 
         private void Pop(float scale, float seconds)
         {
@@ -205,7 +225,7 @@ namespace BoneBreaker
             _openedAt = Time.unscaledTime;
             if (_label != null)
             {
-                _label.text = OpenText;
+                _label.text = OpenRichText;
                 _label.color = _openColor;
                 Pop(OpenPopScale, OpenPopSeconds);
             }
@@ -225,7 +245,26 @@ namespace BoneBreaker
             }
         }
 
-        // 클릭을 받지 않는 오버레이 캔버스에 청동 명판과 글자를 만든다. 명판은 글자 크기에 딱 맞는 얇은 띠라 플레이 화면을 거의 가리지 않는다
+        private static Sprite _bandSprite;
+        private static Sprite _capSprite;
+
+        // 가로로 양끝이 부드럽게 사라지는 띠 (가운데가 가장 진하다)
+        private static Color BandPixel(float u, float v)
+        {
+            float edge = 1f - Mathf.SmoothStep(0.55f, 1f, Mathf.Abs(u));
+            return new Color(1f, 1f, 1f, edge);
+        }
+
+        // 양끝 마름모: 가장자리는 진하고 가운데는 살짝 밝다
+        private static Color CapPixel(float u, float v)
+        {
+            float d = Mathf.Abs(u) + Mathf.Abs(v);
+            float alpha = Mathf.Clamp01((1f - d) / 0.12f);
+            float shade = Mathf.Lerp(0.55f, 1.15f, 1f - d);
+            return new Color(shade, shade, shade, alpha);
+        }
+
+        // 클릭을 받지 않는 오버레이 캔버스에 띠와 글자를 만든다. 네모 틀로 감싸지 않고 양끝 장식만 둬 플레이 화면을 덜 가린다
         private Text CreateLabel()
         {
             UIKit.CreateCanvas("EscapeHoldoutCanvas", transform, _sortingOrder, out _group);
@@ -239,22 +278,37 @@ namespace BoneBreaker
             Vector2 center = _offset + new Vector2(0f, -height * 0.5f);
             var anchor = new Vector2(0.5f, 1f);
 
-            _plaque = new GameObject("Plaque", typeof(RectTransform)).GetComponent<RectTransform>();
+            _bandSprite ??= UI_StarShine.DrawSprite(64, BandPixel);
+            _capSprite ??= UI_StarShine.DrawSprite(32, CapPixel);
+            _plaque = new GameObject("Band", typeof(RectTransform)).GetComponent<RectTransform>();
             _plaque.SetParent(root, false);
-            UIKit.Place(_plaque, anchor, center, new Vector2(_fontSize * 8f, _fontSize * PlaqueHeightRatio));
-            Image back = UIKit.CreateImage("Back", _plaque, null, PlaqueBackColor);
+            UIKit.Place(_plaque, anchor, center, new Vector2(_fontSize * 8f, NumberSize * BandHeightRatio));
+            Image back = UIKit.CreateImage("Back", _plaque, _bandSprite, BandColor);
             UIKit.Stretch(back.rectTransform);
-            Sprite card = Resources.Load<Sprite>("UILevelUpCard");
-            if (card != null)
+            // 위아래 가는 청동 선 (띠와 같이 양끝에서 사라진다)
+            foreach (float edge in new[] { 1f, 0f })
             {
-                Image rim = UIKit.CreateImage("Rim", _plaque, card, PlaqueRimColor);
-                rim.type = Image.Type.Sliced;
-                rim.fillCenter = false;   // 테두리만. 가운데는 반투명 바탕이 비친다
-                rim.pixelsPerUnitMultiplier = PlaqueFrameMultiplier;
-                UIKit.Stretch(rim.rectTransform);
+                Image line = UIKit.CreateImage(edge > 0.5f ? "TopLine" : "BottomLine", _plaque, _bandSprite, BronzeColor);
+                RectTransform lineRect = line.rectTransform;
+                lineRect.anchorMin = new Vector2(0f, edge);
+                lineRect.anchorMax = new Vector2(1f, edge);
+                lineRect.pivot = new Vector2(0.5f, edge);
+                lineRect.sizeDelta = new Vector2(0f, BronzeLineHeight);
+                lineRect.anchoredPosition = Vector2.zero;
             }
 
-            Text text = UIKit.CreateText("Countdown", _plaque, string.Empty, _fontSize, _holdingColor, FontStyle.Bold);
+            // 양끝 청동 마름모: 띠가 흐려지기 시작하는 자리(글자 바로 바깥)에 둔다
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Image cap = UIKit.CreateImage("Cap", _plaque, _capSprite, BronzeColor);
+                RectTransform capRect = cap.rectTransform;
+                capRect.anchorMin = capRect.anchorMax = new Vector2(side < 0f ? 0f : 1f, 0.5f);
+                capRect.pivot = new Vector2(0.5f, 0.5f);
+                capRect.sizeDelta = new Vector2(CapSize, CapSize);
+                capRect.anchoredPosition = new Vector2(-side * BandPaddingX * 0.55f, 0f);
+            }
+
+            Text text = UIKit.CreateText("Countdown", _plaque, string.Empty, NumberSize, _holdingColor, FontStyle.Bold);
             if (_font != null)
             {
                 text.font = _font;
