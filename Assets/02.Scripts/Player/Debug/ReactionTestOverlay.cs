@@ -637,7 +637,8 @@ public class ReactionTestOverlay : MonoBehaviour
             }
         }
 
-        DrawEscapeCountdownTest(y + 194f);
+        // 경험치 줄 오른쪽 빈자리 (아래쪽은 다른 테스트 오버레이 글자와 겹친다)
+        DrawEscapeCountdownTest(y + 164f);
 #endif
         if (_characterBook != null && controlled != null
             && GUI.Button(new Rect(782f, y + 108f, 156f, 26f), "캐릭터 책 (Tab)"))
@@ -661,13 +662,12 @@ public class ReactionTestOverlay : MonoBehaviour
 
     private void DrawEscapeCountdownTest(float row)
     {
-        GUI.Label(new Rect(10f, row, 265f, 26f), "탈출 카운트다운 UI");
-        if (GUI.Button(new Rect(280f, row, 140f, 26f), "탈출 카운트다운"))
+        if (GUI.Button(new Rect(800f, row, 150f, 26f), "탈출 카운트다운"))
         {
             StartTestHoldout();
         }
 
-        if (_testHoldout != null && _testHoldout.IsHolding && GUI.Button(new Rect(428f, row, 100f, 26f), "남은 5초로"))
+        if (_testHoldout != null && _testHoldout.IsHolding && GUI.Button(new Rect(958f, row, 100f, 26f), "남은 5초로"))
         {
             SetTestHoldoutRemaining(TestHoldoutLastSeconds);
         }
