@@ -66,6 +66,7 @@ namespace BoneBreaker
         private const float FinalShadeMax = 0.72f;        // 뒤 그늘이 점점 짙어진다 (평소 0.45)
         private const float OpenPopSeconds = 0.32f;
         private const float OpenPopScale = 1.25f;
+        private const float OpenWordRatio = 1.1f;         // 열림 뼈 글자 그림 높이 (알림 칸 높이 대비)
 
         // 색: 노란 금색 대신 HUD 글자와 같은 따뜻한 뼈색, 장식·막대는 청동 (어두운 돌·청동 톤의 던전에 맞춘다)
         private const float WarmBlend = 0.2f;             // 뼈색에 _holdingColor를 섞는 정도
@@ -75,10 +76,10 @@ namespace BoneBreaker
         private static readonly Color BarBack = new Color(0.12f, 0.1f, 0.08f, 1f);
         private static readonly Color BannerShade = new Color(0f, 0f, 0f, 0.45f);
 
-        // 미니맵 밑 표시: 따로 박스를 두지 않고 미니맵(HUD_Canvas MiniMap: 오른쪽 위 -20,-12, 250×175) 바로 밑에 글자와 가는 막대만 붙여
+        // 미니맵 밑 표시: 따로 박스를 두지 않고 미니맵(HUD_Canvas MiniMap: 오른쪽 위 -20,-12, UI_MinimapStyle이 300×210으로 키움, 아래 가로 뼈 포함 -232까지) 바로 밑에 글자와 가는 막대만 붙여
         // 미니맵의 일부처럼 보이게 한다. shortcut: 미니맵 자리를 숫자로 맞췄다. 미니맵 크기·자리가 바뀌면 같이 옮긴다
-        private static readonly Vector2 TrackerPosition = new Vector2(-20f, -190f);
-        private static readonly Vector2 TrackerSize = new Vector2(250f, 46f);
+        private static readonly Vector2 TrackerPosition = new Vector2(-20f, -238f);
+        private static readonly Vector2 TrackerSize = new Vector2(300f, 46f);
         private static readonly Color TrackerShade = new Color(0f, 0f, 0f, 0.5f);
         private const int TrackerLabelSize = 18;
         private const int TrackerTimeSize = 26;
@@ -99,6 +100,7 @@ namespace BoneBreaker
         private CanvasGroup _group;
         private RectTransform _bannerRoot;
         private Text _banner;
+        private Image _bannerArt;   // 열림 알림 뼈 글자 그림 (Resources/Word_ExitOpen_EN, 영어 EXIT OPEN!). 카운트다운 동안은 끄고 글자를 쓴다
         private Image _bannerShade;
         private CanvasGroup _bannerGroup;
         private CanvasGroup _trackerGroup;
@@ -191,7 +193,7 @@ namespace BoneBreaker
 
             _shownSecond = second;
             string time = FormatTime(second);
-            _banner.text = string.Format(HoldingFormat, time);
+            UIKit.SetWord(_banner, _bannerArt, null, string.Format(HoldingFormat, time));
             _trackerTime.text = time;
             _finalLevel = second <= FinalSeconds ? Mathf.Clamp01((FinalSeconds - second) / (FinalSeconds - 1f)) : 0f;
             Color holding = Color.Lerp(Bone, _holdingColor, WarmBlend);
@@ -308,7 +310,7 @@ namespace BoneBreaker
             _openedAt = Time.unscaledTime;
             if (_group != null)
             {
-                _banner.text = OpenText;
+                UIKit.SetWord(_banner, _bannerArt, "ExitOpen_EN", OpenText);   // 영어 EXIT OPEN! (금빛)
                 _banner.color = Color.Lerp(_openColor, Bone, OpenToBone);
                 _bannerShade.color = BannerShade;
                 _barFill.anchorMax = Vector2.one;
@@ -349,6 +351,7 @@ namespace BoneBreaker
             UIKit.Place(_bannerShade.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760f, BannerHeight * 1.5f));
             _banner = CreateText("Text", _bannerRoot, Mathf.RoundToInt(_fontSize * BannerSizeRatio), Color.Lerp(Bone, _holdingColor, WarmBlend));
             UIKit.Place(_banner.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, BannerHeight));
+            _bannerArt = UIKit.CreateWordArt(_banner, BannerHeight * OpenWordRatio);
 
             // 미니맵 밑 표시: 박스 없이 옅은 그늘 위에 왼쪽 문구, 오른쪽 남은 시간, 맨 아래 미니맵 폭의 가는 막대
             _tracker = new GameObject("Tracker", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();

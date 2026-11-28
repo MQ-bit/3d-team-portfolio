@@ -20,6 +20,12 @@ namespace BoneBreaker
         private const float CountUpSeconds = 0.8f;
         private static readonly Vector2 PanelSize = new Vector2(1000f, 600f);
         private const float PanelScale = 1.3f;      // 화면에 띄우는 배율 (1300×780)
+        // 결말 글자 (판보다 먼저 혼자 뜬다. 연출 값)
+        private const float SplashSeconds = 1.8f;      // 결말 글자가 떠 있는 시간. 끝나면 판이 뜬다
+        private const float SplashStampSeconds = 0.25f;
+        private const float SplashFadeSeconds = 0.4f;
+        private const float SplashStartScale = 1.4f;
+        private static readonly Vector2 SplashSize = new Vector2(1100f, 330f);
         private static readonly Vector2 TileSize = new Vector2(190f, 110f);
         private static readonly string[] TileLabels = { "처치", "도달 레벨", "플레이 시간", "동료 점수" };
 
@@ -33,6 +39,9 @@ namespace BoneBreaker
         private readonly Text[] _values = new Text[TileCount];
         private RunSummary _summary;
         private float _shownAt = -1f;
+        private CanvasGroup _splashGroup;
+        private Image _splash;
+        private float _splashAt;
 
         /// <summary>parent 아래에 결과 판을 만든다 (처음엔 숨김). 버튼 동작은 부르는 쪽이 정한다.</summary>
         public static ResultPanel Create(Transform parent, UnityAction onRestart, UnityAction onClassSelect)
@@ -63,7 +72,13 @@ namespace BoneBreaker
             UIKit.EnsureEventSystem();
             _group.gameObject.SetActive(true);
             _group.alpha = 0f;
-            _shownAt = Time.unscaledTime;
+            // 판보다 먼저 결말 글자(뼈 글자 그림)만 화면 가운데에 혼자 크게 띄운다. 그림이 없으면 판이 바로 뜬다
+            Sprite splash = Resources.Load<Sprite>(cleared ? "Word_EscapeSuccess_EN" : "Word_GameOver_EN");   // 영어 ESCAPED! / GAME OVER
+            _splash.sprite = splash;
+            _splashGroup.gameObject.SetActive(splash != null);
+            _splashGroup.alpha = 0f;
+            _splashAt = Time.unscaledTime;
+            _shownAt = Time.unscaledTime + (splash != null ? SplashSeconds : 0f);
             Refresh(0f);
         }
 
@@ -74,9 +89,30 @@ namespace BoneBreaker
                 return;
             }
 
+            AnimateSplash(Time.unscaledTime - _splashAt);
             float elapsed = Time.unscaledTime - _shownAt;
             _group.alpha = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, UIKit.Theme.PanelFadeSeconds));
-            Refresh(elapsed);
+            // 결말 글자가 떠 있는 동안은 보이지 않는 판의 버튼이 눌리지 않게
+            _group.blocksRaycasts = elapsed >= 0f;
+            Refresh(Mathf.Max(0f, elapsed));
+        }
+
+        // 크게 나타나 쿡 내려앉고, 잠시 머문 뒤 흐려진다 (그 뒤에 판이 뜬다)
+        private void AnimateSplash(float age)
+        {
+            if (!_splashGroup.gameObject.activeSelf)
+            {
+                return;
+            }
+
+            float stamp = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / SplashStampSeconds));
+            float fade = Mathf.Clamp01((age - (SplashSeconds - SplashFadeSeconds)) / SplashFadeSeconds);
+            _splashGroup.alpha = stamp * (1f - fade);
+            _splash.rectTransform.localScale = Vector3.one * Mathf.Lerp(SplashStartScale, 1f, stamp);
+            if (fade >= 1f)
+            {
+                _splashGroup.gameObject.SetActive(false);
+            }
         }
 
         // 칸이 차례로 떠오르고, 숫자는 0부터 올라간다
@@ -141,6 +177,24 @@ namespace BoneBreaker
                 canvas.sortingOrder = SortingOrder;
                 UIKit.Stretch((RectTransform)canvas.transform);
             }
+
+            // 결말 글자용 캔버스: 판(_group)과 따로 두어 판이 숨어 있는 동안에도 보인다
+            Canvas splashCanvas = UIKit.CreateCanvas("ResultSplashCanvas", transform, SortingOrder + 1, out _splashGroup);
+            if (!splashCanvas.isRootCanvas)
+            {
+                splashCanvas.overrideSorting = true;
+                splashCanvas.sortingOrder = SortingOrder + 1;
+                UIKit.Stretch((RectTransform)splashCanvas.transform);
+            }
+
+            _splashGroup.blocksRaycasts = false;
+            _splashGroup.interactable = false;
+            Image splashShade = UIKit.CreateImage("Shade", _splashGroup.transform, UIKit.SoftGlow, new Color(0f, 0f, 0f, 0.6f));
+            UIKit.Place(splashShade.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, SplashSize * 1.4f);
+            _splash = UIKit.CreateImage("Word", _splashGroup.transform, null, Color.white);
+            _splash.preserveAspect = true;
+            UIKit.Place(_splash.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, SplashSize);
+            _splashGroup.gameObject.SetActive(false);
 
             Transform root = _group.transform;
 
