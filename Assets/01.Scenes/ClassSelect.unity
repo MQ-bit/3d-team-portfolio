@@ -503,6 +503,7 @@ MonoBehaviour:
       \uC4F8\uC5B4\uB0B8\uB2E4"
   _stage: {fileID: 2081464430}
   _story: {fileID: 2081464429}
+  _skillPreviews: {fileID: 11400000, guid: 7e4bef24d826447daf2a1ec14372ad6c, type: 2}
   _background: {fileID: 0}
   _cardFrame: {fileID: 21300000, guid: 4a025bc0fbcee7d4083d5fdf0ec7fb1a, type: 3}
   _cardPanel: {fileID: 21300000, guid: 940e7ce9da13a08459832f67eabb81de, type: 3}

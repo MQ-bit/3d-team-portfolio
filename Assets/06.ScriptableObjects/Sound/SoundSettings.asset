@@ -85,3 +85,4 @@ MonoBehaviour:
     AttackSeconds: 0.2
     HoldSeconds: -1
     ReleaseSeconds: 1
+  _fastForwardGroup: {fileID: 24300002, guid: 63d3e64bd3b23aa4da48660425f7f0d8, type: 2}
