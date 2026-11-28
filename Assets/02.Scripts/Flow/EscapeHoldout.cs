@@ -45,7 +45,8 @@ namespace BoneBreaker
         private const float EnterStartScale = 0.93f;
         private const float ExitSeconds = 0.5f;
         private const float PopSeconds = 0.18f;
-        private const float PopScale = 1.08f;          // 초가 바뀔 때 (원본 느낌을 해치지 않게 작게)
+        private const float PopScale = 1.08f;          // 고비마다 한 번 (원본 느낌을 해치지 않게 작게)
+        private static readonly int[] MilestoneSeconds = { 120, 90, 60, 30, 10 };
         private const float UrgentSeconds = 5f;        // 이 초부터 붉게 강조
         private const float UrgentPopScale = 1.2f;
         private const float UrgentColorBlend = 0.6f;   // 대기 금색에 HUD 빨강을 섞는 정도
@@ -154,7 +155,15 @@ namespace BoneBreaker
             bool urgent = second <= UrgentSeconds;
             SetLabel(string.Format(HoldingFormat, second),
                 urgent ? Color.Lerp(_holdingColor, UIKit.Theme.HudRed, UrgentColorBlend) : _holdingColor);
-            Pop(urgent ? UrgentPopScale : PopScale, PopSeconds);
+            // 150초 내내 매초 튀면 시선을 빼앗으므로, 평소엔 숫자만 조용히 바꾸고 고비(120·90·60·30·10초)와 마지막 5초만 팝한다
+            if (urgent)
+            {
+                Pop(UrgentPopScale, PopSeconds);
+            }
+            else if (System.Array.IndexOf(MilestoneSeconds, second) >= 0)
+            {
+                Pop(PopScale, PopSeconds);
+            }
         }
 
         // 글자와 색을 바꾸고, 양옆 마름모를 새 글자 끝에 붙이며 색을 맞춘다
