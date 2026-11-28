@@ -153,6 +153,8 @@ public class LeapSlamSkill : SkillBehaviour
 
     private void Slam(in SkillCastContext context, Vector3 center)
     {
+        // 11/28 (송재현): 착지 소리 (큐는 있었지만 부르는 곳이 없었다)
+        SoundManager.Play(SoundId.Skill_LeapSlam_Land, center, gameObject);
         float damage = context.Value(SkillKeys.Damage);
         float staggerTime = context.Value(SkillKeys.StaggerTime);
         float knockdownTime = context.Value(SkillKeys.KnockdownTime);
