@@ -68,7 +68,7 @@ public class UI_TraitBar : MonoBehaviour
     [SerializeField] private UI_SkillSlot[] _slots;
     [Tooltip("남은 특성 포인트 글자 위치 (화면 아래 가운데 기준, 1920×1080 기준 px)")]
     [SerializeField] private Vector2 _pointsOffset = new(0f, 160f);
-    [Tooltip("비우면 Unity 기본 폰트(LegacyRuntime)")]
+    [Tooltip("비우면 테마 글꼴(UIKit.Font)")]
     [SerializeField] private Font _font;
     [Tooltip("특성 아이콘 목록 (06.ScriptableObjects/UI/TraitIconSet). 없는 특성은 스킬 아이콘에 단계 표시를 얹는다")]
     [SerializeField] private TraitIconSet _icons;
@@ -143,7 +143,7 @@ public class UI_TraitBar : MonoBehaviour
 
     private void Awake()
     {
-        _resolvedFont = _font != null ? _font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        _resolvedFont = _font != null ? _font : UIKit.Font;
         EnsureSprites();
         BuildPointsText();
         if (_slots != null)
@@ -1030,13 +1030,13 @@ public class UI_TraitBar : MonoBehaviour
         cover.rectTransform.sizeDelta = Vector2.one * -8f;
         view.LockCover = cover.gameObject;
         view.LockText = CreateText("Label", cover.rectTransform, SmallSize, TextAnchor.MiddleCenter, Cream);
-        view.LockText.fontStyle = FontStyle.Bold;
+        view.LockText.fontStyle = UIKit.Style(FontStyle.Bold);
         Stretch(view.LockText.rectTransform, 0f, 0f, 0f, 0f);
         view.LockCover.SetActive(false);
 
         // Ctrl을 누르고 있는 동안 칸 위에 뜨는 단축키 (Ctrl+Q). 칸 위에 놓는다
         view.KeyHint = CreateText("ShopKey", rect, SmallSize - 1, TextAnchor.MiddleCenter, Accent);
-        view.KeyHint.fontStyle = FontStyle.Bold;
+        view.KeyHint.fontStyle = UIKit.Style(FontStyle.Bold);
         view.KeyHint.text = ShortcutLabel(slot.Slot);
         view.KeyHint.rectTransform.anchorMin = view.KeyHint.rectTransform.anchorMax = new Vector2(0.5f, 1f);
         view.KeyHint.rectTransform.sizeDelta = new Vector2(120f, 24f);

@@ -305,7 +305,7 @@ public sealed class UI_GrabEscapePrompt : MonoBehaviour
         NewImage("Inset", _keyFrame.transform, new Vector2(KeyWidth - 4f, KeyHeight - 4f), null, new Color(0.035f, 0.029f, 0.032f));
         Text keyText = NewText("Space", _key, new Vector2(KeyWidth, KeyHeight), font, KeyFontSize);
         keyText.text = "Space";
-        keyText.fontStyle = FontStyle.Bold;
+        keyText.fontStyle = UIKit.Style(FontStyle.Bold);
         keyText.color = theme.Text;
 
         RectTransform bar = NewRect("Bar", _root, new Vector2(BarWidth, BarHeight));

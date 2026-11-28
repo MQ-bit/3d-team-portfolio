@@ -200,7 +200,7 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         if (_cooldownText != null)
         {
             _cooldownText.fontSize = CooldownFontSize;
-            _cooldownText.fontStyle = FontStyle.Bold;
+            _cooldownText.fontStyle = UIKit.Style(FontStyle.Bold);
         }
     }
 
@@ -469,7 +469,7 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         // 패시브는 가운데 마름모 칸이라 이름 글자는 여기 대신 셀에 따로 둔다 (BuildLabel)
         key.text = mouse || _slot == SkillSlot.Passive ? string.Empty : KeyLabel(_slot, key.text);
         key.fontSize = KeyFontSize;
-        key.fontStyle = FontStyle.Bold;
+        key.fontStyle = UIKit.Style(FontStyle.Bold);
         key.color = theme.Text;
 
         var keyRect = (RectTransform)keyTransform;

@@ -181,7 +181,7 @@ public sealed class UI_RescuePrompts : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
         _canvasRect = (RectTransform)canvasObject.transform;
 
-        _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        _font = UIKit.Font;
         _keyCap = Own(Sprite.Create(UI_InteractionPrompt.DrawKeyCap(64), new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f, 0,
             SpriteMeshType.FullRect, new Vector4(18f, 18f, 18f, 18f)));
         _pill = Own(Sprite.Create(UI_InteractionPrompt.DrawPill(64), new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f, 0,
@@ -213,7 +213,7 @@ public sealed class UI_RescuePrompts : MonoBehaviour
         cap.type = Image.Type.Sliced;
         Text keyText = NewText("F", key, new Vector2(KeySize, KeySize), KeyFontSize);
         keyText.text = "F";
-        keyText.fontStyle = FontStyle.Bold;
+        keyText.fontStyle = UIKit.Style(FontStyle.Bold);
 
         root.gameObject.SetActive(false);
         return new UI_PromptView { Root = root, Group = group };

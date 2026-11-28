@@ -294,9 +294,9 @@ public class UI_TargetBar : MonoBehaviour
     {
         RectTransform rect = UI_StarShine.CreateRect(objectName, parent);
         Text text = rect.gameObject.AddComponent<Text>();
-        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.font = UIKit.Font;
         text.fontSize = size;
-        text.fontStyle = FontStyle.Bold;
+        text.fontStyle = UIKit.Style(FontStyle.Bold);
         text.alignment = anchor;
         text.color = TextColor;
         text.raycastTarget = false;

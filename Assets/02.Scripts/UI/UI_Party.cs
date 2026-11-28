@@ -280,9 +280,9 @@ public class UI_Party : MonoBehaviour
         textRect.anchorMax = Vector2.one;
         textRect.offsetMin = textRect.offsetMax = Vector2.zero;
         Text text = textObject.GetComponent<Text>();
-        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.font = UIKit.Font;
         text.fontSize = _reviveFontSize;
-        text.fontStyle = FontStyle.Bold;
+        text.fontStyle = UIKit.Style(FontStyle.Bold);
         text.alignment = TextAnchor.MiddleCenter;
         text.color = _reviveTextColor;
         text.raycastTarget = false;

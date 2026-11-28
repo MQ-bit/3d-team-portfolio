@@ -18,7 +18,7 @@ namespace BoneBreaker
         [SerializeField] private Color _backColor = new Color(0.03f, 0.027f, 0.025f, 0.92f);
         [SerializeField] private Color _fillColor = new Color(0.74f, 0.68f, 0.55f, 1f);
         [SerializeField] private Color _textColor = new Color(0.84f, 0.79f, 0.68f, 1f);
-        [Tooltip("비우면 Unity 기본 폰트(LegacyRuntime)")]
+        [Tooltip("비우면 테마 글꼴(UIKit.Font)")]
         [SerializeField] private Font _font;
         [SerializeField] private int _fontSize = 22;
         [Tooltip("HUD(10) 위, 결과 화면(100) 아래")]
@@ -176,9 +176,9 @@ namespace BoneBreaker
             textRect.anchoredPosition = new Vector2(-10f, 0f);
             textRect.sizeDelta = new Vector2(120f, _fontSize * 1.5f);
             _label = textObject.GetComponent<Text>();
-            _label.font = _font != null ? _font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _label.font = _font != null ? _font : UIKit.Font;
             _label.fontSize = _fontSize;
-            _label.fontStyle = FontStyle.Bold;
+            _label.fontStyle = UIKit.Style(FontStyle.Bold);
             _label.alignment = TextAnchor.MiddleRight;
             _label.color = _textColor;
             _label.raycastTarget = false;

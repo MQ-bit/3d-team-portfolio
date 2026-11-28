@@ -117,7 +117,9 @@ public sealed class UI_CharacterBook : MonoBehaviour
             return;
         }
 
-        DontDestroyOnLoad(Instantiate(prefab));
+        GameObject book = Instantiate(prefab);
+        UIKit.ApplyGameFont(book.transform);   // 프리팹에 저장된 기본 글꼴을 게임 글꼴로
+        DontDestroyOnLoad(book);
     }
 
     private void Awake()
@@ -1182,7 +1184,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
     {
         return classType switch
         {
-            ClassType.Berserker => new Color(0.86f, 0.51f, 0.39f),
+            ClassType.Berserker => new Color(0.84f, 0.36f, 0.30f),   // 핏빛 빨강을 양피지에 맞게 누른 색
             ClassType.Crossbow => new Color(0.48f, 0.78f, 0.69f),
             ClassType.Mage => new Color(0.70f, 0.58f, 0.87f),
             _ => Color.gray,

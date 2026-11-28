@@ -263,7 +263,7 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
         _group.blocksRaycasts = false;
         _group.interactable = false;
 
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        Font font = UIKit.Font;
 
         // 링 게이지 (길게 누르는 대상만): 어두운 바탕 링 위에 위쪽부터 시계 방향으로 채운다
         Sprite ring = BoneCounter.RingInlay;
@@ -286,7 +286,7 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
         keyImage.type = Image.Type.Sliced;
         Text keyText = NewText("F", _key, new Vector2(KeySize, KeySize), font, KeyFontSize, TextAnchor.MiddleCenter);
         keyText.text = "F";
-        keyText.fontStyle = FontStyle.Bold;
+        keyText.fontStyle = UIKit.Style(FontStyle.Bold);
 
         // 문구: 키 오른쪽 반투명 띠
         Sprite pill = Own(Sprite.Create(DrawPill(64), new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f, 0,

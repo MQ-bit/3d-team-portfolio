@@ -38,10 +38,57 @@ namespace BoneBreaker
             }
         }
 
-        /// <summary>테마 글꼴. 테마에 없으면 Unity 기본 글꼴.</summary>
-        public static Font Font => Theme.Font != null ? Theme.Font : BuiltinFont;
+        /// <summary>테마 글꼴. 테마에 없으면(테마를 넣는 화면 없이 씬을 바로 켠 경우) 게임 글꼴(Resources/Jua-Regular), 그것도 없으면 Unity 기본 글꼴.</summary>
+        public static Font Font => Theme.Font != null ? Theme.Font : GameFont;
 
-        private static Font BuiltinFont => _font != null ? _font : _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        private const string GameFontName = "Jua-Regular";   // 07.Fonts/Resources (SIL OFL 1.1, 07.Fonts/Jua-OFL.txt)
+
+        private static Font GameFont => _font != null ? _font : _font = Resources.Load<Font>(GameFontName) ?? BuiltinFont;
+
+        private static Font BuiltinFont => Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+        /// <summary>게임 글꼴(주아체)은 굵은 체가 따로 없어 굵게를 흉내 내면 글자가 번진다. 게임 글꼴일 때는 굵게를 일반으로 바꾼다 (주아체는 원래 획이 굵다).</summary>
+        public static FontStyle Style(FontStyle style) => style == FontStyle.Bold && Font != BuiltinFont ? FontStyle.Normal : style;
+
+        /// <summary>
+        /// root 아래 글자 중 Unity 기본 글꼴(프리팹·씬에 저장된 것)을 쓰는 것만 게임 글꼴로 바꾼다.
+        /// 코드로 만드는 글자는 처음부터 UIKit.Font를 쓰고, 프리팹·씬 글자는 저장된 값을 고치지 않고 실행할 때 바꾼다.
+        /// </summary>
+        public static void ApplyGameFont(Transform root)
+        {
+            Font builtin = BuiltinFont;
+            Font font = Font;
+            if (root == null || font == builtin)
+            {
+                return;
+            }
+
+            foreach (Text text in root.GetComponentsInChildren<Text>(true))
+            {
+                if (text.font == null || text.font == builtin || text.font.name == "Arial" || text.font == font)
+                {
+                    text.font = font;
+                    text.fontStyle = Style(text.fontStyle);
+                }
+            }
+        }
+
+        // 씬이 열릴 때마다 그 씬의 프리팹·씬 글자(HUD, 오프닝·엔딩 자막 등)를 게임 글꼴로 바꾼다
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void HookGameFont()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoadedApplyFont;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoadedApplyFont;
+            OnSceneLoadedApplyFont(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), UnityEngine.SceneManagement.LoadSceneMode.Single);
+        }
+
+        private static void OnSceneLoadedApplyFont(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                ApplyGameFont(root.transform);
+            }
+        }
 
         private const int SoftGlowSize = 128;
         private static Sprite _softGlow;
@@ -141,7 +188,7 @@ namespace BoneBreaker
             text.font = Font;
             text.text = content;
             text.fontSize = size;
-            text.fontStyle = style;
+            text.fontStyle = Style(style);
             text.color = color;
             text.alignment = TextAnchor.MiddleCenter;
             text.raycastTarget = false;
@@ -156,6 +203,42 @@ namespace BoneBreaker
             Text title = CreateText(name, parent, content, size > 0 ? size : theme.TitleSize, theme.Accent, FontStyle.Bold);
             title.gameObject.AddComponent<Outline>().effectColor = theme.TitleOutline;
             return title;
+        }
+
+        /// <summary>
+        /// 글자 칸에 뼈 글자 그림(Resources/Word_이름)을 겹칠 Image를 만든다. 글자의 자식이라 글자의 크기·위치·팝을 같이 따른다.
+        /// height는 그림 높이(px). 처음엔 숨겨 두고 SetWord가 켠다.
+        /// </summary>
+        public static Image CreateWordArt(Text text, float height)
+        {
+            Image art = CreateImage("WordArt", text.rectTransform, null, Color.white);
+            art.raycastTarget = false;
+            art.preserveAspect = true;
+            Place(art.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(height * 6f, height));
+            art.enabled = false;
+            return art;
+        }
+
+        /// <summary>
+        /// 뼈 글자 그림이 있으면 그림을 보이고 글자는 숨긴다 (외곽선·그림자도 같이 꺼진다). 없으면 fallback 글자를 그대로 쓴다.
+        /// word가 null이면 그림을 끄고 글자만 쓴다.
+        /// </summary>
+        public static void SetWord(Text text, Image art, string word, string fallback)
+        {
+            Sprite sprite = word != null ? Resources.Load<Sprite>("Word_" + word) : null;
+            text.text = fallback;
+            bool useArt = sprite != null && art != null;
+            text.enabled = !useArt;
+            foreach (BaseMeshEffect effect in text.GetComponents<BaseMeshEffect>())
+            {
+                effect.enabled = !useArt;
+            }
+
+            if (art != null)
+            {
+                art.sprite = sprite;
+                art.enabled = useArt;
+            }
         }
 
         /// <summary>제목 아래 가는 강조색 줄.</summary>
