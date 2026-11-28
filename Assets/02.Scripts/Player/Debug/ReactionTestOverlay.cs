@@ -236,7 +236,7 @@ public class ReactionTestOverlay : MonoBehaviour
         }
 
 #if UNITY_EDITOR
-        // UI 확인 키는 숫자 키에 차례로 단다 (이 씬에서 숫자 키는 비어 있다). 1 탈출 카운트다운, 2 남은 5초로
+        // UI 확인 키는 숫자 키에 차례로 단다 (이 씬에서 숫자 키는 비어 있다). 1 탈출 카운트다운, 2 남은 10초 직전으로
         if (keyboard.digit1Key.wasPressedThisFrame)
         {
             StartTestHoldout();
@@ -671,7 +671,7 @@ public class ReactionTestOverlay : MonoBehaviour
 #if UNITY_EDITOR
     // 탈출 카운트다운 UI(EscapeHoldout) 확인용. 실제 카운트다운은 레버를 처음 당길 때 한 번만 시작하므로, 누를 때마다 새 확인용 오브젝트로 다시 띄운다
     private EscapeHoldout _testHoldout;
-    private const float TestHoldoutLastSeconds = 5.5f;   // "남은 5초로": 붉은 강조가 시작되는 5초 바로 앞
+    private const float TestHoldoutLastSeconds = 11.5f;  // "남은 10초 직전으로": 마지막 10초에 가운데로 돌아오는 연출부터 열림까지 본다
 
     private void DrawEscapeCountdownTest(float row)
     {
@@ -680,7 +680,7 @@ public class ReactionTestOverlay : MonoBehaviour
             StartTestHoldout();
         }
 
-        if (_testHoldout != null && _testHoldout.IsHolding && GUI.Button(new Rect(978f, row, 120f, 26f), "2 남은 5초로"))
+        if (_testHoldout != null && _testHoldout.IsHolding && GUI.Button(new Rect(978f, row, 150f, 26f), "2 남은 10초 직전"))
         {
             SetTestHoldoutRemaining(TestHoldoutLastSeconds);
         }

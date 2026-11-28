@@ -11,7 +11,7 @@ namespace BoneBreaker
     /// 카운트다운은 게임 시간이다(결과 화면·스킬 트리로 멈추면 같이 멈춘다). 지점을 벗어나도 계속 흐른다.
     /// 문 연출은 EscapeDoor가 Opened를 듣고 한다. EscapeDoor가 없으면 화면 글자만 바뀐다.
     /// 남은 시간은 스스로 만든 오버레이 캔버스에 그린다 (HUD 프리팹 수정 없음).
-    /// 화면: 시작·열림만 원래 자리(_offset)에 크게 알리고, 버티는 동안은 미니맵 아래 목표 칸에 작게 둔다 (긴 대기를 가운데에 두면 전투 시야를 가린다).
+    /// 화면: 시작·열림만 원래 자리(_offset)에 크게 알리고, 버티는 동안은 미니맵 바로 밑에 작게, 마지막 10초는 다시 원래 자리에 크게 둔다 (긴 대기를 가운데에 두면 전투 시야를 가린다).
     /// EscapeZone과 같은 오브젝트에 붙인다. 이 컴포넌트가 없으면 EscapeZone은 예전처럼 바로 탈출시킨다.
     /// </summary>
     public class EscapeHoldout : MonoBehaviour
@@ -46,15 +46,17 @@ namespace BoneBreaker
         private const float EnterSeconds = 0.24f;
         private const float EnterStartScale = 0.93f;
         private const float BannerHoldSeconds = 1.8f;     // 시작 알림을 원래 자리에 보여 주는 시간
-        private const float BannerMoveSeconds = 0.45f;    // 시작 알림이 목표 칸으로 줄어들며 날아가는 시간
+        private const float BannerMoveSeconds = 0.45f;    // 시작 알림이 미니맵 밑으로 (마지막 10초엔 거꾸로) 줄어들며 날아가는 시간
         private const float BannerEndScale = 0.35f;
         private const float BannerSizeRatio = 1.4f;       // _fontSize 대비 알림 글자 크기
         private const float ExitSeconds = 0.5f;
         private const float TrackerExitSeconds = 0.3f;
         private const float PopSeconds = 0.18f;
         private const float PopScale = 1.12f;             // 고비마다 한 번
-        private static readonly int[] MilestoneSeconds = { 120, 90, 60, 30, 10 };   // 150초 내내 매초 튀지 않게 고비에만
-        private const float UrgentSeconds = 5f;           // 이 초부터 붉게, 매초 팝
+        private static readonly int[] MilestoneSeconds = { 120, 90, 60, 30 };   // 150초 내내 매초 튀지 않게 고비에만
+        private const int FinalSeconds = 10;              // 이 초부터 다시 원래 자리에 크게 (매초 팝)
+        private const float FinalPopScale = 1.12f;
+        private const float UrgentSeconds = 5f;           // 이 초부터 붉게, 더 크게 팝
         private const float UrgentPopScale = 1.25f;
         private const float OpenPopSeconds = 0.32f;
         private const float OpenPopScale = 1.25f;
@@ -67,20 +69,20 @@ namespace BoneBreaker
         private static readonly Color BarBack = new Color(0.12f, 0.1f, 0.08f, 1f);
         private static readonly Color BannerShade = new Color(0f, 0f, 0f, 0.45f);
 
-        // 목표 칸: 미니맵(HUD_Canvas MiniMap: 오른쪽 위 -20,-12, 250×175) 바로 아래, 같은 폭·같은 틀(UI_MinimapStyle과 같은 값)
-        // shortcut: 미니맵 자리를 숫자로 맞췄다. 미니맵 크기·자리가 바뀌면 같이 옮긴다
-        private static readonly Vector2 TrackerPosition = new Vector2(-20f, -199f);
-        private static readonly Vector2 TrackerSize = new Vector2(250f, 78f);
-        private const float TrackerFrameMultiplier = 5.5f;
-        private static readonly Color TrackerFrameTint = new Color(1f, 0.88f, 0.70f);
-        private static readonly Color TrackerFill = new Color(0.03f, 0.024f, 0.02f, 0.9f);
-        private const int TrackerLabelSize = 20;
-        private const int TrackerTimeSize = 30;
+        // 미니맵 밑 표시: 따로 박스를 두지 않고 미니맵(HUD_Canvas MiniMap: 오른쪽 위 -20,-12, 250×175) 바로 밑에 글자와 가는 막대만 붙여
+        // 미니맵의 일부처럼 보이게 한다. shortcut: 미니맵 자리를 숫자로 맞췄다. 미니맵 크기·자리가 바뀌면 같이 옮긴다
+        private static readonly Vector2 TrackerPosition = new Vector2(-20f, -190f);
+        private static readonly Vector2 TrackerSize = new Vector2(250f, 46f);
+        private static readonly Color TrackerShade = new Color(0f, 0f, 0f, 0.5f);
+        private const int TrackerLabelSize = 18;
+        private const int TrackerTimeSize = 26;
+        private const float TrackerBarHeight = 4f;
 
         private Phase _phase = Phase.Waiting;
         private float _remaining;
         private float _openedAt;
         private float _shownAt;
+        private float _finalAt = float.PositiveInfinity;   // 마지막 10초에 들어선 순간 (이때부터 다시 가운데로)
         private int _shownSecond = -1;
         private float _popAt = float.NegativeInfinity;
         private float _popScale = 1f;
@@ -170,7 +172,8 @@ namespace BoneBreaker
             Animate();
         }
 
-        // 초가 바뀔 때만 글자를 바꾼다. 평소엔 조용히, 고비(120·90·60·30·10초)에 한 번, 마지막 5초는 붉게 매초 팝한다
+        // 초가 바뀔 때만 글자를 바꾼다. 평소엔 조용히, 고비(120·90·60·30초)에 미니맵 밑 숫자만 한 번 팝한다.
+        // 마지막 10초는 원래 자리에 크게 돌아와 매초 팝하고, 5초부터는 붉게
         private void ShowSecond(int second)
         {
             if (second == _shownSecond)
@@ -184,11 +187,18 @@ namespace BoneBreaker
             _banner.text = string.Format(HoldingFormat, time);
             _trackerTime.text = time;
             Color holding = Color.Lerp(Bone, _holdingColor, WarmBlend);
-            _trackerTime.color = urgent ? Color.Lerp(Bone, UIKit.Theme.HudRed, UrgentBlend) : holding;
+            Color urgentColor = Color.Lerp(Bone, UIKit.Theme.HudRed, UrgentBlend);
+            _trackerTime.color = urgent ? urgentColor : holding;
+            _banner.color = urgent ? urgentColor : holding;
             _barFillImage.color = urgent ? UIKit.Theme.HudRed : Bronze;
-            if (urgent)
+            if (second <= FinalSeconds)
             {
-                Pop(_trackerTime.rectTransform, UrgentPopScale, PopSeconds);
+                if (float.IsPositiveInfinity(_finalAt))
+                {
+                    _finalAt = Time.unscaledTime;
+                }
+
+                Pop(_bannerRoot, urgent ? UrgentPopScale : FinalPopScale, PopSeconds);
             }
             else if (Array.IndexOf(MilestoneSeconds, second) >= 0)
             {
@@ -221,7 +231,7 @@ namespace BoneBreaker
             float now = Time.unscaledTime;
             if (_phase == Phase.Open)
             {
-                // 열림: 목표 칸은 사라지고, 원래 자리에 열림 알림이 크게 떴다가 흐려진다
+                // 열림: 미니맵 밑 표시는 사라지고, 원래 자리에 열림 알림이 크게 떴다가 흐려진다
                 float openAge = now - _openedAt;
                 float openEnter = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(openAge / EnterSeconds));
                 _bannerGroup.alpha = openEnter * (1f - Mathf.Clamp01((openAge - _openTextSeconds) / ExitSeconds));
@@ -231,10 +241,14 @@ namespace BoneBreaker
             }
             else
             {
-                // 시작: 원래 자리에 크게 → 잠시 뒤 작아지며 목표 칸 쪽으로 날아가고, 그 자리에 목표 칸이 나타난다
+                // 시작: 원래 자리에 크게 → 잠시 뒤 작아지며 미니맵 밑으로 날아가고, 그 자리에 미니맵 밑 표시가 나타난다.
+                // 마지막 10초: 거꾸로 미니맵 밑에서 원래 자리로 크게 돌아온다
                 float age = now - _shownAt;
                 float enter = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / EnterSeconds));
-                float move = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((age - BannerHoldSeconds) / BannerMoveSeconds));
+                float toTracker = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((age - BannerHoldSeconds) / BannerMoveSeconds));
+                float backToCenter = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((now - _finalAt) / BannerMoveSeconds));
+                float move = toTracker * (1f - backToCenter);
+                enter = Mathf.Max(enter, backToCenter);
                 _bannerGroup.alpha = enter * (1f - move);
                 _bannerRoot.anchoredPosition = Vector2.Lerp(BannerCenter, TrackerCenterInBannerSpace(), move);
                 _bannerRoot.localScale = Vector3.one * (Mathf.Lerp(EnterStartScale, 1f, enter) * Mathf.Lerp(1f, BannerEndScale, move));
@@ -255,7 +269,7 @@ namespace BoneBreaker
 
         private float BannerHeight => _fontSize * BannerSizeRatio * 1.5f;
 
-        // 목표 칸 가운데를 알림 기준(화면 위 가운데) 좌표로
+        // 미니맵 밑 표시 가운데를 알림 기준(화면 위 가운데) 좌표로
         private Vector2 TrackerCenterInBannerSpace()
         {
             float halfWidth = ((RectTransform)_group.transform).rect.width * 0.5f;
@@ -290,7 +304,7 @@ namespace BoneBreaker
             }
         }
 
-        // 클릭을 받지 않는 오버레이 캔버스에 알림 글자와 목표 칸을 만든다
+        // 클릭을 받지 않는 오버레이 캔버스에 알림 글자와 미니맵 밑 표시를 만든다
         private void Build()
         {
             UIKit.CreateCanvas("EscapeHoldoutCanvas", transform, _sortingOrder, out _group);
@@ -310,7 +324,7 @@ namespace BoneBreaker
             _banner = CreateText("Text", _bannerRoot, Mathf.RoundToInt(_fontSize * BannerSizeRatio), Color.Lerp(Bone, _holdingColor, WarmBlend));
             UIKit.Place(_banner.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, BannerHeight));
 
-            // 목표 칸: 미니맵과 같은 어두운 판 + 청동 틀, 왼쪽 위에 문구, 오른쪽 위에 남은 시간, 아래에 차오르는 막대
+            // 미니맵 밑 표시: 박스 없이 옅은 그늘 위에 왼쪽 문구, 오른쪽 남은 시간, 맨 아래 미니맵 폭의 가는 막대
             _tracker = new GameObject("Tracker", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
             _tracker.SetParent(root, false);
             _tracker.anchorMin = _tracker.anchorMax = _tracker.pivot = Vector2.one;
@@ -318,35 +332,25 @@ namespace BoneBreaker
             _tracker.sizeDelta = TrackerSize;
             _trackerGroup = _tracker.GetComponent<CanvasGroup>();
             _trackerGroup.alpha = 0f;
-            Image fill = UIKit.CreateImage("Fill", _tracker, null, TrackerFill);
-            UIKit.Stretch(fill.rectTransform);
-            Sprite metal = Resources.Load<Sprite>("UIBookFrame");
-            if (metal != null)
-            {
-                Image frame = UIKit.CreateImage("Frame", _tracker, metal, TrackerFrameTint);
-                frame.type = Image.Type.Sliced;
-                frame.fillCenter = false;
-                frame.pixelsPerUnitMultiplier = TrackerFrameMultiplier;
-                UIKit.Stretch(frame.rectTransform);
-                frame.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.6f);
-            }
+            Image trackerShade = UIKit.CreateImage("Shade", _tracker, UIKit.SoftGlow, TrackerShade);
+            UIKit.Place(trackerShade.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(TrackerSize.x * 1.2f, TrackerSize.y * 1.6f));
 
             Text label = CreateText("Label", _tracker, TrackerLabelSize, Bone);
             label.text = HoldingFormat.Replace("{0}", string.Empty).TrimEnd();
             label.alignment = TextAnchor.MiddleLeft;
-            SetCorner(label.rectTransform, new Vector2(0f, 1f), new Vector2(16f, -12f), new Vector2(160f, 30f));
+            SetCorner(label.rectTransform, new Vector2(0f, 1f), new Vector2(4f, -6f), new Vector2(160f, 30f));
 
             _trackerTime = CreateText("Time", _tracker, TrackerTimeSize, Bone);
             _trackerTime.alignment = TextAnchor.MiddleCenter;
-            SetCorner(_trackerTime.rectTransform, Vector2.one, new Vector2(-16f, -8f), new Vector2(80f, 38f));
+            SetCorner(_trackerTime.rectTransform, Vector2.one, new Vector2(-4f, -4f), new Vector2(76f, 34f));
 
             Image barBack = UIKit.CreateImage("BarBack", _tracker, null, BarBack);
             RectTransform bar = barBack.rectTransform;
             bar.anchorMin = new Vector2(0f, 0f);
             bar.anchorMax = new Vector2(1f, 0f);
             bar.pivot = new Vector2(0.5f, 0f);
-            bar.offsetMin = new Vector2(16f, 14f);
-            bar.offsetMax = new Vector2(-16f, 22f);
+            bar.offsetMin = new Vector2(4f, 2f);
+            bar.offsetMax = new Vector2(-4f, 2f + TrackerBarHeight);
             _barFillImage = UIKit.CreateImage("BarFill", bar, null, Bronze);
             _barFill = _barFillImage.rectTransform;
             _barFill.anchorMin = Vector2.zero;
