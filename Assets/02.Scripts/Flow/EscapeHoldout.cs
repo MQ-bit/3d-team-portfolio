@@ -379,6 +379,8 @@ namespace BoneBreaker
             }
 
             UIKit.Place(text.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(800f, height));
+            // 줄 높이가 칸보다 커도 잘리지 않게 (기본값 Truncate는 넘치는 줄을 통째로 그리지 않는다)
+            text.verticalOverflow = VerticalWrapMode.Overflow;
             text.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
             // 새긴 글자 그림자 (레벨업 카드 Engrave와 같은 값)
             Shadow engrave = text.gameObject.AddComponent<Shadow>();
