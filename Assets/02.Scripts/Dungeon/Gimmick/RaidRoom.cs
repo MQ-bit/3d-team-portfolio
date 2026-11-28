@@ -74,6 +74,9 @@ namespace BoneBreaker
         private Phase _phase = Phase.Idle;
         private float _checkTimer;
 
+        /// <summary>어느 방이든 습격이 진행 중인지 (길잡이가 습격 동안 길 안내를 쉰다).</summary>
+        public static bool AnyRunning => _running != null;
+
         /// <summary>습격이 진행 중인지.</summary>
         public bool IsRunning => _phase == Phase.Running;
 

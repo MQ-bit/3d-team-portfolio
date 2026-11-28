@@ -285,6 +285,18 @@ MonoBehaviour:
     Body: "F로 감옥을 열어 줘!"
     Keys:
     - F
+  - Id: Any.Altar
+    Class: 0
+    Trigger: 10
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "회복 제단"
+    Body: "F로 제단을 밝히면 원 안에서 체력이 차올라!"
+    Keys:
+    - F
   - Id: Any.Ping
     Class: 0
     Trigger: 11
