@@ -46,7 +46,7 @@ namespace BoneBreaker
         private const float EnterSeconds = 0.24f;
         private const float EnterStartScale = 0.93f;
         private const float BannerHoldSeconds = 1.8f;     // 시작 알림을 원래 자리에 보여 주는 시간
-        private const float BannerMoveSeconds = 0.45f;    // 시작 알림이 미니맵 밑으로 (마지막 10초엔 거꾸로) 줄어들며 날아가는 시간
+        private const float BannerMoveSeconds = 0.45f;    // 시작 알림이 미니맵 밑으로 줄어들며 날아가는 시간
         private const float BannerEndScale = 0.35f;
         private const float BannerSizeRatio = 1.4f;       // _fontSize 대비 알림 글자 크기
         private const float ExitSeconds = 0.5f;
@@ -56,6 +56,8 @@ namespace BoneBreaker
         private static readonly int[] MilestoneSeconds = { 120, 90, 60, 30 };   // 150초 내내 매초 튀지 않게 고비에만
         private const int FinalSeconds = 10;              // 이 초부터 다시 원래 자리에 크게 (매초 팝)
         private const float FinalPopScale = 1.12f;
+        private const float StampSeconds = 0.22f;         // 마지막 10초 알림이 크게 나타나 제 크기로 내려앉는 시간
+        private const float StampStartScale = 1.4f;
         private const float UrgentSeconds = 5f;           // 이 초부터 붉게, 더 크게 팝
         private const float UrgentPopScale = 1.25f;
         private const float OpenPopSeconds = 0.32f;
@@ -195,10 +197,13 @@ namespace BoneBreaker
             {
                 if (float.IsPositiveInfinity(_finalAt))
                 {
+                    // 첫 초는 쿡 찍히는 등장(Animate)이 대신한다 (팝과 겹치면 지나치게 커진다)
                     _finalAt = Time.unscaledTime;
                 }
-
-                Pop(_bannerRoot, urgent ? UrgentPopScale : FinalPopScale, PopSeconds);
+                else
+                {
+                    Pop(_bannerRoot, urgent ? UrgentPopScale : FinalPopScale, PopSeconds);
+                }
             }
             else if (Array.IndexOf(MilestoneSeconds, second) >= 0)
             {
@@ -241,20 +246,28 @@ namespace BoneBreaker
             }
             else
             {
-                // 시작: 원래 자리에 크게 → 잠시 뒤 작아지며 미니맵 밑으로 날아가고, 그 자리에 미니맵 밑 표시가 나타난다.
-                // 마지막 10초: 거꾸로 미니맵 밑에서 원래 자리로 크게 돌아온다
-                float age = now - _shownAt;
-                float enter = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / EnterSeconds));
-                float toTracker = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((age - BannerHoldSeconds) / BannerMoveSeconds));
-                float backToCenter = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((now - _finalAt) / BannerMoveSeconds));
-                float move = toTracker * (1f - backToCenter);
-                enter = Mathf.Max(enter, backToCenter);
-                _bannerGroup.alpha = enter * (1f - move);
-                _bannerRoot.anchoredPosition = Vector2.Lerp(BannerCenter, TrackerCenterInBannerSpace(), move);
-                _bannerRoot.localScale = Vector3.one * (Mathf.Lerp(EnterStartScale, 1f, enter) * Mathf.Lerp(1f, BannerEndScale, move));
-                _trackerGroup.alpha = move;
-                _tracker.anchoredPosition = TrackerPosition + new Vector2(0f, 8f * (1f - move));
                 _barFill.anchorMax = new Vector2(HoldSeconds > 0f ? 1f - _remaining / HoldSeconds : 1f, 1f);
+                if (!float.IsPositiveInfinity(_finalAt))
+                {
+                    // 마지막 10초: 날아오지 않고 원래 자리에 크게 나타났다 제 크기로 쿡 내려앉는다. 미니맵 밑 표시는 그 자리에서 흐려진다
+                    float stamp = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((now - _finalAt) / StampSeconds));
+                    _bannerGroup.alpha = stamp;
+                    _bannerRoot.anchoredPosition = BannerCenter;
+                    _bannerRoot.localScale = Vector3.one * Mathf.Lerp(StampStartScale, 1f, stamp);
+                    _trackerGroup.alpha = 1f - Mathf.Clamp01((now - _finalAt) / TrackerExitSeconds);
+                }
+                else
+                {
+                    // 시작: 원래 자리에 크게 → 잠시 뒤 작아지며 미니맵 밑으로 날아가고, 그 자리에 미니맵 밑 표시가 나타난다
+                    float age = now - _shownAt;
+                    float enter = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / EnterSeconds));
+                    float move = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((age - BannerHoldSeconds) / BannerMoveSeconds));
+                    _bannerGroup.alpha = enter * (1f - move);
+                    _bannerRoot.anchoredPosition = Vector2.Lerp(BannerCenter, TrackerCenterInBannerSpace(), move);
+                    _bannerRoot.localScale = Vector3.one * (Mathf.Lerp(EnterStartScale, 1f, enter) * Mathf.Lerp(1f, BannerEndScale, move));
+                    _trackerGroup.alpha = move;
+                    _tracker.anchoredPosition = TrackerPosition + new Vector2(0f, 8f * (1f - move));
+                }
             }
 
             if (_popTarget != null)
