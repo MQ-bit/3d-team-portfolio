@@ -65,8 +65,6 @@ namespace BoneBreaker.Enemy
         private readonly LayerMask _propMask;
         private readonly TelegraphView _telegraph;     // 없으면 표시 없이 돌진만 한다
         private readonly HashSet<IDamageable> _alreadyHit = new HashSet<IDamageable>();
-        // 예측 조준 (11/26 송재현): 조준하는 동안 대상 속도를 재서 방향 고정 때 부딪힐 자리를 노린다
-        private readonly TargetLead _lead = new TargetLead();
         // 내 몸 콜라이더(트리거 제외)와, 돌진하는 동안 충돌을 끈 파티원 콜라이더
         private readonly List<Collider> _bodyColliders = new List<Collider>();
         private readonly List<Collider> _ignoredColliders = new List<Collider>();
@@ -158,7 +156,6 @@ namespace BoneBreaker.Enemy
             // 돌진 한 번 = 공격 하나. 같은 대상은 이 돌진에서 한 번만 맞는다
             _attackId = AttackIds.Next();
             _alreadyHit.Clear();
-            _lead.Reset();
             _controller.Motor.Stop();
             // 경고 앞부분(조준)은 포효로 크게, 방향이 고정되면 웅크려 힘을 모은다 (기획 4.3·7.3)
             _controller.Anim.PlayChargeRoar(_aimLockAt);
@@ -178,9 +175,9 @@ namespace BoneBreaker.Enemy
                 case Phase.Aim:
                     if (_controller.HasTarget)
                     {
-                        // 조준하는 동안에도 부딪힐 자리(예측)를 바라본다. 경고선이 그 자리로 부드럽게 돌고, 고정 순간 튀지 않는다
-                        _lead.Sample(_controller.Target.Object.transform.position, deltaTime);
-                        _controller.Motor.FaceTowards(PredictedAim(deltaTime), AimTurnSpeed);
+                        // 조준하는 동안 대상의 지금 자리를 따라 돈다 (11/28 송재현: 이동 예측 조준을 빼고 현재 위치 추적으로).
+                        // 도는 속도(ChargeTurnSpeed)에 한계가 있어 경고선이 부드럽게 따라가고, 고정 순간 튀지 않는다
+                        _controller.Motor.FaceTowards(_controller.Target.Object.transform.position, AimTurnSpeed);
                     }
 
                     if (_elapsed < _aimLockAt)
@@ -239,7 +236,7 @@ namespace BoneBreaker.Enemy
         private void LockDirection()
         {
             // 11/26: 고정 순간 지금 바라보는 방향 그대로 달린다. 조준 중 도는 속도(ChargeTurnSpeed)에 한계가 있어
-            // 예전처럼 대상 쪽으로 순간 돌리면 경고선이 확 튀었다. 조준하는 동안 예측 자리(PredictedAim)를 향해 돌고 있었으므로 대부분 그쪽이다
+            // 예전처럼 대상 쪽으로 순간 돌리면 경고선이 확 튀었다. 조준하는 동안 대상의 지금 자리를 향해 돌고 있었으므로 대부분 그쪽이다
             _direction = Flatten(_controller.transform.forward);
             _phase = Phase.Locked;
             _controller.Anim.PlayChargeWindup(_warning - _aimLockAt);
@@ -402,19 +399,6 @@ namespace BoneBreaker.Enemy
 
         // 맞은 대상을 돌진 방향으로 밀어낸다. 이동·벽 처리는 받는 쪽(IDisplaceable 구현)이 한다.
         // TODO(MG): 플레이어·동료에 IDisplaceable 구현이 아직 없다. 없으면 밀리지 않고 넘어짐만 걸린다
-        // 남은 경고 시간 + 달려가는 시간 뒤 대상이 있을 자리를, 조준점이 부드럽게 따라간 값 (TargetLead.Track)
-        private Vector3 PredictedAim(float deltaTime)
-        {
-            Vector3 self = _controller.transform.position;
-            Vector3 now = _controller.Target.Object.transform.position;
-            Vector3 gap = now - self;
-            gap.y = 0f;
-            float travelSeconds = _speed > 0f ? Mathf.Min(gap.magnitude, _dashDistance) / _speed : 0f;
-            float remaining = Mathf.Max(0f, _warning - _elapsed);
-            Vector3 desired = _lead.Predict(now, remaining + travelSeconds, _controller.Data.AimLeadRatio);
-            return _lead.Track(desired, deltaTime);
-        }
-
         private void Knockback(Collider collider)
         {
             if (_knockbackDistance <= 0f)
