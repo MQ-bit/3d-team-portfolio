@@ -10,7 +10,7 @@ using UnityEngine;
 /// Keys에 적은 키를 누르면(해 보면) 닫히고, 키가 없는 안내는 읽을 시간이 지나면 저절로 사라진다. 문구는 길잡이가 말하는 말투로 쓴다.
 /// 본문은 그대로 띄운다 (11/27: 스킬 이름은 말하지 않고 키만 알려 준다).
 /// 문구는 짧게 핵심만 쓴다 (한두 줄).
-/// 한 번 본 안내는 PlayerPrefs(SeenKeyPrefix + Id)에 기록해 다음 판부터 다시 뜨지 않는다. 안내를 고쳐 다시 보여 주고 싶으면 Id를 바꾼다.
+/// 11/28 (송재현): 안내는 판마다 항상 나온다 (본 기록으로 건너뛰지 않는다). SeenKeyPrefix는 예전 기록을 지울 때(UI_Tutorial.ResetSeen)만 쓴다.
 /// 시간·거리 값은 모두 안내 연출 값이다 (게임플레이 수치 아님).
 /// </summary>
 [CreateAssetMenu(menuName = "BoneBreaker/Tutorial", fileName = "TutorialData")]
@@ -41,7 +41,7 @@ public class TutorialData : ScriptableObject
         public string[] Keys;
     }
 
-    [Tooltip("본 적 있는지 기억하는 PlayerPrefs 키 앞부분. 바꾸면 모든 안내가 다시 나온다")]
+    [Tooltip("예전 버전이 남긴 본 안내 기록(PlayerPrefs) 키 앞부분. 기록을 지울 때만 쓴다 (11/28부터 안내는 판마다 나온다)")]
     [SerializeField] private string _seenKeyPrefix = "Tutorial.Hint.";
     [Tooltip("안내 카드의 테두리·판·글자색. 비우면 지금 쓰는 공통 테마(UIKit.Theme)")]
     [SerializeField] private UIThemeData _theme;

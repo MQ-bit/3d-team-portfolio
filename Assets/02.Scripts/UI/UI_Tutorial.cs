@@ -13,7 +13,7 @@ using UnityEngine.InputSystem;
 /// 11/27 길잡이 안내 (송재현): 게임을 멈추지 않는다. 안내가 뜨면 길잡이 빛이 플레이어 곁에 나타나고, 그 옆 작은 말풍선으로 말한다.
 /// 안내에 적힌 키(Keys)를 누르면 해낸 것으로 보고 닫는다. 키가 없는 안내는 읽을 시간이 지나면 저절로 사라진다. HUD 테두리 강조는 하지 않는다.
 /// 다른 창(특성 팝업·캐릭터 책 등)이 게임을 멈춘 동안에는 새 안내를 띄우지 않고, 떠 있던 안내의 시간도 세지 않는다.
-/// 한 번 본 안내는 PlayerPrefs에 기록해 다시 뜨지 않는다. 직업마다 다른 안내는 Id가 달라 직업을 처음 고를 때마다 나온다.
+/// 11/28 (송재현): 안내는 판마다 항상 나온다 (예전엔 한 번 본 안내를 PlayerPrefs에 기록해 다음 판부터 건너뛰었다). 한 판 안에서는 안내마다 한 번만 뜬다.
 /// 안내 내용·순서·조건은 TutorialData(06.ScriptableObjects/UI/TutorialData)에서 읽는다. 카드 모양은 UI_TutorialCard가 그린다.
 /// HUD_Canvas 안에 붙인다 (대상 HUD를 같은 캔버스에서 찾는다).
 /// </summary>
@@ -414,7 +414,7 @@ public class UI_Tutorial : MonoBehaviour
         for (int i = 0; i < hints.Count; i++)
         {
             TutorialData.Hint hint = hints[i];
-            if (hint.Trigger != trigger || _fired.Contains(hint) || !ClassMatches(hint.Class) || Seen(hint))
+            if (hint.Trigger != trigger || _fired.Contains(hint) || !ClassMatches(hint.Class))
             {
                 continue;
             }
@@ -461,8 +461,6 @@ public class UI_Tutorial : MonoBehaviour
             _ => true,
         };
     }
-
-    private bool Seen(TutorialData.Hint hint) => PlayerPrefs.GetInt(_data.SeenKeyPrefix + hint.Id, 0) == 1;
 
     private void ShowNext()
     {
@@ -531,9 +529,6 @@ public class UI_Tutorial : MonoBehaviour
         _showLimit = _currentKeys.Count > 0
             ? _data.ActionWaitSeconds
             : Mathf.Min(_data.MaxReadSeconds, _data.ReadSeconds + _data.ReadSecondsPerChar * ((hint.Title?.Length ?? 0) + (hint.Body?.Length ?? 0)));
-
-        PlayerPrefs.SetInt(_data.SeenKeyPrefix + hint.Id, 1);
-        PlayerPrefs.Save();
 
         // 길잡이가 있으면 그 빛이 플레이어 곁에 나타나 안내를 말한다 (글 한 줄이 빛 옆에 뜬다. 제목·키 모양은 화면을 가려서 띄우지 않는다)
         Wayfinder.Current?.BeginNarration();
@@ -669,7 +664,7 @@ public class UI_Tutorial : MonoBehaviour
         }
     }
 
-    /// <summary>본 안내 기록을 지운다. 다음 판부터 다시 나온다 (DebugCheats Shift+F5도 부른다, 11/26 송재현).</summary>
+    /// <summary>예전 버전이 남긴 본 안내 기록을 지운다 (DebugCheats Shift+F5도 부른다, 11/26 송재현). 11/28부터 안내는 기록과 상관없이 판마다 나온다.</summary>
     [ContextMenu("안내 본 기록 지우기 (다음 플레이에 다시 나옴)")]
     public void ResetSeen()
     {
