@@ -57,7 +57,11 @@ namespace BoneBreaker
         private const float PrefixSizeRatio = 0.6f;        // _fontSize 대비 앞 문구 크기
         private const float PrefixAlpha = 0.85f;
         private const float LineGap = 2f;                  // 숫자와 아래 선 사이
-        private static readonly Color BronzeColor = new Color(0.80f, 0.62f, 0.40f, 0.9f);
+        // 선·마름모는 숫자 색을 어둡게 눌러 금속 톤으로 쓴다: 금색 숫자엔 금빛 청동, 붉은 숫자엔 붉은 금속, 열림 초록엔 초록빛 금속
+        private static readonly Color MetalShadow = new Color(0.22f, 0.15f, 0.09f, 1f);
+        private const float LineDarken = 0.45f;   // 선: 숫자 색에서 어두운 금속색으로 섞는 정도
+        private const float CapDarken = 0.25f;    // 마름모: 선보다 덜 눌러 숫자 색에 더 가깝게
+        private const float LineAlpha = 0.9f;
         private const float UnderlinePaddingX = 28f;       // 가장 긴 글자 양옆으로 선이 더 나가는 길이
         private const float BronzeLineHeight = 2f;
         private const float CapSize = 12f;                 // 선 양끝 마름모 크기
@@ -68,6 +72,8 @@ namespace BoneBreaker
         private Text _label;    // 숫자 (열린 뒤에는 열림 문구). 팝은 이 줄만
         private Text _prefix;   // "탈출구 개방까지"
         private RectTransform _underline;
+        private Image _line;
+        private readonly System.Collections.Generic.List<Image> _caps = new System.Collections.Generic.List<Image>();
         private CanvasGroup _group;
         private RectTransform _plaque;   // 전체 묶음 (등장 때 살짝 커진다)
         private float _shownAt;
@@ -160,7 +166,7 @@ namespace BoneBreaker
             bool urgent = second <= UrgentSeconds;
             SetHolding(second);
             // 붉은 강조는 숫자에만 (앞 문구는 뼈색 그대로)
-            _label.color = urgent ? Color.Lerp(_holdingColor, UIKit.Theme.HudRed, UrgentColorBlend) : _holdingColor;
+            SetNumberColor(urgent ? Color.Lerp(_holdingColor, UIKit.Theme.HudRed, UrgentColorBlend) : _holdingColor);
             Pop(urgent ? UrgentPopScale : PopScale, PopSeconds);
         }
 
@@ -178,6 +184,20 @@ namespace BoneBreaker
             _prefix.text = string.Empty;
             _label.text = OpenText;
             _label.fontSize = _fontSize;
+        }
+
+        // 숫자(또는 열림 문구) 색을 바꾸고, 선·마름모를 그 색의 금속 톤으로 맞춘다
+        private void SetNumberColor(Color color)
+        {
+            _label.color = color;
+            Color line = Color.Lerp(color, MetalShadow, LineDarken);
+            line.a = LineAlpha;
+            _line.color = line;
+            Color cap = Color.Lerp(color, MetalShadow, CapDarken);
+            foreach (Image image in _caps)
+            {
+                image.color = cap;
+            }
         }
 
         // 아래 선 길이는 시작할 때 한 번만 정한다: 앞 문구·가장 긴 숫자·열림 문구 중 가장 넓은 것 + 양옆 여유.
@@ -231,7 +251,7 @@ namespace BoneBreaker
             if (_label != null)
             {
                 SetOpen();
-                _label.color = _openColor;
+                SetNumberColor(_openColor);
                 Pop(OpenPopScale, OpenPopSeconds);
             }
 
@@ -287,15 +307,16 @@ namespace BoneBreaker
 
             // 숫자 밑 짧은 청동 선 + 양끝 마름모 (길이는 FitPlaque가 정한다)
             _capSprite ??= UI_StarShine.DrawSprite(32, CapPixel);
-            Image line = UIKit.CreateImage("Underline", _plaque, null, BronzeColor);
-            _underline = line.rectTransform;
+            _line = UIKit.CreateImage("Underline", _plaque, null, Color.white);
+            _underline = _line.rectTransform;
             _underline.anchorMin = _underline.anchorMax = top;
             _underline.pivot = new Vector2(0.5f, 0.5f);
             _underline.anchoredPosition = new Vector2(0f, -(prefixHeight + numberHeight + LineGap + BronzeLineHeight * 0.5f));
             _underline.sizeDelta = new Vector2(_fontSize * 6f, BronzeLineHeight);
             foreach (float side in new[] { 0f, 1f })
             {
-                Image cap = UIKit.CreateImage("Cap", _underline, _capSprite, BronzeColor);
+                Image cap = UIKit.CreateImage("Cap", _underline, _capSprite, Color.white);
+                _caps.Add(cap);
                 RectTransform capRect = cap.rectTransform;
                 capRect.anchorMin = capRect.anchorMax = new Vector2(side, 0.5f);
                 capRect.pivot = new Vector2(0.5f, 0.5f);
@@ -303,6 +324,8 @@ namespace BoneBreaker
                 capRect.sizeDelta = new Vector2(CapSize, CapSize);
             }
 
+            _label = number;
+            SetNumberColor(_holdingColor);
             return number;
         }
 
