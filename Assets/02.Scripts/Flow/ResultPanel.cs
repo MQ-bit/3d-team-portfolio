@@ -6,7 +6,8 @@ namespace BoneBreaker
 {
     /// <summary>
     /// 결과 화면 공통 모양 (11/23). 게임 오버(던전 씬, ResultScreen)와 탈출 성공(엔딩 씬, EndingResultScreen)이 같은 판을 쓴다.
-    /// 어두운 막 위에 돌 테두리 판: 제목 · 한 줄 평 · 기록 네 칸(처치, 도달 레벨, 플레이 시간, 구출한 동료) · [다시 하기] [직업 선택].
+    /// 어두운 막 위에 돌 테두리 판: 제목 · 한 줄 평 · 기록 네 칸(처치, 도달 레벨, 플레이 시간, 동료 점수) · [다시 하기] [직업 선택].
+    /// 11/28: 구출한 동료 칸을 동료 점수(도움·동료 피격 비율로 매김)로 바꿨다. 점수 근거는 동료 점수 칸 이름 아래에 작게 적는다.
     /// 재료는 인게임 HUD와 같다 (테마의 HUD 톤: 돌 테두리·돌결 판·스킬 칸 테두리). 게임 오버 제목은 체력 구슬의 붉은색.
     /// 기록 칸은 차례로 떠오르며 숫자가 0부터 올라간다. 기록이 없는 칸은 "-"로 둔다.
     /// 모양은 UIKit 테마를 따르고, 실제 시간으로 움직인다 (시간이 멈춰 있어도 돈다). 값은 모두 연출 값이다.
@@ -20,13 +21,14 @@ namespace BoneBreaker
         private static readonly Vector2 PanelSize = new Vector2(1000f, 600f);
         private const float PanelScale = 1.3f;      // 화면에 띄우는 배율 (1300×780)
         private static readonly Vector2 TileSize = new Vector2(190f, 110f);
-        private static readonly string[] TileLabels = { "처치", "도달 레벨", "플레이 시간", "구출한 동료" };
+        private static readonly string[] TileLabels = { "처치", "도달 레벨", "플레이 시간", "동료 점수" };
 
         private CanvasGroup _group;
         private Image _titleGlow;
         private Image _divider;
         private Text _title;
         private Text _subtitle;
+        private Text _scoreDetail;
         private readonly CanvasGroup[] _tiles = new CanvasGroup[TileCount];
         private readonly Text[] _values = new Text[TileCount];
         private RunSummary _summary;
@@ -54,6 +56,10 @@ namespace BoneBreaker
             _titleGlow.color = new Color(tone.r, tone.g, tone.b, 0.22f);
             _divider.color = new Color(tone.r, tone.g, tone.b, 0.5f);
             _subtitle.text = Comment(summary, cleared);
+            // 동료 점수 근거를 칸 이름 아래에 작게 적는다
+            _scoreDetail.text = summary.CompanionScore >= 0
+                ? $"도움 {Mathf.Max(0, summary.CompanionAssists)}회 · 동료 피격 {Mathf.RoundToInt(Mathf.Clamp01(summary.CompanionHitRatio) * 100f)}%"
+                : string.Empty;
             UIKit.EnsureEventSystem();
             _group.gameObject.SetActive(true);
             _group.alpha = 0f;
@@ -100,21 +106,26 @@ namespace BoneBreaker
                 case 2:
                     return string.IsNullOrEmpty(_summary.PlayTime) ? "-" : _summary.PlayTime;
                 default:
-                    return _summary.RescueTotal > 0 ? $"{Mathf.RoundToInt(_summary.Rescued * t)} / {_summary.RescueTotal}" : "-";
+                    return _summary.CompanionScore >= 0 ? $"{Mathf.RoundToInt(_summary.CompanionScore * t)}점" : "-";
             }
         }
 
         // 한 줄 평: 결과와 기록에 따라 고른다
         private static string Comment(RunSummary summary, bool cleared)
         {
+            string comment;
             if (cleared)
             {
-                return summary.RescueTotal > 0 && summary.Rescued >= summary.RescueTotal
-                    ? "모두 함께 던전을 빠져나왔다."
+                comment = summary.CompanionScore >= 70 ? "동료들과 손발을 맞춰 던전을 빠져나왔다."
+                    : summary.CompanionScore >= 0 ? "동료들과 함께 던전을 빠져나왔다."
                     : "살아서 던전을 빠져나왔다.";
             }
+            else
+            {
+                comment = summary.CompanionScore >= 0 ? "동료들과 함께 싸웠지만 쓰러졌다…" : "홀로 던전의 어둠에 쓰러졌다…";
+            }
 
-            return summary.Rescued > 0 ? "동료를 남겨 둔 채 쓰러졌다…" : "홀로 던전의 어둠에 쓰러졌다…";
+            return comment;
         }
 
         // 인게임 HUD와 같은 재료로 만든다: 미니맵의 돌 테두리 + 스킬바의 돌결 판,
@@ -180,6 +191,13 @@ namespace BoneBreaker
 
             Text label = UIKit.CreateText("Label", tile.rectTransform, TileLabels[index], theme.BodySize - 6, theme.SubText);
             UIKit.Place(label.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -26f), new Vector2(TileSize.x + 20f, 34f));
+
+            // 마지막 칸(동료 점수)은 근거(도움·동료 피격)를 이름 밑에 한 줄 더 적는다
+            if (index == TileCount - 1)
+            {
+                _scoreDetail = UIKit.CreateText("Detail", tile.rectTransform, string.Empty, theme.SmallSize, theme.SubText);
+                UIKit.Place(_scoreDetail.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -54f), new Vector2(TileSize.x + 80f, 28f));
+            }
         }
     }
 }

@@ -12,11 +12,17 @@ namespace BoneBreaker
         /// <summary>이번 판에 도달한 레벨 (11/26 뼈 재화 → 레벨로 되돌림). 없으면 -1.</summary>
         public int Level;
 
-        /// <summary>구출한 동료 수와 전체 감옥 수. 감옥이 없으면 Total 0.</summary>
-        public int Rescued;
-        public int RescueTotal;
+        /// <summary>동료 점수 0~100 (11/28, 구출한 동료 수 대신). 동료가 없었으면 -1.</summary>
+        public int CompanionScore;
 
-        public static RunSummary Empty => new RunSummary { Kills = -1, PlayTime = string.Empty, Level = -1 };
+        /// <summary>동료 점수의 근거: 도움(연계 공격) 횟수와 동료 피격 비율(0~1). 없으면 -1.</summary>
+        public int CompanionAssists;
+        public float CompanionHitRatio;
+
+        public static RunSummary Empty => new RunSummary
+        {
+            Kills = -1, PlayTime = string.Empty, Level = -1, CompanionScore = -1, CompanionAssists = -1, CompanionHitRatio = -1f
+        };
     }
 
     /// <summary>
