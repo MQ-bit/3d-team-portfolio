@@ -66,9 +66,12 @@ namespace BoneBreaker
         private Phase _phase = Phase.Waiting;
         private float _remaining;
         private float _openedAt;
-        private Text _label;
+        private Text _label;    // 숫자 (열린 뒤에는 열림 문구)
+        private Text _prefix;   // "탈출구 개방까지"
+        private RectTransform _content;   // 앞 문구 + 숫자 묶음 (팝은 묶음 전체에)
         private CanvasGroup _group;
         private RectTransform _plaque;
+        private const float PrefixGap = 12f;   // 앞 문구와 숫자 사이
         private float _shownAt;
         private int _shownSecond = -1;
         private float _popAt = float.NegativeInfinity;
@@ -157,32 +160,50 @@ namespace BoneBreaker
 
             _shownSecond = second;
             bool urgent = second <= UrgentSeconds;
-            _label.text = HoldingText(second);
-            // 글자 색은 숫자에만 적용된다 (앞 문구는 HoldingText가 뼈색으로 따로 칠한다)
+            SetHolding(second);
+            // 붉은 강조는 숫자에만 (앞 문구는 뼈색 그대로)
             _label.color = urgent ? Color.Lerp(_holdingColor, UIKit.Theme.HudRed, UrgentColorBlend) : _holdingColor;
             Pop(urgent ? UrgentPopScale : PopScale, PopSeconds);
         }
 
-        // HoldingFormat("탈출구 개방까지 {0}")을 그대로 쓰되, 앞 문구는 작은 뼈색으로, 숫자는 큰 글자로 나눠 그린다
-        private string HoldingText(int second)
+        // HoldingFormat("탈출구 개방까지 {0}")의 문구를 그대로 쓰되, 앞 문구와 숫자를 따로 그린다.
+        // 한 줄에 크기를 섞으면 바닥선이 맞춰져 작은 앞 문구가 아래로 처지므로, 두 글자 칸을 각각 띠의 세로 가운데에 둔다
+        private void SetHolding(int second)
         {
-            string prefix = HoldingFormat.Replace("{0}", string.Empty).TrimEnd();
-            Color prefixColor = UIKit.Theme.Text;
-            prefixColor.a = PrefixAlpha;
-            int prefixSize = Mathf.RoundToInt(_fontSize * PrefixSizeRatio);
-            return $"<size={prefixSize}><color=#{ColorUtility.ToHtmlStringRGBA(prefixColor)}>{prefix}</color></size> {second}";
+            _prefix.text = HoldingFormat.Replace("{0}", string.Empty).TrimEnd();
+            _label.text = second.ToString();
+            _label.fontSize = NumberSize;
+            Arrange();
         }
 
-        private string OpenRichText => $"<size={_fontSize}>{OpenText}</size>";
+        private void SetOpen()
+        {
+            _prefix.text = string.Empty;
+            _label.text = OpenText;
+            _label.fontSize = _fontSize;
+            Arrange();
+        }
 
-        // 띠 크기는 시작할 때 한 번만 정한다: 가장 긴 숫자(시작 시간)의 문구와 열림 문구 중 긴 쪽.
+        // 앞 문구 + 간격 + 숫자 묶음을 띠 가로 가운데에 놓는다. 묶음 폭을 돌려준다
+        private float Arrange()
+        {
+            float prefixWidth = string.IsNullOrEmpty(_prefix.text) ? 0f : _prefix.preferredWidth;
+            float numberWidth = _label.preferredWidth;
+            float gap = prefixWidth > 0f ? PrefixGap : 0f;
+            float total = prefixWidth + gap + numberWidth;
+            _prefix.rectTransform.anchoredPosition = new Vector2(-total * 0.5f + prefixWidth * 0.5f, 0f);
+            _label.rectTransform.anchoredPosition = new Vector2(total * 0.5f - numberWidth * 0.5f, 0f);
+            return total;
+        }
+
+        // 띠 크기는 시작할 때 한 번만 정한다: 가장 긴 숫자(시작 시간)의 묶음과 열림 문구 중 긴 쪽.
         // 자릿수가 줄거나 열림 문구로 바뀌어도 띠가 출렁이지 않는다
         private void FitPlaque(int longestSecond)
         {
-            _label.text = OpenRichText;
-            float width = _label.preferredWidth;
-            _label.text = HoldingText(longestSecond);
-            width = Mathf.Max(width, _label.preferredWidth);
+            SetOpen();
+            float width = Arrange();
+            SetHolding(longestSecond);
+            width = Mathf.Max(width, Arrange());
             _plaque.sizeDelta = new Vector2(width + BandPaddingX * 2f, NumberSize * BandHeightRatio);
         }
 
@@ -215,7 +236,7 @@ namespace BoneBreaker
             // 명판은 등장 때만 살짝 커지고, 팝은 글자만 튄다 (판은 차분하게)
             _plaque.localScale = Vector3.one * Mathf.Lerp(EnterStartScale, 1f, enter);
             float pop = 1f - Mathf.Clamp01((now - _popAt) / _popSeconds);
-            _label.rectTransform.localScale = Vector3.one * (1f + (_popScale - 1f) * pop * pop);
+            _content.localScale = Vector3.one * (1f + (_popScale - 1f) * pop * pop);
         }
 
         private void Open()
@@ -225,7 +246,7 @@ namespace BoneBreaker
             _openedAt = Time.unscaledTime;
             if (_label != null)
             {
-                _label.text = OpenRichText;
+                SetOpen();
                 _label.color = _openColor;
                 Pop(OpenPopScale, OpenPopSeconds);
             }
@@ -308,7 +329,20 @@ namespace BoneBreaker
                 capRect.anchoredPosition = new Vector2(-side * BandPaddingX * 0.55f, 0f);
             }
 
-            Text text = UIKit.CreateText("Countdown", _plaque, string.Empty, NumberSize, _holdingColor, FontStyle.Bold);
+            _content = new GameObject("Content", typeof(RectTransform)).GetComponent<RectTransform>();
+            _content.SetParent(_plaque, false);
+            UIKit.Stretch(_content);
+
+            Color prefixColor = UIKit.Theme.Text;
+            prefixColor.a = PrefixAlpha;
+            _prefix = CreateLine("Prefix", Mathf.RoundToInt(_fontSize * PrefixSizeRatio), prefixColor, height);
+            return CreateLine("Countdown", NumberSize, _holdingColor, height);
+        }
+
+        // 띠 세로 가운데에 놓이는 글자 한 칸 (외곽선 + 새긴 그림자)
+        private Text CreateLine(string objectName, int size, Color color, float height)
+        {
+            Text text = UIKit.CreateText(objectName, _content, string.Empty, size, color, FontStyle.Bold);
             if (_font != null)
             {
                 text.font = _font;
