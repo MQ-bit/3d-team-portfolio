@@ -98,6 +98,9 @@ Shader "BoneBreaker/UI/OrbLiquid"
             float4 _SurfaceSize;
             fixed4 _SurfaceColor;
             float _SurfaceGlow;
+            // 구슬 명암 (연출 값): 빛 방향(위·살짝 왼쪽·앞), 빛이 안 닿는 쪽 밝기 배율
+            static const float3 OrbLight = float3(-0.3, 0.6, 0.75);
+            static const float OrbShadow = 0.5;
 
             // 액체 질감 노이즈 (UI/HUD Frame Grayscale와 같다)
             float Grain(float2 coordinate)
@@ -132,15 +135,25 @@ Shader "BoneBreaker/UI/OrbLiquid"
             {
                 half4 color = (tex2D(_MainTex, IN.texcoord) + _TextureSampleAdd) * IN.color;
 
-                // 액체 질감: 얼룩(세 겹)과 미세 입자로 밝기를 흔든다
-                [branch]
-                if (_LiquidDetail > 0)
+                // 카툰 명암: 그림에 구워진 빛 대신 셰이더가 구 모양으로 다시 칠한다. 빛은 HUD 다른 부분처럼 위(살짝 왼쪽)에서 온다.
+                // 부드럽게 넘어가는 명암 + 가장자리 어둠 + 아래 반사광. 흰 반사점은 두지 않고, 빛 받는 쪽만 은은하게 밝힌다
                 {
+                    half3 baseColor = (tex2D(_MainTex, float2(0.5, 0.5)) + _TextureSampleAdd).rgb * IN.color.rgb;
+                    float2 q = IN.texcoord * 2.0 - 1.0;
+                    float3 normal = float3(q, sqrt(saturate(1.0 - dot(q, q))));
+                    float lambert = dot(normal, normalize(OrbLight));
+                    float lit = lerp(OrbShadow, 1.0, smoothstep(-0.15, 0.75, lambert));
+                    lit *= lerp(1.0, 0.7, pow(1.0 - normal.z, 2.0));
+                    half3 body = baseColor * lit;
+                    float bounce = smoothstep(0.35, 0.9, 1.0 - normal.z) * saturate(-q.y * 1.4);
+                    body += baseColor * bounce * 0.45;
+                    // 액체 질감 (원래 얼룩 노이즈를 카툰풍으로): 큰 얼룩만 남기고 잔 입자는 빼고, 밝기를 세 톤으로 끊되 경계는 부드럽게
                     float2 uv = (IN.texcoord - 0.5) * _LiquidPatternScale.xy + 0.5;
-                    float mottle = Mottle(uv * 18.0) * 0.62 + Mottle(uv * 47.0) * 0.28 + Mottle(uv * 110.0) * 0.10;
-                    float grain = Grain(floor(uv * 215.0));
-                    float density = lerp(0.58, 1.14, mottle) + (grain - 0.5) * 0.12;
-                    color.rgb *= lerp(1.0, density, _LiquidDetail);
+                    float mottle = Mottle(uv * 14.0) * 0.7 + Mottle(uv * 34.0) * 0.3;
+                    float blot = smoothstep(0.38, 0.46, mottle) * 0.5 + smoothstep(0.58, 0.66, mottle) * 0.5;
+                    body *= lerp(1.0, lerp(0.86, 1.08, blot), _LiquidDetail);
+                    // 반사: 원래 그림(구슬 텍스처)에 그려진 하이라이트를 그대로 쓴다. 그림에서 가운데 색보다 밝은 부분만 더한다
+                    color.rgb = body + max(color.rgb - baseColor, 0.0);
                 }
 
                 // 두 사인파를 겹친 물결. 가득 찼거나 비었을 때는 물결을 없앤다
@@ -157,13 +170,6 @@ Shader "BoneBreaker/UI/OrbLiquid"
                 // 윗선의 실제 기울기로 부드럽게 한다 (세로만 보면 타원 양끝처럼 가파른 곳이 계단처럼 깨진다). 양끝에서 너무 번지지 않게 상한을 둔다
                 float aa = clamp(fwidth(edge - IN.texcoord.y), 0.0005, 0.02);
                 color.a *= saturate((edge - IN.texcoord.y) / aa + 0.5);
-
-                // 몸통 부피감: 구슬 가장자리와 아래쪽은 어둡게, 왼쪽 위는 은은하게 밝게
-                float2 p = IN.texcoord * 2.0 - 1.0;
-                float shade = lerp(1.0, 0.62, smoothstep(0.25, 1.0, dot(p, p))) * lerp(0.82, 1.0, IN.texcoord.y);
-                float2 toLight = p - float2(-0.4, 0.25);
-                shade += exp(-dot(toLight, toLight) * 3.0) * 0.12;
-                color.rgb *= shade;
 
                 // 수면 윗면: 질감 위에 빛을 더한다(단색으로 덮지 않는다). 앞 가장자리에서 빨리 차올라 경계가 드러난다.
                 // 앞 가장자리 바로 아래에는 그늘을 깔아 윗면과 옆면이 꺾이는 대비를 준다

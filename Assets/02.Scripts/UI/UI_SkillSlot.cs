@@ -205,24 +205,9 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     }
 
     // 테마는 다른 화면이 Awake에서 넣으므로 Start에서 꾸민다
+    // 칸 테두리는 프리팹에 넣어 둔 석상 부조풍 돌 액자(HUD_PlateFrame)를 그대로 쓴다
     private void Start()
     {
-        if (transform.Find("Border") is RectTransform borderRect
-            && borderRect.TryGetComponent(out Image border))
-        {
-            Sprite frame = Resources.Load<Sprite>("UILevelUpCard");
-            if (frame != null)
-            {
-                border.sprite = frame;
-                border.material = null;
-                border.type = Image.Type.Sliced;
-                border.fillCenter = false;
-                border.pixelsPerUnitMultiplier = _slot == SkillSlot.Passive ? 17f : 14f;
-                border.color = _slot == SkillSlot.R ? Color.white : new Color(0.92f, 0.92f, 0.92f);
-            }
-        }
-
-
         BuildReadyGlow();
         BuildKeyCap();
         BuildChargeBadge();
