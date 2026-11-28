@@ -55,11 +55,15 @@ namespace BoneBreaker
         private const float PopScale = 1.12f;             // 고비마다 한 번
         private static readonly int[] MilestoneSeconds = { 120, 90, 60, 30 };   // 150초 내내 매초 튀지 않게 고비에만
         private const int FinalSeconds = 10;              // 이 초부터 다시 원래 자리에 크게 (매초 팝)
-        private const float FinalPopScale = 1.12f;
         private const float StampSeconds = 0.22f;         // 마지막 10초 알림이 크게 나타나 제 크기로 내려앉는 시간
         private const float StampStartScale = 1.4f;
-        private const float UrgentSeconds = 5f;           // 이 초부터 붉게, 더 크게 팝
-        private const float UrgentPopScale = 1.25f;
+        // 마지막 10초는 1초 남을 때까지 매초 조금씩 세진다 (10초 값 → 1초 값). 5초에 한 번에 바뀌지 않고 점점 조여 온다
+        private const float FinalPopMin = 1.08f;
+        private const float FinalPopMax = 1.38f;
+        private const float FinalRestScaleMax = 1.18f;    // 팝 사이에 쉬는 크기도 점점 커진다
+        private const float FinalShakeMax = 7f;           // 팝 순간 좌우 떨림 (px), 팝과 함께 잦아든다
+        private const float FinalShakeSpeed = 70f;
+        private const float FinalShadeMax = 0.72f;        // 뒤 그늘이 점점 짙어진다 (평소 0.45)
         private const float OpenPopSeconds = 0.32f;
         private const float OpenPopScale = 1.25f;
 
@@ -85,6 +89,7 @@ namespace BoneBreaker
         private float _openedAt;
         private float _shownAt;
         private float _finalAt = float.PositiveInfinity;   // 마지막 10초에 들어선 순간 (이때부터 다시 가운데로)
+        private float _finalLevel;                          // 마지막 10초의 세기: 10초 0 → 1초 1
         private int _shownSecond = -1;
         private float _popAt = float.NegativeInfinity;
         private float _popScale = 1f;
@@ -94,6 +99,7 @@ namespace BoneBreaker
         private CanvasGroup _group;
         private RectTransform _bannerRoot;
         private Text _banner;
+        private Image _bannerShade;
         private CanvasGroup _bannerGroup;
         private CanvasGroup _trackerGroup;
         private RectTransform _tracker;
@@ -175,7 +181,7 @@ namespace BoneBreaker
         }
 
         // 초가 바뀔 때만 글자를 바꾼다. 평소엔 조용히, 고비(120·90·60·30초)에 미니맵 밑 숫자만 한 번 팝한다.
-        // 마지막 10초는 원래 자리에 크게 돌아와 매초 팝하고, 5초부터는 붉게
+        // 마지막 10초는 원래 자리에 크게 돌아와 매초 팝하고, 1초에 가까울수록 붉고 크고 세게
         private void ShowSecond(int second)
         {
             if (second == _shownSecond)
@@ -184,15 +190,16 @@ namespace BoneBreaker
             }
 
             _shownSecond = second;
-            bool urgent = second <= UrgentSeconds;
             string time = FormatTime(second);
             _banner.text = string.Format(HoldingFormat, time);
             _trackerTime.text = time;
+            _finalLevel = second <= FinalSeconds ? Mathf.Clamp01((FinalSeconds - second) / (FinalSeconds - 1f)) : 0f;
             Color holding = Color.Lerp(Bone, _holdingColor, WarmBlend);
             Color urgentColor = Color.Lerp(Bone, UIKit.Theme.HudRed, UrgentBlend);
-            _trackerTime.color = urgent ? urgentColor : holding;
-            _banner.color = urgent ? urgentColor : holding;
-            _barFillImage.color = urgent ? UIKit.Theme.HudRed : Bronze;
+            _trackerTime.color = holding;
+            _banner.color = Color.Lerp(holding, urgentColor, _finalLevel);
+            _barFillImage.color = Color.Lerp(Bronze, UIKit.Theme.HudRed, _finalLevel);
+            _bannerShade.color = new Color(BannerShade.r, BannerShade.g, BannerShade.b, Mathf.Lerp(BannerShade.a, FinalShadeMax, _finalLevel));
             if (second <= FinalSeconds)
             {
                 if (float.IsPositiveInfinity(_finalAt))
@@ -202,7 +209,7 @@ namespace BoneBreaker
                 }
                 else
                 {
-                    Pop(_bannerRoot, urgent ? UrgentPopScale : FinalPopScale, PopSeconds);
+                    Pop(_bannerRoot, Mathf.Lerp(FinalPopMin, FinalPopMax, _finalLevel), PopSeconds);
                 }
             }
             else if (Array.IndexOf(MilestoneSeconds, second) >= 0)
@@ -241,7 +248,8 @@ namespace BoneBreaker
                 float openEnter = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(openAge / EnterSeconds));
                 _bannerGroup.alpha = openEnter * (1f - Mathf.Clamp01((openAge - _openTextSeconds) / ExitSeconds));
                 _bannerRoot.anchoredPosition = BannerCenter;
-                _bannerRoot.localScale = Vector3.one * Mathf.Lerp(EnterStartScale, 1f, openEnter);
+                // 마지막 1초와 같은 크기로 (작아지면 열림이 오히려 약해 보인다)
+                _bannerRoot.localScale = Vector3.one * (Mathf.Lerp(EnterStartScale, 1f, openEnter) * FinalRestScaleMax);
                 // 지금보다 밝아지지 않게: 마지막 10초에 이미 사라진 미니맵 밑 표시가 열림 순간 다시 번쩍 나타나지 않는다
                 _trackerGroup.alpha = Mathf.Min(_trackerGroup.alpha, 1f - Mathf.Clamp01(openAge / TrackerExitSeconds));
             }
@@ -252,9 +260,12 @@ namespace BoneBreaker
                 {
                     // 마지막 10초: 날아오지 않고 원래 자리에 크게 나타났다 제 크기로 쿡 내려앉는다. 미니맵 밑 표시는 그 자리에서 흐려진다
                     float stamp = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((now - _finalAt) / StampSeconds));
+                    // 매초 팝 순간 좌우로 떨리고 팝과 함께 잦아든다. 떨림·쉬는 크기는 1초에 가까울수록 커진다
+                    float tick = _popTarget == _bannerRoot ? 1f - Mathf.Clamp01((now - _popAt) / _popSeconds) : 0f;
+                    float shake = Mathf.Sin((now - _popAt) * FinalShakeSpeed) * FinalShakeMax * _finalLevel * tick * tick;
                     _bannerGroup.alpha = stamp;
-                    _bannerRoot.anchoredPosition = BannerCenter;
-                    _bannerRoot.localScale = Vector3.one * Mathf.Lerp(StampStartScale, 1f, stamp);
+                    _bannerRoot.anchoredPosition = BannerCenter + new Vector2(shake, 0f);
+                    _bannerRoot.localScale = Vector3.one * (Mathf.Lerp(StampStartScale, 1f, stamp) * Mathf.Lerp(1f, FinalRestScaleMax, _finalLevel));
                     _trackerGroup.alpha = 1f - Mathf.Clamp01((now - _finalAt) / TrackerExitSeconds);
                 }
                 else
@@ -299,6 +310,7 @@ namespace BoneBreaker
             {
                 _banner.text = OpenText;
                 _banner.color = Color.Lerp(_openColor, Bone, OpenToBone);
+                _bannerShade.color = BannerShade;
                 _barFill.anchorMax = Vector2.one;
                 Pop(_bannerRoot, OpenPopScale, OpenPopSeconds);
             }
@@ -333,8 +345,8 @@ namespace BoneBreaker
             UIKit.Place(_bannerRoot, top, BannerCenter, new Vector2(900f, BannerHeight));
             _bannerGroup = _bannerRoot.GetComponent<CanvasGroup>();
             _bannerGroup.alpha = 0f;
-            Image shade = UIKit.CreateImage("Shade", _bannerRoot, UIKit.SoftGlow, BannerShade);
-            UIKit.Place(shade.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760f, BannerHeight * 1.5f));
+            _bannerShade = UIKit.CreateImage("Shade", _bannerRoot, UIKit.SoftGlow, BannerShade);
+            UIKit.Place(_bannerShade.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760f, BannerHeight * 1.5f));
             _banner = CreateText("Text", _bannerRoot, Mathf.RoundToInt(_fontSize * BannerSizeRatio), Color.Lerp(Bone, _holdingColor, WarmBlend));
             UIKit.Place(_banner.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, BannerHeight));
 
