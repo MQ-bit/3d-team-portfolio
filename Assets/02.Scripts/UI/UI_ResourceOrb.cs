@@ -224,10 +224,11 @@ public class UI_ResourceOrb : MonoBehaviour
     }
 }
 
-// 구슬 액체 연출: 2D 물결 수면, 소용돌이 무늬, 몸통 음영, 윗선의 밝은 선 (모두 UI_OrbLiquid 셰이더가 그린다)
+// 구슬 액체의 입체 연출: 물결을 타는 원근 타원 수면, 소용돌이 무늬, 몸통 음영, 윗선의 밝은 선 (모두 UI_OrbLiquid 셰이더가 그린다)
 internal sealed class UI_OrbRefill
 {
     // 연출 값 (게임플레이 수치 아님)
+    private const float SurfaceTilt = 0.17f;      // 수면 타원 높이 = 폭 × 이 값 (위에서 비스듬히 내려다본 느낌)
     private const float RestingSurface = 0.5f;    // 출렁이지 않을 때도 남는 수면 빛 세기
 
     private readonly Image _fill;
@@ -246,6 +247,7 @@ internal sealed class UI_OrbRefill
     private static readonly int LevelId = Shader.PropertyToID("_Level");
     private static readonly int AmpId = Shader.PropertyToID("_Amp");
     private static readonly int PhaseId = Shader.PropertyToID("_Phase");
+    private static readonly int SurfaceSizeId = Shader.PropertyToID("_SurfaceSize");
     private static readonly int SurfaceColorId = Shader.PropertyToID("_SurfaceColor");
     private static readonly int SurfaceGlowId = Shader.PropertyToID("_SurfaceGlow");
     private static Shader _waveShader;
@@ -318,7 +320,7 @@ internal sealed class UI_OrbRefill
     }
 
     // 수면 빛도 셰이더가 물결 윗선을 따라 그린다 (따로 띄운 이미지는 물결과 어긋나 보였다)
-    private void UpdateWaves(float eased, float deltaTime, Color surfaceColor, float surfaceGlow)
+    private void UpdateWaves(float eased, float deltaTime, Vector4 surfaceSize, Color surfaceColor, float surfaceGlow)
     {
         _wavePhase += Mathf.Lerp(WaveRestSpeed, WaveMotionSpeed, eased) * deltaTime;
         float amp = Mathf.Lerp(WaveRestAmp, WaveMotionAmp, eased);
@@ -332,6 +334,7 @@ internal sealed class UI_OrbRefill
             material.SetFloat(LevelId, layer.fillAmount);
             material.SetFloat(AmpId, amp);
             material.SetFloat(PhaseId, _wavePhase);
+            material.SetVector(SurfaceSizeId, surfaceSize);
             material.SetColor(SurfaceColorId, surfaceColor);
             material.SetFloat(SurfaceGlowId, surfaceGlow);
         }
@@ -355,6 +358,19 @@ internal sealed class UI_OrbRefill
         float edgeFade = Mathf.Clamp01(Mathf.Min(fill, 1f - fill) / 0.08f);
         Color surfaceColor = Color.Lerp(tint, Color.white, 0.08f);
         surfaceColor.a = Mathf.Lerp(RestingSurface, 0.9f, eased) * edgeFade;
-        UpdateWaves(eased, deltaTime, surfaceColor, eased * edgeFade * 0.6f);
+        // 타원 폭은 그 높이의 액체 폭 전체(구슬 벽까지). 좁으면 양옆에 평평한 어깨가 남아 판처럼 보인다
+        float halfWidth = Chord(fill) * 0.5f;
+        float halfHeight = halfWidth * SurfaceTilt * edgeFade;
+        // 구 중심에서 h만큼 위의 수평 원을 기울여 보면 중심이 h × cos(기울기)로 보인다. 이 높이에 두어야 타원이 구슬 윤곽에 접하고 벽 밖으로 삐져나가지 않는다
+        float height = fill - 0.5f;
+        float centerOffset = height * (Mathf.Sqrt(1f - SurfaceTilt * SurfaceTilt) - 1f);
+        UpdateWaves(eased, deltaTime, new Vector4(halfWidth, halfHeight, centerOffset, 0f), surfaceColor, eased * edgeFade * 0.6f);
+    }
+
+    // 구슬(원) 안에서 높이 fill(0~1)일 때 가로 폭 비율
+    private static float Chord(float fill)
+    {
+        float normalizedHeight = 2f * fill - 1f;
+        return Mathf.Sqrt(Mathf.Max(0f, 1f - normalizedHeight * normalizedHeight));
     }
 }
