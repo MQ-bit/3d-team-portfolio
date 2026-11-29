@@ -68,6 +68,7 @@ namespace BoneBreaker
             }
 
             _leaving = true;
+            ClassSelectStory.ReplayIntro();   // 11/29: 타이틀에서 시작하면 직업 선택 도입 이야기를 다시 보여 준다
             SceneFader.Load(_classSelectSceneName);
         }
 
@@ -120,7 +121,7 @@ namespace BoneBreaker
             _menu = (RectTransform)menu.transform;
             UIKit.Stretch(_menu);
 
-            AddMenuButton("시작하기", StartGame);
+            AddMenuButton("시작", StartGame);   // 11/29: 시작하기 → 시작
             AddMenuButton("설정", () => _settings.Open());
             AddMenuButton("종료", Quit);
 
