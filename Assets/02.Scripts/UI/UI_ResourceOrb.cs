@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// HUD 오른쪽 자원 구슬: 나중에 스킬 코스트로 쓸 마나 같은 자원을 액체 구슬로 보여 준다.
-/// 조종 중인 직업에 맞춰 액체 색이 바뀐다 (광전사 호박색, 쌍석궁 청록, 마법사 보라).
+/// 조종 중인 직업에 맞춰 액체 색이 바뀐다 (광전사 검붉은 주황, 쌍석궁 청록, 마법사 보라).
 /// 모양은 왼쪽 체력 구슬(UI_PlayerHealth)과 같고, 채움이 줄면 줄어든 만큼 옅은 층이 잠깐 남았다가 따라 줄어든다.
 /// 채움은 조종 캐릭터의 자원을 읽는다: 광전사·쌍석궁은 ClassResource(ResourceData), 마법사는 마나(MageOrbMana).
 /// 자원 컴포넌트가 없으면 가득 찬 것으로 그린다.
@@ -31,15 +31,15 @@ public class UI_ResourceOrb : MonoBehaviour
     [SerializeField] private Sprite _mageLiquid;
 
     // 직업별 색: 구슬 바닥, 링 채움
-    // 광전사 분노는 체력(빨강)과 헷갈리지 않게 호박색(금빛)으로 둔다
-    private static readonly Color BerserkerBack = new(0.07f, 0.045f, 0.01f, 0.95f);
-    private static readonly Color BerserkerLiquidTint = Color.white;
+    // 광전사 분노는 검붉은 주황 (11/29 develop의 호박색에서 되돌림)
+    private static readonly Color BerserkerBack = new(0.074f, 0.019f, 0.023f, 0.95f);
+    private static readonly Color BerserkerLiquidTint = new(0.96f, 0.85f, 0.91f);
     private static readonly Color RogueBack = new(0.01f, 0.07f, 0.06f, 0.95f);
     private static readonly Color MageBack = new(0.035f, 0.012f, 0.07f, 0.95f);
-    private static readonly Color BerserkerRing = new(0.86f, 0.56f, 0.12f);
+    private static readonly Color BerserkerRing = new(0.54f, 0.19f, 0.12f);
     private static readonly Color RogueRing = new(0.10f, 0.70f, 0.55f);
     private static readonly Color MageRing = new(0.40f, 0.16f, 0.66f);
-    private static readonly Color BerserkerSurface = new(0.98f, 0.72f, 0.24f);   // 광전사 액체 호박색에 맞춘 수면 색
+    private static readonly Color BerserkerSurface = new(0.80f, 0.36f, 0.13f);   // 광전사 액체 주황에 맞춘 수면 색
     private Color _surfaceColor = BerserkerSurface;
 
     private Color _liquidTint = Color.white;
@@ -205,7 +205,7 @@ public class UI_ResourceOrb : MonoBehaviour
         }
 
         RingColor = GetRingColor(classType);
-        // 광전사 수면은 링보다 밝은 액체색에 맞춘 값을 쓴다
+        // 광전사 링 색은 액체(주황)보다 훨씬 어두워서 수면은 액체색에 맞춘 값을 쓴다
         _surfaceColor = classType == ClassType.Berserker ? BerserkerSurface : RingColor;
         if (_back != null)
         {
