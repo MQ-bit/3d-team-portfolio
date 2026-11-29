@@ -14,6 +14,7 @@ namespace BoneBreaker
     {
         // 연출 값 (기준 해상도 1920×1080)
         private const int SortingOrder = 110;   // 타이틀 위, 씬 전환 페이드 아래
+        private const float DimAlpha = 0.93f;
         private static readonly Vector2 PanelSize = new Vector2(820f, 500f);
         private const float RowLabelX = -230f;
         private const float RowControlX = 110f;
@@ -96,7 +97,8 @@ namespace BoneBreaker
             UIKit.CreateCanvas("SettingsCanvas", transform, SortingOrder, out _group);
             Transform root = _group.transform;
 
-            Image dim = UIKit.CreateImage("Dim", root, null, theme.Dim);
+            // 타이틀의 밝은 뼈 로고·해골 병사가 창 뒤에서 튀지 않게 공용 막(theme.Dim)보다 짙게 덮는다
+            Image dim = UIKit.CreateImage("Dim", root, null, new Color(theme.Dim.r, theme.Dim.g, theme.Dim.b, DimAlpha));
             dim.raycastTarget = true;   // 뒤 화면 버튼을 누르지 않게 막는다
             UIKit.Stretch(dim.rectTransform);
 

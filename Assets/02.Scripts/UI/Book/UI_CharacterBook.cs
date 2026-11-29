@@ -599,10 +599,15 @@ public sealed class UI_CharacterBook : MonoBehaviour
             const float iconSize = 38f;
             Image plate = Panel(root, "StatIconPlate_" + upgrade, x + 8f, y - 2f, iconSize, iconSize, DarkFill, Gunmetal, card: true);   // 왼쪽 페이지 테두리는 직업색 없이 청동
             plate.raycastTarget = false;
-            Image statImage = UIKit.CreateImage("StatIcon_" + upgrade, plate.transform, statIcon, Color.white);
+            // 방패 그림 전체를 넣으면 이 크기에서는 다섯 개가 똑같아 보인다: 가운데 문양(하트·칼·모래시계…)만 보이게 키워서 자른다
+            const float iconZoom = 1.7f;
+            var clip = new GameObject("StatIconClip_" + upgrade, typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
+            clip.SetParent(plate.transform, false);
+            Anchor(clip, 4f, 4f, iconSize - 8f, iconSize - 8f);
+            Image statImage = UIKit.CreateImage("StatIcon_" + upgrade, clip, statIcon, Color.white);
             statImage.raycastTarget = false;
             statImage.preserveAspect = true;
-            Anchor(statImage.rectTransform, 4f, 4f, iconSize - 8f, iconSize - 8f);
+            UIKit.Place(statImage.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * (iconSize - 8f) * iconZoom);
             labelX += iconSize + 6f;
         }
 

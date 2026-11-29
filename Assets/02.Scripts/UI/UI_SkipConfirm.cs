@@ -11,7 +11,9 @@ using UnityEngine.UI;
 /// </summary>
 public sealed class UI_SkipConfirm : MonoBehaviour
 {
-    private const string Question = "정말 스킵하시겠습니까?";
+    private const string Question = "이야기를 건너뛸까요?";   // 다른 확인 창("…결정할까요?", "…다시 할까요?")과 같은 말투
+    private static readonly Vector2 ButtonSize = new(260f, 70f);
+    private const float ButtonOffsetX = 145f;   // 두 버튼 사이 30
     private const int SortingOrder = 1100;   // 배속 중 표시(1000)보다 앞
     private static readonly Vector2 PanelSize = new(760f, 260f);
 
@@ -98,8 +100,10 @@ public sealed class UI_SkipConfirm : MonoBehaviour
 
         _instance = canvas.gameObject.AddComponent<UI_SkipConfirm>();
         _instance._root = dim.gameObject;
-        UIKit.CreateButton("확인", box, new Vector2(-150f, -55f), () => _instance._confirmed = true);
-        UIKit.CreateButton("취소", box, new Vector2(150f, -55f), () => _instance.Close());
+        // 버튼 사이를 띄운다 (테마 버튼 폭 300을 그대로 ±150에 두면 서로 붙는다)
+        Button yes = UIKit.CreateButton("건너뛰기", box, new Vector2(-ButtonOffsetX, -55f), () => _instance._confirmed = true);
+        Button no = UIKit.CreateButton("취소", box, new Vector2(ButtonOffsetX, -55f), () => _instance.Close());
+        ((RectTransform)yes.transform).sizeDelta = ((RectTransform)no.transform).sizeDelta = ButtonSize;
         _instance._root.SetActive(false);
     }
 

@@ -306,10 +306,15 @@ namespace BoneBreaker
         }
 
         /// <summary>화면 위(top) 또는 아래를 가로로 덮는 어두운 띠. 3D 화면 위 글자를 읽기 쉽게 한다.</summary>
+        private static Sprite _shadeFade;
+
         public static Image CreateShadeBand(string name, Transform parent, bool top, float height)
         {
-            Image band = CreateImage(name, parent, null, Theme.Shade);
+            // 화면 안쪽 가장자리는 서서히 옅어진다 (단색 띠는 무대 위에 가로 경계선이 또렷하게 남는다)
+            _shadeFade ??= UI_StarShine.DrawSprite(64, (x, v) => new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-1f, 0f, v))));
+            Image band = CreateImage(name, parent, _shadeFade, Theme.Shade);
             RectTransform rect = band.rectTransform;
+            rect.localScale = new Vector3(1f, top ? 1f : -1f, 1f);   // 그림은 위가 짙다: 아래 띠는 뒤집는다
             float y = top ? 1f : 0f;
             rect.anchorMin = new Vector2(0f, y);
             rect.anchorMax = new Vector2(1f, y);

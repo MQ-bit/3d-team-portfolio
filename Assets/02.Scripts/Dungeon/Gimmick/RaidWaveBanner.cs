@@ -133,6 +133,8 @@ namespace BoneBreaker
             banner._final = false;
             UIKit.SetWord(banner._title, banner._titleArt, "RaidOver_EN", "습격 돌파!");
             banner._title.color = UIKit.Theme.Accent;
+            // 미니맵 밑 표시도 "RAID OVER!"와 같은 금색으로 (마지막 무리의 빨강이 남지 않게)
+            banner._trackerLabel.color = banner._trackerCount.color = banner._trackerFillImage.color = UIKit.Theme.Accent;
             banner._sub.text = string.Empty;
             banner._shade.color = ShadeColor;
             banner._shownAt = Time.unscaledTime;
