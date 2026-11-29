@@ -15,13 +15,13 @@ MonoBehaviour:
   _entries:
   - Class: 0
     Slot: 3
-    Cast: Skill_LeapSlam_Jump
+    Cast: 
     Loop: 
     Hit: 
   - Class: 0
     Slot: 4
     Cast: 
-    Loop: Skill_Whirlwind_Loop
+    Loop: 
     Hit: Skill_Whirlwind_Hit
   - Class: 0
     Slot: 5
@@ -30,12 +30,12 @@ MonoBehaviour:
     Hit: 
   - Class: 1
     Slot: 3
-    Cast: Skill_HungeringBolt_Fire
+    Cast: Skill_HungeringBolt_Charge
     Loop: 
     Hit: Skill_HungeringBolt_Hit
   - Class: 1
     Slot: 4
-    Cast: Skill_ArrowRain_Cast
+    Cast: 
     Loop: 
     Hit: Skill_ArrowRain_Hit
   - Class: 1
@@ -45,13 +45,13 @@ MonoBehaviour:
     Hit: Skill_Strafe_Hit
   - Class: 2
     Slot: 3
-    Cast: Skill_Beam_Charge
+    Cast: Skill_Venom_Cast
     Loop: 
-    Hit: Skill_Beam_Hit
+    Hit: Skill_Venom_Hit
   - Class: 2
     Slot: 4
     Cast: Skill_Storm_Cast
-    Loop: Skill_Storm_Loop
+    Loop: 
     Hit: Skill_Storm_Hit
   - Class: 2
     Slot: 5

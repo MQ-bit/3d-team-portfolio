@@ -13,17 +13,17 @@ MonoBehaviour:
   m_Name: SFX_Skill_Orb_Cast
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
   _clips:
-  - {fileID: 8300000, guid: f4da38d1a7974c0c9d8b22ab29f9f694, type: 3}
+  - {fileID: 8300000, guid: 66aed627086e42868d0eaa68fbbd8785, type: 3}
   _category: 1
   _priority: 2
-  _volume: 0.9
-  _pitchVariation: 0
-  _minInterval: 1
+  _volume: 0.8
+  _pitchVariation: 0.03
+  _minInterval: 0.3
   _maxConcurrent: 1
   _is2D: 0
-  _maxDistance: 30
+  _maxDistance: 25
   _loop: 0
-  _duck: 4
+  _duck: 0
   _playerOnly: 0
   _rampStep: 0
   _rampMax: 0
