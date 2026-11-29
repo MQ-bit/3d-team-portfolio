@@ -73,8 +73,9 @@ namespace BoneBreaker
         private const float SentinelY = DividerY + 87f;   // 이름 가운데 기준. 받침대 돌 턱 윗면(위에서 72%)이 글자 아래 끝(약 -85)에 닿아 이름을 받치게
         private const float DividerY = -100f;             // 이름 가운데 기준 장식 줄 높이. 석상의 긴 돌 턱이 이 줄에 닿는다
         private const float DividerWidth = 840f;          // 이름 아래를 가로질러 양쪽 석상 앞까지
-        private const float StageTitleY = 300f;     // 무대 위에 얹을 때 이름 자리 (성문을 가리지 않게 위로)
-        private const float StageMenuShift = -150f;  // 무대 위에서는 메뉴 판을 이만큼 내린다 (성문·보초를 가리지 않게)
+        private const float StageTitleY = 225f;     // 무대 위에 얹을 때 이름 자리: 위 해골 문장이 화면 밖으로 잘리지 않고, 로고 아래가 성문 위에 닿게
+        private const float StageMenuShift = -212f;  // 무대 위에서는 메뉴 판을 내린다: 판 위끝은 성문 앞 인물들 발밑, 아래끝은 화면 아래와 약 35px 띄움 (캡처로 맞춘 값)
+        private const float StageMenuScale = 0.72f;  // 무대 위에서는 메뉴 판을 작게 (화면 아래로 넘치지 않게)
 
         [Tooltip("화면 공통 스타일 (06.ScriptableObjects/UI/UITheme)")]
         [SerializeField] private UIThemeData _theme;
@@ -384,6 +385,7 @@ namespace BoneBreaker
             if (_overStage)
             {
                 _menu.anchoredPosition = new Vector2(0f, StageMenuShift);   // 판·항목·구분선을 통째로 내린다
+                _menu.localScale = Vector3.one * StageMenuScale;
             }
 
             // 메뉴 뒤 판: 레벨업 카드와 같은 카드 틀(쇠·청동 테두리, 장식 모서리, 가죽 바탕). 그림이 없으면 스킬바 돌 판
