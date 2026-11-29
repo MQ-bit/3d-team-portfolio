@@ -83,9 +83,11 @@ namespace BoneBreaker
         private static readonly Color TrackerShade = new Color(0f, 0f, 0f, 0.5f);
         private const int TrackerLabelSize = 18;
         private const int TrackerTimeSize = 26;
-        private const float TrackerBarHeight = 4f;
+        private const float TrackerBarHeight = UI_SideStack.BarHeight;   // 습격 진행 막대와 같은 두께
 
         private Phase _phase = Phase.Waiting;
+        private float _trackerTop = UI_SideStack.Top;   // 미니맵 밑 줄 자리 (먼저 뜬 줄 순서로 쌓인다, UI_SideStack)
+        private const float SideSlideSpeed = 10f;
         private float _remaining;
         private float _openedAt;
         private float _shownAt;
@@ -143,6 +145,8 @@ namespace BoneBreaker
 
             _remaining = HoldSeconds;
             _phase = Phase.Holding;
+            UI_SideStack.Set(this, true, TrackerSize.y);
+            _trackerTop = UI_SideStack.TopOf(this);
             if (_group == null)
             {
                 Build();
@@ -157,6 +161,11 @@ namespace BoneBreaker
             {
                 Open();
             }
+        }
+
+        private void OnDestroy()
+        {
+            UI_SideStack.Set(this, false, 0f);
         }
 
         private void Update()
@@ -208,6 +217,7 @@ namespace BoneBreaker
                 {
                     // 첫 초는 쿡 찍히는 등장(Animate)이 대신한다 (팝과 겹치면 지나치게 커진다)
                     _finalAt = Time.unscaledTime;
+                    UI_SideStack.Set(this, false, 0f);   // 마지막 10초는 가운데로 돌아가므로 미니맵 밑 자리를 비운다
                 }
                 else
                 {
@@ -280,7 +290,9 @@ namespace BoneBreaker
                     _bannerRoot.anchoredPosition = Vector2.Lerp(BannerCenter, TrackerCenterInBannerSpace(), move);
                     _bannerRoot.localScale = Vector3.one * (Mathf.Lerp(EnterStartScale, 1f, enter) * Mathf.Lerp(1f, BannerEndScale, move));
                     _trackerGroup.alpha = move;
-                    _tracker.anchoredPosition = TrackerPosition + new Vector2(0f, 8f * (1f - move));
+                    // 미니맵 밑 줄 차례 자리 (먼저 뜬 줄이 위). 위 줄이 사라지면 부드럽게 올라간다
+                    _trackerTop = Mathf.Lerp(_trackerTop, UI_SideStack.TopOf(this), 1f - Mathf.Exp(-SideSlideSpeed * Time.unscaledDeltaTime));
+                    _tracker.anchoredPosition = new Vector2(TrackerPosition.x, _trackerTop) + new Vector2(0f, 8f * (1f - move));
                 }
             }
 
@@ -300,13 +312,14 @@ namespace BoneBreaker
         private Vector2 TrackerCenterInBannerSpace()
         {
             float halfWidth = ((RectTransform)_group.transform).rect.width * 0.5f;
-            return new Vector2(halfWidth + TrackerPosition.x - TrackerSize.x * 0.5f, TrackerPosition.y - TrackerSize.y * 0.5f);
+            return new Vector2(halfWidth + TrackerPosition.x - TrackerSize.x * 0.5f, _trackerTop - TrackerSize.y * 0.5f);
         }
 
         private void Open()
         {
             _remaining = 0f;
             _phase = Phase.Open;
+            UI_SideStack.Set(this, false, 0f);
             _openedAt = Time.unscaledTime;
             if (_group != null)
             {
@@ -380,7 +393,7 @@ namespace BoneBreaker
             bar.pivot = new Vector2(0.5f, 0f);
             bar.offsetMin = new Vector2(4f, 2f);
             bar.offsetMax = new Vector2(-4f, 2f + TrackerBarHeight);
-            _barFillImage = UIKit.CreateImage("BarFill", bar, null, Bronze);
+            _barFillImage = UIKit.CreateImage("BarFill", bar, UIKit.BarFill, Bronze);   // 질감 있는 채움 (습격 진행 막대와 같다)
             _barFill = _barFillImage.rectTransform;
             _barFill.anchorMin = Vector2.zero;
             _barFill.anchorMax = new Vector2(0f, 1f);

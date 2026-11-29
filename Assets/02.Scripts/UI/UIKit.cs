@@ -94,6 +94,22 @@ namespace BoneBreaker
         private static Sprite _softGlow;
 
         /// <summary>가운데가 밝고 가장자리로 부드럽게 사라지는 둥근 빛 (뒤 빛·불티용). 처음 쓸 때 한 번 만든다.</summary>
+        private static Sprite _barFill;
+
+        /// <summary>
+        /// 가는 진행 막대 채움 질감 (미니맵 밑 탈출 카운트다운·습격 진행). 흰 바탕에 위 가장자리 빛줄, 아래로 짙어지는 명암, 옅은 가로 결.
+        /// 색은 Image가 칠한다.
+        /// </summary>
+        public static Sprite BarFill => _barFill ??= UI_StarShine.DrawSprite(64, (x, y) =>
+        {
+            float v = (y + 1f) * 0.5f;                                   // 0 아래 ~ 1 위
+            float shade = Mathf.Lerp(0.62f, 1f, Mathf.SmoothStep(0f, 1f, v));
+            float rim = Mathf.Clamp01(1f - Mathf.Abs(v - 0.82f) * 9f) * 0.35f;   // 위쪽 빛줄
+            float grain = (Mathf.PerlinNoise(x * 9f + 3f, y * 1.5f) - 0.5f) * 0.14f;   // 가로로 흐르는 결
+            float light = Mathf.Clamp01(shade + rim + grain);
+            return new Color(light, light, light, 1f);
+        });
+
         public static Sprite SoftGlow
         {
             get
