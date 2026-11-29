@@ -40,10 +40,12 @@ public class UI_HealthRing : MonoBehaviour
     private const float RageSwaySpeed = 2.2f;        // 불길이 좌우로 흔들리는 빠르기
     private const float RageSwayDegrees = 3.5f;
 
-    private static readonly Color TrackColor = new(0.11f, 0.05f, 0.055f);
+    private static readonly Color TrackColor = new(0.133f, 0.133f, 0.141f);   // 빈 칸: 스킬 판 홈과 같은 숯 회색 (HUD_SkillPlate 34,34,36)
     private static readonly Vector2 MarkerSize = new(9f, 5f);
+    private const float RingMute = 0.22f;   // 자원 띠 채도를 낮추는 정도
+    private const float RingDim = 0.92f;
     private static readonly Color GhostColor = new(1f, 0.40f, 0.26f, 0.8f);
-    private static readonly Color FillColor = new(0.80f, 0.10f, 0.10f);   // 구슬 액체의 붉은색에 맞춘다
+    private static readonly Color FillColor = new(0.70f, 0.17f, 0.15f);   // 구슬 액체의 붉은색에서 채도를 낮춰 회색 돌판 옆에서 덜 튀게
     private static readonly Color FlashColor = new(1f, 0.52f, 0.42f);
     private static readonly Color MarkerColor = new(1f, 0.42f, 0.30f);
     private static readonly Color DangerGlowColor = new(0.95f, 0.08f, 0.06f);
@@ -292,6 +294,13 @@ public class UI_HealthRing : MonoBehaviour
         _orbGhost = _resource != null ? _resource.Ghost : null;
     }
 
+    // 채움 색의 채도를 낮춰 회색 돌판과 어울리게 한다 (게이지라 색은 남긴다). 낮은 체력 경고색은 그대로 둔다
+    private static Color Mute(Color c)
+    {
+        float gray = c.r * 0.299f + c.g * 0.587f + c.b * 0.114f;
+        return Color.Lerp(c, new Color(gray, gray, gray, c.a), RingMute) * RingDim;
+    }
+
     // 자원 모드: 직업이 바뀌면 링의 색도 그 직업의 자원 색으로 바꾼다
     private void ApplyTint(Color tint)
     {
@@ -301,7 +310,7 @@ public class UI_HealthRing : MonoBehaviour
         }
 
         _tint = tint;
-        _fillColor = tint;
+        _fillColor = Mute(tint);
         _flashColor = Color.Lerp(tint, Color.white, 0.45f);
         _markerColor = Color.Lerp(tint, Color.white, 0.3f);
         _dangerColor = tint;
