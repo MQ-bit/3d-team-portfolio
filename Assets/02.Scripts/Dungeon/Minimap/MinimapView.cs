@@ -11,6 +11,7 @@ namespace BoneBreaker
     /// HUD 미니맵. 절차 생성 맵(DungeonGenerator.Plan)의 타일 격자를 텍스처로 그리고, 플레이어가 가 본 곳만 밝힌다.
     /// 북쪽이 위(카메라와 같은 방향)이고, 플레이어를 가운데 두고 따라 움직인다.
     /// 아이콘: 플레이어(화살표)·동료·밝혀진 곳의 적·감옥(갇힌 동료가 있을 때)·탈출구·닫힌 철창.
+    /// 11/29: 탈출구는 가 보지 않았어도 늘 보인다 (깜빡임, 전체 지도에는 "탈출구" 글자, 미니맵 밖이면 테두리에 방향 화살표).
     /// 대상은 이미 관리 중인 목록(Party, CombatRegistry, DungeonLayout)에서 읽는다 (물리 쿼리 없음).
     /// HUD의 MiniMap 칸에 붙이고, 지도 이미지(RawImage)와 아이콘을 올릴 칸(마스크)을 연결한다.
     /// 생성 맵이 없는 씬(고정 맵 등)에서는 지도 이미지를 끈다.
@@ -52,7 +53,24 @@ namespace BoneBreaker
             public int Count;
             public Rect Uv;
             public float Scale = 1f;
+            public Text EscapeLabel;
         }
+
+        // 탈출구 표시 연출 값 (11/29)
+        private const string EscapeLabelText = "탈출구";
+        private const float EscapePulseSpeed = 4f;     // 커졌다 작아지는 빠르기 (rad/초, 실제 시간: 전체 지도는 게임이 멈춘 채 열린다)
+        private const float EscapePulseDepth = 0.3f;   // 가장 클 때 +30%
+        private const float EscapeEdgeInset = 0.08f;   // 미니맵 밖이면 칸 테두리에서 이만큼(칸 크기 비율) 안쪽에 화살표
+        private const float EscapeArrowScale = 0.9f;
+        private const float EscapeLabelGap = 14f;      // 아이콘 위 글자까지 (px)
+
+        // 미니맵 아래 "[M] 자세히 보기" 안내 (연출 값)
+        private const int OpenHintFontSize = 18;
+        private const float OpenHintGap = 4f;
+        private const string OpenHintKeyColor = "#FFC23D";
+
+        /// <summary>전체 지도가 열려 있는지 (지도 안내 튜토리얼이 "해 봤다"로 본다).</summary>
+        public static bool IsFullMapOpen { get; private set; }
 
         private readonly IconSet _mini = new IconSet();
         private readonly IconSet _full = new IconSet();
@@ -94,6 +112,8 @@ namespace BoneBreaker
                 _stoneBacking.sprite = _stoneSprite;
             }
 
+            BuildOpenHint();
+
             // 씬에 하나뿐인 생성기를 시작할 때 한 번만 찾는다. 다시 만들면 Generated로 알림을 받는다
             _generator = FindFirstObjectByType<DungeonGenerator>();
             if (_generator != null)
@@ -102,6 +122,23 @@ namespace BoneBreaker
             }
 
             Build();
+        }
+
+        // 11/29 (송재현): 미니맵 바로 아래에 "[M] 자세히 보기" 안내를 늘 띄운다 (키는 튜토리얼 키 강조와 같은 호박색)
+        private void BuildOpenHint()
+        {
+            UIThemeData theme = UIKit.Theme;
+            Text hint = UIKit.CreateText("OpenHint", transform, $"<color={OpenHintKeyColor}><b>[M]</b></color> 자세히 보기", OpenHintFontSize, theme.Text);
+            hint.supportRichText = true;
+            hint.raycastTarget = false;
+            hint.alignment = TextAnchor.UpperCenter;
+            hint.horizontalOverflow = HorizontalWrapMode.Overflow;
+            hint.gameObject.AddComponent<Outline>().effectColor = IconOutlineColor;
+            RectTransform rect = hint.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -OpenHintGap);
+            rect.sizeDelta = new Vector2(240f, OpenHintFontSize + 8f);
         }
 
         private static Color StonePixel(float x, float y)
@@ -266,6 +303,7 @@ namespace BoneBreaker
             }
 
             _fullOpen = true;
+            IsFullMapOpen = true;
             _fullMap.SetActive(true);
             TimeControl.Set(this, 0f);
             DrawIcons(Party.Player.Object.transform, _full);
@@ -279,6 +317,7 @@ namespace BoneBreaker
             }
 
             _fullOpen = false;
+            IsFullMapOpen = false;
             if (_fullMap != null)
             {
                 _fullMap.SetActive(false);
@@ -532,7 +571,11 @@ namespace BoneBreaker
 
             if (layout.EscapePoint != null)
             {
-                PlaceObjective(set, layout.EscapePoint.position, _data.Escape);
+                PlaceEscape(set, layout.EscapePoint.position);
+            }
+            else if (set.EscapeLabel != null)
+            {
+                set.EscapeLabel.gameObject.SetActive(false);
             }
 
             foreach (PartyMember member in Party.Members)
@@ -552,6 +595,59 @@ namespace BoneBreaker
                     set.Icons[i].gameObject.SetActive(false);
                 }
             }
+        }
+
+        // 11/29 (송재현): 최종 목적지(탈출구)는 가 보지 않았어도 늘 보여 준다. 숨 쉬듯 커졌다 작아지고,
+        // 전체 지도에서는 "탈출구" 글자를 붙인다. 미니맵 보기 영역 밖이면 테두리에 그쪽을 가리키는 화살표를 띄운다
+        private void PlaceEscape(IconSet set, Vector3 world)
+        {
+            IconStyle style = _data.Escape;
+            float pulse = 1f + EscapePulseDepth * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * EscapePulseSpeed));
+            Vector2 uv = ToUv(_generator.transform.InverseTransformPoint(world));
+            var n = new Vector2((uv.x - set.Uv.x) / set.Uv.width - 0.5f, (uv.y - set.Uv.y) / set.Uv.height - 0.5f);
+            Rect rect = set.Image.rectTransform.rect;
+            bool inside = Mathf.Abs(n.x) <= 0.5f && Mathf.Abs(n.y) <= 0.5f;
+
+            Image icon = NextIcon(set);
+            icon.color = style.Color;
+            if (inside)
+            {
+                icon.sprite = IconSprite;
+                icon.rectTransform.sizeDelta = new Vector2(style.Size, style.Size) * (set.Scale * pulse);
+                icon.rectTransform.localRotation = Quaternion.identity;
+            }
+            else
+            {
+                // 가운데(플레이어)에서 탈출구 쪽으로, 칸 안쪽 타원 테두리에 붙인다 (둥근 칸·네모 칸 모두 안에 들어온다)
+                float edge = 0.5f - EscapeEdgeInset;
+                float scale = edge / Mathf.Max(0.0001f, Mathf.Sqrt(n.x * n.x + n.y * n.y));
+                n *= scale;
+                icon.sprite = PlayerSprite;
+                icon.rectTransform.sizeDelta = new Vector2(style.Size, style.Size) * (set.Scale * pulse * EscapeArrowScale);
+                icon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(n.y, n.x) * Mathf.Rad2Deg - 90f);
+            }
+
+            Vector2 position = new Vector2(n.x * rect.width, n.y * rect.height);
+            icon.rectTransform.anchoredPosition = position;
+
+            // 글자는 전체 지도에만 (미니맵 칸은 작아서 가린다)
+            if (set != _full)
+            {
+                return;
+            }
+
+            if (set.EscapeLabel == null)
+            {
+                set.EscapeLabel = UIKit.CreateText("EscapeLabel", set.Layer, EscapeLabelText, UIKit.Theme.SmallSize, style.Color, FontStyle.Bold);
+                set.EscapeLabel.raycastTarget = false;
+                set.EscapeLabel.gameObject.AddComponent<Outline>().effectColor = IconOutlineColor;
+                set.EscapeLabel.rectTransform.anchorMin = set.EscapeLabel.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                set.EscapeLabel.rectTransform.sizeDelta = new Vector2(200f, 36f);
+            }
+
+            set.EscapeLabel.gameObject.SetActive(true);
+            set.EscapeLabel.transform.SetAsLastSibling();
+            set.EscapeLabel.rectTransform.anchoredPosition = position + new Vector2(0f, style.Size * set.Scale * 0.5f + EscapeLabelGap);
         }
 
         private void PlaceObjective(IconSet set, Vector3 world, IconStyle style)
