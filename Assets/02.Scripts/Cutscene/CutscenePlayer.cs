@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// <summary>
 /// 컷신 씬(오프닝·엔딩) 공용 진행기. Timeline을 재생하고, 끝나면 다음 씬을 불러온다.
 /// - 건너뛸 수 없다 (11/28 송재현). 대신 마우스 버튼(패드 A)을 누르고 있으면 2배속으로 재생하고, 그동안 오른쪽 위에 배속 중 표시(UI_SpeedBadge)를 띄운다.
-///   안내 자리에는 시작하고 잠깐만 배속·건너뛰기 방법을 알려 준다.
+///   (11/29: 시작할 때 배속·건너뛰기 방법을 알려 주던 안내 글은 끈다. ShowIntroHint)
 /// - 11/28 (송재현): Esc를 누르면 "정말 스킵하시겠습니까?" 확인 창(UI_SkipConfirm)을 띄우고 그동안 멈춘다. [확인]이면 검게 가린 뒤 건너뛴다.
 /// - 카메라 진동: 연출 코드가 Shake를 부르면 Timeline이 움직이는 카메라 리그의 자식(카메라)만 흔든다.
 /// 연출 코드(OpeningCutscene 등)가 재생 전에 할 일(캐릭터 배치·바인딩)이 있으면 autoPlay를 끄고 Play를 직접 부른다.
@@ -20,6 +20,8 @@ public sealed class CutscenePlayer : MonoBehaviour
     private const string IntroHintText = "클릭하고 있으면 2배속 · Esc 건너뛰기";
     private const float SkipFadeSeconds = 0.35f;
     private const float IntroHintSeconds = 3f;
+    // 11/29 (송재현): 시작할 때 뜨던 "클릭하고 있으면 2배속 · Esc 건너뛰기" 안내는 끈다 (2배속·Esc 건너뛰기 동작은 그대로)
+    private const bool ShowIntroHint = false;
     private const float ShakeFrequency = 22f;
     private const float ShakeDamping = 2.6f;
 
@@ -197,7 +199,7 @@ public sealed class CutscenePlayer : MonoBehaviour
             _speed = speed;
         }
 
-        if (_skipHint != null)
+        if (_skipHint != null && ShowIntroHint)
         {
             // 시작하고 잠깐 배속 방법을 알려 준다 (배속 중 표시는 UI_SpeedBadge가 띄운다)
             bool intro = Time.unscaledTime < _introHintUntil && _speed <= 1f;
