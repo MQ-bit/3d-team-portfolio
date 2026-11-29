@@ -858,7 +858,7 @@ public class ReactionTestOverlay : MonoBehaviour
         var summary = new RunSummary
         {
             Kills = 42, PlayTime = "12:34", Level = Party.HasPlayer && Party.Player.Leveling != null ? Party.Player.Leveling.Level : 5,
-            CompanionScore = 76, CompanionAssists = 9, CompanionHitRatio = 0.18f,
+            CompanionScore = 76, CompanionRescues = 2, CompanionDowns = 1,
         };
         panel.Show(cleared ? ResultScreen.ClearedTitle : ResultScreen.GameOverTitle, summary, cleared);
         UIKit.EnsureEventSystem();
