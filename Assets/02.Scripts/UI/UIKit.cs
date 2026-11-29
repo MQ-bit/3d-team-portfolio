@@ -306,15 +306,17 @@ namespace BoneBreaker
         }
 
         /// <summary>화면 위(top) 또는 아래를 가로로 덮는 어두운 띠. 3D 화면 위 글자를 읽기 쉽게 한다.</summary>
-        private static Sprite _shadeFade;
+        private static Sprite _shadeFadeTop;
+        private static Sprite _shadeFadeBottom;
 
         public static Image CreateShadeBand(string name, Transform parent, bool top, float height)
         {
-            // 화면 안쪽 가장자리는 서서히 옅어진다 (단색 띠는 무대 위에 가로 경계선이 또렷하게 남는다)
-            _shadeFade ??= UI_StarShine.DrawSprite(64, (x, v) => new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-1f, 0f, v))));
-            Image band = CreateImage(name, parent, _shadeFade, Theme.Shade);
+            // 화면 안쪽 가장자리는 서서히 옅어진다 (단색 띠는 무대 위에 가로 경계선이 또렷하게 남는다).
+            // 아래 띠는 띠를 뒤집지 않고 그림을 따로 그린다: 뒤집으면 띠와 자식(도입부 자막)이 화면 밖 아래로 나간다
+            _shadeFadeTop ??= ShadeFade(true);
+            _shadeFadeBottom ??= ShadeFade(false);
+            Image band = CreateImage(name, parent, top ? _shadeFadeTop : _shadeFadeBottom, Theme.Shade);
             RectTransform rect = band.rectTransform;
-            rect.localScale = new Vector3(1f, top ? 1f : -1f, 1f);   // 그림은 위가 짙다: 아래 띠는 뒤집는다
             float y = top ? 1f : 0f;
             rect.anchorMin = new Vector2(0f, y);
             rect.anchorMax = new Vector2(1f, y);
@@ -323,6 +325,10 @@ namespace BoneBreaker
             rect.anchoredPosition = Vector2.zero;
             return band;
         }
+
+        // 화면 가장자리 쪽(위 띠는 위, 아래 띠는 아래)이 짙고 안쪽으로 옅어지는 세로 그러데이션
+        private static Sprite ShadeFade(bool top) =>
+            UI_StarShine.DrawSprite(64, (x, v) => new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-1f, 0f, top ? v : -v))));
 
         private const string BoneFrameName = "LevelUpCardBoneFrame";   // 04.Art/UI/LevelUp/Resources
         private const float BoneFrameMultiplier = 2.4f;                 // 테두리 약 50 UI
