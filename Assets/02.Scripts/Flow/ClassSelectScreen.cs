@@ -157,6 +157,7 @@ namespace BoneBreaker
             _selected = true;
             ClassSelection.Select(classType);
             GameSession.Reset();
+            CompanionSession.Reset();   // 11/29: 타이틀을 거쳐 새로 시작할 때 지난 판의 동료·적 목록·핑이 남지 않게
             RunResult.Clear();
             foreach ((ClassType type, ClassCardHover view) in _views)
             {
@@ -334,11 +335,25 @@ namespace BoneBreaker
                 }
 
                 _infoName.text = DisplayName(info.Class);
-                _infoPosition.text = info.Position;
+                _infoPosition.text = PositionLine(info);
                 _infoFeature.text = info.Feature;
                 _infoSkills.Show(info.Class);
                 return;
             }
+        }
+
+        // 11/29 (송재현): 포지션 옆에 직업 난이도를 붙인다 (광전사 쉬움·쌍석궁 보통·마법사 어려움, 색으로 구분)
+        private static string PositionLine(ClassCardInfo info)
+        {
+            (string label, string color) = info.Class switch
+            {
+                ClassType.Berserker => ("쉬움", "#7FD66B"),
+                ClassType.Crossbow => ("보통", "#F2C94C"),
+                ClassType.Mage => ("어려움", "#FF6B5A"),
+                _ => (null, null)
+            };
+
+            return label == null ? info.Position : $"{info.Position}  ·  난이도 <b><color={color}>{label}</color></b>";
         }
 
         private string DisplayName(ClassType classType)
@@ -406,7 +421,7 @@ namespace BoneBreaker
             Text name = UIKit.CreateText("Name", card, DisplayName(info.Class), theme.HeadingSize, theme.Text, FontStyle.Bold);
             UIKit.Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -340f), new Vector2(CardWidth - 40f, 60f));
 
-            Text positionText = UIKit.CreateText("Position", card, info.Position, theme.BodySize - 4, theme.Accent);
+            Text positionText = UIKit.CreateText("Position", card, PositionLine(info), theme.BodySize - 4, theme.Accent);
             UIKit.Place(positionText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -390f), new Vector2(CardWidth - 40f, 34f));
 
             Text feature = UIKit.CreateText("Feature", card, info.Feature, theme.SmallSize - 3, theme.SubText);

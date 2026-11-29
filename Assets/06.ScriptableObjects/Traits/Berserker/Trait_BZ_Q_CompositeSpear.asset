@@ -18,8 +18,7 @@ MonoBehaviour:
   _cost: 1
   _choiceIndex: -1
   _displayName: "\uBA3C \uAC70\uB9AC \uB3C4\uC57D"
-  _description: "\uCD5C\uB300 \uB3C4\uC57D \uAC70\uB9AC\uAC00 6m\uC5D0\uC11C 7.5m\uB85C
-    \uB298\uC5B4\uB09C\uB2E4."
+  _description: "\uB354 \uBA40\uB9AC \uB6F0\uC5B4\uC624\uB97C \uC218 \uC788\uB2E4 (\uCD5C\uB300 6m \u2192 7.5m)."
   _modifiers:
   - Slot: 3
     Key: Range
