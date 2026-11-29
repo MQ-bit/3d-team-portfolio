@@ -58,8 +58,11 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     private const float ExitSeconds = 0.34f;
     private static Sprite _slotBorder;
     private static readonly Color SlotFill = new(0.08f, 0.065f, 0.055f, 1f);
-    private static readonly Color SlotBorderColor = new(0.92f, 0.92f, 0.92f);
-    private const float StatIconInset = 9f;
+    private static readonly Color SlotBorderColor = Color.white;
+    private const float StatIconInset = 15f;
+    private const float SkillIconInset = 7f;    // 스킬·특성 아이콘도 테두리에서 조금 띄운다 (칸을 꽉 채우면 답답하다)
+    private const float IconBorderMultiplier = 11f;   // 돌 액자 96 ÷ 11 ≈ 9px (카드 바깥 돌 테두리와 같은 두께감)
+    private const float IconShadeWidth = 6f;          // 칸 안쪽 위·왼쪽 그늘 폭 (파인 홈처럼 보이게)
 
     private const float CardGap = 56f;   // 카드 사이 간격
     private const float CardTint = 0.3f;   // 카드 틀에 직업색을 섞는 정도
@@ -87,7 +90,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     private static readonly Vector2 BoneTitlePosition = new Vector2(0f, 8f);         // 뼈 이름 띠 (y -9 ~ +25)
     private static readonly Color BoneBannerInk = new Color(0.17f, 0.1f, 0.05f);   // 뼈 띠 위 이름: 진한 갈색
     private static readonly Vector2 BoneGemPosition = new Vector2(0f, -26f);         // 보석 자리
-    private const float BoneGemSize = 34f;           // 보석 자리 테두리까지 덮어 색이 점이 아니라 보석으로 읽히게
+    private const float BoneGemSize = 26f;           // 이름 뼈와 아래 판 사이 돌 띠 안에 들어가는 크기 (34는 위아래 테두리를 덮어 아래 수치 줄을 눌렀다)
     private const string BoneBannerMaskName = "LevelUpCardBoneBannerMask";   // 카드 그림 y 395~500 구간의 뼈만 남긴 모양 (720×106)
     private const string BoneStoneMaskName = "LevelUpCardBoneStoneMask";     // 카드 그림의 회색 돌 테두리만 남긴 모양 (720×940)
     private const float BoneTraitStoneTint = 0.5f;    // 특성 카드 돌 테두리에 직업색을 섞는 세기
@@ -123,7 +126,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     private int _observedLevel;
     private int _pendingRewards;
 
-    private bool IsOpen => _canvas != null;
+    internal bool IsOpen => _canvas != null;   // Esc 메뉴(UI_PauseMenu)가 카드가 떠 있으면 열지 않는다
 
     private void OnEnable()
     {
@@ -413,7 +416,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         UIKit.Place(glow.rectTransform, new Vector2(0.5f, 0.5f), BoneIconPosition, BoneIconGlowSize);
         glow.transform.SetSiblingIndex(template.Find("RewardIcon").GetSiblingIndex());
         Image gemGlow = UIKit.CreateImage("GemGlow", template, UIKit.SoftGlow, Color.clear);
-        UIKit.Place(gemGlow.rectTransform, new Vector2(0.5f, 0.5f), BoneGemPosition, Vector2.one * BoneGemSize * 2.6f);
+        UIKit.Place(gemGlow.rectTransform, new Vector2(0.5f, 0.5f), BoneGemPosition, Vector2.one * BoneGemSize * 2.2f);
         Image gem = UIKit.CreateImage("Gem", template, GemSprite, Color.white);
         UIKit.Place(gem.rectTransform, new Vector2(0.5f, 0.5f), BoneGemPosition, Vector2.one * BoneGemSize);
 
@@ -510,7 +513,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         if (option.Icon != null)
         {
             // 스킬 아이콘은 칸을 꽉 채우고, 능력치 아이콘은 칸 안쪽으로 들인다
-            PutInSlot(icon, option.Kind == RewardKind.Stat ? StatIconInset : 0f);
+            PutInSlot(icon, option.Kind == RewardKind.Stat ? StatIconInset : SkillIconInset);
         }
         Text fallback = root.Find("FallbackIcon").GetComponent<Text>();
         fallback.color = _accent;
@@ -604,7 +607,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         return new string(chars);
     }
 
-    // 아이콘을 HUD 스킬 칸과 같은 모양(어두운 바탕 + 청동 9-slice 테두리)의 네모 칸에 넣는다. inset은 그림을 칸 안쪽으로 들이는 정도
+    // 아이콘을 HUD 스킬 칸과 같은 모양(어두운 바탕 + 돌 액자 9-slice 테두리)의 네모 칸에 넣는다. inset은 그림을 칸 안쪽으로 들이는 정도
     private static void PutInSlot(Image icon, float inset)
     {
         RectTransform iconRect = icon.rectTransform;
@@ -627,7 +630,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         iconRect.offsetMax = new Vector2(-inset, -inset);
 
         // HUD 스킬 칸(UI_SkillSlot)이 쓰는 것과 같은 테두리 그림과 설정
-        _slotBorder ??= Resources.Load<Sprite>("UILevelUpCard");
+        _slotBorder ??= Resources.Load<Sprite>("HUD_PlateFrame");
         if (_slotBorder == null)
         {
             return;
@@ -637,8 +640,23 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         border.raycastTarget = false;
         border.type = Image.Type.Sliced;
         border.fillCenter = false;
-        border.pixelsPerUnitMultiplier = 14f;
+        border.pixelsPerUnitMultiplier = IconBorderMultiplier;
         UIKit.Stretch(border.rectTransform);
+
+        // 테두리 안쪽 위·왼쪽에 그늘을 깔아 카드에 판 홈처럼 보이게 한다 (아이콘 아래, 테두리 안쪽)
+        float rim = 96f / IconBorderMultiplier - 1f;
+        foreach (bool top in new[] { true, false })
+        {
+            Image shade = UIKit.CreateImage(top ? "ShadeTop" : "ShadeLeft", slotRect, null, new Color(0f, 0f, 0f, 0.45f));
+            shade.raycastTarget = false;
+            RectTransform r = shade.rectTransform;
+            r.SetSiblingIndex(0);
+            r.anchorMin = top ? new Vector2(0f, 1f) : Vector2.zero;
+            r.anchorMax = top ? Vector2.one : new Vector2(0f, 1f);
+            r.pivot = top ? new Vector2(0.5f, 1f) : new Vector2(0f, 0.5f);
+            r.offsetMin = top ? new Vector2(rim, -rim - IconShadeWidth) : new Vector2(rim, rim);
+            r.offsetMax = top ? new Vector2(-rim, -rim) : new Vector2(rim + IconShadeWidth, -rim);
+        }
     }
 
     // 새긴 듯 보이도록 글자 아래에 어두운 그림자를 준다

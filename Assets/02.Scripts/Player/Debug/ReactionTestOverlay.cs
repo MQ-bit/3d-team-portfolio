@@ -236,7 +236,7 @@ public class ReactionTestOverlay : MonoBehaviour
         }
 
 #if UNITY_EDITOR
-        // UI 확인 키는 숫자 키에 차례로 단다 (이 씬에서 숫자 키는 비어 있다). 1 탈출 카운트다운, 2 남은 10초 직전으로, 3 습격 배너 다음 단계, 4 전체 지도
+        // UI 확인 키는 숫자 키에 차례로 단다 (이 씬에서 숫자 키는 비어 있다). 1 탈출 카운트다운, 2 남은 10초 직전으로, 3 습격 배너 다음 단계, 4 전체 지도, 5 [F] 상호작용 안내
         if (keyboard.digit3Key.wasPressedThisFrame)
         {
             StepTestRaid();
@@ -255,6 +255,11 @@ public class ReactionTestOverlay : MonoBehaviour
         if (keyboard.digit4Key.wasPressedThisFrame)
         {
             OpenTestFullMap();
+        }
+
+        if (keyboard.digit5Key.wasPressedThisFrame)
+        {
+            StepTestInteraction();
         }
 #endif
     }
@@ -705,6 +710,52 @@ public class ReactionTestOverlay : MonoBehaviour
         {
             OpenTestFullMap();
         }
+
+        string interactLabel = _testInteract == null ? "5 [F] 안내 (누르기)" : _testInteractHold ? "5 [F] 안내 끄기" : "5 [F] 안내 (길게)";
+        if (GUI.Button(new Rect(1472f, row, 170f, 26f), interactLabel))
+        {
+            StepTestInteraction();
+        }
+    }
+
+    // [F] 상호작용 안내(UI_InteractionPrompt) 확인용: 조종 캐릭터 앞에 상호작용 대상을 둔다.
+    // 누를 때마다 한 번 누르기 → 길게 누르기(링 게이지) → 치우기 순서로 바뀐다
+    private const float TestInteractDistance = 1.2f;
+    private const float TestInteractHoldSeconds = 1.5f;
+    private InteractionTestTarget _testInteract;
+    private bool _testInteractHold;
+
+    private void StepTestInteraction()
+    {
+        if (_testInteract != null && _testInteractHold)
+        {
+            Destroy(_testInteract.gameObject);
+            _testInteract = null;
+            _testInteractHold = false;
+            return;
+        }
+
+        if (_testInteract != null)
+        {
+            _testInteractHold = true;
+            _testInteract.Setup("길게 눌러 열기", TestInteractHoldSeconds);
+            return;
+        }
+
+        GameObject controlled = PartyControl.Controlled;
+        if (controlled == null)
+        {
+            return;
+        }
+
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = "InteractionTestTarget (테스트)";
+        go.layer = GameLayers.Interactable;   // 상호작용 탐색은 Interactable 레이어만 본다
+        go.transform.localScale = new Vector3(0.6f, 1f, 0.6f);
+        Vector3 forward = controlled.transform.forward;
+        go.transform.position = controlled.transform.position + forward * TestInteractDistance + Vector3.up * 0.5f;
+        _testInteract = go.AddComponent<InteractionTestTarget>();
+        _testInteract.Setup("테스트 상호작용", 0f);
     }
 
     // 전체 지도(MinimapView) 확인용. 시험 씬에는 생성 맵이 없으니 ProceduralDungeon 프리팹의 규칙으로 맵 계획(타일 격자)만 만들어

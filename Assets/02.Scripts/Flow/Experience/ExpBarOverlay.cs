@@ -35,12 +35,12 @@ namespace BoneBreaker
 
         // 아래는 HUD에 맞춘 꾸밈 값이다 (연출 값)
         private const int TickCount = 10;              // 눈금 칸 수
-        private const float FrameMultiplier = 16f;     // 책 금속 틀(9-slice 80) 두께 배율: 80 ÷ 16 = 5px
-        private const float FramePadding = 5f;
+        private const float FrameMultiplier = 26f;     // 카드 돌 테두리(9-slice 96) 두께 배율: 96 ÷ 26 ≈ 3.7px (얇게)
+        private const float FramePadding = 4f;
         private const float GlowSize = 22f;
         private const float LevelFlashSeconds = 0.7f;
         // 틀은 밝은 청동 대신 HUD 돌 판에 맞춘 어두운 회청동
-        private static readonly Color FrameTint = new Color(0.52f, 0.50f, 0.47f, 1f);
+        private static readonly Color FrameTint = Color.white;
 
         /// <summary>경험치 바 영역 (튜토리얼 테두리용).</summary>
         public RectTransform BarRect { get; private set; }
@@ -152,8 +152,8 @@ namespace BoneBreaker
             _glow.sizeDelta = new Vector2(GlowSize, GlowSize);
             _glow.anchoredPosition = Vector2.zero;
 
-            // HUD·책과 같은 밝은 청동 금속 틀 (그림이 없으면 틀 없이 둔다)
-            Sprite frameSprite = Resources.Load<Sprite>("UIBookFrame");
+            // 미니맵·타이틀 메뉴와 같은 카드 돌 테두리에서 모서리 뼈를 뺀 그림 ([F] 키와 같다). 그림이 없으면 틀 없이 둔다
+            Sprite frameSprite = Resources.Load<Sprite>("HUD_KeyFrame");
             if (frameSprite != null)
             {
                 _frame = CreateImage("Frame", canvasObject.transform, FrameTint);

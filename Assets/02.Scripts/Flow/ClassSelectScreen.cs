@@ -69,7 +69,9 @@ namespace BoneBreaker
         private const float InfoY = 200f;
         private const float SkillIconSize = 52f;
         private const float SkillCellSpacing = 122f;
-        private static readonly Vector2 ConfirmButtonSize = new Vector2(260f, 76f);   // 확인 창 버튼 (테두리에 닿지 않게 테마 버튼보다 작게)
+        private static readonly Vector2 ConfirmSize = new Vector2(660f, 280f);
+        private static readonly Vector2 ConfirmPosition = new Vector2(0f, 110f);   // 아래 설명 판(위끝 약 -180)과 띄운다
+        private static readonly Vector2 ConfirmButtonSize = new Vector2(220f, 64f);   // 확인 창 버튼 (테두리에 닿지 않게 테마 버튼보다 작게)
         private static readonly Color SkillCellFill = new Color(0.05f, 0.04f, 0.04f, 1f);   // 테마 SlotFill과 같은 색, 불투명
         private static readonly SkillSlot[] InfoSlots = { SkillSlot.Basic, SkillSlot.Heavy, SkillSlot.Dodge, SkillSlot.Q, SkillSlot.E, SkillSlot.R, SkillSlot.Passive };
         private readonly Image[] _skillIcons = new Image[InfoSlots.Length];
@@ -287,19 +289,21 @@ namespace BoneBreaker
             frame.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             frame.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             frame.rectTransform.anchoredPosition = new Vector2(0f, InfoY);
-            ToHudPlate(frame);
             _info = frame.gameObject.AddComponent<CanvasGroup>();
             _info.alpha = 0f;
             _info.blocksRaycasts = false;
             RectTransform box = frame.rectTransform;
 
             _infoName = UIKit.CreateText("Name", box, string.Empty, theme.HeadingSize, theme.Accent, FontStyle.Bold);
-            UIKit.Place(_infoName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-300f, 78f), new Vector2(340f, 64f));
+            _infoName.alignment = TextAnchor.MiddleLeft;
+            UIKit.Place(_infoName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-235f, 80f), new Vector2(390f, 60f));   // 왼쪽 끝 -430 (테두리 안쪽 여백 약 70)
             _infoPosition = UIKit.CreateText("Position", box, string.Empty, theme.BodySize - 4, theme.Text);
-            UIKit.Place(_infoPosition.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-300f, 30f), new Vector2(340f, 36f));
+            _infoPosition.alignment = TextAnchor.MiddleLeft;
+            UIKit.Place(_infoPosition.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-235f, 36f), new Vector2(390f, 36f));
             _infoFeature = UIKit.CreateText("Feature", box, string.Empty, theme.SmallSize, theme.SubText);
             _infoFeature.horizontalOverflow = HorizontalWrapMode.Wrap;
-            UIKit.Place(_infoFeature.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(170f, 55f), new Vector2(540f, 90f));
+            _infoFeature.alignment = TextAnchor.MiddleLeft;
+            UIKit.Place(_infoFeature.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(205f, 58f), new Vector2(450f, 80f));   // 이름 두 줄의 가운데 높이, 오른쪽 칸 왼쪽 정렬
 
             // 스킬 줄: 인게임 스킬바와 같은 칸 순서로 아이콘·키·이름을 보여 줘서 어떤 직업인지 알 수 있게 한다
             Image line = UIKit.CreateImage("SkillDivider", box, null, new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.25f));
@@ -399,45 +403,19 @@ namespace BoneBreaker
         }
 
         // 화면 가운데 확인 판: 질문 한 줄 + [시작] [다시 고르기]
-        // 레벨업 뼈 카드와 같은 테두리(LevelUpCardBoneFrame, 9-slice 120): 돌결·어두운 고딕 테두리 대신 한 장으로 덮는다
-        private const string HudPlateName = "LevelUpCardBoneFrame";
-        private const float HudPlateMultiplier = 2.4f;   // 테두리 두께 50 UI (모서리 뼈가 보이게)
-
-        private static void ToHudPlate(Image panel)
-        {
-            Sprite plate = Resources.Load<Sprite>(HudPlateName);
-            if (plate == null)
-            {
-                return;
-            }
-
-            foreach (Transform child in panel.transform)
-            {
-                child.gameObject.SetActive(child.name != "Stone" && child.name != "Frame" && child.name != "Panel");
-            }
-
-            panel.sprite = plate;
-            panel.type = Image.Type.Sliced;
-            panel.fillCenter = true;
-            panel.pixelsPerUnitMultiplier = HudPlateMultiplier;
-            panel.color = Color.white;
-            panel.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.6f);
-        }
-
         private void BuildConfirm(RectTransform root)
         {
-            Image dim = UIKit.CreateImage("ConfirmDim", root, null, new Color(0f, 0f, 0f, 0.45f));
+            Image dim = UIKit.CreateImage("ConfirmDim", root, null, new Color(0f, 0f, 0f, 0.55f));
             UIKit.Stretch(dim.rectTransform);
             _confirm = dim.gameObject;
 
-            Image frame = UIKit.CreateFramedPanel("ConfirmPanel", dim.rectTransform, Vector2.zero, new Vector2(760f, 260f));
-            ToHudPlate(frame);
+            Image frame = UIKit.CreateFramedPanel("ConfirmPanel", dim.rectTransform, ConfirmPosition, ConfirmSize);
             RectTransform box = frame.rectTransform;
             _confirmText = UIKit.CreateText("Question", box, string.Empty, 40, UIKit.Theme.Accent, FontStyle.Bold);
-            // 테두리 안쪽 어두운 칸(위아래 약 ±95, 좌우 약 ±349) 가운데에 질문·버튼 묶음을 놓는다
-            UIKit.Place(_confirmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 48f), new Vector2(660f, 60f));
-            ((RectTransform)UIKit.CreateButton("결정", box, new Vector2(-145f, -40f), Confirm).transform).sizeDelta = ConfirmButtonSize;
-            ((RectTransform)UIKit.CreateButton("좀 더 볼래", box, new Vector2(145f, -40f), CancelConfirm).transform).sizeDelta = ConfirmButtonSize;
+            // 테두리(약 50) 안쪽 칸 가운데에 질문·버튼 묶음을 위아래 대칭으로 놓는다
+            UIKit.Place(_confirmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 42f), new Vector2(560f, 56f));
+            ((RectTransform)UIKit.CreateButton("결정", box, new Vector2(-122f, -44f), Confirm).transform).sizeDelta = ConfirmButtonSize;
+            ((RectTransform)UIKit.CreateButton("좀 더 볼래", box, new Vector2(122f, -44f), CancelConfirm).transform).sizeDelta = ConfirmButtonSize;
             _confirm.SetActive(false);
         }
 

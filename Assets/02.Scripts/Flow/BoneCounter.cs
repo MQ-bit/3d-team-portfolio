@@ -12,6 +12,7 @@ namespace BoneBreaker
         private static readonly Vector2 HealthRingCenter = new Vector2(-450f, HudRingSize * 0.5f);
         private static Sprite _ringInlaySprite;
         private static Sprite _ringCrestSprite;
+        private static Sprite _ringPlaquesSprite;
 
         [SerializeField] private bool _showHud = true;
         [SerializeField] private UIThemeData _theme;
@@ -67,6 +68,10 @@ namespace BoneBreaker
         internal static Sprite RingInlay => _ringInlaySprite ??= UI_StarShine.DrawSprite(256, RingInlayPixel);
 
         internal static Sprite RingCrest => _ringCrestSprite ??= UI_StarShine.DrawSprite(256, RingCrestPixel);
+
+        /// <summary>위쪽 판 하나만 있는 문양 (작은 링용: 동료 초상화, [F] 길게 누르기). 좌우·아래 문양은 작은 링에서 복잡해 보인다.</summary>
+        internal static Sprite RingPlaques => _ringPlaquesSprite ??= UI_StarShine.DrawSprite(256,
+            (x, y) => y > 0f && y >= Mathf.Abs(x) ? RingCrestPixel(x, y) : Color.clear);
 
         private static void PlaceRingDetail(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, bool resource)
         {

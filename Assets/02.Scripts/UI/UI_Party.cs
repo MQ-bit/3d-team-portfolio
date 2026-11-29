@@ -99,7 +99,8 @@ public class UI_Party : MonoBehaviour
                 : null;
             if (slot.Health != null)
             {
-                Image crest = UIKit.CreateImage("StoneCrest", area, BoneCounter.RingCrest, new Color(0.86f, 0.82f, 0.81f));
+                // 위아래 판만 둔다 (작은 링에서는 좌우 문양이 체력 띠를 가리고 복잡해 보인다). 색은 플레이어 구슬 판과 같은 흰색
+                Image crest = UIKit.CreateImage("StoneCrest", area, BoneCounter.RingPlaques, Color.white);
                 UIKit.Stretch(crest.rectTransform);
             }
 

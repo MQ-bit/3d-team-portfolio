@@ -30,8 +30,8 @@ namespace BoneBreaker
         private static readonly Vector2 BarSize = new Vector2(520f, 22f);
         private const float BarBorder = 4f;                // 틀 안쪽으로 막대를 들이는 양 (틀은 막대 크기 안에 그려 위 특수 몬스터 체력 바와 겹치지 않는다)
         private const float DividerWidth = 3f;
-        private const float FrameMultiplier = 18f;         // 카드 틀(9-slice 180) 두께 배율: 180 ÷ 18 = 10px (그림의 금속 선은 그 안쪽 일부)
-        private static readonly Color FrameTint = new Color(1f, 0.86f, 0.80f, 1f);   // 특수 몬스터 체력 바(UI_TargetBar) 틀과 같은 붉은 기 청동
+        private const float FrameMultiplier = 20f;         // 돌 액자(9-slice 96) 두께 배율: 96 ÷ 20 ≈ 5px (스킬 칸 테두리와 같은 결)
+        private static readonly Color FrameTint = Color.white;
         private static readonly Color BarBackColor = new Color(0.06f, 0.05f, 0.045f, 0.95f);
         private static readonly Color DividerColor = new Color(0f, 0f, 0f, 0.9f);
         private static readonly Color FlashColor = new Color(1f, 0.9f, 0.75f, 0.85f);
@@ -157,8 +157,8 @@ namespace BoneBreaker
             Image back = UIKit.CreateImage("Bar", _statusGroup.transform, null, BarBackColor);
             // 특수 몬스터 체력 바(UI_TargetBar, 위에서 24~78, 틀까지 ~91)와 겹치지 않게 그 아래
             Place(back.rectTransform, new Vector2(0f, -100f), BarSize);
-            // 특수 몬스터 체력 바와 같은 카드 틀을 막대 크기 안에 두른다. 채움보다 먼저 만들어 채움이 틀 안쪽을 덮는다 (그림이 없으면 틀 없이)
-            Sprite card = Resources.Load<Sprite>("UILevelUpCard");
+            // 하단 HUD 스킬 칸과 같은 돌 액자를 막대 크기 안에 두른다. 채움보다 먼저 만들어 채움이 틀 안쪽을 덮는다 (그림이 없으면 틀 없이)
+            Sprite card = Resources.Load<Sprite>("HUD_PlateFrame");
             if (card != null)
             {
                 Image frame = UIKit.CreateImage("Frame", back.transform, card, FrameTint);

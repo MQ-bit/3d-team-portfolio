@@ -254,6 +254,9 @@ namespace BoneBreaker
 
             // 메뉴 판은 첫 항목보다 조금 먼저 나타난다
             _menuPanel.alpha = Ease((age - MenuAt + 0.15f) / 0.45f);
+
+            // 설정 창이 떠 있는 동안 메뉴 판·항목을 숨긴다 (두 판이 겹쳐 보이지 않게)
+            _menu.gameObject.SetActive(!_settings.IsOpen);
         }
 
         private static float Ease(float t) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));

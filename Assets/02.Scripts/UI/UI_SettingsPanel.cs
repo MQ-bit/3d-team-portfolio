@@ -18,6 +18,11 @@ namespace BoneBreaker
         private const float SliderWidth = 360f;
         private const float SliderHeight = 18f;
         private const float HandleSize = 40f;
+        // 게임 중 Esc 메뉴와 같은 크기의 버튼, HUD 홈·체력 띠 색의 막대 (판은 UIKit 공용 뼈 카드 판)
+        private static readonly Vector2 ButtonSize = new Vector2(280f, 70f);
+        private static readonly Color TrackColor = new Color(0.05f, 0.04f, 0.04f, 1f);   // 스킬 칸 안쪽과 같은 어두운 홈
+        private static readonly Color FillColor = new Color(0.70f, 0.17f, 0.15f);        // 체력 띠 채움 (UI_HealthRing)
+        private static readonly Color StoneColor = new Color(0.73f, 0.69f, 0.71f);      // 레벨업 카드 돌 톤
 
         private CanvasGroup _group;
         private Slider _volume;
@@ -93,13 +98,10 @@ namespace BoneBreaker
             dim.raycastTarget = true;   // 뒤 화면 버튼을 누르지 않게 막는다
             UIKit.Stretch(dim.rectTransform);
 
-            Image frame = UIKit.CreateFramedPanel("Frame", root, Vector2.zero, PanelSize);
-            RectTransform box = frame.rectTransform;
+            RectTransform box = UIKit.CreateFramedPanel("Frame", root, Vector2.zero, PanelSize).rectTransform;
 
-            Text title = UIKit.CreateTitle("Title", box, "설정", theme.HeadingSize + 6);
-            UIKit.Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 180f), new Vector2(PanelSize.x - 60f, 70f));
-            Image divider = UIKit.CreateDivider(box, PanelSize.x * 0.6f, 0.4f);
-            UIKit.Place(divider.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 135f), divider.rectTransform.sizeDelta);
+            Text title = UIKit.CreateTitle("Title", box, "설정", theme.HeadingSize);
+            UIKit.Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 162f), new Vector2(PanelSize.x - 120f, 70f));
 
             // 전체 소리
             CreateRowLabel(box, "전체 소리", 60f);
@@ -111,9 +113,11 @@ namespace BoneBreaker
             // 화면 모드: 누를 때마다 전체 화면 ↔ 창 모드
             CreateRowLabel(box, "화면 모드", -40f);
             Button screenMode = UIKit.CreateButton("ScreenMode", box, new Vector2(RowControlX, -40f), ToggleScreenMode);
+            ((RectTransform)screenMode.transform).sizeDelta = ButtonSize;
             _screenModeLabel = screenMode.GetComponentInChildren<Text>();
 
-            UIKit.CreateButton("닫기", box, new Vector2(0f, -170f), Close);
+            Button close = UIKit.CreateButton("닫기", box, new Vector2(0f, -150f), Close);
+            ((RectTransform)close.transform).sizeDelta = ButtonSize;
 
             _group.gameObject.SetActive(false);
         }
@@ -126,7 +130,7 @@ namespace BoneBreaker
             UIKit.Place(text.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(RowLabelX, y), new Vector2(220f, 44f));
         }
 
-        // HUD 톤 가로 막대: 스킬 칸 같은 어두운 홈 + 체력 구슬의 붉은 채움 + 둥근 손잡이
+        // HUD 톤 가로 막대: 스킬 칸 같은 어두운 홈(돌 테두리) + 체력 띠의 붉은 채움 + 돌 손잡이
         private static Slider CreateSlider(RectTransform box, Vector2 position)
         {
             UIThemeData theme = UIKit.Theme;
@@ -135,26 +139,27 @@ namespace BoneBreaker
             var rect = (RectTransform)go.transform;
             UIKit.Place(rect, new Vector2(0.5f, 0.5f), position, new Vector2(SliderWidth, HandleSize));
 
-            Image track = UIKit.CreateImage("Track", rect, null, theme.SlotFill);
+            Image track = UIKit.CreateImage("Track", rect, null, TrackColor);
             track.raycastTarget = true;   // 막대 아무 곳이나 눌러도 움직인다
             UIKit.Place(track.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(SliderWidth, SliderHeight));
-            track.gameObject.AddComponent<Outline>().effectColor = new Color(theme.StoneTint.r, theme.StoneTint.g, theme.StoneTint.b, 0.45f);
+            Outline trackRim = track.gameObject.AddComponent<Outline>();
+            trackRim.effectColor = StoneColor;
+            trackRim.effectDistance = new Vector2(2f, -2f);
 
             var fillArea = new GameObject("FillArea", typeof(RectTransform));
             fillArea.transform.SetParent(rect, false);
             var fillAreaRect = (RectTransform)fillArea.transform;
-            // 채움 끝이 손잡이 가운데와 맞도록 손잡이가 움직이는 폭과 같게 둔다
-            UIKit.Place(fillAreaRect, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(SliderWidth - HandleSize, SliderHeight));
-            Image fill = UIKit.CreateImage("Fill", fillAreaRect, null, theme.HudRed);   // 체력 구슬의 붉은색
+            // 채움과 손잡이가 같은 폭(막대 전체)을 써서 채움 끝이 늘 손잡이 가운데에 온다 (손잡이는 양 끝에서 반쯤 밖으로 나간다)
+            UIKit.Place(fillAreaRect, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(SliderWidth, SliderHeight));
+            Image fill = UIKit.CreateImage("Fill", fillAreaRect, null, FillColor);
             UIKit.Stretch(fill.rectTransform);
 
             var handleArea = new GameObject("HandleArea", typeof(RectTransform));
             handleArea.transform.SetParent(rect, false);
             var handleAreaRect = (RectTransform)handleArea.transform;
             UIKit.Stretch(handleAreaRect);
-            handleAreaRect.offsetMin = new Vector2(HandleSize * 0.5f, 0f);
-            handleAreaRect.offsetMax = new Vector2(-HandleSize * 0.5f, 0f);
-            Image handle = UIKit.CreateImage("Handle", handleAreaRect, theme.Circle, theme.Text);
+            Image handle = UIKit.CreateImage("Handle", handleAreaRect, theme.Circle, StoneColor);
+            handle.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.6f);
             handle.raycastTarget = true;
             handle.rectTransform.sizeDelta = new Vector2(HandleSize, 0f);
 

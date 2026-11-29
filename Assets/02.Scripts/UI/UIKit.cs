@@ -264,6 +264,10 @@ namespace BoneBreaker
             return band;
         }
 
+        private const string BoneFrameName = "LevelUpCardBoneFrame";   // 04.Art/UI/LevelUp/Resources
+        private const float BoneFrameMultiplier = 2.4f;                 // 테두리 약 50 UI
+        private const string SlotFrameName = "HUD_PlateFrame";          // 04.Art/UI/HUD/Resources
+        private const float SlotFrameMultiplier = 16f;                  // 약 6 UI (스킬 칸과 같게)
         private const float StoneInset = 14f;   // 돌 테두리 안쪽으로 돌결 판이 들어가는 정도
         private const float SlotInset = 5f;     // 칸 테두리 안쪽 어두운 바탕
 
@@ -274,6 +278,17 @@ namespace BoneBreaker
         public static Image CreateFramedPanel(string name, Transform parent, Vector2 position, Vector2 size)
         {
             UIThemeData theme = Theme;
+            // 레벨업 카드·Esc 메뉴와 같은 뼈 카드 테두리 한 장 (안쪽 어두운 바탕 포함). 그림이 없으면 아래 테마 판
+            Sprite boneFrame = Resources.Load<Sprite>(BoneFrameName);
+            if (boneFrame != null)
+            {
+                Image card = CreateImage(name, parent, boneFrame, Color.white);
+                card.type = Image.Type.Sliced;
+                card.pixelsPerUnitMultiplier = BoneFrameMultiplier;
+                Place(card.rectTransform, new Vector2(0.5f, 0.5f), position, size);
+                return card;
+            }
+
             if (theme.StoneFrame == null)
             {
                 Image frame = CreateImage(name, parent, theme.Frame, theme.Frame != null ? theme.FrameNormal : theme.Background);
@@ -297,7 +312,16 @@ namespace BoneBreaker
         public static Image CreateSlot(string name, Transform parent, Vector2 position, Vector2 size)
         {
             UIThemeData theme = Theme;
-            Image frame = CreateImage(name, parent, theme.SlotFrame != null ? theme.SlotFrame : theme.Frame, theme.StoneTint);
+            // 스킬 칸과 같은 돌 액자(HUD_PlateFrame)를 얇게. 그림이 없으면 테마 칸 테두리
+            Sprite stone = Resources.Load<Sprite>(SlotFrameName);
+            Image frame = CreateImage(name, parent, stone != null ? stone : theme.SlotFrame != null ? theme.SlotFrame : theme.Frame, stone != null ? Color.white : theme.StoneTint);
+            if (stone != null)
+            {
+                frame.type = Image.Type.Sliced;
+                frame.fillCenter = false;
+                frame.pixelsPerUnitMultiplier = SlotFrameMultiplier;
+            }
+
             Place(frame.rectTransform, new Vector2(0.5f, 0.5f), position, size);
             Image fill = CreateImage("Fill", frame.rectTransform, null, theme.SlotFill);
             Stretch(fill.rectTransform, SlotInset);
@@ -313,7 +337,7 @@ namespace BoneBreaker
             Button button = frame.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
             button.onClick.AddListener(onClick);
-            frame.gameObject.AddComponent<UIHoverFrame>().Setup(frame, theme.StoneTint, theme.HudRed, theme.HoverScale);
+            frame.gameObject.AddComponent<UIHoverFrame>().Setup(frame, frame.color, theme.HudRed, theme.HoverScale);
 
             Text text = CreateText("Label", frame.rectTransform, label, theme.ButtonSize, theme.Text, FontStyle.Bold);
             Stretch(text.rectTransform);

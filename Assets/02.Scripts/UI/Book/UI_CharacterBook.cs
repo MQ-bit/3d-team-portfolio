@@ -44,6 +44,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
 
     private static readonly Color Gunmetal = new(0.66f, 0.72f, 0.78f);
+    private static readonly Color SelectGold = new(0.95f, 0.76f, 0.36f);   // 켜진 특성·마름모·수치 강조 ([F] 링 게이지와 같은 금색)
     private static readonly Color PaperInk = new(0.075f, 0.060f, 0.050f);
     private static readonly Color PaperSubText = new(0.095f, 0.073f, 0.056f);
     private static readonly Color DarkFill = new(0.12f, 0.095f, 0.075f);
@@ -413,7 +414,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         if (cardPortrait)
         {
             // 1) 가죽 바탕 카드 (직업색을 입힌다)
-            Image portraitCard = UIKit.CreateImage("CharacterCard", root, _cardFrame, Color.Lerp(Color.white, accent, 0.45f));
+            Image portraitCard = UIKit.CreateImage("CharacterCard", root, _cardFrame, Color.white);   // 왼쪽 페이지 테두리는 직업색 없이 오른쪽 칸과 같은 황금빛 청동
             portraitCard.raycastTarget = false;
             portraitCard.type = Image.Type.Sliced;
             portraitCard.fillCenter = true;
@@ -430,7 +431,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
             Anchor(ground.rectTransform, (portraitW - 190f) * 0.5f, portraitTop + 288f, 190f, 40f);
 
             // 3) 밝은 금속 틀 (책 전용 틀)을 카드 바깥에 두르고 어두운 윤곽을 얹는다
-            Panel(root, "CharacterMetalFrame", 0f, portraitTop, portraitW, portraitHeight, new Color(0f, 0f, 0f, 0f), accent, card: true,
+            Panel(root, "CharacterMetalFrame", 0f, portraitTop, portraitW, portraitHeight, new Color(0f, 0f, 0f, 0f), Gunmetal, card: true,
                 cardMultiplier: PortraitMetalFrame);
 
             // 4) 위 분류 글자와 선(양 끝에 마름모), 아래 직업 이름 판
@@ -445,7 +446,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         }
         else
         {
-            Panel(root, "CharacterFrame", 0f, portraitTop, portraitW, portraitHeight, DarkFill, accent, card: true);
+            Panel(root, "CharacterFrame", 0f, portraitTop, portraitW, portraitHeight, DarkFill, Gunmetal, card: true);
         }
 
         if (_characterPreviews.TryGetValue(classType, out Texture2D characterPreview) && characterPreview != null)
@@ -499,7 +500,9 @@ public sealed class UI_CharacterBook : MonoBehaviour
         float colX = portraitW + 20f;
         float colW = width - colX;
         Title(root, "패시브", colX, 104f, colW);
-        FrameBox(root, "PassiveBox", colX, 146f, colW, 214f, null);
+        // 패시브 칸 틀은 다른 칸과 같은 황금빛 청동 (바탕은 옅은 잉크색)
+        Panel(root, "PassiveBox", colX, 146f, colW, 214f, new Color(PaperInk.r, PaperInk.g, PaperInk.b, 0.055f), Gunmetal, card: true,
+            cardMultiplier: BoxFrame).raycastTarget = false;
         const float passiveInset = 16f;
         const float iconSize = 64f;
         float passiveX = colX + passiveInset;
@@ -507,7 +510,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         Sprite passiveIcon = UI_SkillBar.GetIcon(page.Stats, SkillSlot.Passive, page.OrbMana);
         if (passiveIcon != null)
         {
-            Image plate = Panel(root, "PassiveIconFrame", passiveX, 160f, iconSize, iconSize, DarkFill, accent, card: true);
+            Image plate = Panel(root, "PassiveIconFrame", passiveX, 160f, iconSize, iconSize, DarkFill, Gunmetal, card: true);
             Image icon = UIKit.CreateImage("PassiveIcon", plate.transform, passiveIcon, Color.white);
             icon.preserveAspect = true;
             Anchor(icon.rectTransform, 3f, 3f, iconSize - 6f, iconSize - 6f);
@@ -593,7 +596,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         {
             // 밝은 아이콘이 양피지에 묻히지 않게 패시브·스킬 칸처럼 어두운 판 위에 얹는다
             const float iconSize = 38f;
-            Image plate = Panel(root, "StatIconPlate_" + upgrade, x + 8f, y - 2f, iconSize, iconSize, DarkFill, ClassColor(heroClass), card: true);
+            Image plate = Panel(root, "StatIconPlate_" + upgrade, x + 8f, y - 2f, iconSize, iconSize, DarkFill, Gunmetal, card: true);   // 왼쪽 페이지 테두리는 직업색 없이 청동
             plate.raycastTarget = false;
             Image statImage = UIKit.CreateImage("StatIcon_" + upgrade, plate.transform, statIcon, Color.white);
             statImage.raycastTarget = false;
@@ -748,10 +751,10 @@ public sealed class UI_CharacterBook : MonoBehaviour
         }
     }
 
-    // 양피지 위 글자로 쓰는 직업색 (밝은 직업색을 어둡게 눌러 가독성을 맞춘다)
+    // 양피지 위 강조 글자색. 지금은 직업 구분 없이 황금색 하나 (직업색으로 돌아갈 수 있게 인자는 남겨 둔다)
     private static Color ClassInk(ClassType classType)
     {
-        return Color.Lerp(ClassColor(classType), PaperInk, 0.65f);
+        return Color.Lerp(SelectGold, PaperInk, 0.45f);   // 수치 글씨: 종이 위에서 읽히게 잉크를 섞은 황금색 (직업 구분 없이)
     }
 
     // 중심 (cx, cy)에 놓는 작은 마름모 보석: 어두운 테두리 위에 색을 얹는다
@@ -778,9 +781,9 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
     private void BuildTraitRow(RectTransform root, TraitBook book, TraitData trait, Sprite slotIcon, float y, float width, ClassType classType)
     {
-        // 켜진 특성은 직업색을 입힌 틀, 나머지는 중립 틀
+        // 켜진 특성은 황금색 틀, 나머지는 중립 틀
         bool active = book.IsActive(trait);
-        Color accent = ClassColor(classType);
+        Color accent = SelectGold;
         FrameBox(root, "TraitBox", 0f, y, width, TraitBoxHeight, active ? accent : null);
 
         float plateY = y + (TraitBoxHeight - TraitPlateSize) * 0.5f;
@@ -901,7 +904,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
             key += $" · Lv.{page.Skills.GetUnlockLevel(slot)}";
         }
 
-        Label(root, key, x - 3f, y + size + 4f, size + 6f, 22f, selected ? 16 : 14, selected ? ClassInk(page.Member.Class) : PaperInk,
+        Label(root, key, x - 3f, y + size + 4f, size + 6f, 22f, selected ? 16 : 14, selected ? Color.Lerp(ClassColor(page.Member.Class), PaperInk, 0.65f) : PaperInk,
             TextAnchor.MiddleCenter, FontStyle.Bold);
         if (ActiveTrait(page, slot) != null)
         {

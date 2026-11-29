@@ -23,8 +23,8 @@ public class UI_TargetBar : MonoBehaviour
     private static readonly Color BackColor = new(0.10f, 0.10f, 0.10f, 0.92f);
     private static readonly Color RimColor = new(0.45f, 0.45f, 0.45f, 1f);
     // 레벨업 카드 틀(UILevelUpCard)을 쓸 때 틀에 곱하는 색: 붉은 기를 살짝 띤 청동
-    private static readonly Color SpecialRimColor = new(1f, 0.86f, 0.80f, 1f);
-    private const float CardFrameMultiplier = 12f;   // 카드 틀(9-slice 180) 두께 배율: 180 ÷ 12 = 15px
+    private static readonly Color SpecialRimColor = Color.white;
+    private const float CardFrameMultiplier = 9f;    // 돌 액자(9-slice 96) 두께 배율: 96 ÷ 9 ≈ 11px (안쪽 어두운 바탕 포함)
     private const float CardFramePadding = 13f;
     private static readonly Color TextColor = new(0.92f, 0.92f, 0.92f, 1f);
     private static readonly Color SpecialTextColor = new(0.97f, 0.82f, 0.76f, 1f);
@@ -179,7 +179,7 @@ public class UI_TargetBar : MonoBehaviour
 
         Sprite stone = UI_StarShine.DrawSprite(256, BarStonePixel);
         // 레벨업 카드와 같은 틀(가죽 바탕 + 금속 테두리·장식 모서리)로 감싼다. 그림이 없으면 예전 돌 틀
-        Sprite card = Resources.Load<Sprite>("UILevelUpCard");
+        Sprite card = Resources.Load<Sprite>("HUD_PlateFrame");   // 하단 HUD와 같은 돌 액자
         bool cardFrame = card != null;
         if (cardFrame)
         {
