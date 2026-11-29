@@ -15,6 +15,10 @@ public class PlayerSwitcher : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Create()
     {
+        // 빌드에서는 만들지 않는다 (T 키가 특성 구매 키와 겹치고, 던전에서 조종 캐릭터가 바뀔 수 있다)
+        if (!Application.isEditor)
+            return;
+
         PlayerSwitcher switcher = new GameObject(nameof(PlayerSwitcher)).AddComponent<PlayerSwitcher>();
         switcher.Control(BerserkerName);
     }
