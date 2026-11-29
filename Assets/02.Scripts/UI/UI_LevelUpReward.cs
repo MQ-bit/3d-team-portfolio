@@ -63,10 +63,10 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
 
     private const float CardGap = 56f;   // 카드 사이 간격
     private const float CardTint = 0.3f;   // 카드 틀에 직업색을 섞는 정도
-    private const float LevelUpWordHeight = 128f;  // 제목 뼈 글자 그림 높이 (부제를 뺀 자리까지 크게)
+    private const float LevelUpWordHeight = 190f;  // 제목 뼈 글자 그림 높이 (부제를 뺀 자리까지 크게)
     private const float TitleBoneHeight = 30f;     // 제목 밑 뼈 구분선 굵기
-    private const float TitleBoneWidth = 460f;     // 뼈 글자 "Level Up" 폭에 가깝게 (가운데 대만 늘린다)
-    private static readonly Vector2 TitleBonePosition = new Vector2(0f, 222f);   // 판 가운데 기준: 카드 위 끝(199)과 제목 p 꼬리 아래 끝(약 246) 사이
+    private const float TitleBoneWidth = 500f;     // 뼈 글자 "Level Up" 폭과 같게 (캡처로 잰 글자 폭, 가운데 대만 늘린다)
+    private static readonly Vector2 TitleBonePosition = new Vector2(0f, 234f);   // 판 가운데 기준: 제목 글자 아래 줄(그림 y 383/512 → 약 259)에서 조금 띄워 밑에
     private const int CategoryFontSize = 21;       // 카드 위 분류 글자 (프리팹 19)
     private static readonly Color CategoryColor = new Color(0.86f, 0.79f, 0.66f);   // 밝은 양피지색 (카드 가죽·청동 틀과 같은 톤, 뼈색보다 한 단계 어둡게)
     private const int CardTitleSizeUp = 2;          // 카드 이름 (프리팹 24)
@@ -535,7 +535,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         if (option.Icon != null)
         {
             // 스킬 아이콘은 칸을 꽉 채우고, 능력치 아이콘은 칸 안쪽으로 들인다
-            PutInSlot(icon, option.Kind == RewardKind.Stat ? StatIconInset : SkillIconInset);
+            PutInSlot(icon, option.Kind == RewardKind.Stat ? StatIconInset : SkillIconInset, glowIcon: option.Kind != RewardKind.Stat);
         }
         Text fallback = root.Find("FallbackIcon").GetComponent<Text>();
         fallback.color = _accent;
@@ -630,7 +630,23 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     }
 
     // 아이콘을 테두리 없이 카드 빛 속에 띄운다: 뒤에 가장자리가 흐린 둥근 그늘만 깔아 받친다. inset은 그림을 칸 안쪽으로 들이는 정도
-    private static void PutInSlot(Image icon, float inset)
+    // 스킬·특성 아이콘은 빛나는 선 그림에 어두운 네모 바탕이 구워져 있다: 더하기로 그려 바탕을 없애고 선만 카드 빛 위에 얹는다
+    private static Material _iconAdditive;
+
+    private static Material IconAdditive
+    {
+        get
+        {
+            if (_iconAdditive == null && Resources.Load<Shader>("UI_IconAdditive") is Shader shader)
+            {
+                _iconAdditive = new Material(shader) { name = "UI_IconAdditive (instance)", hideFlags = HideFlags.HideAndDontSave };
+            }
+
+            return _iconAdditive;
+        }
+    }
+
+    private static void PutInSlot(Image icon, float inset, bool glowIcon)
     {
         RectTransform iconRect = icon.rectTransform;
         Transform parent = iconRect.parent;
@@ -645,9 +661,18 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         slotRect.sizeDelta = iconRect.sizeDelta;
         slotRect.SetSiblingIndex(index);
 
-        Image shade = UIKit.CreateImage("IconShade", slotRect, UIKit.SoftGlow, IconShadeColor);
-        shade.raycastTarget = false;
-        UIKit.Place(shade.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, slotRect.sizeDelta * IconShadeScale);
+        // 받침 그늘은 능력치(밝은 방패) 그림에만. 빛나는 스킬 아이콘은 그늘 없이 카드 빛과 바로 이어진다
+        Material additive = glowIcon ? IconAdditive : null;
+        if (additive != null)
+        {
+            icon.material = additive;
+        }
+        else
+        {
+            Image shade = UIKit.CreateImage("IconShade", slotRect, UIKit.SoftGlow, IconShadeColor);
+            shade.raycastTarget = false;
+            UIKit.Place(shade.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, slotRect.sizeDelta * IconShadeScale);
+        }
 
         icon.transform.SetParent(slotRect, false);
         UIKit.Stretch(iconRect);
