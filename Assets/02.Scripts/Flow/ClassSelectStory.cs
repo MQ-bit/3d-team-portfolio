@@ -142,6 +142,15 @@ namespace BoneBreaker
         /// <summary>도입이 끝나 고를 수 있는지.</summary>
         public bool Ready { get; private set; }
 
+        /// <summary>
+        /// 다음에 직업 선택에 오면 도입을 다시 보여 준다. 타이틀에서 [시작]을 누를 때 부른다 (11/29 송재현: 시연 중 새로 앉은 사람도
+        /// 이야기를 처음부터 보게). 결과 화면의 다시 하기·재선택은 같은 사람이라 도입 없이 바로 고른다.
+        /// </summary>
+        public static void ReplayIntro()
+        {
+            _introSeen = false;
+        }
+
         // 플레이 모드에 들어갈 때마다 다시 처음부터 도입을 보여 준다 (도메인 다시 불러오기를 끈 설정)
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()

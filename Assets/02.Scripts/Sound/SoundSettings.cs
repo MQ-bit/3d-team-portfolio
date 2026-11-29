@@ -98,10 +98,12 @@ namespace BoneBreaker
         public float LoopGraceSeconds => _loopGraceSeconds;
         public float LoopFallbackSeconds => _loopFallbackSeconds;
 
+        /// <summary>분류 볼륨 × 플레이어 설정 (11/29 송재현: 배경음악은 GameSettings.MusicVolume, 나머지는 SfxVolume).</summary>
         public float GetCategoryVolume(SoundCategory category)
         {
             int index = (int)category;
-            return _categoryVolumes != null && index < _categoryVolumes.Length ? _categoryVolumes[index] : 1f;
+            float volume = _categoryVolumes != null && index < _categoryVolumes.Length ? _categoryVolumes[index] : 1f;
+            return volume * (category == SoundCategory.BGM ? GameSettings.MusicVolume : GameSettings.SfxVolume);
         }
 
         public float GetEnemyPitch(EnemyType type)

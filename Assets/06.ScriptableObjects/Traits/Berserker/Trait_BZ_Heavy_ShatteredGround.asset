@@ -18,8 +18,7 @@ MonoBehaviour:
   _cost: 1
   _choiceIndex: -1
   _displayName: "\uAC08\uB77C\uC9C4 \uB300\uC9C0"
-  _description: "\uCDA9\uACA9\uD30C\uAC00 \uCD94\uAC00\uB85C \uC774\uB3D9\uD558\uB294
-    \uAC70\uB9AC\uAC00 1m \uB298\uC5B4\uB09C\uB2E4."
+  _description: "\uC6B0\uD074\uB9AD \uCDA9\uACA9\uD30C\uAC00 1m \uB354 \uBA40\uB9AC \uB098\uAC04\uB2E4."
   _modifiers:
   - Slot: 1
     Key: ShockDistance
