@@ -125,10 +125,8 @@ namespace BoneBreaker
             AddMenuButton("설정", () => _settings.Open());
             AddMenuButton("종료", Quit);
 
+            // 11/29: 화면 아래 "Enter 키로 시작" 안내는 뺐다 (Enter·Space로 시작하는 것은 그대로)
             _settings = UI_SettingsPanel.Create(null);
-
-            Text hint = UIKit.CreateText("Hint", root, "Enter 키로 시작", theme.SmallSize, theme.SubText);
-            UIKit.Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(1200f, 40f));
         }
 
         /// <summary>메뉴 맨 아래에 돌 테두리 버튼을 하나 더한다.</summary>
