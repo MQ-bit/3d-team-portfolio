@@ -10,6 +10,10 @@ using static CutsceneBuilderUtility;
 /// <summary>
 /// 타이틀 3D 배경 무대를 만든다 (11/28 송재현). 직업 선택·던전과 같은 던전 조각·횃불·조명·후처리로
 /// 해골 보초가 지키는 닫힌 성문 앞 홀을 깔고, 타이틀 UI(TitleScreen)를 그 위에 반투명하게 얹는다.
+/// 11/29: 악당이 풀려나기 전, 해골 군단의 평화로운 하루. 뒤 벽 앞에 게임 속·직업 선택과 같은 감옥(Jail_Standalone)이 봉인되어 있고,
+/// 열쇠 꾸러미를 찬 해골 경비병(직업 선택 이야기의 그 경비병)이 감옥 앞 봉인석을 닦는다. 보초 둘이 감옥 양옆을 지키고,
+/// 졸병(미니언)들은 수다를 떨고, 짐을 나르고, 졸고 있다. 감옥 안에는 플레이어(광전사)가 갇혀 있다.
+/// 동작은 실행할 때 TitleStage가 반복한다. 게임에 없는 소품(보물 상자·상자 더미)은 뺐다.
 /// 메뉴: BoneBreaker/타이틀 무대 만들기. 이미 있으면 지우고 다시 만든다. 배치·조명 값은 모두 연출 값이다.
 /// </summary>
 public static class TitleStageBuilder
@@ -52,7 +56,7 @@ public static class TitleStageBuilder
         DungeonKit kit = AssetDatabase.LoadAssetAtPath<DungeonKit>(KitPath);
         SetupLighting();
         BuildHall(root, kit);
-        BuildGuards(root);
+        BuildRoutine(root);
         SetupCamera(scene);
         SetupTitleScreen();
 
@@ -86,9 +90,18 @@ public static class TitleStageBuilder
         seal.transform.SetParent(lighting, false);
         seal.type = LightType.Point;
         seal.color = new Color(0.62f, 0.45f, 1f);
-        seal.intensity = 6f;
+        seal.intensity = 3f;
         seal.range = 7f;
-        seal.transform.position = new Vector3(0f, 2.2f, 9.2f);
+        seal.transform.position = new Vector3(0f, 1.6f, 7.6f);   // 감옥 안 (갇힌 악당의 기운)
+
+        // 11/29: 앞에서 은은한 횃불빛을 비춘다 (뒤 횃불만으로는 해골들이 어둡다)
+        Light key = new GameObject("FrontKeyLight").AddComponent<Light>();
+        key.transform.SetParent(lighting, false);
+        key.type = LightType.Point;
+        key.color = new Color(1f, 0.72f, 0.48f);
+        key.intensity = 2.5f;
+        key.range = 13f;
+        key.transform.position = new Vector3(0f, 4.5f, 0.5f);
 
         if (AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfilePath) is VolumeProfile profile)
         {
@@ -116,7 +129,7 @@ public static class TitleStageBuilder
         // 뒤 벽 (z = 10): 가운데 성문
         for (int x = -2; x <= 2; x++)
         {
-            string wall = x == 0 ? "wall_archedwindow_gated.fbx" : x == -1 ? "wall_cracked.fbx" : "wall.fbx";
+            string wall = x == -1 ? "wall_cracked.fbx" : "wall.fbx";   // 11/29: 가운데 창문 문은 빼고 그 앞에 감옥을 둔다
             Spawn(PiecePath + wall, hall, new Vector3(x * 4f, 0f, 10f), 0f);
         }
 
@@ -132,7 +145,7 @@ public static class TitleStageBuilder
         // 성문 양옆 기둥과 깃발
         foreach (float side in new[] { -1f, 1f })
         {
-            Spawn(PiecePath + "pillar_decorated.fbx", hall, new Vector3(2.4f * side, 0f, 9.3f), 0f);
+            Spawn(PiecePath + "pillar_decorated.fbx", hall, new Vector3(3.1f * side, 0f, 9.3f), 0f);   // 감옥 양옆
             Spawn(PiecePath + "banner_patternA_red.fbx", hall, new Vector3(5.2f * side, 0f, 9.7f), 0f);
         }
 
@@ -150,8 +163,8 @@ public static class TitleStageBuilder
         // 화로 두 개 (성문 앞 길 양옆)
         if (AssetDatabase.LoadAssetAtPath<GameObject>(BrazierPath) is GameObject brazier)
         {
-            Place(brazier, hall, new Vector3(-3.4f, 0f, 5.2f), 0f);
-            Place(brazier, hall, new Vector3(3.4f, 0f, 5.2f), 0f);
+            Place(brazier, hall, new Vector3(-6.6f, 0f, 8.6f), 0f);   // 직업을 가리지 않게 뒤 구석으로 (11/29)
+            Place(brazier, hall, new Vector3(6.6f, 0f, 8.6f), 0f);
         }
 
         // 잔해·소품: 버려진 무기, 통, 상자, 초
@@ -159,12 +172,7 @@ public static class TitleStageBuilder
         {
             ("rubble_large.fbx", new Vector3(-7.2f, 0f, 7.4f), 20f),
             ("rubble_half.fbx", new Vector3(8.4f, 0f, 8.4f), -30f),
-            ("sword_shield_broken.fbx", new Vector3(-2.2f, 0f, 2.2f), 35f),
-            ("barrel_small_stack.fbx", new Vector3(7.6f, 0f, 8.2f), 200f),
-            ("crates_stacked.fbx", new Vector3(-8.2f, 0f, 3.6f), 80f),
-            ("candle_triple.fbx", new Vector3(1.4f, 0f, 8.6f), 0f),
-            ("candle_melted.fbx", new Vector3(-1.5f, 0f, 8.7f), 0f),
-            ("chest.fbx", new Vector3(-6.4f, 0f, 8.6f), 160f),
+            ("barrel_small_stack.fbx", new Vector3(6.8f, 0f, 6.6f), 200f),   // 짐 나르는 해골 옆 (11/29)
         };
         foreach ((string asset, Vector3 position, float yaw) in props)
         {
@@ -172,28 +180,146 @@ public static class TitleStageBuilder
         }
     }
 
-    // 성문을 지키는 해골 보초 (서 있는 자세로 굳힌다: 대기 동작 첫 장면을 입힌다)
-    private static void BuildGuards(Transform root)
+    // 평화로운 해골 군단: 자리·방향·동작. 자리는 홀 기준 (카메라는 -Z에서 +Z 성문 쪽을 본다). 연출 값이다
+    private const string SpecialClipsPath = "Assets/08.Assets/Character_Animations/Animations/fbx/Rig_Medium/Rig_Medium_Special.fbx";
+
+    private const string JailPath = "Assets/03.Prefabs/Flow/Jail_Standalone.prefab";
+    private const string KeyringPath = PiecePath + "keyring.fbx";
+    // 감옥 자리: 앞(+X, 창살)이 카메라(-Z)를 보게 yaw 90. 감옥 상자는 ±2.5m라 뒤 벽(z = 10) 바로 앞에 놓는다
+    private static readonly Vector3 JailPosition = new(0f, 0f, 7.3f);
+    private const float JailYaw = 90f;
+
+    private static void BuildRoutine(Transform root)
     {
-        Transform guards = new GameObject("Guards").transform;
-        guards.SetParent(root, false);
-        AnimationClip idle = Clip("Idle_B");
-        (string model, Vector3 position, float yaw, float sampleAt)[] list =
+        Transform crew = new GameObject("Skeletons").transform;
+        crew.SetParent(root, false);
+        TitleStage stage = root.gameObject.AddComponent<TitleStage>();
+
+        // 봉인된 감옥 (게임 속·직업 선택과 같은 프리팹, 봉인석·결계는 실행할 때 JailSeal이 만든다)
+        Transform jail = null;
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(JailPath) is GameObject jailPrefab)
         {
-            ("Skeleton_Warrior.fbx", new Vector3(-1.5f, 0f, 7.6f), 175f, 0f),
-            ("Skeleton_Warrior.fbx", new Vector3(1.5f, 0f, 7.6f), 185f, 0.4f),
-            ("Skeleton_Minion.fbx", new Vector3(-5.2f, 0f, 4.2f), 150f, 0.8f),
-            ("Skeleton_Rogue.fbx", new Vector3(5.6f, 0f, 3.6f), 215f, 1.2f),
-            ("Skeleton_Mage.fbx", new Vector3(6.4f, 0f, 7.2f), 200f, 0.2f),
+            jail = Place(jailPrefab, root, JailPosition, JailYaw).transform;
+            jail.name = "SealedJail";
+        }
+
+        AnimationClip idleA = Clip("Idle_A");
+        AnimationClip idleB = Clip("Idle_B");
+        AnimationClip wipe = Clip("Interact");
+        AnimationClip carry = Clip("PickUp");
+        AnimationClip idleLong = SpecialClip("Skeletons_Idle");
+        AnimationClip doze = SpecialClip("Skeletons_Inactive_Standing_Pose");
+
+        // 경비병: 봉인석 뒤(봉인석과 문 사이)에 서서 봉인석을 본다 (직업 선택 이야기와 같은 자리)
+        Vector3 stone = jail != null ? jail.TransformPoint(JailSeal.StoneLocal) : new Vector3(-1.6f, 0f, 3.95f);
+        Vector3 guardAt = jail != null ? jail.TransformPoint(JailSeal.StoneLocal + new Vector3(-0.6f, 0f, 0.75f)) : new Vector3(-0.85f, 0f, 4.55f);
+        Vector3 toStone = stone - guardAt;
+        float guardYaw = Mathf.Atan2(toStone.x, toStone.z) * Mathf.Rad2Deg;
+
+        AnimationClip taunt = SpecialClip("Skeletons_Taunt");
+
+        // 동작 → 쉬기(쉬는 동작, 최소~최대 초) → 동작을 번갈아 돈다 (11/29: 짧은 동작이 계속 되풀이돼 보이지 않게). 속도도 해골마다 다르게.
+        // 짝(group이 같은 해골)은 한 박자로 움직인다: 한 마디 동안 role 0이 동작하면 role 1은 쉬고, 다음 마디는 반대 (TitleStage)
+        //  1 청소: 경비병이 봉인석을 닦다가 잠깐 쉬고 다시 닦는다 (11/29: 감독 해골은 카메라에 잘 담기지 않아 뺐다)
+        //  2 보초: 감옥 양옆 두 보초가 같은 박자로 선다
+        //  3 수다: 한 졸병이 손짓하며 떠들면 다른 졸병은 듣고, 다음엔 반대로
+        (string model, Vector3 position, float yaw, AnimationClip clip, float offset, bool loop, AnimationClip rest, Vector2 restSeconds, Vector2 speed, int group, int role)[] list =
+        {
+            ("Skeleton_Warrior.fbx", guardAt, guardYaw, wipe, 0f, true, idleB, new Vector2(3f, 4.5f), Vector2.one, 1, 0),                                // 봉인석을 닦는 경비병
+            ("Skeleton_Warrior.fbx", new Vector3(-3.6f, 0f, 5.6f), 160f, idleLong, 0f, true, idleB, new Vector2(4f, 6f), Vector2.one, 2, 0),             // 감옥 양옆 보초
+            ("Skeleton_Warrior.fbx", new Vector3(3.6f, 0f, 5.6f), 200f, idleLong, 0f, true, idleB, new Vector2(4f, 6f), Vector2.one, 2, 0),
+            ("Skeleton_Minion.fbx", new Vector3(-5.4f, 0f, 3.6f), 56f, taunt, 0f, true, idleA, new Vector2(1.6f, 2.6f), Vector2.one, 3, 0),             // 졸병 둘: 마주 보고 수다
+            ("Skeleton_Minion.fbx", new Vector3(-4.2f, 0f, 4.4f), 236f, taunt, 0f, true, idleA, new Vector2(1.6f, 2.6f), Vector2.one, 3, 1),
+            ("Skeleton_Minion.fbx", new Vector3(5.9f, 0f, 5.2f), 50f, carry, 0.5f, true, idleLong, new Vector2(3.5f, 7f), new Vector2(0.85f, 0.95f), 0, 0), // 졸병: 통 더미에서 짐을 꺼낸다
+            ("Skeleton_Minion.fbx", new Vector3(5.6f, 0f, 1.4f), 215f, doze, 0f, false, null, Vector2.zero, Vector2.one, 0, 0),                         // 졸병: 꾸벅꾸벅 존다 (멈춘 자세)
         };
-        foreach ((string model, Vector3 position, float yaw, float sampleAt) in list)
+        var actors = new System.Collections.Generic.List<(Animator animator, AnimationClip clip, float offset, AnimationClip rest, Vector2 restSeconds, Vector2 speed, int group, int role)>();
+        for (int i = 0; i < list.Length; i++)
         {
-            GameObject guard = Spawn(SkeletonPath + model, guards, position, yaw);
-            if (idle != null)
+            (string model, Vector3 position, float yaw, AnimationClip clip, float offset, bool loop, AnimationClip rest, Vector2 restSeconds, Vector2 speed, int group, int role) = list[i];
+            GameObject skeleton = Spawn(SkeletonPath + model, crew, position, yaw);
+            if (skeleton == null || clip == null)
             {
-                idle.SampleAnimation(guard, sampleAt);
+                continue;
+            }
+
+            if (i == 0)
+            {
+                skeleton.name = "Guard_Cleaner";
+                Spawn(KeyringPath, skeleton.transform, new Vector3(0.3f, 0.85f, 0.05f), 90f).transform.localScale = Vector3.one * 0.4f;
+            }
+
+            clip.SampleAnimation(skeleton, offset * clip.length);
+            if (!loop)
+            {
+                continue;
+            }
+
+            Animator animator = skeleton.GetComponentInChildren<Animator>();
+            if (animator == null)
+            {
+                animator = skeleton.AddComponent<Animator>();
+            }
+
+            actors.Add((animator, clip, offset, rest, restSeconds, speed, group, role));
+        }
+
+        var serialized = new SerializedObject(stage);
+        // 감옥에 갇힌 플레이어 (광전사). 모습은 실행할 때 TitleStage가 감옥 자리에 세운다
+        ClassPrefabs prefabs = AssetDatabase.LoadAssetAtPath<ClassPrefabs>("Assets/06.ScriptableObjects/Flow/ClassPrefabs.asset");
+        serialized.FindProperty("_classPrefabs").objectReferenceValue = prefabs;
+        serialized.FindProperty("_jail").objectReferenceValue = jail != null ? jail.GetComponent<Jail>() : null;
+        serialized.FindProperty("_prisonerClass").intValue = (int)ClassType.Berserker;
+        serialized.FindProperty("_prisonerClip").objectReferenceValue = PrefabClip(prefabs != null ? prefabs.Get(ClassType.Berserker) : null, "Melee_2H_Idle");
+        SerializedProperty actorList = serialized.FindProperty("_actors");
+        actorList.arraySize = actors.Count;
+        for (int i = 0; i < actors.Count; i++)
+        {
+            SerializedProperty entry = actorList.GetArrayElementAtIndex(i);
+            entry.FindPropertyRelative("Animator").objectReferenceValue = actors[i].animator;
+            entry.FindPropertyRelative("Clip").objectReferenceValue = actors[i].clip;
+            entry.FindPropertyRelative("Offset").floatValue = actors[i].offset;
+            entry.FindPropertyRelative("RestClip").objectReferenceValue = actors[i].rest;
+            entry.FindPropertyRelative("RestSeconds").vector2Value = actors[i].restSeconds;
+            entry.FindPropertyRelative("Speed").vector2Value = actors[i].speed;
+            entry.FindPropertyRelative("Group").intValue = actors[i].group;
+            entry.FindPropertyRelative("Role").intValue = actors[i].role;
+        }
+
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    // 직업 프리팹 애니메이터에 들어 있는 동작을 이름으로 찾는다
+    private static AnimationClip PrefabClip(GameObject prefab, string name)
+    {
+        Animator animator = prefab != null ? prefab.GetComponentInChildren<Animator>(true) : null;
+        if (animator == null || animator.runtimeAnimatorController == null)
+        {
+            return null;
+        }
+
+        foreach (AnimationClip clip in animator.runtimeAnimatorController.animationClips)
+        {
+            if (clip != null && clip.name == name)
+            {
+                return clip;
             }
         }
+
+        return null;
+    }
+
+    private static AnimationClip SpecialClip(string name)
+    {
+        foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(SpecialClipsPath))
+        {
+            if (asset is AnimationClip clip && clip.name == name)
+            {
+                return clip;
+            }
+        }
+
+        return null;
     }
 
     private static AnimationClip Clip(string name)
