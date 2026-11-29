@@ -188,6 +188,8 @@ public class VenomOrbSkill : SkillBehaviour
         float baseWindup = context.Skill != null ? context.Skill.Get(SkillKeys.Windup, context.Rank, windup) : windup;
         float haste = windup > 0f ? baseWindup / windup : 1f;
         yield return SpellPreparation.Wait(_preparation, this, windup, () => PlayCastMotion(context), haste);
+        // 11/29 (송재현): 구슬이 날아가는 소리 (모으는 소리는 시전 시작, 터지는 소리는 도착)
+        SoundManager.Play(SoundId.Skill_Venom_Launch, transform.position, gameObject);
 
         // 캐스팅은 여기서 끝난다. 구슬 비행·기운은 시전과 따로 돌아 마법사가 움직이거나 다음 마법을 써도 이어진다
         var run = new SphereRun { Launch = new MageOrbLaunch.Launch() };
@@ -233,6 +235,7 @@ public class VenomOrbSkill : SkillBehaviour
 
             _lastCast = context;
             _hasCast = true;
+            SoundManager.Play(SoundId.Skill_Venom_Splash, hub, context.Caster);
 
             // 도착: 둘레의 적에게 피해를 주고 중독시킨다
             if (_arrivePrefab != null)

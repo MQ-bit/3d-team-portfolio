@@ -20,6 +20,9 @@ namespace BoneBreaker
 
         // 전투 상태를 다시 보는 간격 (초)
         private const float CombatScanInterval = 0.25f;
+        // 광폭화 곡으로 들어갈 때·원래 곡으로 돌아올 때의 교차 시간 (연출 파라미터, 11/29)
+        private const float BerserkFadeInSeconds = 1.2f;
+        private const float BerserkFadeOutSeconds = 2.5f;
 
         private sealed class MemberHooks
         {
@@ -50,6 +53,9 @@ namespace BoneBreaker
         private float _nextCombatScan;
         private float _lastCombatTime = float.NegativeInfinity;
         private bool _holdout;
+        private bool _berserkMusic;
+        private GameObject _berserkOwner;
+        private BerserkSkill _berserkSkill;
 
         private void OnEnable()
         {
@@ -518,10 +524,14 @@ namespace BoneBreaker
                 return;
             }
 
-            _holdout = false;
+            // 11/29 (송재현): 탈출구가 열려도(버티기 성공) 탈출할 때까지 버티기 곡을 그대로 둔다. 실패했을 때만 원래 곡으로
             if (success)
             {
                 SoundManager.Play(SoundId.Gimmick_ExitOpen);
+            }
+            else
+            {
+                _holdout = false;
             }
 
             UpdateMusic(Time.unscaledTime);
@@ -550,6 +560,22 @@ namespace BoneBreaker
                 }
             }
 
+            // 11/29 (송재현): 내가 조종하는 광전사가 광폭화한 동안은 전용 곡. 동료가 쓴 광폭화는 곡을 바꾸지 않는다
+            if (IsControlledBerserk() && SoundManager.HasSound(SoundId.BGM_Berserk))
+            {
+                SoundManager.PlayMusic(SoundId.BGM_Berserk, BerserkFadeInSeconds);
+                _berserkMusic = true;
+                return;
+            }
+
+            if (_berserkMusic)
+            {
+                _berserkMusic = false;
+                // 원래 곡(탈출 버티기 중이면 버티기 곡)을 떠났던 자리부터 이어서 튼다
+                SoundManager.PlayMusic(PickMusic(settings, out float resumeBoost), BerserkFadeOutSeconds, resumeBoost, true);
+                return;
+            }
+
             if (_holdout && SoundManager.HasSound(SoundId.BGM_Holdout))
             {
                 SoundManager.PlayMusic(SoundId.BGM_Holdout, settings.HoldoutCrossfadeSeconds);
@@ -566,6 +592,37 @@ namespace BoneBreaker
                 float boost = inCombat ? settings.CombatBoostDecibels : 0f;
                 SoundManager.PlayMusic(SoundId.BGM_Explore, settings.CombatCrossfadeSeconds, boost);
             }
+        }
+
+        // 광폭화가 끝나 돌아갈 곡 (UpdateMusic과 같은 우선순위)
+        private string PickMusic(SoundSettings settings, out float boost)
+        {
+            boost = 0f;
+            if (_holdout && SoundManager.HasSound(SoundId.BGM_Holdout))
+            {
+                return SoundId.BGM_Holdout;
+            }
+
+            bool inCombat = !float.IsNegativeInfinity(_lastCombatTime);
+            if (inCombat && SoundManager.HasSound(SoundId.BGM_Combat))
+            {
+                return SoundId.BGM_Combat;
+            }
+
+            boost = inCombat ? settings.CombatBoostDecibels : 0f;
+            return SoundId.BGM_Explore;
+        }
+
+        private bool IsControlledBerserk()
+        {
+            GameObject controlled = PartyControl.Controlled;
+            if (controlled != _berserkOwner)
+            {
+                _berserkOwner = controlled;
+                _berserkSkill = controlled != null ? controlled.GetComponent<BerserkSkill>() : null;
+            }
+
+            return _berserkSkill != null && _berserkSkill.IsBerserk;
         }
     }
 }
