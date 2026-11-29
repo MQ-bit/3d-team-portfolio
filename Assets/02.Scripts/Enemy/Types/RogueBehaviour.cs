@@ -28,6 +28,8 @@ namespace BoneBreaker.Enemy
         [SerializeField] private AnimationClip _rescueKickClip;
         [Tooltip("발차기 클립에서 발이 가장 멀리 뻗는 지점(0~1). 이 순간 동료가 풀린다. Melee_Unarmed_Attack_Kick은 0.48")]
         [SerializeField, Range(0f, 1f)] private float _rescueKickImpact = 0.48f;
+        [Tooltip("11/29 (송재현): 광전사 궁극기(큰 몸, Rig_Large)일 때 트는 발차기 (Rig_Large_CombatMelee의 Melee_Unarmed_Kick). 큰 몸은 뼈대가 달라 보통 발차기가 먹지 않는다")]
+        [SerializeField] private AnimationClip _rescueKickClipLarge;
         [Tooltip("구출(F 밀쳐내기)·맞아서 떼어 낼 때 바닥을 쓸고 나가는 바람 (VFX_RescueGust). 비우면 연출 없이 판정만 한다")]
         [SerializeField] private GameObject _rescueDustVfx;
 
@@ -490,6 +492,11 @@ namespace BoneBreaker.Enemy
 
         private void OnEnable()
         {
+            if (_rescueKickClipLarge != null)
+            {
+                RescueKickPose.LargeKickClip = _rescueKickClipLarge;   // 모든 Rogue가 같은 클립을 쓴다
+            }
+
             Subscribe();
         }
 

@@ -217,14 +217,21 @@ namespace BoneBreaker
 
         private void Update()
         {
+            Keyboard keyboard = Keyboard.current;
+            bool mPressed = keyboard != null && keyboard.mKey.wasPressedThisFrame;
             if (!_fullOpen)
             {
+                // 11/29 (송재현): M키로도 전체 지도를 연다 (다른 창이 게임을 멈춘 동안에는 OpenFullMap이 무시한다)
+                if (mPressed)
+                {
+                    OpenFullMap();
+                }
+
                 return;
             }
 
-            // 결과 화면 등 다른 곳이 시간을 멈춘 채 남지 않게, 조종 영웅이 사라지면 닫는다
-            Keyboard keyboard = Keyboard.current;
-            if ((keyboard != null && keyboard.escapeKey.wasPressedThisFrame) || !Party.HasPlayer || Party.Player.Object == null)
+            // 결과 화면 등 다른 곳이 시간을 멈춘 채 남지 않게, 조종 영웅이 사라지면 닫는다. M키를 다시 눌러도 닫는다
+            if ((keyboard != null && keyboard.escapeKey.wasPressedThisFrame) || mPressed || !Party.HasPlayer || Party.Player.Object == null)
             {
                 CloseFullMap();
             }

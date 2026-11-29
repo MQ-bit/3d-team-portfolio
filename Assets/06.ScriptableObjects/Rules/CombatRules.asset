@@ -32,7 +32,7 @@ MonoBehaviour:
   _pingClusterThinCount: 2
   _interactRange: 2
   _wallHoldSeconds: 3
-  _escapeHoldSeconds: 150
+  _escapeHoldSeconds: 90
   _mashCount: 10
   _nonCombatRadius: 12
   _nonCombatSeconds: 4

@@ -145,12 +145,12 @@ namespace BoneBreaker
             for (int i = 0; i < bubbles.Count; i++)
             {
                 SpeechBubbles.Bubble bubble = bubbles[i];
-                if (bubble.Anchor == null || now < bubble.ShowAt)
+                if ((bubble.Anchor == null && !bubble.Ended) || now < bubble.ShowAt)
                     continue;
 
                 Widget widget = _pool[_layout.Count];
                 Vector2 size = Fill(widget, bubble) * scale;
-                Vector3 screen = cam.WorldToScreenPoint(bubble.Anchor.position + Vector3.up * _headHeight);
+                Vector3 screen = cam.WorldToScreenPoint(bubble.Position + Vector3.up * _headHeight);
                 var placed = new Placed { Bubble = bubble, Size = size, Head = screen };
                 if (!PlaceOnScreen(ref placed, screen, scale))
                     continue;

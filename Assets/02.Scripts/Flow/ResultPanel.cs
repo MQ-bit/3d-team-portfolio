@@ -6,7 +6,7 @@ namespace BoneBreaker
 {
     /// <summary>
     /// 결과 화면 공통 모양 (11/23). 게임 오버(던전 씬, ResultScreen)와 탈출 성공(엔딩 씬, EndingResultScreen)이 같은 판을 쓴다.
-    /// 어두운 막 위에 돌 테두리 판: 제목 · 한 줄 평 · 기록 네 칸(처치, 도달 레벨, 플레이 시간, 동료 점수) · [다시 하기] [직업 선택].
+    /// 어두운 막 위에 돌 테두리 판: 제목 · 한 줄 평 · 기록 네 칸(처치, 도달 레벨, 플레이 시간, 동료 점수) · [다시 하기] [재선택] (11/29: 직업 선택 → 재선택).
     /// 11/28: 구출한 동료 칸을 동료 점수(도움·동료 피격 비율로 매김)로 바꿨다. 점수 근거는 동료 점수 칸 이름 아래에 작게 적는다.
     /// 재료는 인게임 HUD와 같다 (테마의 HUD 톤: 돌 테두리·돌결 판·스킬 칸 테두리). 게임 오버 제목은 체력 구슬의 붉은색.
     /// 기록 칸은 차례로 떠오르며 숫자가 0부터 올라간다. 기록이 없는 칸은 "-"로 둔다.
@@ -58,7 +58,7 @@ namespace BoneBreaker
             _subtitle.text = Comment(summary, cleared);
             // 동료 점수 근거를 칸 이름 아래에 작게 적는다
             _scoreDetail.text = summary.CompanionScore >= 0
-                ? $"도움 {Mathf.Max(0, summary.CompanionAssists)}회 · 동료 피격 {Mathf.RoundToInt(Mathf.Clamp01(summary.CompanionHitRatio) * 100f)}%"
+                ? $"구출 {Mathf.Max(0, summary.CompanionRescues)}회 · 동료 쓰러짐 {Mathf.Max(0, summary.CompanionDowns)}회"
                 : string.Empty;
             UIKit.EnsureEventSystem();
             _group.gameObject.SetActive(true);
@@ -172,7 +172,7 @@ namespace BoneBreaker
 
             float buttonGap = theme.ButtonSize2.x * 0.5f + 24f;
             UIKit.CreateButton("다시 하기", box, new Vector2(-buttonGap, -205f), onRestart);
-            UIKit.CreateButton("직업 선택", box, new Vector2(buttonGap, -205f), onClassSelect);
+            UIKit.CreateButton("재선택", box, new Vector2(buttonGap, -205f), onClassSelect);   // 11/29: 직업 선택 → 재선택
 
             _group.gameObject.SetActive(false);
         }

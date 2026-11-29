@@ -7,6 +7,7 @@ using UnityEngine.UI;
 /// 인게임 일시정지 (11/28 송재현). 던전에서 Esc를 누르면 게임을 멈추고(TimeControl) 화면 가운데에 일시정지 판을 띄운다.
 /// [계속하기]·[설정]·[처음부터]·[타이틀로]. Esc를 한 번 더 누르면 계속한다 (설정 창이 떠 있으면 Esc는 설정 창만 닫는다).
 /// 다른 창(캐릭터 책·전체 지도·특성 창·레벨업 보상·핑 휠·결과 화면)이 떠 있거나 시간이 느려져 있던 프레임의 Esc는 그 창을 닫는 키라 받지 않는다.
+/// 11/29: 멈춘 동안 배경음악까지 모든 소리를 멈춘다 (AudioListener.pause). 계속하거나 씬을 떠나면 되돌린다.
 /// HUD_Canvas 맨 위에 붙인다. 판은 처음 열 때 만든다 (자기 캔버스, 설정 창(110)보다 아래). 배치·크기는 연출 값이다.
 /// </summary>
 public class UI_PauseMenu : MonoBehaviour
@@ -74,7 +75,7 @@ public class UI_PauseMenu : MonoBehaviour
         _root.SetActive(true);
         IsOpen = true;
         TimeControl.Set(this, 0f);
-        SoundManager.Play(SoundId.UI_Click);
+        AudioListener.pause = true;   // 배경음악까지 모든 소리를 멈춘다
     }
 
     private void Resume()
@@ -91,6 +92,7 @@ public class UI_PauseMenu : MonoBehaviour
 
         IsOpen = false;
         TimeControl.Release(this);
+        AudioListener.pause = false;
     }
 
     private void Restart()
@@ -103,6 +105,7 @@ public class UI_PauseMenu : MonoBehaviour
 
         _leaving = true;
         IsOpen = false;
+        AudioListener.pause = false;
         flow.Restart();   // 시간 멈춤을 모두 풀고 이 씬을 다시 불러온다
     }
 
@@ -110,7 +113,12 @@ public class UI_PauseMenu : MonoBehaviour
     {
         _leaving = true;
         IsOpen = false;
+        AudioListener.pause = false;
         TimeControl.Clear();
+        // 11/29 (송재현): 시연 중 다음 사람이 처음부터 하도록 지난 판의 정적 상태를 비운다 (결과 화면의 재선택과 같은 초기화)
+        GameSession.Reset();
+        CompanionSession.Reset();
+        RunResult.Clear();
         SceneFader.Load(_titleSceneName);
     }
 

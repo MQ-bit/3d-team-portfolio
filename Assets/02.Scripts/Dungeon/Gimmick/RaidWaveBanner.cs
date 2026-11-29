@@ -7,6 +7,7 @@ namespace BoneBreaker
     /// 습격 방 무리 알림 (11/26 송재현). 무리가 올 때마다 화면 위쪽 가운데에 "습격! 1 / 3"을 크게 띄웠다가 사라진다.
     /// 11/27: 습격이 이어지는 동안은 화면 맨 위에 진행 막대를 계속 띄운다. 막대는 무리 수만큼 칸으로 나뉘고 무리를 하나 막을 때마다
     /// 한 칸(3무리면 1/3)씩 찬다 (SetStatus, 끝나면 Hide).
+    /// 11/29: 지금 막고 있는 무리의 칸(1/3 무리면 첫 칸)이 붉게 맥박 치며 깜빡여, 빈 막대여도 그 구간을 진행 중인 것이 보이게 한다.
     /// 처음 쓸 때 스스로 화면 덮개 캔버스를 만든다 (HUD 프리팹을 고치지 않는다). 실제 시간으로 움직인다. 값은 모두 연출 값.
     /// </summary>
     public sealed class RaidWaveBanner : MonoBehaviour
@@ -19,6 +20,9 @@ namespace BoneBreaker
         private const float StatusFadeSpeed = 6f;
         private const float BarFillSpeed = 1.5f;
         private const float HideDelaySeconds = 0.8f;
+        private const float CurrentPulseSpeed = 5f;
+        private const float CurrentMinAlpha = 0.15f;
+        private const float CurrentMaxAlpha = 0.55f;
         private static readonly Vector2 BarSize = new Vector2(520f, 22f);
         private const float BarBorder = 3f;
         private const float DividerWidth = 3f;
@@ -41,6 +45,8 @@ namespace BoneBreaker
         private float _targetFill;
         private float _fill;
         private float _shownAt = float.NegativeInfinity;
+        private Image _current;
+        private int _cleared;
 
         /// <summary>무리 알림을 띄운다. wave는 1부터.</summary>
         public static void Show(int wave, int total)
@@ -71,6 +77,7 @@ namespace BoneBreaker
             }
 
             banner._targetFill = total > 0 ? Mathf.Clamp01((float)cleared / total) : 0f;
+            banner._cleared = cleared;
         }
 
         /// <summary>습격이 끝나면 진행 막대를 끈다. 다 찬 막대를 잠깐 보여 준 뒤 사라진다.</summary>
@@ -117,6 +124,9 @@ namespace BoneBreaker
             _barFill.anchorMin = Vector2.zero;
             _barFill.anchorMax = new Vector2(0f, 1f);
             _barFill.offsetMin = _barFill.offsetMax = Vector2.zero;
+            // 지금 막고 있는 무리의 칸 (채움 위에서 맥박 친다)
+            _current = UIKit.CreateImage("Current", _barInner, null, Color.clear);
+            _current.rectTransform.offsetMin = _current.rectTransform.offsetMax = Vector2.zero;
         }
 
         // 무리 경계마다 세로 칸막이 (3무리면 1/3, 2/3 자리)
@@ -167,6 +177,26 @@ namespace BoneBreaker
             _statusGroup.alpha = Mathf.MoveTowards(_statusGroup.alpha, _statusOn ? 1f : 0f, StatusFadeSpeed * Time.unscaledDeltaTime);
             _fill = Mathf.MoveTowards(_fill, _targetFill, BarFillSpeed * Time.unscaledDeltaTime);
             _barFill.anchorMax = new Vector2(_fill, 1f);
+            UpdateCurrent();
+        }
+
+        // 지금 막고 있는 무리의 칸을 붉게 맥박 치게 한다. 다 막았으면 끈다 (칸막이는 그 위에 그려지도록 칸만 옮긴다)
+        private void UpdateCurrent()
+        {
+            bool active = _statusOn && _statusTotal > 0 && _cleared < _statusTotal;
+            if (!active)
+            {
+                _current.color = Color.clear;
+                return;
+            }
+
+            RectTransform rect = _current.rectTransform;
+            rect.anchorMin = new Vector2((float)_cleared / _statusTotal, 0f);
+            rect.anchorMax = new Vector2((float)(_cleared + 1) / _statusTotal, 1f);
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * CurrentPulseSpeed);
+            Color color = TitleColor;
+            color.a = Mathf.Lerp(CurrentMinAlpha, CurrentMaxAlpha, pulse);
+            _current.color = color;
         }
 
         private void OnDestroy()
