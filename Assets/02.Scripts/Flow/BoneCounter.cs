@@ -165,7 +165,7 @@ namespace BoneBreaker
             return new Color(Toon(shade), Toon(shade), Toon(shade), opacity);
         }
 
-        // 어두운 철판 명암(0.1~0.6)을 스킬 판·미니맵 뼈 프레임과 같은 밝은 회색 돌 범위로 옮긴다 (명암 순서는 그대로)
-        private static float Toon(float shade) => Mathf.Lerp(0.42f, 0.9f, Mathf.InverseLerp(0.1f, 0.6f, shade));
+        // 어두운 철판 명암(0.1~0.6)을 스킬 판·레벨업 카드와 같은 회색 돌 범위로 옮긴다 (명암 순서는 그대로)
+        private static float Toon(float shade) => Mathf.Lerp(0.44f, 0.71f, Mathf.InverseLerp(0.1f, 0.6f, shade));   // 레벨업 뼈 카드 돌 밝기 범위 (113~180)
     }
 }

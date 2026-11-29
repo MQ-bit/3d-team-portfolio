@@ -40,7 +40,7 @@ public class UI_HealthRing : MonoBehaviour
     private const float RageSwaySpeed = 2.2f;        // 불길이 좌우로 흔들리는 빠르기
     private const float RageSwayDegrees = 3.5f;
 
-    private static readonly Color TrackColor = new(0.133f, 0.133f, 0.141f);   // 빈 칸: 스킬 판 홈과 같은 숯 회색 (HUD_SkillPlate 34,34,36)
+    private static readonly Color TrackColor = new(0.443f, 0.427f, 0.427f);   // 빈 칸: 스킬 판 홈과 같은 짙은 부조 돌색 (HUD_SkillPlate 113,109,109)
     private static readonly Vector2 MarkerSize = new(9f, 5f);
     private const float RingMute = 0.22f;   // 자원 띠 채도를 낮추는 정도
     private const float RingDim = 0.92f;
