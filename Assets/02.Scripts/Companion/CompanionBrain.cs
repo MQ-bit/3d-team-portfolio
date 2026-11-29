@@ -1589,6 +1589,12 @@ namespace BoneBreaker
             return count > 0 ? sum / count : position + Vector3.forward;
         }
 
+        /// <summary>적이 사라질 때(풀 반환 포함) 부른다. 같은 적 오브젝트가 다시 나오면 처음 본 적처럼 다시 알린다.</summary>
+        public static void Forget(ICompanionThreat threat)
+        {
+            AnnouncedThreats.Remove(threat);
+        }
+
         public static void ResetStatics()
         {
             AnnouncedThreats.Clear();
