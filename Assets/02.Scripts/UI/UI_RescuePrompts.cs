@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 적(Rogue)에게 붙잡힌 동료의 F 구출 안내를 멀리서도 보여 준다 (JU42, 11/25).
-/// 가까이 가야 뜨는 상호작용 안내(UI_InteractionPrompt)와 같은 모양([F] 키 + "구출" 띠)을, 붙잡힌 동료가 화면 안에 있는 동안
+/// 가까이 가야 뜨는 상호작용 안내(UI_InteractionPrompt)와 같은 모양([F] 키 + "가까이 가서 구출" 띠)을, 붙잡힌 동료가 화면 안에 있는 동안
 /// 머리 위에 띄운다. 화면 밖으로 나가면 숨긴다. 가까이 가서 상호작용 안내가 그 동료를 가리키면 겹치지 않게 이쪽은 숨긴다.
 /// 동료 목록은 Party.Members를 직접 돈다. 스스로 생기고 캔버스·그림을 코드로 만든다 (그림은 UI_InteractionPrompt의 것을 같이 쓴다).
 /// 크기·색은 UI_InteractionPrompt와 같은 연출 값이다.
@@ -24,7 +24,8 @@ public sealed class UI_RescuePrompts : MonoBehaviour
     private const float HeightAboveVictim = 1.8f;             // 구출 지점(몸 위 0.4m, 반지름 0.9m) 꼭대기 + 0.5m와 같은 높이
     private const float FadeSeconds = 0.12f;
     private const float PromptMatchDistance = 1.5f;           // 상호작용 안내가 가리키는 구출 지점과 이 거리 안이면 같은 동료
-    private const string Label = "구출";
+    // 11/29 (송재현): 멀리서는 "가까이 가서 구출", 구출 가능한 거리에 들어가면 이 안내는 숨고 상호작용 안내가 "구출"로 뜬다
+    private const string Label = "가까이 가서 구출";
 
     private static readonly Color LabelFill = new(0.05f, 0.05f, 0.07f, 0.72f);
 

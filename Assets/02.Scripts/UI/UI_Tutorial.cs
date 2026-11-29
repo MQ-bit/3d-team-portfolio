@@ -473,6 +473,9 @@ public class UI_Tutorial : MonoBehaviour
             // 그새 상황이 지나갔으면 버린다 (감옥 앞을 떠남, 동료가 이미 풀려남)
             if (!StillRelevant(hint))
             {
+                // 11/29: 보여 주지 못하고 버린 안내는 다음에 다시 그 상황이 되면 뜨게 한다
+                // (다른 안내가 떠 있는 동안 첫 회복 제단을 지나치면 그 판에서 제단 안내가 다시 안 나오던 문제)
+                _fired.Remove(hint);
                 _queue.RemoveAt(i);
                 i--;
                 continue;
@@ -535,13 +538,18 @@ public class UI_Tutorial : MonoBehaviour
         _card.Show(BoldKeys(hint.Body));
     }
 
-    // 11/29 (송재현): 안내 문장 속 조작 키(WASD·Space·Shift·좌클릭·Q 등 한 글자 키)를 굵게 보인다
+    // 11/29 (송재현): 안내 문장 속 조작 키(WASD·Space·Shift·좌클릭·Q 등 한 글자 키)를 강조한다.
+    // 말풍선 글은 원래 전부 굵게라 굵기만으로는 티가 안 나서, 색(밝은 호박색)을 바꾸고 조금 크게 한다 (연출 값)
     private static readonly System.Text.RegularExpressions.Regex KeyWords = new System.Text.RegularExpressions.Regex(
         @"(?<![A-Za-z])(WASD|Space|Shift|Ctrl|Tab|Esc|[A-Z]|[0-9])(?![A-Za-z])|좌클릭|우클릭");
+    private const string KeyColor = "#FFC23D";
+    private const int KeySize = 22;   // 말풍선 글자(UI_TutorialCard.TextSize 18)보다 조금 크게
 
     private static string BoldKeys(string body)
     {
-        return string.IsNullOrEmpty(body) ? body : KeyWords.Replace(body, "<b>$0</b>");
+        return string.IsNullOrEmpty(body)
+            ? body
+            : KeyWords.Replace(body, $"<size={KeySize}><color={KeyColor}><b>$0</b></color></size>");
     }
 
     private void TickCurrent()
@@ -555,6 +563,12 @@ public class UI_Tutorial : MonoBehaviour
             _card.Close();
             Finish();
             return;
+        }
+
+        // 지도 안내(M): 지도가 열리면 게임이 멈춰 키 입력을 세지 못하므로, 지도가 열린 것을 해낸 것으로 본다 (11/29)
+        if (!_actionDone && MinimapView.IsFullMapOpen && WaitsForKey(Key.M))
+        {
+            _actionDone = true;
         }
 
         // 다른 창이 게임을 멈춘 동안은 시간도 입력도 세지 않는다
@@ -635,6 +649,19 @@ public class UI_Tutorial : MonoBehaviour
                 _currentKeys.Add(new KeyBinding { Key = key, Ctrl = ctrl, MouseButton = -1 });
             }
         }
+    }
+
+    private bool WaitsForKey(Key key)
+    {
+        for (int i = 0; i < _currentKeys.Count; i++)
+        {
+            if (_currentKeys[i].MouseButton < 0 && _currentKeys[i].Key == key)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // 누르고 있는 것도 친다 (이미 걷던 중이면 이동 안내는 해낸 것으로 본다)

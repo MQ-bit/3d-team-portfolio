@@ -58,6 +58,9 @@ namespace BoneBreaker
 
         public float HoldSeconds => 0f;
 
+        /// <summary>창살이 지나갈 만큼 올라가 길이 열렸는지 (직업 선택 연출이 이때부터 주인공을 걸어 나오게 한다, 11/29).</summary>
+        public bool IsPathOpen { get; private set; }
+
         private void Awake()
         {
             SetPathOpen(false);
@@ -154,6 +157,7 @@ namespace BoneBreaker
         // 주변에 적이 있어도 감옥 안에 머물지 않고 먼저 문 밖으로 나온다 (11/24)
         private void OpenPath()
         {
+            IsPathOpen = true;
             SetPathOpen(true);
             if (_prisoner != null && _prisoner.TryGetComponent(out CompanionBrain brain))
             {

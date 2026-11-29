@@ -401,6 +401,7 @@ namespace BoneBreaker
 
             PlayGuard(_guardWalk);
             int stage = 0;   // 0 걷기, 1 닦기, 2 두 번째 닦기, 3 건드림, 4 깨짐, 5 움찔, 6 도망, 7 다른 방 어두움
+            float heroStepAt = -1f;   // 악당이 걸어 나오기 시작한 때 (경비병 도착 기준, 창살이 열린 뒤)
             float time = 0f;
             float end = walkSeconds + EscapeEnd;
             while (time < end)
@@ -423,10 +424,16 @@ namespace BoneBreaker
 
                 UpdateEscapeGuard(time, local, walkSeconds, fleeSeconds, room, ref stage, jail);
 
-                // 창살이 오르면 악당이 걸어 나온다
-                if (hero != null && local >= HeroStepTime)
+                // 창살이 지나갈 만큼 오른 뒤에 악당이 걸어 나온다 (11/29: 시간표만 보면 창살이 오르기 전에 나왔다.
+                // 창살은 실제 시간으로 오르고 이 연출은 2배속이 되므로 감옥의 길 열림을 기다린다)
+                if (heroStepAt < 0f && local >= HeroStepTime && (jail == null || jail.IsPathOpen))
                 {
-                    float step = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((local - HeroStepTime) / HeroStepSeconds));
+                    heroStepAt = local;
+                }
+
+                if (hero != null && heroStepAt >= 0f)
+                {
+                    float step = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((local - heroStepAt) / HeroStepSeconds));
                     hero.localPosition = Vector3.Lerp(heroFrom, new Vector3(heroFrom.x, heroFrom.y, HeroStepOut), step);
                 }
 

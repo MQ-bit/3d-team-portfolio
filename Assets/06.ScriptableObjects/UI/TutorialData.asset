@@ -287,7 +287,7 @@ MonoBehaviour:
     - F
   - Id: Any.Altar
     Class: 0
-    Trigger: 10
+    Trigger: 9
     After:
     Slot: 7
     Count: 0
@@ -310,6 +310,18 @@ MonoBehaviour:
     Keys:
     - LeftShift
     - RightShift
+  - Id: Any.Map
+    Class: 0
+    Trigger: 11
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "지도"
+    Body: "M이나 미니맵을 누르면 지도가 펼쳐져. 초록색이 탈출구야!"
+    Keys:
+    - M
   - Id: Any.Wayfinder
     Class: 0
     Trigger: 15

@@ -80,6 +80,8 @@ namespace BoneBreaker
             _hideBodyAt = Time.time + _data.HideBodySeconds;
             SetCorpse(true);
             SpawnVfx(_data.DownVfx, transform.position);
+            // 11/29: 쓰러지며 한마디 한다 (쓰러진 뒤에 시작한 말이라 끝까지 보인다. 미뤄 말하면 쓰러짐 때문에 버려지므로 바로 말한다)
+            SpeechBubbles.Say(transform, _data.PickDownLine(_companion.Class), SpeechKind.Alert);
             GameEvents.RaiseCompanionDowned(_companion.Class);
             Debug.Log($"[CompanionRevival] {_companion.Class} 쓰러짐 ({_downCount}번째, {_data.GetWaitSeconds(_downCount):F0}초 뒤 부활)", this);
         }

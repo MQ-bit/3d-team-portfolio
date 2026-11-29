@@ -43,6 +43,14 @@ namespace BoneBreaker
         [Tooltip("이펙트를 지우기까지 시간 (초)")]
         [SerializeField] private float _vfxLifetime = 4f;
 
+        [Header("쓰러질 때 대사 (11/29 가안)")]
+        [Tooltip("가안. 광전사가 쓰러질 때 말풍선 (하나를 무작위로)")]
+        [SerializeField] private string[] _berserkerDownLines = { "크윽… 금방 돌아간다!", "이 정도로… 안 끝나!" };
+        [Tooltip("가안. 쌍석궁이 쓰러질 때 말풍선")]
+        [SerializeField] private string[] _crossbowDownLines = { "윽… 잠깐만 버텨 줘!", "미안… 먼저 쉴게…" };
+        [Tooltip("가안. 마법사가 쓰러질 때 말풍선")]
+        [SerializeField] private string[] _mageDownLines = { "마나가… 바닥났어…", "조금만… 기다려 줘!" };
+
         public float HideBodySeconds => _hideBodySeconds;
         public float ReviveDistance => _reviveDistance;
         public float ReviveHpRatio => _reviveHpRatio;
@@ -53,6 +61,19 @@ namespace BoneBreaker
         public AnimationClip ReviveClip => _reviveClip;
         public AnimationClip OriginalReviveClip => _originalReviveClip;
         public float VfxLifetime => _vfxLifetime;
+
+        /// <summary>그 직업이 쓰러질 때 할 말 하나 (무작위). 없으면 null.</summary>
+        public string PickDownLine(ClassType classType)
+        {
+            string[] lines = classType switch
+            {
+                ClassType.Crossbow => _crossbowDownLines,
+                ClassType.Mage => _mageDownLines,
+                _ => _berserkerDownLines,
+            };
+
+            return lines != null && lines.Length > 0 ? lines[Random.Range(0, lines.Length)] : null;
+        }
 
         /// <summary>downCount번째로 쓰러졌을 때 부활 대기 시간 (1부터).</summary>
         public float GetWaitSeconds(int downCount)
