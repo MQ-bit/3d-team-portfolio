@@ -14,8 +14,6 @@ namespace BoneBreaker
         [Header("레벨 (JH23, 11/26 뼈 재화에서 되돌림)")]
         [Tooltip("레벨별 필요 경험치 (06.ScriptableObjects/Flow/ExperienceData). 플레이어에 PlayerLeveling을 붙여 넘긴다")]
         [SerializeField] private ExperienceData _experience;
-        [Tooltip("레벨업 이펙트 (VFX_Game_LevelUp)")]
-        [SerializeField] private GameObject _levelUpVfx;
         [Tooltip("능력치 강화 단계당 효과 (06.ScriptableObjects/Flow/HeroUpgradeData, 11/26). 플레이어에 HeroUpgrades를 붙여 넘긴다")]
         [SerializeField] private HeroUpgradeData _upgrades;
 
@@ -36,7 +34,7 @@ namespace BoneBreaker
                 leveling = Player.AddComponent<PlayerLeveling>();
             }
 
-            leveling.Init(_experience, factory.LevelTable, _levelUpVfx);
+            leveling.Init(_experience, factory.LevelTable);
             // 능력치 강화 단계 (레벨업 증강이 올린다). 뼈 지갑의 능력치 투자 효과를 옮겨 왔다
             if (!Player.TryGetComponent(out HeroUpgrades upgrades))
             {

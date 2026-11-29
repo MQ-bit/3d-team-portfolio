@@ -9,6 +9,8 @@ namespace BoneBreaker
     /// 시간은 실제 시간으로 센다 (핑 휠의 0.3배 슬로우와 무관하게 읽을 수 있게).
     /// 말하는 대상마다 모양(SpeakerStyle)을 정해 둘 수 있다 (11/26): 테두리 색·초상화·화면 밖이면 가장자리에 붙이기·표시 시간.
     /// 감옥에 갇힌 동료가 구출을 부르는 말(RescueMarkers)이 쓴다. 정해 두지 않은 대상은 말 종류별 기본 모양.
+    /// 11/29 (송재현): 말하던 대상이 말하는 도중 쓰러지거나(체력 0) 사라지면(꺼짐·풀 반납·파괴) 말풍선은 그 자리에 멈춰 짧게 사라진다
+    /// (시체를 따라가거나 풀 자리로 튀지 않게). 아직 말하지 않은 말은 버린다.
     /// </summary>
     public static class SpeechBubbles
     {
@@ -24,7 +26,21 @@ namespace BoneBreaker
             public Sprite Portrait;
             /// <summary>말하는 대상이 화면 밖이면 화면 가장자리(그쪽 방향)에 붙여 보여 준다.</summary>
             public bool PinToEdge;
+            /// <summary>말하는 대상의 체력 (쓰러졌는지 본다, 없으면 null).</summary>
+            public IDamageable Health;
+            /// <summary>말하는 대상의 마지막 자리. 대상이 쓰러지거나 사라지면 이 자리에 멈춘다.</summary>
+            public Vector3 LastPosition;
+            /// <summary>대상이 쓰러지거나 사라져 사라지는 중.</summary>
+            public bool Ended;
+            /// <summary>말을 시작할 때 살아 있었는지 (쓰러지며 외친 말은 쓰러진 뒤에도 끝까지 보인다).</summary>
+            public bool StartedAlive;
+
+            /// <summary>말풍선을 띄울 자리 (사라지는 중이면 멈춘 자리).</summary>
+            public Vector3 Position => !Ended && Anchor != null ? Anchor.position : LastPosition;
         }
+
+        // 말하던 대상이 쓰러지거나 사라지면 말풍선이 이만큼 뒤 사라진다 (실제 시간, 연출 값)
+        private const float EndedFadeSeconds = 0.3f;
 
         /// <summary>말하는 대상의 말풍선 모양.</summary>
         public struct SpeakerStyle
@@ -108,6 +124,9 @@ namespace BoneBreaker
                 HideAt = now + (styled && style.Seconds > 0f ? style.Seconds : SecondsFor(kind)),
                 Portrait = styled ? style.Portrait : null,
                 PinToEdge = styled && style.PinToEdge,
+                Health = anchor.GetComponentInParent<IDamageable>(),
+                LastPosition = anchor.position,
+                StartedAlive = !IsDown(anchor.GetComponentInParent<IDamageable>()),
             });
         }
 
@@ -118,7 +137,7 @@ namespace BoneBreaker
             for (int i = Waiting.Count - 1; i >= 0; i--)
             {
                 Pending pending = Waiting[i];
-                if (pending.Anchor == null)
+                if (pending.Anchor == null || !pending.Anchor.gameObject.activeInHierarchy || IsDown(pending.Anchor.GetComponentInParent<IDamageable>()))
                 {
                     Waiting.RemoveAt(i);
                     continue;
@@ -131,7 +150,32 @@ namespace BoneBreaker
                 }
             }
 
-            Shown.RemoveAll(b => b.Anchor == null || now >= b.HideAt);
+            foreach (Bubble bubble in Shown)
+            {
+                if (bubble.Ended)
+                {
+                    continue;
+                }
+
+                bool gone = bubble.Anchor == null || !bubble.Anchor.gameObject.activeInHierarchy || (bubble.StartedAlive && IsDown(bubble.Health));
+                if (gone)
+                {
+                    // 그 자리에 멈춰 짧게 사라진다
+                    bubble.Ended = true;
+                    bubble.HideAt = Mathf.Min(bubble.HideAt, now + EndedFadeSeconds);
+                }
+                else
+                {
+                    bubble.LastPosition = bubble.Anchor.position;
+                }
+            }
+
+            Shown.RemoveAll(b => now >= b.HideAt);
+        }
+
+        private static bool IsDown(IDamageable health)
+        {
+            return health is Object unityObject ? unityObject != null && !health.IsAlive : health != null && !health.IsAlive;
         }
 
         public static void Clear()

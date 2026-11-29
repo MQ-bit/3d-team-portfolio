@@ -6,8 +6,8 @@ using UnityEngine;
 /// 마법 준비 단계 (마법사 Q·E·R 공용). 스킬의 Run이 선딜 대신 Prepare를 기다리면:
 /// 준비 모션(애니메이터 Skill 레이어의 준비 상태)이 재생되고, 발밑에 마법진이 그려지고, 몸에 오라가 일렁인다.
 /// 준비가 끝나면 스킬이 Release를 부르고 발사 모션·효과로 넘어간다. 마법진과 오라는 입자로 흩어진다.
-/// 준비 중에 피해를 받으면(피해량 0 초과) 그 스킬의 시전을 취소한다. 회피·붙잡힘·사망으로 끊길 때와 같이
-/// 스킬의 OnFinished에서 Abort가 불려 마법진과 오라가 흩어진다 (취소 연출은 더 빠르고 어둡다).
+/// 11/29 (송재현): 준비 중에 맞아도 시전이 취소되지 않는다 (예전에는 피해를 받으면 취소했다).
+/// 회피·붙잡힘·사망으로 끊기면 스킬의 OnFinished에서 Abort가 불려 마법진과 오라가 흩어진다 (취소 연출은 더 빠르고 어둡다).
 /// 왼손에 든 마법책(_book)을 연결해 두면 준비하는 동안 책이 펼쳐져 계속 넘어가고, 끝나면 덮인다.
 /// 이 컴포넌트가 없는 캐릭터(원본 마법사·동료)에서는 스킬이 지금처럼 선딜만큼 기다린다.
 /// </summary>
@@ -27,7 +27,6 @@ public class SpellPreparation : MonoBehaviour
     [SerializeField] private Animator _book;
 
     private Animator _animator;
-    private IHealth _health;
     private SkillBehaviour _owner;
     private MagicCircleVfx _circle;
     private int _skillLayer = -1;
@@ -39,7 +38,6 @@ public class SpellPreparation : MonoBehaviour
     private void Awake()
     {
         _animator = GetComponentInChildren<Animator>();
-        _health = GetComponent<IHealth>();
         _prepareHash = Animator.StringToHash(SkillLayerName + "." + _prepareState);
         if (_animator != null)
         {
@@ -66,10 +64,6 @@ public class SpellPreparation : MonoBehaviour
     {
         Abort();
         _owner = owner;
-        if (_health != null)
-        {
-            _health.Damaged += OnDamaged;
-        }
 
         if (_animator != null && _skillLayer >= 0 && _animator.HasState(_skillLayer, _prepareHash))
         {
@@ -129,11 +123,6 @@ public class SpellPreparation : MonoBehaviour
             return;
         }
 
-        if (_health != null)
-        {
-            _health.Damaged -= OnDamaged;
-        }
-
         _owner = null;
         if (_circle != null)
         {
@@ -162,14 +151,6 @@ public class SpellPreparation : MonoBehaviour
         if (_book != null && _book.isActiveAndEnabled)
         {
             _book.SetBool(BookOpenHash, false);
-        }
-    }
-
-    private void OnDamaged(DamageInfo info, DamageResult result)
-    {
-        if (_owner != null && result.FinalAmount > 0f)
-        {
-            _owner.Cancel();
         }
     }
 }

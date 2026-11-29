@@ -9,6 +9,7 @@ namespace BoneBreaker.Indicators
         Rect = 0,
         Circle = 1,
         Sector = 2,
+        SectorPair = 3,   // 11/29 (송재현): 꼭짓점·방향이 같은 부채꼴 둘을 한 도형으로 (광전사 우클릭 베기 + 충격파)
     }
 
     /// <summary>
@@ -53,6 +54,7 @@ namespace BoneBreaker.Indicators
         private IndicatorShape _shape;
         private Vector4 _dims;
         private Vector2 _boxCenter;
+        private Vector2 _inner;   // SectorPair의 안쪽 부채꼴 (반지름, 반각 라디안)
 
         private float _fill;
         private bool _locked;
@@ -175,6 +177,48 @@ namespace BoneBreaker.Indicators
             {
                 center = new Vector2(0f, radius * 0.5f);
                 size = new Vector2(radius * Mathf.Sin(halfAngle) * 2f, radius);
+            }
+            else
+            {
+                center = Vector2.zero;
+                size = new Vector2(radius * 2f, radius * 2f);
+            }
+
+            Place(apex, Quaternion.LookRotation(direction), center, size);
+            return this;
+        }
+
+        /// <summary>
+        /// 11/29 (송재현): 꼭짓점·방향이 같은 두 부채꼴(안쪽 innerRadius·innerAngle, 바깥 outerRadius·outerAngle)을 한 도형으로 그린다.
+        /// 두 표시를 겹쳐 그리면 겹친 곳에 테두리·투명도가 이중으로 남는데, 합친 윤곽 하나로 그려 이음매가 없다.
+        /// 차오름(SetFill)은 안쪽 부채꼴에만 꼭짓점에서 바깥으로 차고, 바깥쪽은 범위만 옅게 보인다.
+        /// </summary>
+        public GroundIndicator SectorPair(Vector3 apex, Vector3 direction, float innerRadius, float innerAngle, float outerRadius, float outerAngle)
+        {
+            direction.y = 0f;
+            innerAngle = Mathf.Clamp(innerAngle, 0f, 360f);
+            outerAngle = Mathf.Clamp(outerAngle, 0f, 360f);
+            if (direction.sqrMagnitude < 0.0001f || Mathf.Max(innerRadius, outerRadius) <= MinSize)
+            {
+                return HideShape();
+            }
+
+            float innerHalf = innerAngle * 0.5f * Mathf.Deg2Rad;
+            float outerHalf = outerAngle * 0.5f * Mathf.Deg2Rad;
+            _shape = IndicatorShape.SectorPair;
+            _dims = new Vector4(outerRadius, outerHalf, 0f, 0f);
+            _inner = new Vector2(innerRadius, innerHalf);
+
+            // 경계 상자: 두 부채꼴을 다 담는다
+            float radius = Mathf.Max(innerRadius, outerRadius);
+            float half = Mathf.Max(innerHalf, outerHalf);
+            Vector2 center;
+            Vector2 size;
+            if (half <= Mathf.PI * 0.5f)
+            {
+                float width = Mathf.Max(innerRadius * Mathf.Sin(innerHalf), outerRadius * Mathf.Sin(outerHalf)) * 2f;
+                center = new Vector2(0f, radius * 0.5f);
+                size = new Vector2(width, radius);
             }
             else
             {
@@ -376,7 +420,8 @@ namespace BoneBreaker.Indicators
             _block.SetColor(ColorId, _color);
             _block.SetVector(ShapeId, new Vector4((float)_shape, _fill, _style.EdgeWidth, 0f));
             _block.SetVector(DimsId, _dims);
-            _block.SetVector(BoxCenterId, new Vector4(_boxCenter.x, _boxCenter.y, 0f, 0f));
+            // zw: SectorPair의 안쪽 부채꼴 (다른 도형은 쓰지 않는다)
+            _block.SetVector(BoxCenterId, new Vector4(_boxCenter.x, _boxCenter.y, _inner.x, _inner.y));
             _block.SetVector(AlphasId, new Vector4(_style.AreaAlpha, fillAlpha, _style.EdgeAlpha, _style.FrontAlpha));
             _renderer.SetPropertyBlock(_block);
         }

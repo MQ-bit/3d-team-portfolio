@@ -532,7 +532,16 @@ public class UI_Tutorial : MonoBehaviour
 
         // 길잡이가 있으면 그 빛이 플레이어 곁에 나타나 안내를 말한다 (글 한 줄이 빛 옆에 뜬다. 제목·키 모양은 화면을 가려서 띄우지 않는다)
         Wayfinder.Current?.BeginNarration();
-        _card.Show(hint.Body);
+        _card.Show(BoldKeys(hint.Body));
+    }
+
+    // 11/29 (송재현): 안내 문장 속 조작 키(WASD·Space·Shift·좌클릭·Q 등 한 글자 키)를 굵게 보인다
+    private static readonly System.Text.RegularExpressions.Regex KeyWords = new System.Text.RegularExpressions.Regex(
+        @"(?<![A-Za-z])(WASD|Space|Shift|Ctrl|Tab|Esc|[A-Z]|[0-9])(?![A-Za-z])|좌클릭|우클릭");
+
+    private static string BoldKeys(string body)
+    {
+        return string.IsNullOrEmpty(body) ? body : KeyWords.Replace(body, "<b>$0</b>");
     }
 
     private void TickCurrent()

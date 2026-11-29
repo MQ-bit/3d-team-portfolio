@@ -116,7 +116,7 @@ public class ReactionTestOverlay : MonoBehaviour
             }
 
             leveling = body.AddComponent<PlayerLeveling>();
-            leveling.Init(experience, table, null);
+            leveling.Init(experience, table);
             Party.Register(new PartyMember(body, player.Class, true, player.Health, player.Status, leveling));
         }
 

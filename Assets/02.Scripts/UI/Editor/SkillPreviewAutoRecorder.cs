@@ -43,6 +43,7 @@ public static class SkillPreviewAutoRecorder
     private static readonly List<Behaviour> Muted = new();
 
     private static SkillSlot[] _only;
+    private static ClassType[] _onlyClasses;
     private static readonly FieldInfo GuideHolding = typeof(Wayfinder).GetField("_holding", BindingFlags.NonPublic | BindingFlags.Instance);
 
     public static bool Running => _run != null;
@@ -54,7 +55,11 @@ public static class SkillPreviewAutoRecorder
     [MenuItem("BoneBreaker/스킬 미리보기 패시브만 다시 녹화")]
     public static void BeginPassiveOnly() => Begin(new[] { SkillSlot.Passive });
 
-    private static void Begin(SkillSlot[] only)
+    // 11/29 (송재현): 우클릭 표시(두 부채꼴을 한 도형으로)가 바뀌어 광전사 우클릭만 다시 찍는다
+    [MenuItem("BoneBreaker/스킬 미리보기 광전사 우클릭만 다시 녹화")]
+    public static void BeginBerserkerHeavyOnly() => Begin(new[] { SkillSlot.Heavy }, new[] { ClassType.Berserker });
+
+    private static void Begin(SkillSlot[] only, ClassType[] classes = null)
     {
         if (_run != null)
         {
@@ -62,6 +67,7 @@ public static class SkillPreviewAutoRecorder
         }
 
         _only = only;
+        _onlyClasses = classes;
         _run = Run();
         _waitUntil = 0;
         EditorApplication.update += Tick;
@@ -151,7 +157,7 @@ public static class SkillPreviewAutoRecorder
                 EditorSceneManager.OpenScene(DungeonScene);
             }
 
-            ClassSelection.Select(Classes[0]);
+            ClassSelection.Select((_onlyClasses ?? Classes)[0]);
             EditorApplication.EnterPlaymode();
         }
 
@@ -169,7 +175,7 @@ public static class SkillPreviewAutoRecorder
         }
 
         FocusGameView();
-        foreach (ClassType type in Classes)
+        foreach (ClassType type in _onlyClasses ?? Classes)
         {
             // 이 직업으로 다시 시작
             if (Party.Player.Class != type)

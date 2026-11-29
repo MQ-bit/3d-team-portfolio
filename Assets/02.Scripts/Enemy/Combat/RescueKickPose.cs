@@ -11,9 +11,16 @@ namespace BoneBreaker.Enemy
     /// 처음 구출할 때 실행 중에 플레이어 오브젝트에 붙는다 (프리팹은 고치지 않는다).
     /// shortcut: 차는 동안 이동·공격을 막는 처리는 없다 (플레이어 입력은 플레이어 담당 코드가 다룬다). 플레이어 쪽에 구출 모션이 생기면 그쪽으로 옮긴다.
     /// </summary>
+    /// 11/29 (송재현): 광전사 궁극기로 큰 몸(Rig_Large 뼈대)이 켜져 있으면 큰 몸용 발차기(LargeKickClip)를 튼다 (보통 발차기는 뼈대가 달라 먹지 않는다).
     [DisallowMultipleComponent]
     public sealed class RescueKickPose : MonoBehaviour
     {
+        // 큰 몸용 발차기에서 발이 닿는 지점 (Melee_Unarmed_Kick, 연출 값)
+        private const float LargeKickImpact = 0.45f;
+
+        /// <summary>큰 몸(Rig_Large)용 발차기 클립. RogueBehaviour가 넣는다. 없으면 보통 발차기를 그대로 쓴다.</summary>
+        public static AnimationClip LargeKickClip { get; set; }
+
         private Animator _animator;
         private AnimationClip _clip;
         private PlayableGraph _graph;
@@ -47,6 +54,12 @@ namespace BoneBreaker.Enemy
                 _animator = GetComponentInChildren<Animator>();
             if (_animator == null)
                 return false;
+
+            if (LargeKickClip != null && IsLargeRig())
+            {
+                clip = LargeKickClip;
+                impactNormalized = LargeKickImpact;
+            }
 
             FaceTowards(victim);
             _clip = clip;
@@ -102,6 +115,20 @@ namespace BoneBreaker.Enemy
         {
             if (_graph.IsValid())
                 _graph.Destroy();
+        }
+
+        // 광전사 궁극기의 큰 몸(Rig_Large 뼈대)이 지금 켜져 있는지
+        private bool IsLargeRig()
+        {
+            foreach (Transform child in _animator.transform)
+            {
+                if (child.gameObject.activeSelf && child.name.Contains("Rig_Large"))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // 구출할 동료 쪽으로 몸을 돌린다. 플레이어는 Rigidbody로 움직이므로 같이 맞춘다
