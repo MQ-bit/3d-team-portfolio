@@ -181,7 +181,8 @@ namespace BoneBreaker
             StartCoroutine(LoadAfterHold(hold));
         }
 
-        // 11/29 (송재현): 봉인 풀림 연출 뒤에도 오프닝 씬을 거쳐 던전으로 간다 (타이틀 → 직업 선택 → 오프닝 → 던전 → 엔딩)
+        // 봉인 풀림 연출 뒤 다음 씬으로 간다. 오프닝 씬이 Build Settings에 있으면 오프닝, 없으면 바로 던전
+        // (11/29 송재현: 시연 빌드에서는 오프닝을 빼서 타이틀 → 직업 선택 → 던전 → 엔딩)
         private IEnumerator EscapeThenLoad(ClassType classType)
         {
             yield return _story.PlayEscape(classType);

@@ -8,7 +8,7 @@ using UnityEngine;
 namespace BoneBreaker.EditorTools
 {
     /// <summary>
-    /// 시연용 Windows 빌드 (11/29). Build Settings에 켜 둔 씬(타이틀 → 직업 선택 → 오프닝 → 던전 → 엔딩)을 정식 빌드로 만든다.
+    /// 시연용 Windows 빌드 (11/29). Build Settings에 켜 둔 씬(타이틀 → 직업 선택 → 던전 → 엔딩)을 정식 빌드로 만든다.
     /// 개발 빌드가 아니라 디버그 키(DebugCheats·PlayerSwitcher)는 동작하지 않고, 비상 메뉴(F12)만 남는다.
     /// 결과물: 프로젝트 폴더/Builds/BoneBreaker_날짜_시간/BoneBreaker.exe (Builds는 git에서 무시된다)
     /// 메뉴: Tools/Build/시연 빌드 (Windows). 에디터를 닫은 상태에서는 배치 모드로도 부를 수 있다:

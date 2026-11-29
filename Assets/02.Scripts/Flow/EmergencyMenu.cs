@@ -20,7 +20,7 @@ namespace BoneBreaker
     ///   6 탈출 성공 처리 → 엔딩
     ///   7 이 판 다시 시작 (같은 직업)
     ///   8 타이틀로
-    /// 그 밖의 씬: 1 다음 씬으로 건너뛰기 (타이틀 → 직업 선택 → 오프닝 → 던전, 엔딩 → 타이틀), 8 타이틀로.
+    /// 그 밖의 씬: 1 다음 씬으로 건너뛰기 (Build Settings 순서: 타이틀 → 직업 선택 → 던전, 엔딩 → 타이틀), 8 타이틀로.
     /// </summary>
     public class EmergencyMenu : MonoBehaviour
     {
@@ -296,7 +296,7 @@ namespace BoneBreaker
             }
         }
 
-        // 빌드 순서(타이틀 → 직업 선택 → 오프닝 → 던전 → 엔딩)의 다음 씬. 마지막(엔딩)이면 타이틀
+        // Build Settings 순서(타이틀 → 직업 선택 → 던전 → 엔딩)의 다음 씬. 마지막(엔딩)이면 타이틀
         private static int NextSceneIndex()
         {
             int current = SceneManager.GetActiveScene().buildIndex;
