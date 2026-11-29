@@ -64,6 +64,16 @@ namespace BoneBreaker
         private Text _infoName;
         private Text _infoPosition;
         private Text _infoFeature;
+        // 설명 판의 스킬 줄 (연출 값, 기준 해상도 1920×1080)
+        private static readonly Vector2 InfoSize = new Vector2(1000f, 320f);
+        private const float InfoY = 200f;
+        private const float SkillIconSize = 52f;
+        private const float SkillCellSpacing = 122f;
+        private static readonly Vector2 ConfirmButtonSize = new Vector2(260f, 76f);   // 확인 창 버튼 (테두리에 닿지 않게 테마 버튼보다 작게)
+        private static readonly Color SkillCellFill = new Color(0.05f, 0.04f, 0.04f, 1f);   // 테마 SlotFill과 같은 색, 불투명
+        private static readonly SkillSlot[] InfoSlots = { SkillSlot.Basic, SkillSlot.Heavy, SkillSlot.Dodge, SkillSlot.Q, SkillSlot.E, SkillSlot.R, SkillSlot.Passive };
+        private readonly Image[] _skillIcons = new Image[InfoSlots.Length];
+        private readonly Text[] _skillNames = new Text[InfoSlots.Length];
         private float _infoTarget;
         // 재확인 중인 직업과 확인 판
         private ClassType? _pending;
@@ -133,7 +143,13 @@ namespace BoneBreaker
                 BuildConfirm((RectTransform)transform);
 
             _confirmText.text = $"{DisplayName(classType)}로 결정할까요?";
-            _confirm.SetActive(true);
+            SetConfirm(true);
+        }
+
+        private void SetConfirm(bool on)
+        {
+            if (_confirm != null)
+                _confirm.SetActive(on);
         }
 
         private void Confirm()
@@ -142,8 +158,7 @@ namespace BoneBreaker
                 return;
 
             ClassType classType = _pending.Value;
-            if (_confirm != null)
-                _confirm.SetActive(false);
+            SetConfirm(false);
 
             _selected = true;
             ClassSelection.Select(classType);
@@ -268,22 +283,77 @@ namespace BoneBreaker
             Text notice = UIKit.CreateText("Notice", root, "오래된 봉인은 손길 한 번에도 무너질 수 있다.", theme.BodySize - 4, theme.SubText);
             UIKit.Place(notice.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -162f), new Vector2(1600f, 40f));
 
-            Image frame = UIKit.CreateFramedPanel("Info", root, Vector2.zero, new Vector2(820f, 170f));
+            Image frame = UIKit.CreateFramedPanel("Info", root, Vector2.zero, InfoSize);
             frame.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             frame.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            frame.rectTransform.anchoredPosition = new Vector2(0f, 175f);
+            frame.rectTransform.anchoredPosition = new Vector2(0f, InfoY);
+            ToHudPlate(frame);
             _info = frame.gameObject.AddComponent<CanvasGroup>();
             _info.alpha = 0f;
             _info.blocksRaycasts = false;
             RectTransform box = frame.rectTransform;
 
             _infoName = UIKit.CreateText("Name", box, string.Empty, theme.HeadingSize, theme.Accent, FontStyle.Bold);
-            UIKit.Place(_infoName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-210f, 22f), new Vector2(340f, 64f));
+            UIKit.Place(_infoName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-300f, 78f), new Vector2(340f, 64f));
             _infoPosition = UIKit.CreateText("Position", box, string.Empty, theme.BodySize - 4, theme.Text);
-            UIKit.Place(_infoPosition.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-210f, -32f), new Vector2(340f, 36f));
+            UIKit.Place(_infoPosition.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-300f, 30f), new Vector2(340f, 36f));
             _infoFeature = UIKit.CreateText("Feature", box, string.Empty, theme.SmallSize, theme.SubText);
             _infoFeature.horizontalOverflow = HorizontalWrapMode.Wrap;
-            UIKit.Place(_infoFeature.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(170f, 0f), new Vector2(420f, 120f));
+            UIKit.Place(_infoFeature.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(170f, 55f), new Vector2(540f, 90f));
+
+            // 스킬 줄: 인게임 스킬바와 같은 칸 순서로 아이콘·키·이름을 보여 줘서 어떤 직업인지 알 수 있게 한다
+            Image line = UIKit.CreateImage("SkillDivider", box, null, new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.25f));
+            UIKit.Place(line.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(InfoSize.x - 140f, 2f));
+            for (int i = 0; i < InfoSlots.Length; i++)
+            {
+                float x = (i - (InfoSlots.Length - 1) * 0.5f) * SkillCellSpacing;
+                // 칸 테두리 + 불투명한 어두운 바탕 (반투명 바탕이면 테두리 그림이 비쳐 아이콘이 투명한 메이지 패시브 칸이 회색으로 뜬다)
+                Image cellFrame = UIKit.CreateImage("SkillCell", box, null, new Color(theme.StoneTint.r, theme.StoneTint.g, theme.StoneTint.b, 0.6f));
+                UIKit.Place(cellFrame.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -40f), Vector2.one * (SkillIconSize + 8f));
+                Image cell = UIKit.CreateImage("Fill", cellFrame.rectTransform, null, SkillCellFill);
+                UIKit.Stretch(cell.rectTransform, 1f);
+                _skillIcons[i] = UIKit.CreateImage("Icon", cell.rectTransform, null, Color.white);
+                _skillIcons[i].preserveAspect = true;
+                UIKit.Stretch(_skillIcons[i].rectTransform, 3f);
+
+                Text key = UIKit.CreateText("Key", box, UI_SkillSlot.KeyName(InfoSlots[i]), theme.SmallSize - 6, theme.Accent, FontStyle.Bold);
+                UIKit.Place(key.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -86f), new Vector2(SkillCellSpacing, 22f));
+                _skillNames[i] = UIKit.CreateText("SkillName", box, string.Empty, theme.SmallSize - 3, theme.Text);
+                UIKit.Place(_skillNames[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -110f), new Vector2(SkillCellSpacing, 26f));
+            }
+        }
+
+        private void ShowSkills(ClassType classType)
+        {
+            ClassStatsData stats = _config != null ? _config.GetClass(classType) : null;
+            for (int i = 0; i < InfoSlots.Length; i++)
+            {
+                Sprite icon = null;
+                string name = string.Empty;
+                if (stats != null && InfoSlots[i] == SkillSlot.Passive && stats.Passive != null)
+                {
+                    icon = stats.Passive != null ? stats.Passive.Icon : null;
+                    name = stats.Passive != null ? stats.Passive.DisplayName : string.Empty;
+                }
+                else if (stats != null && stats.GetSkill(InfoSlots[i]) is SkillData skill)
+                {
+                    icon = skill.Icon;
+                    name = skill.DisplayName;
+                }
+
+                // 메이지 패시브(비전 구체)는 PassiveData가 아니라 메이지 프리팹의 MageOrbMana에 있다: 인게임 스킬바와 같은 이름·마법진 아이콘을 쓴다
+                if (icon == null && InfoSlots[i] == SkillSlot.Passive && classType == ClassType.Mage)
+                {
+                    icon = UI_SkillSlot.MagicSystemIcon;
+                    GameObject mage = _stage != null && _stage.ClassPrefabs != null ? _stage.ClassPrefabs.Get(ClassType.Mage) : null;
+                    MageOrbMana orbs = mage != null ? mage.GetComponentInChildren<MageOrbMana>(true) : null;
+                    name = orbs != null && orbs.PassiveDisplay != null ? orbs.PassiveDisplay.DisplayName : name;
+                }
+
+                _skillIcons[i].sprite = icon;
+                _skillIcons[i].enabled = icon != null;
+                _skillNames[i].text = name;
+            }
         }
 
         private void ShowInfo(ClassType? classType)
@@ -309,6 +379,7 @@ namespace BoneBreaker
                 _infoName.text = DisplayName(info.Class);
                 _infoPosition.text = info.Position;
                 _infoFeature.text = info.Feature;
+                ShowSkills(info.Class);
                 return;
             }
         }
@@ -323,12 +394,36 @@ namespace BoneBreaker
         private void CancelConfirm()
         {
             _pending = null;
-            if (_confirm != null)
-                _confirm.SetActive(false);
+            SetConfirm(false);
             ShowInfo(null);
         }
 
         // 화면 가운데 확인 판: 질문 한 줄 + [시작] [다시 고르기]
+        // 레벨업 뼈 카드와 같은 테두리(LevelUpCardBoneFrame, 9-slice 120): 돌결·어두운 고딕 테두리 대신 한 장으로 덮는다
+        private const string HudPlateName = "LevelUpCardBoneFrame";
+        private const float HudPlateMultiplier = 2.4f;   // 테두리 두께 50 UI (모서리 뼈가 보이게)
+
+        private static void ToHudPlate(Image panel)
+        {
+            Sprite plate = Resources.Load<Sprite>(HudPlateName);
+            if (plate == null)
+            {
+                return;
+            }
+
+            foreach (Transform child in panel.transform)
+            {
+                child.gameObject.SetActive(child.name != "Stone" && child.name != "Frame" && child.name != "Panel");
+            }
+
+            panel.sprite = plate;
+            panel.type = Image.Type.Sliced;
+            panel.fillCenter = true;
+            panel.pixelsPerUnitMultiplier = HudPlateMultiplier;
+            panel.color = Color.white;
+            panel.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.6f);
+        }
+
         private void BuildConfirm(RectTransform root)
         {
             Image dim = UIKit.CreateImage("ConfirmDim", root, null, new Color(0f, 0f, 0f, 0.45f));
@@ -336,11 +431,13 @@ namespace BoneBreaker
             _confirm = dim.gameObject;
 
             Image frame = UIKit.CreateFramedPanel("ConfirmPanel", dim.rectTransform, Vector2.zero, new Vector2(760f, 260f));
+            ToHudPlate(frame);
             RectTransform box = frame.rectTransform;
             _confirmText = UIKit.CreateText("Question", box, string.Empty, 40, UIKit.Theme.Accent, FontStyle.Bold);
-            UIKit.Place(_confirmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(700f, 60f));
-            UIKit.CreateButton("결정", box, new Vector2(-150f, -55f), Confirm);
-            UIKit.CreateButton("잠시만", box, new Vector2(150f, -55f), CancelConfirm);
+            // 테두리 안쪽 어두운 칸(위아래 약 ±95, 좌우 약 ±349) 가운데에 질문·버튼 묶음을 놓는다
+            UIKit.Place(_confirmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 48f), new Vector2(660f, 60f));
+            ((RectTransform)UIKit.CreateButton("결정", box, new Vector2(-145f, -40f), Confirm).transform).sizeDelta = ConfirmButtonSize;
+            ((RectTransform)UIKit.CreateButton("좀 더 볼래", box, new Vector2(145f, -40f), CancelConfirm).transform).sizeDelta = ConfirmButtonSize;
             _confirm.SetActive(false);
         }
 
