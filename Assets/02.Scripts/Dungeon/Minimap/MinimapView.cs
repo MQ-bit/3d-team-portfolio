@@ -292,7 +292,8 @@ namespace BoneBreaker
         private void OpenFullMap()
         {
             // 결과 화면·레벨업 카드처럼 이미 멈춘 동안에는 열지 않는다
-            if (_fullOpen || _plan == null || _texture == null || TimeControl.IsPaused || Time.timeScale <= 0f || !Party.HasPlayer)
+            // 11/29: 던전 시작 카메라 연출 중에도 열지 않는다 (DungeonIntroCamera)
+            if (_fullOpen || _plan == null || _texture == null || TimeControl.IsPaused || Time.timeScale <= 0f || !Party.HasPlayer || DungeonIntroCamera.IsPlaying)
             {
                 return;
             }

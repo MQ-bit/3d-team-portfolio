@@ -32,6 +32,19 @@ namespace BoneBreaker
         private bool _shifted;
         private Vector3 _restorePosition;
 
+        /// <summary>시작 연출 중 (준비를 기다리는 동안 포함). 캐릭터 책·전체 지도가 이 동안 열리지 않게 읽는다 (11/29).</summary>
+        public static bool IsPlaying { get; private set; }
+
+        private void Awake()
+        {
+            IsPlaying = true;
+        }
+
+        private void OnDestroy()
+        {
+            IsPlaying = false;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Register()
         {
