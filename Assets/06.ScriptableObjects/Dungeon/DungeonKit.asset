@@ -49,3 +49,5 @@ MonoBehaviour:
   HealingAltar: {fileID: 8036394595529906453, guid: d05272d563ae7c44f92d94e7d00c8486, type: 3}
   RaidRoom: {fileID: 8481639270413529802, guid: 1235eeae8420aa244b7a7fc7799eb48d, type: 3}
   RaidGate: {fileID: 2617089483882844767, guid: 9a4429cd7d35fec4d84d186fb09dd825, type: 3}
+  TreasureChest: {fileID: 919132149155446097, guid: fa302965c9e2b9446ab2dc129a8fff5e, type: 3}
+  TreasureChestEmpty: {fileID: 919132149155446097, guid: 8ae07cb1cfc02ae4fa9d6df1f7d78747, type: 3}

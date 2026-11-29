@@ -104,6 +104,12 @@ namespace BoneBreaker.Generation
         [Tooltip("가안. 회복 제단끼리 주 경로에서 떨어져야 하는 최소 구역 수(1구역 20m). 못 맞추면 제단을 덜 놓는다")]
         [Min(0)] public int AltarMinMainGap = 0;
 
+        [Header("보물 상자 (가안, 11/29)")]
+        [Tooltip("가안. 맵에 놓는 보물 상자 수 (최소, 최대). 열면 레벨과 상관없이 증강 카드를 한 번 더 고른다. 곁가지 끝 방을 먼저 고른다")]
+        public Vector2Int ChestCount = new Vector2Int(2, 3);
+        [Tooltip("가안. 보물 상자끼리 떨어져야 하는 최소 거리(m)")]
+        [Min(0f)] public float ChestSpacing = 30f;
+
         [Header("습격 방 (가안, 11/26)")]
         [Tooltip("가안. 들어서면 적이 방 안 여러 곳에서 솟아나는 넓은 방 수. 회복 제단이 없는 넓은 방을 메인 길 순서로 고르게 고른다. 0이면 없음")]
         [Min(0)] public int RaidRoomCount = 0;   // 11/26: 마지막 감옥 뒤(후반부) 넓은 방에서만 고른다
