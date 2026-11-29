@@ -43,6 +43,7 @@ namespace BoneBreaker
         private const float SelectPopSeconds = 0.16f;
         private const float OrnamentGap = 26f;   // 글자 양옆 장식이 글자 끝에서 떨어진 거리
         private const float OrnamentSlide = 14f;
+        private static readonly Vector2 OrnamentSize = new Vector2(16f, 24f);   // 꺾쇠 (가로로 좁고 세로로 길게)
 
         // 색: 인게임 HUD(회색 돌 판, 쇠 테, 해골 석상, 붉은 스킬 아이콘)와 같은 톤
         private static readonly Color BackColor = new Color(0.04f, 0.038f, 0.037f, 1f);
@@ -394,9 +395,11 @@ namespace BoneBreaker
                 }
             }
 
-            AddMenuItem("시작하기", StartGame, diamond);
-            AddMenuItem("설정", OpenSettings, diamond);
-            AddMenuItem("종료", Quit, diamond);
+            // 고른 항목 양옆: 글자를 가리키는 금색 꺾쇠 (공용 버튼 호버와 같은 금색). 보석 대신 방향이 보이는 표시
+            Sprite chevron = ChevronSprite(theme.Accent);
+            AddMenuItem("시작하기", StartGame, chevron);
+            AddMenuItem("설정", OpenSettings, chevron);
+            AddMenuItem("종료", Quit, chevron);
 
             _settings = UI_SettingsPanel.Create(null);
 
@@ -459,10 +462,33 @@ namespace BoneBreaker
 
             item.Left = CreateOrnament("Left", itemRoot, ornament);
             item.Right = CreateOrnament("Right", itemRoot, ornament);
+            item.Right.localScale = new Vector3(-1f, 1f, 1f);   // 오른쪽 꺾쇠는 뒤집어 글자 쪽(왼쪽)을 가리키게
             _items.Add(item);
         }
 
-        // 마름모 보석: 바깥은 쇠 테(위가 밝다), 안은 위왼쪽이 밝고 아래가 짙은 붉은 알
+        // 오른쪽을 가리키는 꺾쇠(›): 굵은 금색 획, 위는 밝고 아래는 짙게 (새긴 글자와 같은 명암 방향)
+        private static Sprite ChevronSprite(Color gold)
+        {
+            Color dark = Color.Lerp(gold, Color.black, 0.45f);
+            Color light = Color.Lerp(gold, Color.white, 0.25f);
+            return UI_StarShine.DrawSprite(64, (x, y) =>
+            {
+                Vector2 p = new Vector2(x, y);
+                Vector2 tip = new Vector2(0.55f, 0f);
+                float d = Mathf.Min(Segment(p, new Vector2(-0.45f, 0.8f), tip), Segment(p, new Vector2(-0.45f, -0.8f), tip));
+                float alpha = Mathf.Clamp01((0.24f - d) * 30f);
+                return WithAlpha(Color.Lerp(dark, light, Mathf.Clamp01(y * 0.6f + 0.55f)), alpha);
+            });
+        }
+
+        private static float Segment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            return (p - (a + ab * t)).magnitude;
+        }
+
+        // 마름모 보석: 바깥은 쇠 테(위가 밝다), 안은 위왼쪽이 밝고 아래가 짙은 알 (색은 인자: 장식은 붉은색, 메뉴 선택은 금색)
         private static Sprite GemSprite(Color red)
         {
             Color darkRed = Color.Lerp(red, Color.black, 0.55f);
@@ -499,7 +525,7 @@ namespace BoneBreaker
         {
             Image image = UIKit.CreateImage(objectName, parent, sprite, Color.clear);
             image.raycastTarget = false;
-            UIKit.Place(image.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(18f, 18f));
+            UIKit.Place(image.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, OrnamentSize);
             image.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.8f);
             return image.rectTransform;
         }

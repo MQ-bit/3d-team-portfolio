@@ -21,7 +21,7 @@ namespace BoneBreaker
         // 게임 중 Esc 메뉴와 같은 크기의 버튼, HUD 홈·체력 띠 색의 막대 (판은 UIKit 공용 뼈 카드 판)
         private static readonly Vector2 ButtonSize = new Vector2(280f, 70f);
         private static readonly Color TrackColor = new Color(0.05f, 0.04f, 0.04f, 1f);   // 스킬 칸 안쪽과 같은 어두운 홈
-        private static readonly Color FillColor = new Color(0.70f, 0.17f, 0.15f);        // 체력 띠 채움 (UI_HealthRing)
+        private static readonly Color FillColor = new Color(0.95f, 0.76f, 0.36f);        // 버튼 호버·[F] 게이지와 같은 금색 (체력 빨강은 입력 막대와 안 맞는다)
         private static readonly Color StoneColor = new Color(0.73f, 0.69f, 0.71f);      // 레벨업 카드 돌 톤
 
         private CanvasGroup _group;

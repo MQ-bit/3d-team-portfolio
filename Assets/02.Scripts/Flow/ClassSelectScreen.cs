@@ -66,6 +66,11 @@ namespace BoneBreaker
         private Text _infoFeature;
         // 설명 판의 스킬 줄 (연출 값, 기준 해상도 1920×1080)
         private static readonly Vector2 InfoSize = new Vector2(1000f, 320f);
+        private const float TitleBoneHeight = 26f;   // 제목 밑 뼈 구분선 굵기 (타이틀 메뉴 구분선과 같은 크기)
+        private const float TitleBoneExtra = 120f;   // 뼈 구분선이 제목 글자 폭보다 긴 길이 (양쪽 60씩)
+        private const float SkillDividerAlpha = 0.5f;   // 직업색 구분선 진하기 (금색일 때 0.25보다 진하게: 직업색은 어두워 잘 안 보인다)
+        private Image _skillDivider;
+        private const float InfoFrameInset = 48f;   // 설명 판 뼈 카드 테두리 두께 (UIKit 뼈 카드 테두리 약 50): 직업색 선이 이 안쪽 끝에 닿게
         private const float InfoY = 200f;
         private const float SkillIconSize = 52f;
         private const float SkillCellSpacing = 122f;
@@ -255,7 +260,8 @@ namespace BoneBreaker
             Text title = UIKit.CreateTitle("Title", root, "직업 선택");
             UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -105f), new Vector2(1200f, 90f));
 
-            Image divider = UIKit.CreateDivider(root, 420f);
+            // 타이틀 메뉴와 같은 뼈 구분선. 제목 글자보다 조금 길게
+            Image divider = UIKit.CreateBoneDivider(root, TitleBoneHeight, title.preferredWidth + TitleBoneExtra);
             UIKit.Place(divider.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -152f), divider.rectTransform.sizeDelta);
 
             Text notice = UIKit.CreateText("Notice", root, "고른 직업으로 시작하고, 나머지 두 직업은 던전의 감옥에서 구출할 동료가 됩니다.", theme.BodySize - 4, theme.SubText);
@@ -279,7 +285,8 @@ namespace BoneBreaker
             Text title = UIKit.CreateTitle("Title", root, "누구의 감옥을 청소할까?");
             UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -80f), new Vector2(1200f, 90f));
 
-            Image divider = UIKit.CreateDivider(root, 420f);
+            // 타이틀 메뉴와 같은 뼈 구분선. 제목 글자보다 조금 길게
+            Image divider = UIKit.CreateBoneDivider(root, TitleBoneHeight, title.preferredWidth + TitleBoneExtra);
             UIKit.Place(divider.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -127f), divider.rectTransform.sizeDelta);
 
             Text notice = UIKit.CreateText("Notice", root, "오래된 봉인은 손길 한 번에도 무너질 수 있다.", theme.BodySize - 4, theme.SubText);
@@ -306,8 +313,9 @@ namespace BoneBreaker
             UIKit.Place(_infoFeature.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(205f, 58f), new Vector2(450f, 80f));   // 이름 두 줄의 가운데 높이, 오른쪽 칸 왼쪽 정렬
 
             // 스킬 줄: 인게임 스킬바와 같은 칸 순서로 아이콘·키·이름을 보여 줘서 어떤 직업인지 알 수 있게 한다
-            Image line = UIKit.CreateImage("SkillDivider", box, null, new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.25f));
-            UIKit.Place(line.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(InfoSize.x - 140f, 2f));
+            // 설명과 스킬 줄 사이 선: 고른 직업 색으로 칠한다 (ShowInfo)
+            _skillDivider = UIKit.CreateImage("SkillDivider", box, null, new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, SkillDividerAlpha));
+            UIKit.Place(_skillDivider.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(InfoSize.x - InfoFrameInset * 2f, 2f));   // 좌우 테두리 안쪽 끝까지
             for (int i = 0; i < InfoSlots.Length; i++)
             {
                 float x = (i - (InfoSlots.Length - 1) * 0.5f) * SkillCellSpacing;
@@ -381,11 +389,21 @@ namespace BoneBreaker
                 }
 
                 _infoName.text = DisplayName(info.Class);
+                Color tint = ClassTint(info.Class);
+                _skillDivider.color = new Color(tint.r, tint.g, tint.b, SkillDividerAlpha);
                 _infoPosition.text = info.Position;
                 _infoFeature.text = info.Feature;
                 ShowSkills(info.Class);
                 return;
             }
+        }
+
+        // 직업색: 동료 데이터(CompanionData)의 직업별 색. 없으면 공용 금색
+        private Color ClassTint(ClassType classType)
+        {
+            return _config != null && _config.Companion != null && _config.Companion.TryGetProfile(classType, out CompanionClassProfile profile)
+                ? profile.Tint
+                : UIKit.Theme.Accent;
         }
 
         private string DisplayName(ClassType classType)
@@ -422,8 +440,8 @@ namespace BoneBreaker
         private void BuildCard(RectTransform root, ClassCardInfo info, Vector2 position, int index)
         {
             UIThemeData theme = UIKit.Theme;
-            // 마우스를 올리면 카드 뒤가 빛난다 (ClassCardHover가 투명도를 바꾼다)
-            Image glow = UIKit.CreateImage("Glow_" + info.Class, root, UIKit.SoftGlow, new Color(theme.HudRed.r, theme.HudRed.g, theme.HudRed.b, 0f));
+            // 마우스를 올리면 카드 뒤가 금색(공용 버튼 호버와 같은 Accent)으로 빛난다 (ClassCardHover가 투명도를 바꾼다)
+            Image glow = UIKit.CreateImage("Glow_" + info.Class, root, UIKit.SoftGlow, new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0f));
             UIKit.Place(glow.rectTransform, new Vector2(0.5f, 0.5f), position, new Vector2(CardWidth * 1.5f, CardHeight * 1.3f));
 
             // 카드 그림을 따로 넣지 않았으면 HUD 스킬 칸과 같은 테두리·어두운 바탕을 쓴다
@@ -441,7 +459,7 @@ namespace BoneBreaker
             ClassType classType = info.Class;
             button.onClick.AddListener(() => Select(classType));
             ClassCardHover view = frame.gameObject.AddComponent<ClassCardHover>();
-            view.Setup(frame, glow, theme.StoneTint, theme.HudRed, theme.HoverScale, 0.15f + index * CardStagger);
+            view.Setup(frame, glow, theme.StoneTint, theme.Accent, theme.HoverScale, 0.15f + index * CardStagger);
             _views.Add((classType, view));
 
             RectTransform card = frame.rectTransform;

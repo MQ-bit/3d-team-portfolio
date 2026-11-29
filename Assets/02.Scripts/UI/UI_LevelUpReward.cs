@@ -56,17 +56,17 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     private const float EnterSeconds = 0.24f;
     private const float StaggerSeconds = 0.045f;
     private const float ExitSeconds = 0.34f;
-    private static Sprite _slotBorder;
-    private static readonly Color SlotFill = new(0.08f, 0.065f, 0.055f, 1f);
-    private static readonly Color SlotBorderColor = Color.white;
-    private const float StatIconInset = 15f;
-    private const float SkillIconInset = 7f;    // 스킬·특성 아이콘도 테두리에서 조금 띄운다 (칸을 꽉 채우면 답답하다)
-    private const float IconBorderMultiplier = 11f;   // 돌 액자 96 ÷ 11 ≈ 9px (카드 바깥 돌 테두리와 같은 두께감)
-    private const float IconShadeWidth = 6f;          // 칸 안쪽 위·왼쪽 그늘 폭 (파인 홈처럼 보이게)
+    private const float StatIconInset = 8f;     // 능력치 방패 그림은 여백 없이 꽉 차 있어 조금 들인다
+    private const float SkillIconInset = 0f;
+    private static readonly Color IconShadeColor = new(0f, 0f, 0f, 0.6f);   // 아이콘 뒤 둥근 그늘 (밝은 빛 위에서도 아이콘이 묻히지 않게)
+    private const float IconShadeScale = 1.45f;   // 그늘 크기 (아이콘 칸 대비). 가장자리로 갈수록 투명해져 카드 빛에 녹아든다
 
     private const float CardGap = 56f;   // 카드 사이 간격
     private const float CardTint = 0.3f;   // 카드 틀에 직업색을 섞는 정도
     private const float LevelUpWordHeight = 128f;  // 제목 뼈 글자 그림 높이 (부제를 뺀 자리까지 크게)
+    private const float TitleBoneHeight = 30f;     // 제목 밑 뼈 구분선 굵기
+    private const float TitleBoneWidth = 460f;     // 뼈 글자 "Level Up" 폭에 가깝게 (가운데 대만 늘린다)
+    private static readonly Vector2 TitleBonePosition = new Vector2(0f, 222f);   // 판 가운데 기준: 카드 위 끝(199)과 제목 p 꼬리 아래 끝(약 246) 사이
     private const int CategoryFontSize = 21;       // 카드 위 분류 글자 (프리팹 19)
     private static readonly Color CategoryColor = new Color(0.86f, 0.79f, 0.66f);   // 밝은 양피지색 (카드 가죽·청동 틀과 같은 톤, 뼈색보다 한 단계 어둡게)
     private const int CardTitleSizeUp = 2;          // 카드 이름 (프리팹 24)
@@ -360,6 +360,9 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         Image headerShade = UIKit.CreateImage("HeaderShade", panel, UIKit.SoftGlow, new Color(0f, 0f, 0f, HeaderShadeAlpha));
         UIKit.Place(headerShade.rectTransform, new Vector2(0.5f, 0.5f), HeaderShadePosition, HeaderShadeSize);
         headerShade.transform.SetSiblingIndex(1);   // 배경(Backdrop) 바로 위, 제목·카드 아래
+        // 뼈 글자 제목을 받치는 뼈 구분선 (타이틀 메뉴와 같은 결). 제목 아래 끝과 카드 위 끝 사이
+        Image titleBone = UIKit.CreateBoneDivider(panel, TitleBoneHeight, TitleBoneWidth);
+        UIKit.Place(titleBone.rectTransform, new Vector2(0.5f, 0.5f), TitleBonePosition, titleBone.rectTransform.sizeDelta);
 
         // 뒤 게임 화면을 조금 더 눌러 창이 떠 보이게
         if (panel.Find("Backdrop") is Transform backdropObject && backdropObject.TryGetComponent(out Image backdrop))
@@ -607,16 +610,15 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         return new string(chars);
     }
 
-    // 아이콘을 HUD 스킬 칸과 같은 모양(어두운 바탕 + 돌 액자 9-slice 테두리)의 네모 칸에 넣는다. inset은 그림을 칸 안쪽으로 들이는 정도
+    // 아이콘을 테두리 없이 카드 빛 속에 띄운다: 뒤에 가장자리가 흐린 둥근 그늘만 깔아 받친다. inset은 그림을 칸 안쪽으로 들이는 정도
     private static void PutInSlot(Image icon, float inset)
     {
         RectTransform iconRect = icon.rectTransform;
         Transform parent = iconRect.parent;
         int index = iconRect.GetSiblingIndex();
 
-        Image slot = UIKit.CreateImage("IconSlot", parent, null, SlotFill);
-        slot.raycastTarget = false;
-        RectTransform slotRect = slot.rectTransform;
+        var slotRect = new GameObject("IconSlot", typeof(RectTransform)).GetComponent<RectTransform>();
+        slotRect.SetParent(parent, false);
         slotRect.anchorMin = iconRect.anchorMin;
         slotRect.anchorMax = iconRect.anchorMax;
         slotRect.pivot = iconRect.pivot;
@@ -624,39 +626,14 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         slotRect.sizeDelta = iconRect.sizeDelta;
         slotRect.SetSiblingIndex(index);
 
+        Image shade = UIKit.CreateImage("IconShade", slotRect, UIKit.SoftGlow, IconShadeColor);
+        shade.raycastTarget = false;
+        UIKit.Place(shade.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, slotRect.sizeDelta * IconShadeScale);
+
         icon.transform.SetParent(slotRect, false);
         UIKit.Stretch(iconRect);
         iconRect.offsetMin = new Vector2(inset, inset);
         iconRect.offsetMax = new Vector2(-inset, -inset);
-
-        // HUD 스킬 칸(UI_SkillSlot)이 쓰는 것과 같은 테두리 그림과 설정
-        _slotBorder ??= Resources.Load<Sprite>("HUD_PlateFrame");
-        if (_slotBorder == null)
-        {
-            return;
-        }
-
-        Image border = UIKit.CreateImage("IconBorder", slotRect, _slotBorder, SlotBorderColor);
-        border.raycastTarget = false;
-        border.type = Image.Type.Sliced;
-        border.fillCenter = false;
-        border.pixelsPerUnitMultiplier = IconBorderMultiplier;
-        UIKit.Stretch(border.rectTransform);
-
-        // 테두리 안쪽 위·왼쪽에 그늘을 깔아 카드에 판 홈처럼 보이게 한다 (아이콘 아래, 테두리 안쪽)
-        float rim = 96f / IconBorderMultiplier - 1f;
-        foreach (bool top in new[] { true, false })
-        {
-            Image shade = UIKit.CreateImage(top ? "ShadeTop" : "ShadeLeft", slotRect, null, new Color(0f, 0f, 0f, 0.45f));
-            shade.raycastTarget = false;
-            RectTransform r = shade.rectTransform;
-            r.SetSiblingIndex(0);
-            r.anchorMin = top ? new Vector2(0f, 1f) : Vector2.zero;
-            r.anchorMax = top ? Vector2.one : new Vector2(0f, 1f);
-            r.pivot = top ? new Vector2(0.5f, 1f) : new Vector2(0f, 0.5f);
-            r.offsetMin = top ? new Vector2(rim, -rim - IconShadeWidth) : new Vector2(rim, rim);
-            r.offsetMax = top ? new Vector2(-rim, -rim) : new Vector2(rim + IconShadeWidth, -rim);
-        }
     }
 
     // 새긴 듯 보이도록 글자 아래에 어두운 그림자를 준다

@@ -15,7 +15,20 @@ public class UI_TargetBar : MonoBehaviour
     private const float HoldSeconds = 4f;        // 마지막으로 맞힌 뒤 보여 주는 시간
     private const float DeadHoldSeconds = 0.8f;  // 쓰러진 뒤 보여 주는 시간
     private const float FadeSeconds = 0.4f;
-    private const float FollowSpeed = 3f;        // 채움이 목표 비율을 따라가는 속도 (초당 비율)
+    // 피해 잔상: 빨강은 맞는 순간 바로 줄고, 깎인 부분은 하얀 기 도는 연한 빨강으로 잠깐 남았다가 옅어지며 따라 줄어든다.
+    // 맞은 순간 잔상이 하얗게 번쩍했다가 피색으로 가라앉는다
+    private const float ChipHoldSeconds = 0.45f;
+    private const float ChipDrainSpeed = 0.6f;   // 잔상이 줄어드는 속도 (초당 비율)
+    private const float ChipFlashSeconds = 0.18f;
+    private static readonly Color ChipColor = new(0.86f, 0.8f, 0.8f, 0.9f);   // 색은 잔상 액체 그림(ChipLiquidColor)이 낸다. 번쩍임(흰색)보다 한 단 어둡게
+    private const float ChipFadedAlpha = 0.45f;  // 줄어드는 동안 잔상이 이만큼까지 옅어진다
+    private static readonly Color ChipFlashColor = Color.white;
+    // 처치: 막대가 조각나 흩어진다
+    private const int ShardCount = 16;
+    private const float ShardSeconds = 0.75f;
+    private const float ShardGravity = 1100f;
+    private static readonly Color ShardStone = new(0.55f, 0.53f, 0.52f);
+    private static readonly Color ShardBlood = new(0.55f, 0.07f, 0.06f);
     private const float SpecialWidth = 450f;     // 특수 몬스터(Minion 외: Brute·Rogue·Bomber·Wizard): 긴 바
     private const float BarHeight = 24f;
     private const float LiquidReferenceSize = 200f;
@@ -42,6 +55,15 @@ public class UI_TargetBar : MonoBehaviour
     private RectTransform _root;
     private RectTransform _bar;
     private Image _fill;
+    private Image _chip;
+    private CanvasGroup _barGroup;
+    private RectTransform _shardRoot;
+    private float _chipHoldUntil;
+    private float _chipFlashAt = -1f;
+    private float _lastRatio = 1f;
+    private bool _shattered;
+    private float _shatterAt;
+    private readonly System.Collections.Generic.List<(RectTransform Rect, Vector2 Velocity, float Spin)> _shards = new();
     private Material _liquidMaterial;
     private Image _rim;
     private Text _name;
@@ -119,6 +141,9 @@ public class UI_TargetBar : MonoBehaviour
             SetLiquidPatternScale(width);
             _rim.color = SpecialRimColor;
             _fill.fillAmount = Mathf.Clamp01(health.Ratio);
+            _chip.fillAmount = _fill.fillAmount;
+            _lastRatio = _fill.fillAmount;
+            ClearShards();
         }
 
         _hideAt = Time.unscaledTime + HoldSeconds;
@@ -137,13 +162,41 @@ public class UI_TargetBar : MonoBehaviour
         {
             float max = _target.Max;
             float ratio = max > 0f ? Mathf.Clamp01(_target.Current / max) : 0f;
-            _fill.fillAmount = Mathf.MoveTowards(_fill.fillAmount, ratio, FollowSpeed * Time.unscaledDeltaTime);
+            if (_shattered && ratio > 0f)
+            {
+                ClearShards();   // 같은 대상이 되살아나면(시험 더미 등) 막대를 다시 세운다
+            }
+
+            if (ratio < _lastRatio - 0.0001f)
+            {
+                _chipHoldUntil = now + ChipHoldSeconds;   // 새로 맞을 때마다 잔상을 잠깐 붙잡아 둔다
+                _chipFlashAt = now;
+            }
+
+            _lastRatio = ratio;
+            _fill.fillAmount = ratio;   // 빨강은 바로 (줄어드는 움직임은 잔상이 맡는다)
+            Color chipColor = Color.Lerp(ChipFlashColor, ChipColor, Mathf.Clamp01((now - _chipFlashAt) / ChipFlashSeconds));
+            if (now >= _chipHoldUntil)
+            {
+                // 따라 줄어드는 동안은 남은 잔상 길이에 맞춰 옅어진다 (잔상이 스러지는 느낌)
+                float left = Mathf.Clamp01((_chip.fillAmount - _fill.fillAmount) * 4f);
+                chipColor.a *= Mathf.Lerp(ChipFadedAlpha, 1f, left);
+            }
+
+            _chip.color = chipColor;
+            float chip = now < _chipHoldUntil ? _chip.fillAmount : Mathf.MoveTowards(_chip.fillAmount, _fill.fillAmount, ChipDrainSpeed * Time.unscaledDeltaTime);
+            _chip.fillAmount = Mathf.Max(chip, _fill.fillAmount);   // 회복하면 잔상도 같이 올라간다
             if (_target.Current <= 0f)
             {
                 _hideAt = Mathf.Min(_hideAt, now + DeadHoldSeconds);
+                if (!_shattered)
+                {
+                    Shatter();
+                }
             }
         }
 
+        AnimateShards(now);
         float goal = _target != null && now < _hideAt ? 1f : 0f;
         _alpha = Mathf.MoveTowards(_alpha, goal, Time.unscaledDeltaTime / FadeSeconds);
         _group.alpha = _alpha;
@@ -198,6 +251,14 @@ public class UI_TargetBar : MonoBehaviour
         Image back = UIKit.CreateImage("Back", bar, stone, BackColor);
         Stretch(back.rectTransform);
 
+        _barGroup = bar.gameObject.AddComponent<CanvasGroup>();
+        // 빨강 채움과 같은 액체 질감(위 밝고 아래 짙은 명암 + 같은 무늬 재질)을 하얀 기 도는 연한 빨강으로.
+        // Filled는 그림이 있어야 fillAmount가 먹는다 (그림이 없으면 칸 전체를 그려 잔상이 줄지 않는다)
+        _chip = UIKit.CreateImage("Chip", bar, UI_StarShine.DrawSprite(32, (x, y) => ChipLiquidColor(y)), ChipColor);
+        _chip.type = Image.Type.Filled;
+        _chip.fillMethod = Image.FillMethod.Horizontal;
+        Stretch(_chip.rectTransform);
+
         Sprite liquid = UI_StarShine.DrawSprite(32, (x, y) => BarLiquidColor(y));
         _fill = UI_StarShine.CreateImage("Fill", bar, liquid);
         Material sharedLiquid = Resources.Load<Material>("HUD_OrbLiquidDetail");
@@ -206,10 +267,16 @@ public class UI_TargetBar : MonoBehaviour
             _liquidMaterial = new Material(sharedLiquid);
             _fill.material = _liquidMaterial;
             SetLiquidPatternScale(SpecialWidth);
+            _chip.material = _liquidMaterial;   // 잔상도 빨강과 같은 무늬가 흐르게
         }
         _fill.type = Image.Type.Filled;
         _fill.fillMethod = Image.FillMethod.Horizontal;
         Stretch(_fill.rectTransform);
+
+        _shardRoot = UI_StarShine.CreateRect("Shards", root);
+        _shardRoot.anchorMin = _shardRoot.anchorMax = _shardRoot.pivot = new Vector2(0.5f, 0f);
+        _shardRoot.anchoredPosition = new Vector2(0f, BarHeight * 0.5f);
+        _shardRoot.sizeDelta = Vector2.zero;
 
         // 카드 틀에는 장식 모서리가 있어 돌 브래킷은 예전 돌 틀일 때만 붙인다
         if (cardFrame)
@@ -226,6 +293,71 @@ public class UI_TargetBar : MonoBehaviour
         rightBracket.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
     }
 
+    // 쓰러지는 순간: 막대(틀 포함)를 숨기고 돌·핏빛 조각을 막대 자리 전체에서 튀겨 흩는다
+    private void Shatter()
+    {
+        _shattered = true;
+        _shatterAt = Time.unscaledTime;
+        _barGroup.alpha = 0f;
+        ClearShards(keepState: true);
+        float width = _bar.sizeDelta.x + CardFramePadding * 2f;
+        for (int i = 0; i < ShardCount; i++)
+        {
+            float along = (i + Random.value) / ShardCount - 0.5f;   // 막대 폭에 고르게 나눠 둔다
+            Image shard = UIKit.CreateImage("Shard", _shardRoot, null, i % 3 == 0 ? ShardBlood : Color.Lerp(ShardStone, Color.white, Random.value * 0.25f));
+            RectTransform rect = shard.rectTransform;
+            rect.sizeDelta = new Vector2(Random.Range(10f, 26f), Random.Range(8f, 18f));
+            rect.anchoredPosition = new Vector2(along * width, Random.Range(-8f, 8f));
+            rect.localRotation = Quaternion.Euler(0f, 0f, Random.Range(-30f, 30f));
+            var velocity = new Vector2(along * Random.Range(250f, 520f), Random.Range(160f, 420f));
+            _shards.Add((rect, velocity, Random.Range(-540f, 540f)));
+        }
+    }
+
+    private void AnimateShards(float now)
+    {
+        if (_shards.Count == 0)
+        {
+            return;
+        }
+
+        float dt = Time.unscaledDeltaTime;
+        float fade = 1f - Mathf.Clamp01((now - _shatterAt) / ShardSeconds);
+        for (int i = 0; i < _shards.Count; i++)
+        {
+            (RectTransform rect, Vector2 velocity, float spin) = _shards[i];
+            velocity.y -= ShardGravity * dt;
+            rect.anchoredPosition += velocity * dt;
+            rect.localRotation *= Quaternion.Euler(0f, 0f, spin * dt);
+            rect.GetComponent<Image>().canvasRenderer.SetAlpha(fade);
+            _shards[i] = (rect, velocity, spin);
+        }
+
+        if (fade <= 0f)
+        {
+            ClearShards(keepState: true);
+        }
+    }
+
+    // 조각을 지운다. 새 대상을 잡을 때(keepState 아님)는 막대를 다시 보이게 한다
+    private void ClearShards(bool keepState = false)
+    {
+        foreach ((RectTransform rect, _, _) in _shards)
+        {
+            if (rect != null)
+            {
+                Destroy(rect.gameObject);
+            }
+        }
+
+        _shards.Clear();
+        if (!keepState)
+        {
+            _shattered = false;
+            _barGroup.alpha = 1f;
+        }
+    }
+
     private void SetLiquidPatternScale(float width)
     {
         if (_liquidMaterial != null)
@@ -233,6 +365,15 @@ public class UI_TargetBar : MonoBehaviour
             _liquidMaterial.SetVector(LiquidPatternScale,
                 new Vector4(width / LiquidReferenceSize, BarHeight / LiquidReferenceSize, 0f, 0f));
         }
+    }
+
+    // 잔상 액체: 빨강 채움과 같은 세로 명암을 하얀 기 도는 연한 빨강으로
+    private static Color ChipLiquidColor(float y)
+    {
+        var top = new Color(1f, 0.80f, 0.77f);
+        var center = new Color(0.93f, 0.55f, 0.52f);
+        var bottom = new Color(0.62f, 0.27f, 0.27f);
+        return y >= 0f ? Color.Lerp(center, top, y) : Color.Lerp(center, bottom, -y);
     }
 
     private static Color BarLiquidColor(float y)

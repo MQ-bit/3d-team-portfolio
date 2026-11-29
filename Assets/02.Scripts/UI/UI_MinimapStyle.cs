@@ -15,7 +15,7 @@ public class UI_MinimapStyle : MonoBehaviour
     private const string BoneBarName = "TitleMenuDivider";   // 아래 테두리 가로 뼈 (04.Art/UI/Title/Resources)
     private const float BoneBarWidth = 1.08f;                // 미니맵 폭 대비 (양 끝 관절이 테두리 밖으로 살짝 나오게)
     private const float BoneBarHeight = 26f;
-    private const float BoneBarLift = 3f;                    // 아래 테두리 한가운데에 얹히게
+    private const float BoneBarLift = 7f;                    // 아래 테두리 돌 띠 가운데 줄에 얹히게
 
     [Tooltip("틀 두께 배율. 클수록 얇다 (틀 그림 테두리 80 ÷ 배율 = 두께 px)")]
     [SerializeField] private float _frameMultiplier = 5.5f;

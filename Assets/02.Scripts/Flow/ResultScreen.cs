@@ -11,8 +11,8 @@ namespace BoneBreaker
     /// </summary>
     public class ResultScreen : MonoBehaviour
     {
-        private const string ClearedTitle = "탈출 성공";
-        private const string GameOverTitle = "게임 오버";
+        internal const string ClearedTitle = "ESCAPED";
+        internal const string GameOverTitle = "GAME OVER";
 
         [SerializeField] private GameFlow _flow;
         [Tooltip("화면 공통 스타일 (06.ScriptableObjects/UI/UITheme)")]

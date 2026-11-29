@@ -250,6 +250,45 @@ namespace BoneBreaker
             return divider;
         }
 
+        private static Sprite _boneDivider;
+        private const float BoneDividerAspect = 1024f / 128f;   // TitleMenuDivider 그림 비율
+        private const float BoneDividerKnob = 120f;   // 늘려도 크기를 지키는 양 끝 뼈마디 폭 (px)
+        private const float BoneDividerTexHeight = 128f * 100f / 100f;   // 그림 높이(px) × (캔버스 기준 PPU 100 / 그림 PPU 100)
+        private static readonly Color BoneDividerTint = new Color(1f, 1f, 1f, 0.55f);   // 타이틀 메뉴 구분선과 같게: 글자보다 튀지 않는 반투명
+
+        /// <summary>
+        /// 타이틀 메뉴와 같은 뼈 구분선. 어두운 화면 위 큰 제목 밑에만 쓴다 (테두리 판 안에서는 답답해 보인다).
+        /// 높이로 굵기를 정한다. width를 주면 양 끝 뼈마디는 그대로 두고 가운데 대만 늘려 그 폭으로,
+        /// 주지 않으면 그림 비율대로. (9-slice 좌우 120px은 코드에서 만든 복사본에만, 원본 그림 설정은 그대로) 그림이 없으면 CreateDivider의 가는 금색 줄.
+        /// </summary>
+        public static Image CreateBoneDivider(Transform parent, float height, float width = 0f)
+        {
+            if (_boneDivider == null && Resources.Load<Sprite>("TitleMenuDivider") is Sprite source)
+            {
+                // 원본 그림(타이틀 씬이 그대로 쓴다)은 건드리지 않고, 좌우 뼈마디(120px)만 고정한 9칸 복사본을 따로 만든다
+                _boneDivider = Sprite.Create(source.texture, source.rect, new Vector2(0.5f, 0.5f), source.pixelsPerUnit, 0,
+                    SpriteMeshType.FullRect, new Vector4(BoneDividerKnob, 0f, BoneDividerKnob, 0f));
+                _boneDivider.hideFlags = HideFlags.HideAndDontSave;
+            }
+
+            if (width <= 0f)
+            {
+                width = height * BoneDividerAspect;
+            }
+
+            if (_boneDivider == null)
+            {
+                return CreateDivider(parent, width);
+            }
+
+            Image divider = CreateImage("BoneDivider", parent, _boneDivider, BoneDividerTint);
+            divider.raycastTarget = false;
+            divider.type = Image.Type.Sliced;
+            divider.pixelsPerUnitMultiplier = BoneDividerTexHeight / height;   // 뼈마디가 굵기에 맞는 크기가 되게
+            divider.rectTransform.sizeDelta = new Vector2(width, height);
+            return divider;
+        }
+
         /// <summary>화면 위(top) 또는 아래를 가로로 덮는 어두운 띠. 3D 화면 위 글자를 읽기 쉽게 한다.</summary>
         public static Image CreateShadeBand(string name, Transform parent, bool top, float height)
         {
@@ -266,10 +305,12 @@ namespace BoneBreaker
 
         private const string BoneFrameName = "LevelUpCardBoneFrame";   // 04.Art/UI/LevelUp/Resources
         private const float BoneFrameMultiplier = 2.4f;                 // 테두리 약 50 UI
-        private const string SlotFrameName = "HUD_PlateFrame";          // 04.Art/UI/HUD/Resources
-        private const float SlotFrameMultiplier = 16f;                  // 약 6 UI (스킬 칸과 같게)
+        // 버튼·결과 기록 칸 테두리: 카드 돌 테두리에서 모서리 뼈를 뺀 질감 있는 그림 ([F] 키·경험치 바와 같다).
+        // 작게 반복되는 칸(HUD 스킬 칸, 직업 선택 스킬 칸)은 이 함수를 쓰지 않고 밋밋한 돌 액자(HUD_PlateFrame) 그대로
+        private const string SlotFrameName = "HUD_KeyFrame";            // 04.Art/UI/HUD/Resources
+        private const float SlotFrameMultiplier = 8.7f;                 // 9-slice 96 ÷ 8.7 ≈ 11 UI (버튼 높이 70에 맞춘 두께)
         private const float StoneInset = 14f;   // 돌 테두리 안쪽으로 돌결 판이 들어가는 정도
-        private const float SlotInset = 5f;     // 칸 테두리 안쪽 어두운 바탕
+        private const float SlotInset = 9f;     // 칸 테두리 안쪽 어두운 바탕 (돌 띠 약 8 안쪽부터 덮는다)
 
         /// <summary>
         /// 인게임 HUD와 같은 돌 판: 스킬바의 돌결 판 위에 미니맵과 같은 돌 테두리를 얹는다. 반환값은 판(바깥) 이미지이고,
@@ -312,7 +353,7 @@ namespace BoneBreaker
         public static Image CreateSlot(string name, Transform parent, Vector2 position, Vector2 size)
         {
             UIThemeData theme = Theme;
-            // 스킬 칸과 같은 돌 액자(HUD_PlateFrame)를 얇게. 그림이 없으면 테마 칸 테두리
+            // 질감 있는 카드 돌 테두리(뼈 없는 버전). 그림이 없으면 테마 칸 테두리
             Sprite stone = Resources.Load<Sprite>(SlotFrameName);
             Image frame = CreateImage(name, parent, stone != null ? stone : theme.SlotFrame != null ? theme.SlotFrame : theme.Frame, stone != null ? Color.white : theme.StoneTint);
             if (stone != null)
@@ -328,7 +369,7 @@ namespace BoneBreaker
             return frame;
         }
 
-        /// <summary>스킬 칸 테두리 버튼. 마우스를 올리면 테두리가 체력 구슬의 붉은색이 되고 살짝 커진다.</summary>
+        /// <summary>스킬 칸 테두리 버튼. 마우스를 올리면 테두리가 제목과 같은 금색(Accent)이 되고 살짝 커진다.</summary>
         public static Button CreateButton(string label, Transform parent, Vector2 position, UnityAction onClick)
         {
             UIThemeData theme = Theme;
@@ -337,7 +378,7 @@ namespace BoneBreaker
             Button button = frame.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
             button.onClick.AddListener(onClick);
-            frame.gameObject.AddComponent<UIHoverFrame>().Setup(frame, frame.color, theme.HudRed, theme.HoverScale);
+            frame.gameObject.AddComponent<UIHoverFrame>().Setup(frame, frame.color, theme.Accent, theme.HoverScale);
 
             Text text = CreateText("Label", frame.rectTransform, label, theme.ButtonSize, theme.Text, FontStyle.Bold);
             Stretch(text.rectTransform);

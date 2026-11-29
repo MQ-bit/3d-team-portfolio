@@ -29,17 +29,18 @@ namespace BoneBreaker
         private const float FlashSeconds = 0.5f;           // 무리를 막아 새로 찬 칸이 잠깐 밝게 빛난다
         private static readonly Vector2 BarSize = new Vector2(520f, 22f);
         private const float BarBorder = 4f;                // 틀 안쪽으로 막대를 들이는 양 (틀은 막대 크기 안에 그려 위 특수 몬스터 체력 바와 겹치지 않는다)
-        private const float DividerWidth = 3f;
+        private static readonly Vector2 JointSize = new Vector2(14f, 34f);   // 무리 경계 뼈 마디 (막대 높이 22보다 위아래로 6씩 나온다)
+        private static Sprite _jointSprite;
         private const float FrameMultiplier = 20f;         // 돌 액자(9-slice 96) 두께 배율: 96 ÷ 20 ≈ 5px (스킬 칸 테두리와 같은 결)
         private static readonly Color FrameTint = Color.white;
         private static readonly Color BarBackColor = new Color(0.06f, 0.05f, 0.045f, 0.95f);
-        private static readonly Color DividerColor = new Color(0f, 0f, 0f, 0.9f);
         private static readonly Color FlashColor = new Color(1f, 0.9f, 0.75f, 0.85f);
         private static readonly Color ShadeColor = new Color(0f, 0f, 0f, 0.45f);
         private const float FinalShadeAlpha = 0.68f;
         // 빨강: 원색 대신 HUD 빨강을 뼈색 쪽으로 조금 눌러 쓴다. 마지막 습격은 더 짙게
         private const float RedBlend = 0.75f;
         private const float FinalRedBlend = 0.95f;
+        private static readonly Color WaveMidColor = new Color(1f, 0.55f, 0.22f);   // 중간 무리 주황
         private static readonly Vector2 TitlePosition = new Vector2(0f, -170f);
         private const float TitleWordHeight = 120f;       // 제목 뼈 글자 그림 높이 (글자 72px 자리, 아래 무리 글자와 겹치지 않게)
 
@@ -58,6 +59,7 @@ namespace BoneBreaker
         private CanvasGroup _statusGroup;
         private RectTransform _barInner;
         private RectTransform _barFill;
+        private Image _barFillImage;
         private readonly System.Collections.Generic.List<Image> _dividers = new System.Collections.Generic.List<Image>();
         private bool _statusOn;
         private float _hideAt = float.PositiveInfinity;
@@ -73,15 +75,25 @@ namespace BoneBreaker
             RaidWaveBanner banner = _instance;
             banner._final = wave == total;
             UIKit.SetWord(banner._title, banner._titleArt, banner._final ? "RaidFinal_EN" : "Raid_EN", banner._final ? "마지막 습격!" : "습격!");
-            Color red = Red(banner._final ? FinalRedBlend : RedBlend);
-            banner._title.color = red;
-            // 무리 번호만 제목 빨강으로
-            banner._sub.text = $"무리 <color=#{ColorUtility.ToHtmlStringRGB(red)}>{wave}</color> / {total}";
+            // 진행도에 따라 글자색이 달라진다: 첫 무리 금색 → 중간 주황 → 마지막 짙은 빨강 (점점 위급해진다)
+            Color tone = WaveColor(wave, total);
+            banner._title.color = tone;   // 뼈 글자 그림이 없을 때 쓰는 글자
+            banner._sub.text = $"무리 {wave} / {total}";   // "무리"·번호·전체 수 모두 같은 진행도 색
+            banner._sub.color = tone;
             banner._shade.color = new Color(ShadeColor.r, ShadeColor.g, ShadeColor.b, banner._final ? FinalShadeAlpha : ShadeColor.a);
             banner._shownAt = Time.unscaledTime;
         }
 
         private static Color Red(float blend) => Color.Lerp(UIKit.Theme.Text, UIKit.Theme.HudRed, blend);
+
+        // 무리 진행도(0 = 첫 무리, 1 = 마지막)에 따른 글자색: 금색(Accent) → 주황 → 빨강
+        private static Color WaveColor(int wave, int total)
+        {
+            float progress = total > 1 ? Mathf.Clamp01((wave - 1f) / (total - 1f)) : 1f;
+            return progress < 0.5f
+                ? Color.Lerp(UIKit.Theme.Accent, WaveMidColor, progress * 2f)
+                : Color.Lerp(WaveMidColor, Red(FinalRedBlend), (progress - 0.5f) * 2f);
+        }
 
         /// <summary>습격 중 상단 진행 막대를 켜고, 막은 무리 수(cleared / total)만큼 채운다.</summary>
         public static void SetStatus(int cleared, int total)
@@ -104,6 +116,8 @@ namespace BoneBreaker
             }
 
             float target = total > 0 ? Mathf.Clamp01((float)cleared / total) : 0f;
+            // 지금 막고 있는 무리의 색 (다 막았으면 마지막 색)
+            banner._barFillImage.color = WaveColor(Mathf.Min(cleared + 1, total), total);
             if (target > banner._targetFill)
             {
                 // 새로 막은 칸(이전 목표 ~ 새 목표)을 잠깐 밝힌다
@@ -156,7 +170,7 @@ namespace BoneBreaker
             _statusGroup.blocksRaycasts = false;
             Image back = UIKit.CreateImage("Bar", _statusGroup.transform, null, BarBackColor);
             // 특수 몬스터 체력 바(UI_TargetBar, 위에서 24~78, 틀까지 ~91)와 겹치지 않게 그 아래
-            Place(back.rectTransform, new Vector2(0f, -100f), BarSize);
+            Place(back.rectTransform, new Vector2(0f, -112f), BarSize);   // 뼈 마디(위아래 6씩 삐져나옴)까지 체력 바 틀에 가리지 않게 조금 더 아래
             // 하단 HUD 스킬 칸과 같은 돌 액자를 막대 크기 안에 두른다. 채움보다 먼저 만들어 채움이 틀 안쪽을 덮는다 (그림이 없으면 틀 없이)
             Sprite card = Resources.Load<Sprite>("HUD_PlateFrame");
             if (card != null)
@@ -170,10 +184,10 @@ namespace BoneBreaker
 
             _barInner = (RectTransform)UIKit.CreateImage("Inner", back.transform, null, Color.clear).transform;
             UIKit.Stretch(_barInner, BarBorder);
-            // 위가 조금 밝은 빨강 (평면 원색 대신)
-            Color fillRed = Red(RedBlend);
-            Sprite gradient = UI_StarShine.DrawSprite(32, (x, y) => Color.Lerp(new Color(fillRed.r * 0.75f, fillRed.g * 0.75f, fillRed.b * 0.75f, 1f), Color.Lerp(fillRed, Color.white, 0.25f), (y + 1f) * 0.5f));
-            Image fill = UIKit.CreateImage("Fill", _barInner, gradient, Color.white);
+            // 위가 조금 밝은 명암만 그린 흰 막대에 진행도 색(글자와 같은 금색 → 주황 → 빨강)을 입힌다 (SetStatus)
+            Sprite gradient = UI_StarShine.DrawSprite(32, (x, y) => Color.Lerp(new Color(0.72f, 0.72f, 0.72f, 1f), Color.white, (y + 1f) * 0.5f));
+            Image fill = UIKit.CreateImage("Fill", _barInner, gradient, Red(RedBlend));
+            _barFillImage = fill;
             _barFill = fill.rectTransform;
             _barFill.anchorMin = Vector2.zero;
             _barFill.anchorMax = new Vector2(0f, 1f);
@@ -205,15 +219,39 @@ namespace BoneBreaker
             _dividers.Clear();
             for (int i = 1; i < total; i++)
             {
-                Image divider = UIKit.CreateImage("Divider", _barInner, null, DividerColor);
+                // 무리 경계: 막대 위아래로 살짝 삐져나온 뼈 마디 (타이틀·미니맵 뼈 장식과 같은 상아색)
+                _jointSprite ??= UI_StarShine.DrawSprite(64, JointPixel);
+                Image divider = UIKit.CreateImage("BoneJoint", _barInner, _jointSprite, Color.white);
                 RectTransform rect = divider.rectTransform;
-                rect.anchorMin = new Vector2((float)i / total, 0f);
-                rect.anchorMax = new Vector2((float)i / total, 1f);
+                rect.anchorMin = new Vector2((float)i / total, 0.5f);
+                rect.anchorMax = new Vector2((float)i / total, 0.5f);
                 rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.sizeDelta = new Vector2(DividerWidth, 0f);
+                rect.sizeDelta = JointSize;
                 rect.anchoredPosition = Vector2.zero;
+                divider.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.7f);
                 _dividers.Add(divider);
             }
+        }
+
+        // 세로로 선 뼈 마디: 위아래 둥근 관절 두 쌍과 가운데 대. 상아색에 왼쪽 위가 밝은 명암, 짙은 외곽
+        private static Color JointPixel(float x, float y)
+        {
+            float d = Mathf.Abs(x) - 0.42f;                                   // 가운데 대
+            foreach (float cy in new[] { 0.62f, -0.62f })
+            {
+                foreach (float cx in new[] { -0.42f, 0.42f })
+                {
+                    float knob = Mathf.Sqrt((x - cx) * (x - cx) * 1.4f + (y - cy) * (y - cy) * 4f) - 0.55f;
+                    d = Mathf.Min(d, knob);
+                }
+            }
+
+            float alpha = Mathf.Clamp01(-d * 24f);
+            float light = Mathf.Clamp01(0.75f + (y - x) * 0.18f);
+            var bone = new Color(0.93f * light, 0.86f * light, 0.70f * light);
+            bone = Color.Lerp(new Color(0.35f, 0.28f, 0.2f), bone, Mathf.Clamp01(-d * 10f));   // 가장자리 짙은 테
+            bone.a = alpha;
+            return bone;
         }
 
         private static void Place(RectTransform rect, Vector2 position, Vector2 size)

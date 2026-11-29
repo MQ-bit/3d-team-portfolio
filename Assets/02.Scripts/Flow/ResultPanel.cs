@@ -26,6 +26,8 @@ namespace BoneBreaker
         private const float SplashFadeSeconds = 0.4f;
         private const float SplashStartScale = 1.4f;
         private static readonly Vector2 SplashSize = new Vector2(1100f, 330f);
+        private const float SplashRaise = 120f;         // 결말 글자(ESCAPED!·GAME OVER)를 화면 가운데보다 올리는 거리 (px)
+        private const float DividerBoneHeight = 24f;     // 부제 밑 뼈 구분선 굵기 (폭은 판의 60%)
         private static readonly Vector2 TileSize = new Vector2(190f, 110f);
         private static readonly string[] TileLabels = { "처치", "도달 레벨", "플레이 시간", "동료 점수" };
 
@@ -59,11 +61,11 @@ namespace BoneBreaker
             UIThemeData theme = UIKit.Theme;
             _summary = summary;
             _title.text = title;
-            // 탈출 성공은 금빛, 게임 오버는 체력 구슬의 붉은색. 제목 뒤 빛과 구분선도 같은 색
+            // 탈출 성공은 금빛, 게임 오버는 체력 구슬의 붉은색. 제목 뒤 빛도 같은 색
             Color tone = cleared ? theme.Accent : theme.HudRed;
             _title.color = tone;
             _titleGlow.color = new Color(tone.r, tone.g, tone.b, 0.22f);
-            _divider.color = new Color(tone.r, tone.g, tone.b, 0.5f);
+            // 뼈 구분선은 뼈색 그대로 둔다 (결과 색은 제목과 뒤 빛이 맡는다)
             _subtitle.text = Comment(summary, cleared);
             // 동료 점수 근거를 칸 이름 아래에 작게 적는다
             _scoreDetail.text = summary.CompanionScore >= 0
@@ -75,6 +77,8 @@ namespace BoneBreaker
             // 판보다 먼저 결말 글자(뼈 글자 그림)만 화면 가운데에 혼자 크게 띄운다. 그림이 없으면 판이 바로 뜬다
             Sprite splash = Resources.Load<Sprite>(cleared ? "Word_EscapeSuccess_EN" : "Word_GameOver_EN");   // 영어 ESCAPED! / GAME OVER
             _splash.sprite = splash;
+            // 결말 글자는 화면 가운데보다 위에 띄운다 (가운데면 낮아 보인다). ESCAPED!·GAME OVER 같은 높이
+            _splash.rectTransform.anchoredPosition = new Vector2(0f, SplashRaise);
             _splashGroup.gameObject.SetActive(splash != null);
             _splashGroup.alpha = 0f;
             _splashAt = Time.unscaledTime;
@@ -213,7 +217,7 @@ namespace BoneBreaker
             _subtitle = UIKit.CreateText("Comment", box, string.Empty, theme.BodySize - 2, theme.SubText);
             UIKit.Place(_subtitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 128f), new Vector2(PanelSize.x - 60f, 44f));
 
-            _divider = UIKit.CreateDivider(box, PanelSize.x * 0.6f, 0.4f);
+            _divider = UIKit.CreateBoneDivider(box, DividerBoneHeight, PanelSize.x * 0.6f);   // 가는 색 줄 대신 타이틀 메뉴와 같은 뼈
             UIKit.Place(_divider.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 98f), _divider.rectTransform.sizeDelta);
 
             float gap = 26f;

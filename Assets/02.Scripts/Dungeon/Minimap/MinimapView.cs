@@ -31,19 +31,21 @@ namespace BoneBreaker
         // 펼치기 연출 값 (실제 시간 기준, 멈춘 동안 돈다): 막이 깔리고 → 종이가 가운데에서 좌우로 펴지고 → 잉크가 왼쪽부터 번지고 → 제목이 콕 찍힌다.
         // 닫을 때는 종이가 다시 가운데로 말리며 사라진다
         private const float FullMapFadeSeconds = 0.12f;
-        private const float FullMapUnrollSeconds = 0.32f;
-        private const float FullMapInkDelay = 0.22f;
-        private const float FullMapInkSeconds = 0.38f;
+        private const float FullMapUnrollSeconds = 0.75f;   // 양피지가 위에서 아래로 풀리는 시간 (천천히, 튕김 없이)
+        private const float FullMapInkDelay = 0.35f;        // 종이가 반쯤 내려왔을 때부터 잉크가 위에서 번진다
+        private const float FullMapInkSeconds = 0.6f;
         private const float FullMapTitleDelay = 0.26f;
         private const float FullMapTitleSeconds = 0.18f;
         private const float FullMapCloseSeconds = 0.16f;
         private const float FullMapRolledWidth = 0.04f;   // 말려 있을 때 종이 높이 비율 (위아래 두루마리 축이 위쪽에 모인다)
         private const float RollerWidth = 34f;            // 두루마리 축 굵기 (px)
+        private const float FullMapTitleBoneHeight = 22f; // "지도" 제목 밑 뼈 구분선 굵기
+        private const float FullMapTitleBoneOffset = 2f;  // 제목 칸 아래 끝 기준 뼈 높이 (글자 바로 밑에 붙게. 칸 아래쪽은 글자 없는 여백)
+        private const float FullMapTitleBoneExtra = 70f;  // 뼈 길이 = 제목 글자 폭 + 이만큼 (양쪽 35씩)
+        private const float ParchmentCurlHeight = 22f;    // 펴지는 동안 아래 끝에 보이는 말린 양피지 굵기
         private const float RollerShadowHeight = 26f;     // 축이 종이에 드리우는 그늘 폭 (px)
         private static readonly Vector2 RollerKnobSize = new Vector2(28f, 52f);   // 축 끝 청동 손잡이 (축 길이 방향, 굵기 방향)
         private const float RollerOverhang = 26f;         // 축이 종이 좌우로 튀어나온 길이 (끝에 청동 마개)
-        private const float FullMapTilt = 4f;             // 펴지기 시작할 때 기울기 (도)
-        private const float FullMapDrop = 40f;            // 펴지며 내려앉는 거리 (px)
         // 종이 위 지도를 갈색 잉크처럼 물들인다 (미니맵은 그대로)
         private static readonly Color FullMapInk = new Color(0.62f, 0.46f, 0.32f, 1f);
         private static readonly Color FullMapShadow = new Color(0f, 0f, 0f, 0.6f);
@@ -84,6 +86,7 @@ namespace BoneBreaker
         private CanvasGroup _fullGroup;
         private RectTransform _fullSheet;
         private float _fullPageHeight;
+        private Image _fullCurl;
         private RectMask2D _fullInk;
         private RectTransform _fullTitle;
         private float _fullSheetY;
@@ -331,6 +334,7 @@ namespace BoneBreaker
                 float e = c * c;
                 _fullGroup.alpha = 1f - e;
                 SetSheetHeight(Mathf.Lerp(1f, FullMapRolledWidth, e));
+                _fullCurl.color = WithCurlAlpha(e);
                 _fullSheet.localScale = new Vector3(1f, Mathf.Lerp(1f, 0.94f, e), 1f);
                 if (c >= 1f)
                 {
@@ -343,12 +347,14 @@ namespace BoneBreaker
             _fullGroup.alpha = Mathf.Clamp01(t / FullMapFadeSeconds);
 
             float u = Mathf.Clamp01(t / FullMapUnrollSeconds);
-            float settle = 1f - (1f - u) * (1f - u);
-            // 세로 두루마리(족자): 위 축은 그대로, 아래 축이 굴러 내려가며 펴진 높이만큼 종이가 보인다
-            SetSheetHeight(Mathf.LerpUnclamped(FullMapRolledWidth, 1f, EaseOutBack(u)));
-            _fullSheet.localScale = new Vector3(1f, Mathf.Lerp(0.94f, 1f, u), 1f);
-            _fullSheet.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(FullMapTilt, 0f, settle));
-            _fullSheet.anchoredPosition = new Vector2(0f, _fullSheetY + FullMapDrop * (1f - settle));
+            // 양피지: 위 막대는 제자리, 종이가 위에서 아래로 부드럽게 풀려 내려온다 (기울기·튕김·옆 이동 없이: 옆에서 튀어나오는 느낌을 뺀다).
+            // 처음은 빠르고 끝에서 천천히 멈춘다. 아래 끝 말린 부분은 다 펴질수록 사라진다
+            float unroll = 1f - Mathf.Pow(1f - u, 3f);
+            SetSheetHeight(Mathf.Lerp(FullMapRolledWidth, 1f, unroll));
+            _fullCurl.color = WithCurlAlpha(1f - Mathf.SmoothStep(0.6f, 1f, u));
+            _fullSheet.localScale = Vector3.one;
+            _fullSheet.localRotation = Quaternion.identity;
+            _fullSheet.anchoredPosition = new Vector2(0f, _fullSheetY);
 
             // 잉크 번짐: 아래를 가린 높이를 줄여 위부터 드러낸다 (종이가 펴지는 방향과 같게)
             float ink = Mathf.Clamp01((t - FullMapInkDelay) / FullMapInkSeconds);
@@ -406,6 +412,22 @@ namespace BoneBreaker
             float k = Mathf.InverseLerp(-1f, 1f, y);
             return new Color(0.18f, 0.10f, 0.04f, k * k * 0.55f);
         });
+
+        private static Sprite _parchmentCurl;
+
+        // 말린 양피지 끝 (가로로 긴 원통): 종이색에 위아래로 둥근 명암, 아래쪽 짙은 테
+        private static Sprite ParchmentCurlSprite => _parchmentCurl ??= UI_StarShine.DrawSprite(64, (x, y) =>
+        {
+            float round = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
+            float light = 0.62f + 0.38f * round + Mathf.Clamp01(1f - Mathf.Abs(y - 0.35f) * 5f) * 0.12f;
+            var paper = new Color(0.91f * light, 0.82f * light, 0.64f * light);
+            paper = Color.Lerp(paper, new Color(0.45f, 0.32f, 0.18f), Mathf.Clamp01((-y - 0.7f) * 4f));
+            float ends = Mathf.Clamp01((1f - Mathf.Abs(x)) * 40f);
+            paper.a = Mathf.Clamp01((1f - Mathf.Abs(y)) * 20f) * ends;
+            return paper;
+        });
+
+        private static Color WithCurlAlpha(float alpha) => new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
 
         private void SetSheetHeight(float ratio)
         {
@@ -495,18 +517,16 @@ namespace BoneBreaker
             _fullInk.transform.SetParent(page.rectTransform, false);
             UIKit.Place(_fullInk.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, mapSize);
 
-            // 축 그늘: 펴진 칸의 위아래 끝(=축 자리)에 붙어 종이 위로 진다. 아래 그늘은 아래 축과 같이 내려간다
-            foreach (float side in new[] { 1f, 0f })
+            // 위 축 그늘: 펴진 칸 위 끝(=축 자리)에 붙어 종이 위로 진다
             {
-                Image shade = UIKit.CreateImage(side > 0.5f ? "RollerShadeTop" : "RollerShadeBottom", clip, RollerShadeSprite, Color.white);
+                Image shade = UIKit.CreateImage("RollerShadeTop", clip, RollerShadeSprite, Color.white);
                 shade.raycastTarget = false;
                 RectTransform rect = shade.rectTransform;
-                rect.anchorMin = new Vector2(0f, side);
-                rect.anchorMax = new Vector2(1f, side);
-                rect.pivot = new Vector2(0.5f, side);
+                rect.anchorMin = new Vector2(0f, 1f);
+                rect.anchorMax = Vector2.one;
+                rect.pivot = new Vector2(0.5f, 1f);
                 rect.sizeDelta = new Vector2(0f, RollerShadowHeight);
                 rect.anchoredPosition = Vector2.zero;
-                rect.localScale = new Vector3(1f, side > 0.5f ? 1f : -1f, 1f);   // 아래 그늘은 뒤집어 축 쪽이 짙게
             }
 
             RawImage map = new GameObject("Map", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
@@ -521,11 +541,16 @@ namespace BoneBreaker
             layer.SetParent(_fullInk.transform, false);
             UIKit.Stretch(layer);
 
-            // 두루마리 축: 판(펴진 높이)의 위아래 끝에 붙는다 (아래 축이 굴러 내려간다). 끝에 청동 마개.
+            // 펴지는 동안 종이 아래 끝에 남아 있는 말린 양피지 (다 펴지면 사라진다). 종이가 위에서 아래로 풀려 내려오는 느낌
+            _fullCurl = UIKit.CreateImage("Curl", _fullSheet, ParchmentCurlSprite, Color.white);
+            _fullCurl.raycastTarget = false;
+            UIKit.Place(_fullCurl.rectTransform, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(pageSize.x - 6f, ParchmentCurlHeight));
+
+            // 위 축 하나만 단다 (양피지를 거는 막대). 끝에 청동 마개.
             // 축 그림은 세로로 그려 두었으니 -90도 돌려 눕힌다 (밝은 면이 위로 온다)
-            foreach (float side in new[] { 1f, 0f })
             {
-                Image roller = UIKit.CreateImage(side > 0.5f ? "RollerTop" : "RollerBottom", _fullSheet, RollerSprite, Color.white);
+                const float side = 1f;
+                Image roller = UIKit.CreateImage("RollerTop", _fullSheet, RollerSprite, Color.white);
                 roller.raycastTarget = false;
                 UIKit.Place(roller.rectTransform, new Vector2(0.5f, side), Vector2.zero, new Vector2(RollerWidth, pageSize.x + RollerOverhang * 2f));
                 roller.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -90f);
@@ -542,6 +567,9 @@ namespace BoneBreaker
             Text title = UIKit.CreateTitle("Title", root, "지도", theme.HeadingSize);
             UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(600f, 70f));
             _fullTitle = title.rectTransform;
+            // 제목 밑 뼈 구분선: 제목 아래 끝(-85)과 두루마리 위 축 사이. 제목과 같이 콕 찍히게 제목의 자식으로 둔다
+            Image titleBone = UIKit.CreateBoneDivider(title.rectTransform, FullMapTitleBoneHeight, title.preferredWidth + FullMapTitleBoneExtra);
+            UIKit.Place(titleBone.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, FullMapTitleBoneOffset), titleBone.rectTransform.sizeDelta);
             _fullGroup = group;
             Text hint = UIKit.CreateText("Hint", root, "M, 클릭 또는 Esc로 닫기", theme.SmallSize, theme.SubText);
             UIKit.Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(600f, 36f));
