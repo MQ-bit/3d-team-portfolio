@@ -18,10 +18,13 @@ namespace BoneBreaker
         private const float RowLabelX = -230f;
         private const float RowControlX = 110f;
         private const float SliderWidth = 360f;
-        private const float SliderHeight = 22f;
+        private const float SliderHeight = 16f;
         private const float HandleSize = 40f;   // 손잡이가 움직이는 칸 (막대 양 끝에서 이 절반만큼 안쪽까지)
-        private const float DiamondSize = 24f;
-        private const int TickCount = 10;
+        private const float KnobSize = 30f;     // 뼈 마디 손잡이 지름
+        private const int TickCount = 4;        // 25·50·75%에만 옅은 눈금
+        private const float TrackFrameMultiplier = 24f;   // 홈 둘레 돌 액자(HUD_PlateFrame 96 ÷ 24 = 4px)
+        private static readonly Color TrackColor = new Color(0.07f, 0.06f, 0.055f, 1f);
+        private static Sprite _knob;
         // 게임 중 Esc 메뉴와 같은 크기의 버튼 (판은 UIKit 공용 뼈 카드 판)
         private static readonly Vector2 ButtonSize = new Vector2(280f, 70f);
         private static readonly Color FillColor = new Color(0.95f, 0.76f, 0.36f);        // 버튼 호버·[F] 게이지와 같은 금색 (체력 빨강은 입력 막대와 안 맞는다)
@@ -135,33 +138,40 @@ namespace BoneBreaker
         // 채움은 막대 왼쪽 끝에서 손잡이 가운데까지 빈틈없이 찬다 (채움 칸을 손잡이 칸과 같게 두고, 채움을 왼쪽으로 손잡이 반만큼 늘린다)
         private static Slider CreateSlider(RectTransform box, Vector2 position)
         {
-            UIThemeData theme = UIKit.Theme;
             var go = new GameObject("Slider", typeof(RectTransform), typeof(Slider));
             go.transform.SetParent(box, false);
             var rect = (RectTransform)go.transform;
             UIKit.Place(rect, new Vector2(0.5f, 0.5f), position, new Vector2(SliderWidth, HandleSize));
 
-            // 홈: 어두운 바탕 + 돌 테두리 + 안쪽 그림자
-            Image track = UIKit.CreateImage("Track", rect, null, theme.SlotFill);
+            // 홈: 어두운 바탕 + 스킬 칸과 같은 얇은 돌 액자 + 위쪽 안 그림자 (파인 홈처럼)
+            Image track = UIKit.CreateImage("Track", rect, null, TrackColor);
             track.raycastTarget = true;   // 막대 아무 곳이나 눌러도 움직인다
             UIKit.Place(track.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(SliderWidth, SliderHeight));
-            track.gameObject.AddComponent<Outline>().effectColor = new Color(theme.StoneTint.r, theme.StoneTint.g, theme.StoneTint.b, 0.6f);
-            Image inset = UIKit.CreateImage("Inset", track.rectTransform, null, new Color(0f, 0f, 0f, 0.35f));
-            UIKit.Place(inset.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -3f), new Vector2(SliderWidth, 6f));
+            Image inset = UIKit.CreateImage("Inset", track.rectTransform, null, new Color(0f, 0f, 0f, 0.45f));
+            UIKit.Place(inset.rectTransform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(SliderWidth, 4f));
 
             // 채움: 손잡이와 같은 칸에서, 왼쪽으로 손잡이 반만큼 늘려 막대 왼쪽 끝부터 찬다
             var fillArea = new GameObject("FillArea", typeof(RectTransform));
             fillArea.transform.SetParent(rect, false);
             var fillAreaRect = (RectTransform)fillArea.transform;
-            UIKit.Place(fillAreaRect, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(SliderWidth - HandleSize, SliderHeight));
-            Image fill = UIKit.CreateImage("Fill", fillAreaRect, null, FillColor);
+            // 손잡이가 홈 양 끝까지 가므로 채움 칸도 홈 전체 (0%면 빈 홈, 100%면 끝까지 꽉 찬다)
+            UIKit.Place(fillAreaRect, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(SliderWidth, SliderHeight));
+            // 채움: 미니맵 밑 진행 막대와 같은 질감(위 빛줄·아래로 짙어지는 명암·가로 결)의 금색
+            Image fill = UIKit.CreateImage("Fill", fillAreaRect, UIKit.BarFill, FillColor);
             UIKit.Stretch(fill.rectTransform);
-            fill.rectTransform.offsetMin = new Vector2(-HandleSize * 0.5f, 0f);
+            fill.rectTransform.offsetMin = Vector2.zero;
             fill.rectTransform.offsetMax = Vector2.zero;
-            Image shine = UIKit.CreateImage("Shine", fill.rectTransform, null, new Color(1f, 1f, 1f, 0.18f));   // 윗면 빛
-            shine.rectTransform.anchorMin = new Vector2(0f, 0.55f);
-            shine.rectTransform.anchorMax = Vector2.one;
-            shine.rectTransform.offsetMin = shine.rectTransform.offsetMax = Vector2.zero;
+
+            // 홈 둘레 돌 액자는 채움 위에 얹어 끝이 깔끔하게 (속은 비운다)
+            Sprite plate = Resources.Load<Sprite>("HUD_PlateFrame");
+            if (plate != null)
+            {
+                Image frame = UIKit.CreateImage("Frame", rect, plate, Color.white);
+                frame.type = Image.Type.Sliced;
+                frame.fillCenter = false;
+                frame.pixelsPerUnitMultiplier = TrackFrameMultiplier;
+                UIKit.Place(frame.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(SliderWidth + 6f, SliderHeight + 6f));
+            }
 
             // 10% 눈금 (채움 위에 새긴 홈, 50%는 길게)
             var ticks = new GameObject("Ticks", typeof(RectTransform));
@@ -170,9 +180,9 @@ namespace BoneBreaker
             UIKit.Stretch(ticksRect);
             for (int i = 1; i < TickCount; i++)
             {
-                Image tick = UIKit.CreateImage("Tick", ticksRect, null, new Color(0f, 0f, 0f, 0.45f));
-                float x = -SliderWidth * 0.5f + HandleSize * 0.5f + (SliderWidth - HandleSize) * i / TickCount;
-                UIKit.Place(tick.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 0f), new Vector2(2f, i == TickCount / 2 ? SliderHeight : SliderHeight * 0.55f));
+                Image tick = UIKit.CreateImage("Tick", ticksRect, null, new Color(0f, 0f, 0f, 0.35f));
+                float x = -SliderWidth * 0.5f + SliderWidth * i / TickCount;
+                UIKit.Place(tick.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 0f), new Vector2(2f, SliderHeight - 6f));
             }
 
             // 손잡이: 마름모 (45도 돌린 네모) + 어두운 테두리 + 붉은 심
@@ -180,17 +190,16 @@ namespace BoneBreaker
             handleArea.transform.SetParent(rect, false);
             var handleAreaRect = (RectTransform)handleArea.transform;
             UIKit.Stretch(handleAreaRect);
-            handleAreaRect.offsetMin = new Vector2(HandleSize * 0.5f, 0f);
-            handleAreaRect.offsetMax = new Vector2(-HandleSize * 0.5f, 0f);
+            handleAreaRect.offsetMin = Vector2.zero;   // 손잡이 가운데가 홈 양 끝까지 간다 (뼈 마디가 끝에 반쯤 걸친다)
+            handleAreaRect.offsetMax = Vector2.zero;
             Image handle = UIKit.CreateImage("Handle", handleAreaRect, null, Color.clear);
             handle.raycastTarget = true;
             handle.rectTransform.sizeDelta = new Vector2(HandleSize, 0f);
-            Image diamond = UIKit.CreateImage("Diamond", handle.rectTransform, null, theme.Accent);
-            UIKit.Place(diamond.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(DiamondSize, DiamondSize));
-            diamond.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-            diamond.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
-            Image core = UIKit.CreateImage("Core", diamond.rectTransform, null, theme.HudRed);
-            UIKit.Place(core.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(DiamondSize * 0.4f, DiamondSize * 0.4f));
+            // 손잡이: 상아색 둥근 뼈 마디 (왼쪽 위가 밝은 명암, 짙은 테두리)
+            _knob ??= UI_StarShine.DrawSprite(64, KnobPixel);
+            Image knob = UIKit.CreateImage("Knob", handle.rectTransform, _knob, Color.white);
+            UIKit.Place(knob.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(KnobSize, KnobSize));
+            knob.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.6f);
 
             Slider slider = go.GetComponent<Slider>();
             slider.fillRect = fill.rectTransform;
@@ -201,6 +210,18 @@ namespace BoneBreaker
             slider.maxValue = 1f;
             slider.transition = Selectable.Transition.None;
             return slider;
+        }
+
+        // 둥근 뼈 마디: 상아색, 왼쪽 위 밝은 빛, 가장자리 짙은 갈색 테
+        private static Color KnobPixel(float x, float y)
+        {
+            float r = Mathf.Sqrt(x * x + y * y);
+            float light = Mathf.Clamp01(0.78f + (y - x) * 0.22f - r * 0.18f);
+            float highlight = Mathf.Clamp01(1f - Mathf.Sqrt((x + 0.32f) * (x + 0.32f) + (y - 0.36f) * (y - 0.36f)) * 3.2f) * 0.25f;
+            var bone = new Color(0.95f * light + highlight, 0.88f * light + highlight, 0.72f * light + highlight);
+            bone = Color.Lerp(bone, new Color(0.33f, 0.24f, 0.15f), Mathf.Clamp01((r - 0.78f) * 9f));
+            bone.a = Mathf.Clamp01((1f - r) * 30f);
+            return bone;
         }
     }
 }
