@@ -5,7 +5,9 @@ using UnityEngine.UI;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 설정 화면 (타이틀에서 연다). 전체 소리 막대와 화면 모드(전체 화면 / 창 모드) 버튼을 화면 공통 스타일(UITheme)로 만든다.
+    /// 설정 화면 (타이틀·일시정지에서 연다). 배경음악·효과음 소리 막대를 화면 공통 스타일(UITheme)로 만든다.
+    /// 11/29 (송재현): 전체 소리 하나 → 배경음악·효과음 둘로 나누고, 화면 모드는 뺐다. 막대는 채움이 왼쪽 끝부터 손잡이까지 빈틈없이 차고,
+    /// 10% 눈금이 새겨진 돌 홈 + 윗면이 밝은 붉은 채움 + 마름모 손잡이로 바꿨다.
     /// 값은 GameSettings가 저장·적용한다. 닫기 버튼이나 Esc로 닫는다. 배치·크기는 연출 값이다.
     /// </summary>
     public class UI_SettingsPanel : MonoBehaviour
@@ -16,18 +18,19 @@ namespace BoneBreaker
         private const float RowLabelX = -230f;
         private const float RowControlX = 110f;
         private const float SliderWidth = 360f;
-        private const float SliderHeight = 18f;
-        private const float HandleSize = 40f;
-        // 게임 중 Esc 메뉴와 같은 크기의 버튼, HUD 홈·체력 띠 색의 막대 (판은 UIKit 공용 뼈 카드 판)
+        private const float SliderHeight = 22f;
+        private const float HandleSize = 40f;   // 손잡이가 움직이는 칸 (막대 양 끝에서 이 절반만큼 안쪽까지)
+        private const float DiamondSize = 24f;
+        private const int TickCount = 10;
+        // 게임 중 Esc 메뉴와 같은 크기의 버튼 (판은 UIKit 공용 뼈 카드 판)
         private static readonly Vector2 ButtonSize = new Vector2(280f, 70f);
-        private static readonly Color TrackColor = new Color(0.05f, 0.04f, 0.04f, 1f);   // 스킬 칸 안쪽과 같은 어두운 홈
         private static readonly Color FillColor = new Color(0.95f, 0.76f, 0.36f);        // 버튼 호버·[F] 게이지와 같은 금색 (체력 빨강은 입력 막대와 안 맞는다)
-        private static readonly Color StoneColor = new Color(0.73f, 0.69f, 0.71f);      // 레벨업 카드 돌 톤
 
         private CanvasGroup _group;
-        private Slider _volume;
-        private Text _volumeValue;
-        private Text _screenModeLabel;
+        private Slider _music;
+        private Slider _sfx;
+        private Text _musicValue;
+        private Text _sfxValue;
 
         /// <summary>열려 있으면 true. 뒤 화면이 키 입력을 무시할 때 쓴다.</summary>
         public bool IsOpen => _group != null && _group.gameObject.activeSelf;
@@ -44,9 +47,10 @@ namespace BoneBreaker
 
         public void Open()
         {
-            _volume.SetValueWithoutNotify(GameSettings.MasterVolume);
-            RefreshVolumeText(GameSettings.MasterVolume);
-            RefreshScreenMode();
+            _music.SetValueWithoutNotify(GameSettings.MusicVolume);
+            _sfx.SetValueWithoutNotify(GameSettings.SfxVolume);
+            _musicValue.text = Percent(GameSettings.MusicVolume);
+            _sfxValue.text = Percent(GameSettings.SfxVolume);
             _group.gameObject.SetActive(true);
         }
 
@@ -64,26 +68,21 @@ namespace BoneBreaker
             }
         }
 
-        private void OnVolumeChanged(float value)
+        private void OnMusicChanged(float value)
         {
-            GameSettings.MasterVolume = value;
-            RefreshVolumeText(value);
+            GameSettings.MusicVolume = value;
+            _musicValue.text = Percent(value);
         }
 
-        private void ToggleScreenMode()
+        private void OnSfxChanged(float value)
         {
-            GameSettings.Fullscreen = !GameSettings.Fullscreen;
-            RefreshScreenMode();
+            GameSettings.SfxVolume = value;
+            _sfxValue.text = Percent(value);
         }
 
-        private void RefreshVolumeText(float value)
+        private static string Percent(float value)
         {
-            _volumeValue.text = Mathf.RoundToInt(value * 100f) + "%";
-        }
-
-        private void RefreshScreenMode()
-        {
-            _screenModeLabel.text = GameSettings.Fullscreen ? "전체 화면" : "창 모드";
+            return Mathf.RoundToInt(value * 100f) + "%";
         }
 
         // ---------------------------------------------------------------- 화면 만들기
@@ -103,18 +102,9 @@ namespace BoneBreaker
             Text title = UIKit.CreateTitle("Title", box, "설정", theme.HeadingSize);
             UIKit.Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 162f), new Vector2(PanelSize.x - 120f, 70f));
 
-            // 전체 소리
-            CreateRowLabel(box, "전체 소리", 60f);
-            _volume = CreateSlider(box, new Vector2(RowControlX - 40f, 60f));
-            _volume.onValueChanged.AddListener(OnVolumeChanged);
-            _volumeValue = UIKit.CreateText("VolumeValue", box, "100%", theme.BodySize - 4, theme.Text, FontStyle.Bold);
-            UIKit.Place(_volumeValue.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(RowControlX + SliderWidth * 0.5f + 30f, 60f), new Vector2(110f, 44f));
-
-            // 화면 모드: 누를 때마다 전체 화면 ↔ 창 모드
-            CreateRowLabel(box, "화면 모드", -40f);
-            Button screenMode = UIKit.CreateButton("ScreenMode", box, new Vector2(RowControlX, -40f), ToggleScreenMode);
-            ((RectTransform)screenMode.transform).sizeDelta = ButtonSize;
-            _screenModeLabel = screenMode.GetComponentInChildren<Text>();
+            // 배경음악·효과음 (11/29 송재현: 화면 모드는 뺐다)
+            _music = CreateVolumeRow(box, "배경음악", 55f, OnMusicChanged, out _musicValue);
+            _sfx = CreateVolumeRow(box, "효과음", -35f, OnSfxChanged, out _sfxValue);
 
             Button close = UIKit.CreateButton("닫기", box, new Vector2(0f, -150f), Close);
             ((RectTransform)close.transform).sizeDelta = ButtonSize;
@@ -130,7 +120,19 @@ namespace BoneBreaker
             UIKit.Place(text.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(RowLabelX, y), new Vector2(220f, 44f));
         }
 
-        // HUD 톤 가로 막대: 스킬 칸 같은 어두운 홈(돌 테두리) + 체력 띠의 붉은 채움 + 돌 손잡이
+        private static Slider CreateVolumeRow(RectTransform box, string label, float y, UnityEngine.Events.UnityAction<float> onChanged, out Text value)
+        {
+            UIThemeData theme = UIKit.Theme;
+            CreateRowLabel(box, label, y);
+            Slider slider = CreateSlider(box, new Vector2(RowControlX - 40f, y));
+            slider.onValueChanged.AddListener(onChanged);
+            value = UIKit.CreateText(label + "Value", box, "100%", theme.BodySize - 4, theme.Text, FontStyle.Bold);
+            UIKit.Place(value.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(RowControlX + SliderWidth * 0.5f + 30f, y), new Vector2(110f, 44f));
+            return slider;
+        }
+
+        // 돌에 판 홈(10% 눈금) + 윗면이 밝은 금색 채움 + 마름모 손잡이.
+        // 채움은 막대 왼쪽 끝에서 손잡이 가운데까지 빈틈없이 찬다 (채움 칸을 손잡이 칸과 같게 두고, 채움을 왼쪽으로 손잡이 반만큼 늘린다)
         private static Slider CreateSlider(RectTransform box, Vector2 position)
         {
             UIThemeData theme = UIKit.Theme;
@@ -139,29 +141,56 @@ namespace BoneBreaker
             var rect = (RectTransform)go.transform;
             UIKit.Place(rect, new Vector2(0.5f, 0.5f), position, new Vector2(SliderWidth, HandleSize));
 
-            Image track = UIKit.CreateImage("Track", rect, null, TrackColor);
+            // 홈: 어두운 바탕 + 돌 테두리 + 안쪽 그림자
+            Image track = UIKit.CreateImage("Track", rect, null, theme.SlotFill);
             track.raycastTarget = true;   // 막대 아무 곳이나 눌러도 움직인다
             UIKit.Place(track.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(SliderWidth, SliderHeight));
-            Outline trackRim = track.gameObject.AddComponent<Outline>();
-            trackRim.effectColor = StoneColor;
-            trackRim.effectDistance = new Vector2(2f, -2f);
+            track.gameObject.AddComponent<Outline>().effectColor = new Color(theme.StoneTint.r, theme.StoneTint.g, theme.StoneTint.b, 0.6f);
+            Image inset = UIKit.CreateImage("Inset", track.rectTransform, null, new Color(0f, 0f, 0f, 0.35f));
+            UIKit.Place(inset.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -3f), new Vector2(SliderWidth, 6f));
 
+            // 채움: 손잡이와 같은 칸에서, 왼쪽으로 손잡이 반만큼 늘려 막대 왼쪽 끝부터 찬다
             var fillArea = new GameObject("FillArea", typeof(RectTransform));
             fillArea.transform.SetParent(rect, false);
             var fillAreaRect = (RectTransform)fillArea.transform;
-            // 채움과 손잡이가 같은 폭(막대 전체)을 써서 채움 끝이 늘 손잡이 가운데에 온다 (손잡이는 양 끝에서 반쯤 밖으로 나간다)
-            UIKit.Place(fillAreaRect, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(SliderWidth, SliderHeight));
+            UIKit.Place(fillAreaRect, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(SliderWidth - HandleSize, SliderHeight));
             Image fill = UIKit.CreateImage("Fill", fillAreaRect, null, FillColor);
             UIKit.Stretch(fill.rectTransform);
+            fill.rectTransform.offsetMin = new Vector2(-HandleSize * 0.5f, 0f);
+            fill.rectTransform.offsetMax = Vector2.zero;
+            Image shine = UIKit.CreateImage("Shine", fill.rectTransform, null, new Color(1f, 1f, 1f, 0.18f));   // 윗면 빛
+            shine.rectTransform.anchorMin = new Vector2(0f, 0.55f);
+            shine.rectTransform.anchorMax = Vector2.one;
+            shine.rectTransform.offsetMin = shine.rectTransform.offsetMax = Vector2.zero;
 
+            // 10% 눈금 (채움 위에 새긴 홈, 50%는 길게)
+            var ticks = new GameObject("Ticks", typeof(RectTransform));
+            ticks.transform.SetParent(rect, false);
+            var ticksRect = (RectTransform)ticks.transform;
+            UIKit.Stretch(ticksRect);
+            for (int i = 1; i < TickCount; i++)
+            {
+                Image tick = UIKit.CreateImage("Tick", ticksRect, null, new Color(0f, 0f, 0f, 0.45f));
+                float x = -SliderWidth * 0.5f + HandleSize * 0.5f + (SliderWidth - HandleSize) * i / TickCount;
+                UIKit.Place(tick.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 0f), new Vector2(2f, i == TickCount / 2 ? SliderHeight : SliderHeight * 0.55f));
+            }
+
+            // 손잡이: 마름모 (45도 돌린 네모) + 어두운 테두리 + 붉은 심
             var handleArea = new GameObject("HandleArea", typeof(RectTransform));
             handleArea.transform.SetParent(rect, false);
             var handleAreaRect = (RectTransform)handleArea.transform;
             UIKit.Stretch(handleAreaRect);
-            Image handle = UIKit.CreateImage("Handle", handleAreaRect, theme.Circle, StoneColor);
-            handle.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.6f);
+            handleAreaRect.offsetMin = new Vector2(HandleSize * 0.5f, 0f);
+            handleAreaRect.offsetMax = new Vector2(-HandleSize * 0.5f, 0f);
+            Image handle = UIKit.CreateImage("Handle", handleAreaRect, null, Color.clear);
             handle.raycastTarget = true;
             handle.rectTransform.sizeDelta = new Vector2(HandleSize, 0f);
+            Image diamond = UIKit.CreateImage("Diamond", handle.rectTransform, null, theme.Accent);
+            UIKit.Place(diamond.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(DiamondSize, DiamondSize));
+            diamond.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            diamond.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+            Image core = UIKit.CreateImage("Core", diamond.rectTransform, null, theme.HudRed);
+            UIKit.Place(core.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(DiamondSize * 0.4f, DiamondSize * 0.4f));
 
             Slider slider = go.GetComponent<Slider>();
             slider.fillRect = fill.rectTransform;

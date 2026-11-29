@@ -18,8 +18,7 @@ MonoBehaviour:
   _cost: 1
   _choiceIndex: -1
   _displayName: "\uB113\uC740 \uD654\uC0B4\uBE44"
-  _description: "\uD654\uC0B4\uBE44 \uAD6C\uC5ED\uC758 \uD3ED\uC774 4m\uC5D0\uC11C
-    4.8m\uB85C \uB113\uC5B4\uC9C4\uB2E4. \uAE38\uC774\uB294 12m \uADF8\uB300\uB85C\uB2E4."
+  _description: "\uD654\uC0B4\uBE44\uAC00 \uB5A8\uC5B4\uC9C0\uB294 \uBC94\uC704\uAC00 \uB113\uC5B4\uC9C4\uB2E4 (\uD3ED 4m \u2192 4.8m)."
   _modifiers:
   - Slot: 4
     Key: Radius

@@ -18,7 +18,7 @@ MonoBehaviour:
   _cost: 1
   _choiceIndex: -1
   _displayName: "\uBE60\uB978 \uC601\uCC3D"
-  _description: "\uC911\uB3C5\uC758 \uAD6C\uC2AC\uC758 \uC601\uCC3D \uC2DC\uAC04\uC774 30% \uC904\uC5B4\uB4E0\uB2E4."
+  _description: "\uC911\uB3C5\uC758 \uAD6C\uC2AC\uC744 \uC900\uBE44\uD558\uB294 \uC2DC\uAC04\uC774 30% \uC904\uC5B4\uB4E0\uB2E4."
   _modifiers:
   - Slot: 3
     Key: Windup

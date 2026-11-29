@@ -401,6 +401,8 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
     // 피해는 같은 순간 캐릭터 둘레 Range 안의 적에게 Damage / MaxTicks씩 준다.
     private void Volley(int side)
     {
+        // 11/29 (송재현): 일제 사격마다 우클릭(여러 발 동시 발사) 소리를 겹쳐 낸다. 반복음(Strafe_Loop) 위에 얹히니 조금 작게, 높이를 살짝 흔든다 (연출 값)
+        SoundManager.PlayTuned(SoundId.Player_HeavySwing, transform.position, gameObject, Random.Range(0.95f, 1.08f), 0.7f);
         float range = _cast.Value(SkillKeys.Range);
         float speed = _cast.Value(SkillKeys.ReleaseSpeed);
         Vector3 aim = _armAim != null ? _armAim.AimDirection(side) : transform.forward;

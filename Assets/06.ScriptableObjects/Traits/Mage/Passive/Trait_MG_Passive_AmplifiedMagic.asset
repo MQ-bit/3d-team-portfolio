@@ -18,8 +18,6 @@ MonoBehaviour:
   _cost: 2
   _choiceIndex: -1
   _displayName: "\uC99D\uD3ED\uB41C \uB9C8\uBC95"
-  _description: "\uBAA8\uB4E0 \uB9C8\uBC95(\uC88C\uD074\uB9AD\xB7\uC6B0\uD074\uB9AD\xB7Q\xB7E\xB7R)\uC758
-    \uD53C\uD574\uAC00 10% \uC624\uB978\uB2E4. \uB454\uD654\xB7\uBC94\uC704\xB7\uC9C0\uC18D
-    \uC2DC\uAC04\uC740 \uADF8\uB300\uB85C\uB2E4. (\uAC00\uC548)"
+  _description: "\uBAA8\uB4E0 \uACF5\uACA9\uACFC \uC2A4\uD0AC\uC758 \uD53C\uD574\uAC00 10% \uB298\uC5B4\uB09C\uB2E4. (\uAC00\uC548)"
   _modifiers: []
   _behaviour: {fileID: 11400000, guid: 6f82ade2f4479ec4d9428b3084870bb9, type: 2}

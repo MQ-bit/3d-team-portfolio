@@ -63,8 +63,9 @@ namespace BoneBreaker
 
             if (mouse != null)
             {
-                // 11/28 (송재현): 마우스가 HUD 스킬 칸 위면(칸을 눌러 책을 여는 중) 좌·우클릭을 공격으로 넘기지 않는다
-                bool overHud = UI_SkillSlot.PointerOverSlot;
+                // 11/28 (송재현): 마우스가 클릭을 받는 HUD 칸(스킬 칸·미니맵) 위면 좌·우클릭을 공격으로 넘기지 않는다
+                bool overHud = UIPointerBlock.Active;
+                // 레벨업 카드를 고른 클릭이 멈춤이 풀리자마자 공격으로 이어지지 않게, 눌린 버튼은 한 번 뗄 때까지 무시한다
                 _waitLeftRelease &= mouse.leftButton.isPressed;
                 _waitRightRelease &= mouse.rightButton.isPressed || mouse.rightButton.wasReleasedThisFrame;
                 intent.BasicHeld = mouse.leftButton.isPressed && !overHud && !_waitLeftRelease;

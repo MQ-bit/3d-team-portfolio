@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: HeroUpgradeData
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.HeroUpgradeData
   _healthPerRank: 22.5
-  _basicDamagePerRank: 0.075
+  _basicDamagePerRank: 0.05
   _skillDamagePerRank: 0.075
-  _skillRecoveryPerRank: 0.06
+  _skillRecoveryPerRank: 0.04
   _resourceRecoveryPerRank: 0.75
   _resourceCapacityPerRank: 15
   _recoveryGlowMaterial: {fileID: 2100000, guid: f04969a04ba21524ca98d973cb5ad128, type: 2}

@@ -21,7 +21,7 @@ Shader "BoneBreaker/Indicator/Ground"
         [HideInInspector] _Color ("Color", Color) = (1, 0.2, 0.1, 1)
         [HideInInspector] _Shape ("Shape (type, fill, edge width, -)", Vector) = (1, 0, 0.12, 0)
         [HideInInspector] _Dims ("Dims (a, b, box x, box z)", Vector) = (1, 1, 2, 2)
-        [HideInInspector] _BoxCenter ("Box Center (x, z)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _BoxCenter ("Box Center (x, z, 안쪽 부채꼴 반지름, 반각)", Vector) = (0, 0, 0, 0)
         [HideInInspector] _Alphas ("Alphas (area, fill, edge, front)", Vector) = (0.2, 0.45, 0.85, 0.6)
     }
 
@@ -132,6 +132,7 @@ Shader "BoneBreaker/Indicator/Ground"
 
                 float d;
                 float progress;
+                float innerMask = 1;
                 if (type == 0)
                 {
                     d = SdRect(p, _Dims.x, _Dims.y);
@@ -142,10 +143,20 @@ Shader "BoneBreaker/Indicator/Ground"
                     d = length(p) - _Dims.x;
                     progress = length(p) / max(_Dims.x, 0.001);
                 }
-                else
+                else if (type == 2)
                 {
                     d = _Dims.y >= PI - 0.001 ? length(p) - _Dims.x : SdSector(p, _Dims.x, _Dims.y);
                     progress = length(p) / max(_Dims.x, 0.001);
+                }
+                else
+                {
+                    // 11/29 (송재현) 부채꼴 둘의 합집합 (SectorPair): 윤곽이 하나라 겹친 곳에 테두리가 이중으로 생기지 않는다.
+                    // 차오름은 안쪽 부채꼴 안에서만, 안쪽 반지름 기준으로. 안쪽 경계는 부드럽게 흐려 바깥 범위로 자연스럽게 넘어간다
+                    float dOuter = _Dims.y >= PI - 0.001 ? length(p) - _Dims.x : SdSector(p, _Dims.x, _Dims.y);
+                    float dInner = _BoxCenter.w >= PI - 0.001 ? length(p) - _BoxCenter.z : SdSector(p, _BoxCenter.z, _BoxCenter.w);
+                    d = min(dOuter, dInner);
+                    progress = length(p) / max(_BoxCenter.z, 0.001);
+                    innerMask = 1 - smoothstep(-0.12, 0.12, dInner);
                 }
 
                 // 노이즈는 월드에 고정 (표시가 움직여도 무늬가 따라 미끄러지지 않아 바닥에 칠한 것처럼 보인다)
@@ -168,7 +179,7 @@ Shader "BoneBreaker/Indicator/Ground"
 
                 // 차오르는 부분: 사각형은 시작점에서 앞으로, 원·부채꼴은 가운데서 바깥으로
                 float fillEdge = progress + (n1.b - 0.5) * 0.04;
-                float filled = fill > 0.0001 ? 1 - smoothstep(fill - 0.015, fill, fillEdge) : 0;
+                float filled = (fill > 0.0001 ? 1 - smoothstep(fill - 0.015, fill, fillEdge) : 0) * innerMask;
                 float fillA = _Alphas.y * filled * lerp(0.75, 1.15, n1.r) * (1 - crack * 0.6);
                 // 차오르는 앞머리 띠 (다 차면 사라진다)
                 float frontBand = fill > 0.0001 && fill < 0.999 ? saturate(1 - abs(fillEdge - fill) * 18) : 0;

@@ -25,13 +25,11 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     private const int TipHintSize = 16;
     private static readonly Color TipFill = new(0.06f, 0.05f, 0.05f, 0.94f);
     private static readonly Color TipBorder = new(0.62f, 0.55f, 0.45f, 0.9f);
+    private const int TipSortingOrder = 300;   // HUD·안내·미니맵 전체 지도(90)보다 앞
+    private static readonly Vector3[] Corners = new Vector3[4];
     private static RectTransform _tip;
     private static Text _tipText;
     private static UI_SkillSlot _tipOwner;
-    private static UI_SkillSlot _pointerSlot;
-
-    /// <summary>마우스가 HUD 스킬 칸 위에 있는지. 있으면 PlayerDeviceInput이 좌·우클릭을 공격으로 넘기지 않는다 (칸을 눌러 책을 열 때 평타가 나가지 않게).</summary>
-    public static bool PointerOverSlot => _pointerSlot != null;
     private ClassType? _classType;
 
     // 남은 시간이 이보다 짧으면 소수점 한 자리로 표시한다
@@ -128,6 +126,14 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     private static Sprite _chargeGemDefault;
     private RectTransform _chargeRow;
     private readonly System.Collections.Generic.List<Image> _chargeGems = new();
+    // 충전형 칸 (11/29, 연출 값): 쓸 수 있는 동안 도는 테두리 게이지의 투명도, 차오르는 보석 투명도, 충전이 찼을 때 보석이 튀는 크기·시간
+    private const float StackRingAlpha = 0.55f;
+    private const float ChargingGemAlpha = 0.75f;
+    private const float GemPopScale = 1.45f;
+    private const float GemPopSeconds = 0.25f;
+    private int _lastChargeCount = -1;
+    private int _gemPopIndex = -1;
+    private float _gemPopEndTime;
     private int _shownChargeCount;
     private ClassType? _shownChargeClass;
     private Image _readyGlow;
@@ -217,11 +223,7 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 
     private void OnDisable()
     {
-        if (_pointerSlot == this)
-        {
-            _pointerSlot = null;
-        }
-
+        UIPointerBlock.Exit(this);
         HideTip();
     }
 
@@ -229,17 +231,14 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 
     public void OnPointerEnter(PointerEventData eventData)
     {
-        _pointerSlot = this;
+        // 칸 위에서는 좌·우클릭이 공격으로 나가지 않는다 (UIPointerBlock)
+        UIPointerBlock.Enter(this);
         ShowTip();
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
-        if (_pointerSlot == this)
-        {
-            _pointerSlot = null;
-        }
-
+        UIPointerBlock.Exit(this);
         HideTip();
     }
 
@@ -282,12 +281,12 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         _tipText.text = text;
         _tip.sizeDelta = new Vector2(TipWidth, _tipText.preferredHeight + 22f);
 
-        // 칸 바로 위 가운데. 화면 밖으로 나가지 않게 좌우를 자른다
+        // 칸 가운데 위. 체력·자원 구슬과 받침 등 하단 HUD 전체보다 위에 띄우고, 화면 밖으로 나가지 않게 좌우를 자른다
         var slotRect = (RectTransform)transform;
-        Vector3[] corners = new Vector3[4];
-        slotRect.GetWorldCorners(corners);
+        slotRect.GetWorldCorners(Corners);
         var parent = (RectTransform)_tip.parent;
-        Vector2 top = parent.InverseTransformPoint((corners[1] + corners[2]) * 0.5f);
+        Vector2 top = parent.InverseTransformPoint((Corners[1] + Corners[2]) * 0.5f);
+        top.y = Mathf.Max(top.y, BottomHudTop(parent));
         Rect bounds = parent.rect;
         float half = TipWidth * 0.5f + 8f;
         top.x = Mathf.Clamp(top.x, bounds.xMin + half, bounds.xMax - half);
@@ -295,6 +294,24 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         _tip.SetAsLastSibling();
         _tip.gameObject.SetActive(true);
         _tipOwner = this;
+    }
+
+    // 하단 HUD(맨 위 캔버스 바로 아래 자식 중 화면 아래에 붙은 것: 스킬바·체력·자원·구슬 받침)의 가장 높은 윗변 (parent 기준)
+    private float BottomHudTop(RectTransform parent)
+    {
+        float top = float.NegativeInfinity;
+        foreach (Transform child in parent)
+        {
+            if (child == _tip || !child.gameObject.activeInHierarchy || child is not RectTransform rect || rect.anchorMax.y > 0.01f)
+            {
+                continue;
+            }
+
+            rect.GetWorldCorners(Corners);
+            top = Mathf.Max(top, parent.InverseTransformPoint(Corners[1]).y, parent.InverseTransformPoint(Corners[2]).y);
+        }
+
+        return top;
     }
 
     private void HideTip()
@@ -330,6 +347,10 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         _tip = border.rectTransform;
         _tip.anchorMin = _tip.anchorMax = new Vector2(0.5f, 0.5f);
         _tip.pivot = new Vector2(0.5f, 0f);
+        // 따로 맨 앞에 그린다 (다른 HUD 캔버스·안내 말풍선에 가리지 않게). 레이캐스터가 없어 마우스를 가로채지 않는다
+        Canvas tipCanvas = _tip.gameObject.AddComponent<Canvas>();
+        tipCanvas.overrideSorting = true;
+        tipCanvas.sortingOrder = TipSortingOrder;
         Image fill = UIKit.CreateImage("Fill", _tip, null, TipFill);
         UIKit.Stretch(fill.rectTransform, 2f);
         _tipText = UIKit.CreateText("Text", _tip, string.Empty, TipBodySize, UIKit.Theme.Text);
@@ -734,8 +755,11 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 
         RefreshOrbCost();
         RefreshCharges(maxCharges, charges);
-        // 충전이 여럿인 칸은 충전 점이 회복을 보여 주므로, 테두리 게이지는 충전이 모두 비었을 때만 돈다
-        RefreshRing((isCooling && (maxCharges <= 1 || charges <= 0)) || resourceRecovering, 1f - remainingRatio);
+        // 11/29 (송재현): 충전이 여럿인 칸(구르기 강화 등)은 충전이 남아 있어도 다음 충전이 도는 동안 테두리 게이지를 돌린다
+        // (예전엔 충전이 모두 비었을 때만 돌아, 하나가 차면 두 번째 충전의 쿨타임이 안 보였다). 쓸 수 있는 동안은 옅게 그린다
+        bool stackRecharging = isCooling && maxCharges > 1 && charges > 0 && !locked;
+        RefreshRing((isCooling && (maxCharges <= 1 || charges <= 0)) || resourceRecovering || stackRecharging, 1f - remainingRatio,
+            stackRecharging ? StackRingAlpha : 1f);
         RefreshReadyGlow();
         RefreshPassiveStyle();
 
@@ -1355,11 +1379,28 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         float remaining = _cooldowns != null ? _cooldowns.GetRemaining(_slot) : 0f;
         float duration = _cooldowns != null ? _cooldowns.GetDuration(_slot) : 0f;
         float progress = remaining > 0f && duration > 0f ? 1f - Mathf.Clamp01(remaining / duration) : 0f;
+
+        // 충전이 하나 늘면 그 보석이 톡 튄다
+        float now = Time.unscaledTime;
+        if (charges > _lastChargeCount && _lastChargeCount >= 0)
+        {
+            _gemPopIndex = charges - 1;
+            _gemPopEndTime = now + GemPopSeconds;
+        }
+
+        _lastChargeCount = charges;
+
+        // 11/29: 찬 충전은 꽉 찬 보석, 돌아오는 중인 충전은 아래에서 위로 차오르는 보석 (스택처럼 하나씩 찬다), 나머지는 빈 받침
         for (int i = 0; i < _chargeGems.Count; i++)
         {
             Image gem = _chargeGems[i];
-            gem.enabled = i <= charges && i < count;
-            gem.color = i < charges ? Color.white : new Color(1f, 1f, 1f, Mathf.Lerp(0.15f, 0.7f, progress));
+            bool full = i < charges;
+            bool filling = i == charges && remaining > 0f;
+            gem.enabled = (full || filling) && i < count;
+            gem.fillAmount = full ? 1f : progress;
+            gem.color = full ? Color.white : new Color(1f, 1f, 1f, ChargingGemAlpha);
+            float pop = i == _gemPopIndex ? Mathf.Clamp01((_gemPopEndTime - now) / GemPopSeconds) : 0f;
+            gem.rectTransform.localScale = Vector3.one * (1f + (GemPopScale - 1f) * Mathf.Sin(pop * Mathf.PI));
         }
     }
 
@@ -1367,6 +1408,8 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     {
         _shownChargeCount = count;
         _shownChargeClass = heroClass;
+        _lastChargeCount = -1;   // 새로 만든 보석은 튀지 않는다
+        _gemPopIndex = -1;
         _chargeGems.Clear();
         if (_chargeRow != null)
         {
@@ -1397,6 +1440,9 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
             socket.rectTransform.sizeDelta = new Vector2(diameter + 4f, diameter + 3f);
             Image gem = UIKit.CreateImage("Gem", socket.transform, gemSprite, Color.white);
             gem.raycastTarget = false;
+            gem.type = Image.Type.Filled;
+            gem.fillMethod = Image.FillMethod.Vertical;
+            gem.fillOrigin = (int)Image.OriginVertical.Bottom;
             gem.rectTransform.sizeDelta = Vector2.one * diameter;
             _chargeGems.Add(gem);
         }
@@ -1462,7 +1508,7 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     }
 
     // 쿨타임 중에는 흐른 비율만큼 채우고, 끝난 순간에는 가득 찬 채로 살짝 커지며 사라진다
-    private void RefreshRing(bool isCooling, float progress)
+    private void RefreshRing(bool isCooling, float progress, float alpha = 1f)
     {
         if (_cooldownRing == null)
         {
@@ -1479,7 +1525,9 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         if (isCooling)
         {
             _readyFlashEndTime = 0f;
-            Show(progress, _ringColor, 1f);
+            Color ring = _ringColor;
+            ring.a *= alpha;
+            Show(progress, ring, 1f);
             return;
         }
 

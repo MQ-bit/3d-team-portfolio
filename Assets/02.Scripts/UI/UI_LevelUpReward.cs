@@ -125,6 +125,11 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     private PlayerLeveling _leveling;
     private int _observedLevel;
     private int _pendingRewards;
+    // 11/28 (송재현): 레벨업 순간 연출(LevelUpBurst)이 터지고 잠깐 느려진 뒤에 카드를 띄운다
+    private const float RevealDelay = 0.75f;      // 연출 값: 터진 뒤 카드가 뜨기까지 (실제 시간)
+    private const float RevealSlowScale = 0.3f;   // 연출 값: 그동안 게임 속도
+    private readonly object _revealSlow = new();
+    private float _revealAt = float.NegativeInfinity;
 
     internal bool IsOpen => _canvas != null;   // Esc 메뉴(UI_PauseMenu)가 카드가 떠 있으면 열지 않는다
 
@@ -137,12 +142,26 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
 
     private void OnLevelingChanged()
     {
-        _pendingRewards += Mathf.Max(0, _leveling.Level - _observedLevel);
+        int gained = Mathf.Max(0, _leveling.Level - _observedLevel);
+        _pendingRewards += gained;
         _observedLevel = _leveling.Level;
+        if (gained > 0 && Party.HasPlayer && ReferenceEquals(Party.Player.Leveling, _leveling) && Party.Player.Object != null)
+        {
+            // 레벨업 순간: 캐릭터 자리에서 연출이 터지고 잠깐 느려진다. 카드는 RevealDelay 뒤에 뜬다
+            LevelUpBurst.Play(Party.Player.Object.transform);
+            _revealAt = Time.unscaledTime + RevealDelay;
+            TimeControl.Set(_revealSlow, RevealSlowScale);
+        }
     }
 
     private void ShowPendingReward()
     {
+        if (Time.unscaledTime < _revealAt)
+        {
+            return;   // 레벨업 연출이 먼저 터진다
+        }
+
+        TimeControl.Release(_revealSlow);
         if (_pendingRewards == 0 || TimeControl.IsPaused || Time.timeScale <= 0f || !Party.HasPlayer)
         {
             return;
@@ -712,6 +731,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     private void OnDisable()
     {
         _leveling.Changed -= OnLevelingChanged;
+        TimeControl.Release(_revealSlow);
         Close();
     }
 

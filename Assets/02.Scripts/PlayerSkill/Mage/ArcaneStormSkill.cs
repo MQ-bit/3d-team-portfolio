@@ -122,6 +122,8 @@ public class ArcaneStormSkill : SkillBehaviour
         float waveRadius = radius * context.Value(SkillKeys.WaveRadiusMul);
         // 증폭되면 진한 보라 마나 기운이 폭풍을 감싸 모여들다가, 폭풍과 함께 터진다
         GameObject wrap = amplify > 1f ? SpawnWrap(stormPosition, radius) : null;
+        // 11/29 (송재현): 띠가 감겨 드는 동안 차오르는 소리, 터질 때 폭발음(BurstAfter)
+        SoundManager.Play(SoundId.Skill_Storm_Build, stormPosition, context.Caster);
         if (_stormPrefab != null)
         {
             ArcaneStormVfx storm = Instantiate(_stormPrefab, stormPosition, Quaternion.identity);
@@ -150,6 +152,7 @@ public class ArcaneStormSkill : SkillBehaviour
                                    float buildUp, GameObject knockdownSource, GameObject wrap)
     {
         yield return new WaitForSeconds(buildUp);
+        SoundManager.Play(SoundId.Skill_Storm_Burst, center + Vector3.up * EffectHeight, context.Caster);
         Burst(context, center, radius, waveRadius, damageMul, knockdownSource);
         if (wrap != null || damageMul > 1f)
         {

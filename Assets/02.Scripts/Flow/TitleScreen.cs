@@ -12,6 +12,8 @@ namespace BoneBreaker
     /// 메뉴는 글자만 있는 항목이고, 마우스를 올리거나 ↑↓로 고른 항목이 밝아진다. Enter·Space·클릭으로 고른 항목을 실행한다.
     /// 시작하기는 직업 선택 씬으로 간다. 처음엔 어둠에서 이름 → 장식 줄 → 메뉴 차례로 나타나고, 아무 키나 누르면 건너뛴다.
     /// UI는 이 컴포넌트가 붙은 Canvas 아래에 실행할 때 만든다. 배치·크기·시간은 연출 값이다 (실제 시간).
+    /// 11/28 (송재현): 3D 무대 위에 얹기(_overStage, TitleStageBuilder가 켠다). 던전 홀(해골 보초·횃불·봉인된 성문)이 뒤에 비치고
+    /// 단색 바탕 대신 위아래 어두운 띠만 깐다. 이름은 위로, 메뉴 판은 아래로 내려 성문·보초를 가리지 않게 한다.
     /// </summary>
     public class TitleScreen : MonoBehaviour
     {
@@ -71,6 +73,8 @@ namespace BoneBreaker
         private const float SentinelY = DividerY + 87f;   // 이름 가운데 기준. 받침대 돌 턱 윗면(위에서 72%)이 글자 아래 끝(약 -85)에 닿아 이름을 받치게
         private const float DividerY = -100f;             // 이름 가운데 기준 장식 줄 높이. 석상의 긴 돌 턱이 이 줄에 닿는다
         private const float DividerWidth = 840f;          // 이름 아래를 가로질러 양쪽 석상 앞까지
+        private const float StageTitleY = 300f;     // 무대 위에 얹을 때 이름 자리 (성문을 가리지 않게 위로)
+        private const float StageMenuShift = -150f;  // 무대 위에서는 메뉴 판을 이만큼 내린다 (성문·보초를 가리지 않게)
 
         [Tooltip("화면 공통 스타일 (06.ScriptableObjects/UI/UITheme)")]
         [SerializeField] private UIThemeData _theme;
@@ -92,6 +96,8 @@ namespace BoneBreaker
         [SerializeField] private Sprite _menuFrame;
         [Tooltip("메뉴 항목 사이 뼈 구분선 (04.Art/UI/Title/TitleMenuDivider). 비우면 구분선 없이")]
         [SerializeField] private Sprite _menuDivider;
+        [Tooltip("3D 무대(TitleStage) 위에 얹는다: 바탕을 칠하지 않고 어두운 띠·그늘만 깐다 (TitleStageBuilder가 켠다)")]
+        [SerializeField] private bool _overStage;
 
         private sealed class MenuItem
         {
@@ -188,6 +194,7 @@ namespace BoneBreaker
             }
 
             _leaving = true;
+            ClassSelectStory.ReplayIntro();   // 11/29: 타이틀에서 시작하면 직업 선택 도입 이야기를 다시 보여 준다
             SceneFader.Load(_classSelectSceneName);
         }
 
@@ -274,9 +281,20 @@ namespace BoneBreaker
             UIThemeData theme = UIKit.Theme;
             var center = new Vector2(0.5f, 0.5f);
 
-            Image background = UIKit.CreateImage("Background", root, _background, _background != null ? Color.white : BackColor);
-            UIKit.Stretch(background.rectTransform);
-            if (_background == null && theme.StoneFill != null)
+            float titleY = _overStage ? StageTitleY : TitleY;
+            if (_overStage)
+            {
+                // 무대가 비치게: 칠한 바탕 대신 위아래 어두운 띠만 (직업 선택 화면과 같은 띠)
+                UIKit.CreateShadeBand("TopShade", root, true, 420f);
+                UIKit.CreateShadeBand("BottomShade", root, false, 360f);
+            }
+            else
+            {
+                Image background = UIKit.CreateImage("Background", root, _background, _background != null ? Color.white : BackColor);
+                UIKit.Stretch(background.rectTransform);
+            }
+
+            if (!_overStage && _background == null && theme.StoneFill != null)
             {
                 // 스킬바 판과 같은 돌결을 어둡게 이어 깔아 던전 벽처럼
                 Image stone = UIKit.CreateImage("Stone", root, theme.StoneFill, StoneBackTint);
@@ -305,7 +323,7 @@ namespace BoneBreaker
 
             // 이름: 뒤에 짙은 붉은 기운, 뼈색 굵은 글자에 외곽선과 새긴 그림자
             _titleRoot = UI_StarShine.CreateRect("TitleRoot", root);
-            UIKit.Place(_titleRoot, center, new Vector2(0f, TitleY), new Vector2(1600f, 200f));
+            UIKit.Place(_titleRoot, center, new Vector2(0f, titleY), new Vector2(1600f, 200f));
             _titleGroup = _titleRoot.gameObject.AddComponent<CanvasGroup>();
             Image titleGlow = UIKit.CreateImage("Glow", _titleRoot, UIKit.SoftGlow, TitleGlow);
             UIKit.Place(titleGlow.rectTransform, center, Vector2.zero, new Vector2(1300f, 360f));
@@ -347,7 +365,7 @@ namespace BoneBreaker
 
             // 장식 줄: 가운데 붉은 마름모, 양 끝으로 흐려지는 쇠색 선
             _divider = UI_StarShine.CreateRect("Divider", root);
-            UIKit.Place(_divider, center, new Vector2(0f, TitleY + DividerY), new Vector2(DividerWidth, 20f));
+            UIKit.Place(_divider, center, new Vector2(0f, titleY + DividerY), new Vector2(DividerWidth, 20f));
             Sprite line = UI_StarShine.DrawSprite(64, (x, y) => WithAlpha(Color.white, Mathf.Clamp01(1f - Mathf.Abs(x)) * Mathf.Clamp01(1f - Mathf.Abs(y) * 1.2f)));
             Image lineImage = UIKit.CreateImage("Line", _divider, line, WithAlpha(Iron, 0.8f));
             UIKit.Place(lineImage.rectTransform, center, Vector2.zero, new Vector2(DividerWidth, 3f));
@@ -363,6 +381,11 @@ namespace BoneBreaker
             menu.transform.SetParent(root, false);
             _menu = (RectTransform)menu.transform;
             UIKit.Stretch(_menu);
+            if (_overStage)
+            {
+                _menu.anchoredPosition = new Vector2(0f, StageMenuShift);   // 판·항목·구분선을 통째로 내린다
+            }
+
             // 메뉴 뒤 판: 레벨업 카드와 같은 카드 틀(쇠·청동 테두리, 장식 모서리, 가죽 바탕). 그림이 없으면 스킬바 돌 판
             // 시작 화면용 로우폴리 돌 판(_menuFrame)이 있으면 그것을, 없으면 레벨업 카드 틀, 그것도 없으면 스킬바 돌 판
             Sprite card = _menuFrame != null ? _menuFrame : Resources.Load<Sprite>("UILevelUpCard");
@@ -397,10 +420,11 @@ namespace BoneBreaker
 
             // 고른 항목 양옆: 글자를 가리키는 금색 꺾쇠 (공용 버튼 호버와 같은 금색). 보석 대신 방향이 보이는 표시
             Sprite chevron = ChevronSprite(theme.Accent);
-            AddMenuItem("시작하기", StartGame, chevron);
+            AddMenuItem("시작", StartGame, chevron);   // 11/29 (송재현): 시작하기 → 시작
             AddMenuItem("설정", OpenSettings, chevron);
             AddMenuItem("종료", Quit, chevron);
 
+            // 11/29: 화면 아래 "Enter 키로 시작" 안내는 뺐다 (Enter·Space로 시작하는 것은 그대로)
             _settings = UI_SettingsPanel.Create(null);
 
             // 맨 위 검은 막: 처음에 어둠에서 밝아진다. 클릭은 막지 않는다

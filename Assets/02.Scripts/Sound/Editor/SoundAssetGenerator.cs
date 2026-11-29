@@ -214,17 +214,19 @@ namespace BoneBreaker.EditorTools
         }
 
         // 스킬 슬롯은 06.ScriptableObjects/Skills의 Slot 값 기준 (광전사 Q=도약 강타 등)
+        // 11/29 (송재현): 시전 시작에 맞지 않는 소리는 스킬 코드가 그 순간에 직접 낸다
+        // (광전사 Q 도약·착지, 광전사 E 베기 시작, 쌍석궁 Q 발사, 쌍석궁 E 발사·낙하·줄별 착탄, 메이지 Q 발사·도착, 메이지 E 폭풍 형성·폭발)
         private static void FillSkillMap(SkillSoundMap map)
         {
             const string none = SoundId.None;
-            map.EditorSet(ClassType.Berserker, SkillSlot.Q, SoundId.Skill_LeapSlam_Jump, none, none);
-            map.EditorSet(ClassType.Berserker, SkillSlot.E, none, SoundId.Skill_Whirlwind_Loop, SoundId.Skill_Whirlwind_Hit);
+            map.EditorSet(ClassType.Berserker, SkillSlot.Q, none, none, none);
+            map.EditorSet(ClassType.Berserker, SkillSlot.E, none, none, SoundId.Skill_Whirlwind_Hit);
             map.EditorSet(ClassType.Berserker, SkillSlot.R, SoundId.Skill_Berserk, none, none);
-            map.EditorSet(ClassType.Crossbow, SkillSlot.Q, SoundId.Skill_HungeringBolt_Fire, none, SoundId.Skill_HungeringBolt_Hit);
-            map.EditorSet(ClassType.Crossbow, SkillSlot.E, SoundId.Skill_ArrowRain_Cast, none, SoundId.Skill_ArrowRain_Hit);
+            map.EditorSet(ClassType.Crossbow, SkillSlot.Q, SoundId.Skill_HungeringBolt_Charge, none, SoundId.Skill_HungeringBolt_Hit);
+            map.EditorSet(ClassType.Crossbow, SkillSlot.E, none, none, SoundId.Skill_ArrowRain_Hit);
             map.EditorSet(ClassType.Crossbow, SkillSlot.R, none, SoundId.Skill_Strafe_Loop, SoundId.Skill_Strafe_Hit);
-            map.EditorSet(ClassType.Mage, SkillSlot.Q, SoundId.Skill_Beam_Charge, none, SoundId.Skill_Beam_Hit);
-            map.EditorSet(ClassType.Mage, SkillSlot.E, SoundId.Skill_Storm_Cast, SoundId.Skill_Storm_Loop, SoundId.Skill_Storm_Hit);
+            map.EditorSet(ClassType.Mage, SkillSlot.Q, SoundId.Skill_Venom_Cast, none, SoundId.Skill_Venom_Hit);
+            map.EditorSet(ClassType.Mage, SkillSlot.E, SoundId.Skill_Storm_Cast, none, SoundId.Skill_Storm_Hit);
             map.EditorSet(ClassType.Mage, SkillSlot.R, SoundId.Skill_Orb_Cast, none, none);
         }
 

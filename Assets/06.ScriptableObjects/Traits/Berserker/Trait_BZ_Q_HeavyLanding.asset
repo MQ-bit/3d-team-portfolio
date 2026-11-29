@@ -18,8 +18,7 @@ MonoBehaviour:
   _cost: 2
   _choiceIndex: 1
   _displayName: "\uBB35\uC9C1\uD55C \uCC29\uC9C0"
-  _description: "\uB3C4\uC57D \uAC15\uD0C0\uC5D0 \uB9DE\uC740 \uC77C\uBC18 \uBAAC\uC2A4\uD130\uC758
-    \uACBD\uC9C1 \uC2DC\uAC04\uC774 0.35\uCD08\uC5D0\uC11C 0.55\uCD08\uB85C \uB298\uC5B4\uB09C\uB2E4."
+  _description: "\uB3C4\uC57D \uAC15\uD0C0\uC5D0 \uB9DE\uC740 \uC801\uC774 \uB354 \uC624\uB798 \uBA48\uCE6B\uD55C\uB2E4 (0.35\uCD08 \u2192 0.55\uCD08)."
   _modifiers:
   - Slot: 3
     Key: StaggerTime

@@ -18,7 +18,7 @@ MonoBehaviour:
   _cost: 2
   _choiceIndex: -1
   _displayName: "\uC0AC\uB0E5\uAFBC\uC758 \uC5F0\uC0AC"
-  _description: "\uD3C9\uD0C0 \uBC1C\uC0AC \uAC04\uACA9\uC774 12% \uC904\uC5B4\uB4E0\uB2E4."
+  _description: "\uD3C9\uD0C0\uB97C 12% \uB354 \uBE60\uB974\uAC8C \uC3DC\uB2E4."
   _modifiers:
   - Slot: 0
     Key: Interval

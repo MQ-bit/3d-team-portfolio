@@ -13,7 +13,7 @@ using UnityEngine.InputSystem;
 /// 11/27 길잡이 안내 (송재현): 게임을 멈추지 않는다. 안내가 뜨면 길잡이 빛이 플레이어 곁에 나타나고, 그 옆 작은 말풍선으로 말한다.
 /// 안내에 적힌 키(Keys)를 누르면 해낸 것으로 보고 닫는다. 키가 없는 안내는 읽을 시간이 지나면 저절로 사라진다. HUD 테두리 강조는 하지 않는다.
 /// 다른 창(특성 팝업·캐릭터 책 등)이 게임을 멈춘 동안에는 새 안내를 띄우지 않고, 떠 있던 안내의 시간도 세지 않는다.
-/// 한 번 본 안내는 PlayerPrefs에 기록해 다시 뜨지 않는다. 직업마다 다른 안내는 Id가 달라 직업을 처음 고를 때마다 나온다.
+/// 11/28 (송재현): 안내는 판마다 항상 나온다 (예전엔 한 번 본 안내를 PlayerPrefs에 기록해 다음 판부터 건너뛰었다). 한 판 안에서는 안내마다 한 번만 뜬다.
 /// 안내 내용·순서·조건은 TutorialData(06.ScriptableObjects/UI/TutorialData)에서 읽는다. 카드 모양은 UI_TutorialCard가 그린다.
 /// HUD_Canvas 안에 붙인다 (대상 HUD를 같은 캔버스에서 찾는다).
 /// </summary>
@@ -414,7 +414,7 @@ public class UI_Tutorial : MonoBehaviour
         for (int i = 0; i < hints.Count; i++)
         {
             TutorialData.Hint hint = hints[i];
-            if (hint.Trigger != trigger || _fired.Contains(hint) || !ClassMatches(hint.Class) || Seen(hint))
+            if (hint.Trigger != trigger || _fired.Contains(hint) || !ClassMatches(hint.Class))
             {
                 continue;
             }
@@ -462,8 +462,6 @@ public class UI_Tutorial : MonoBehaviour
         };
     }
 
-    private bool Seen(TutorialData.Hint hint) => PlayerPrefs.GetInt(_data.SeenKeyPrefix + hint.Id, 0) == 1;
-
     private void ShowNext()
     {
         bool inCombat = false;
@@ -475,6 +473,9 @@ public class UI_Tutorial : MonoBehaviour
             // 그새 상황이 지나갔으면 버린다 (감옥 앞을 떠남, 동료가 이미 풀려남)
             if (!StillRelevant(hint))
             {
+                // 11/29: 보여 주지 못하고 버린 안내는 다음에 다시 그 상황이 되면 뜨게 한다
+                // (다른 안내가 떠 있는 동안 첫 회복 제단을 지나치면 그 판에서 제단 안내가 다시 안 나오던 문제)
+                _fired.Remove(hint);
                 _queue.RemoveAt(i);
                 i--;
                 continue;
@@ -532,12 +533,23 @@ public class UI_Tutorial : MonoBehaviour
             ? _data.ActionWaitSeconds
             : Mathf.Min(_data.MaxReadSeconds, _data.ReadSeconds + _data.ReadSecondsPerChar * ((hint.Title?.Length ?? 0) + (hint.Body?.Length ?? 0)));
 
-        PlayerPrefs.SetInt(_data.SeenKeyPrefix + hint.Id, 1);
-        PlayerPrefs.Save();
-
         // 길잡이가 있으면 그 빛이 플레이어 곁에 나타나 안내를 말한다 (글 한 줄이 빛 옆에 뜬다. 제목·키 모양은 화면을 가려서 띄우지 않는다)
         Wayfinder.Current?.BeginNarration();
-        _card.Show(hint.Body);
+        _card.Show(BoldKeys(hint.Body));
+    }
+
+    // 11/29 (송재현): 안내 문장 속 조작 키(WASD·Space·Shift·좌클릭·Q 등 한 글자 키)를 강조한다.
+    // 말풍선 글은 원래 전부 굵게라 굵기만으로는 티가 안 나서, 색(밝은 호박색)을 바꾸고 조금 크게 한다 (연출 값)
+    private static readonly System.Text.RegularExpressions.Regex KeyWords = new System.Text.RegularExpressions.Regex(
+        @"(?<![A-Za-z])(WASD|Space|Shift|Ctrl|Tab|Esc|[A-Z]|[0-9])(?![A-Za-z])|좌클릭|우클릭");
+    private const string KeyColor = "#FFC23D";
+    private const int KeySize = 22;   // 말풍선 글자(UI_TutorialCard.TextSize 18)보다 조금 크게
+
+    private static string BoldKeys(string body)
+    {
+        return string.IsNullOrEmpty(body)
+            ? body
+            : KeyWords.Replace(body, $"<size={KeySize}><color={KeyColor}><b>$0</b></color></size>");
     }
 
     private void TickCurrent()
@@ -551,6 +563,12 @@ public class UI_Tutorial : MonoBehaviour
             _card.Close();
             Finish();
             return;
+        }
+
+        // 지도 안내(M): 지도가 열리면 게임이 멈춰 키 입력을 세지 못하므로, 지도가 열린 것을 해낸 것으로 본다 (11/29)
+        if (!_actionDone && MinimapView.IsFullMapOpen && WaitsForKey(Key.M))
+        {
+            _actionDone = true;
         }
 
         // 다른 창이 게임을 멈춘 동안은 시간도 입력도 세지 않는다
@@ -633,6 +651,19 @@ public class UI_Tutorial : MonoBehaviour
         }
     }
 
+    private bool WaitsForKey(Key key)
+    {
+        for (int i = 0; i < _currentKeys.Count; i++)
+        {
+            if (_currentKeys[i].MouseButton < 0 && _currentKeys[i].Key == key)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // 누르고 있는 것도 친다 (이미 걷던 중이면 이동 안내는 해낸 것으로 본다)
     private bool AnyKeyPressed()
     {
@@ -669,7 +700,7 @@ public class UI_Tutorial : MonoBehaviour
         }
     }
 
-    /// <summary>본 안내 기록을 지운다. 다음 판부터 다시 나온다 (DebugCheats Shift+F5도 부른다, 11/26 송재현).</summary>
+    /// <summary>예전 버전이 남긴 본 안내 기록을 지운다 (DebugCheats Shift+F5도 부른다, 11/26 송재현). 11/28부터 안내는 기록과 상관없이 판마다 나온다.</summary>
     [ContextMenu("안내 본 기록 지우기 (다음 플레이에 다시 나옴)")]
     public void ResetSeen()
     {

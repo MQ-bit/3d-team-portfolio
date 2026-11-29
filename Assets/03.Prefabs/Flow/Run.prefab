@@ -124,7 +124,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PlayerSpawner
   _experience: {fileID: 11400000, guid: 44bc9d8acac9905499ca89f11d653680, type: 2}
-  _levelUpVfx: {fileID: 7769015798347483282, guid: ce205a48160c550459661c115ebd80e7, type: 3}
   _upgrades: {fileID: 11400000, guid: 8baa4272e5cd4e329b4279084e63a450, type: 2}
 --- !u!1 &1491467474370696554
 GameObject:
@@ -478,7 +477,7 @@ MonoBehaviour:
   _debugClass: 2
   _revive: {fileID: 11400000, guid: bb8dd0a577fa0fc42af22b406ee6b5a5, type: 2}
   _outlineMaterial: {fileID: 2100000, guid: 193bf2a05b627334581a46a52d45e10f, type: 2}
-  _outlineIntensity: 0.45
+  _outlineIntensity: 1.3
 --- !u!1 &5962849639450297539
 GameObject:
   m_ObjectHideFlags: 0

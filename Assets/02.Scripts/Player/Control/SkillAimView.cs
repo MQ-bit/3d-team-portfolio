@@ -137,7 +137,8 @@ namespace BoneBreaker
                 return;
             }
 
-            if (_skill == null || !_skill.IsControlled || !CanUse(_skill, _slot))
+            // 11/29 (송재현): 조준 중 게임이 멈추면(레벨업 증강 카드·캐릭터 책 등) 조준을 거둔다. 바닥 표시가 남지 않고, 키를 떼도 시전하지 않는다
+            if (_skill == null || !_skill.IsControlled || !CanUse(_skill, _slot) || TimeControl.IsPaused)
             {
                 Cancel();
                 return;
@@ -178,7 +179,8 @@ namespace BoneBreaker
             if (_style != null)
             {
                 _area = GroundIndicator.Get(_style, gameObject);
-                if (_shape == Shape.TargetCircle || (_shape == Shape.Sector && _outerRange > _range))
+                // 11/29: 광전사 우클릭(베기 + 충격파)은 한 표시(SectorPair)로 그려 겹친 곳이 자연스럽게 이어진다
+                if (_shape == Shape.TargetCircle)
                 {
                     _rangeRing = GroundIndicator.Get(_style, gameObject);
                 }
@@ -230,8 +232,14 @@ namespace BoneBreaker
                     _area?.Rect(origin, direction, _radius * 2f, _range).SetFill(1f);
                     break;
                 case Shape.Sector:
-                    _rangeRing?.Sector(origin, direction, _outerRange, _outerAngle).SetFill(RangeRingFill);
-                    _area?.Sector(origin, direction, _range, _angle).SetFill(1f);
+                    if (_outerRange > _range)
+                    {
+                        _area?.SectorPair(origin, direction, _range, _angle, _outerRange, _outerAngle).SetFill(1f);
+                    }
+                    else
+                    {
+                        _area?.Sector(origin, direction, _range, _angle).SetFill(1f);
+                    }
                     break;
             }
 
@@ -396,6 +404,13 @@ namespace BoneBreaker
         // 다른 스킬 시전 중 같은 세부 거부는 떼는 순간 공격 컴포넌트가 처리한다
         private bool CanUse(PlayerSkill skill, SkillSlot slot)
         {
+            // 11/29 (송재현): 넘어짐·붙잡힘 중에는 스킬이 나가지 않으니 조준 표시도 띄우지 않는다
+            if (skill.TryGetComponent(out IStatusReceiver status) &&
+                (status.Has(StatusType.Knockdown) || status.Has(StatusType.Grabbed)))
+            {
+                return false;
+            }
+
             if (slot != SkillSlot.Heavy)
             {
                 return skill.CanCast(slot);

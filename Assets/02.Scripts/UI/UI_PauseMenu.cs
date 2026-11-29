@@ -6,8 +6,9 @@ namespace BoneBreaker
 {
     /// <summary>
     /// 게임 중 Esc 메뉴. Esc로 열고 닫으며, 열려 있는 동안 게임을 멈춘다(TimeControl).
-    /// [계속하기] [설정](타이틀과 같은 UI_SettingsPanel) [타이틀로](확인 창을 한 번 더 띄운다) [게임 종료].
-    /// 지도·캐릭터 책·결과 화면처럼 이미 시간을 멈춘 화면, 핑 휠, 레벨업 카드가 떠 있으면 그쪽이 Esc를 쓰므로 열지 않는다.
+    /// [계속하기] [설정](타이틀과 같은 UI_SettingsPanel) [처음부터] [타이틀로]. 처음부터·타이틀로는 확인 창을 한 번 더 띄운다.
+    /// 지도·캐릭터 책·결과 화면처럼 이미 시간을 멈춘 화면, 느려진 연출, 스킵 확인 창, 핑 휠, 레벨업 카드가 떠 있으면 그쪽이 Esc를 쓰므로 열지 않는다.
+    /// 11/29 (송재현): 멈춘 동안 배경음악까지 모든 소리를 멈춘다 (AudioListener.pause). 계속하거나 씬을 떠나면 되돌린다.
     /// HUD_Canvas에 붙인다. 화면은 자기 캔버스로 실행할 때 만든다 (배치·크기는 연출 값).
     /// </summary>
     public class UI_PauseMenu : MonoBehaviour
@@ -24,18 +25,22 @@ namespace BoneBreaker
         [SerializeField] private string _titleSceneName = "Title";
 
         private CanvasGroup _group;
-        private GameObject _confirm;   // 타이틀로 나갈지 묻는 창 (뜨는 동안 메뉴 판은 숨긴다)
+        private GameObject _confirm;   // 처음부터·타이틀로 나갈지 묻는 창 (뜨는 동안 메뉴 판은 숨긴다)
+        private Text _confirmQuestion;
+        private Text _confirmNote;
+        private System.Action _confirmAction;
         private GameObject _menuPanel;
         private UI_SettingsPanel _settings;
         private bool _settingsWasOpen;
-        private bool _pausedLastFrame;
+        private bool _blockedLastFrame;
+        private bool _leaving;
 
         public bool IsOpen => _group != null && _group.gameObject.activeSelf;
 
         private void Update()
         {
             Keyboard keyboard = Keyboard.current;
-            if (keyboard == null || !keyboard.escapeKey.wasPressedThisFrame)
+            if (keyboard == null || _leaving || !keyboard.escapeKey.wasPressedThisFrame)
             {
                 return;
             }
@@ -68,7 +73,9 @@ namespace BoneBreaker
             {
                 _menuPanel.SetActive(!_settingsWasOpen && !_confirm.activeSelf);
             }
-            _pausedLastFrame = TimeControl.IsPaused;
+
+            // 이번 프레임 끝의 상태를 기억해 다음 프레임 Esc를 판단한다 (다른 창이 같은 Esc로 닫혀도 메뉴가 함께 열리지 않게)
+            _blockedLastFrame = !IsOpen && (TimeControl.IsPaused || TimeControl.Scale < 1f || UI_SkipConfirm.IsOpen);
         }
 
         private void OnDisable()
@@ -82,6 +89,7 @@ namespace BoneBreaker
         private void OnDestroy()
         {
             TimeControl.Release(this);
+            AudioListener.pause = false;
             if (_group != null)
             {
                 Destroy(_group.gameObject);
@@ -93,10 +101,10 @@ namespace BoneBreaker
             }
         }
 
-        // 다른 화면이 Esc를 쓰는 중이면 열지 않는다. 지난 프레임에 멈춰 있었다면 이번 Esc로 그 화면이 닫힌 것이다
+        // 다른 화면이 Esc를 쓰는 중이면 열지 않는다. 지난 프레임에 멈춰(느려져) 있었다면 이번 Esc로 그 화면이 닫힌 것이다
         private bool CanOpen()
         {
-            if (TimeControl.IsPaused || _pausedLastFrame)
+            if (!Party.HasPlayer || _blockedLastFrame || TimeControl.IsPaused || TimeControl.Scale < 1f || UI_SkipConfirm.IsOpen)
             {
                 return false;
             }
@@ -130,6 +138,7 @@ namespace BoneBreaker
             SetConfirm(false);
             _group.gameObject.SetActive(true);
             TimeControl.Set(this, 0f);
+            AudioListener.pause = true;   // 배경음악까지 모든 소리를 멈춘다
         }
 
         public void Close()
@@ -145,6 +154,7 @@ namespace BoneBreaker
             }
 
             TimeControl.Release(this);
+            AudioListener.pause = false;
         }
 
         private void OpenSettings()
@@ -154,8 +164,22 @@ namespace BoneBreaker
         }
 
         // 진행 중인 판을 실수로 잃지 않게 확인 창을 띄운다
+        private void AskRestart()
+        {
+            AskConfirm("처음부터 다시 할까요?", "지금까지 진행한 판은 사라져요.", "다시 하기", Restart);
+        }
+
         private void AskLeave()
         {
+            AskConfirm("타이틀로 돌아갈까요?", "진행 중인 판은 사라져요.", "나가기", Leave);
+        }
+
+        private void AskConfirm(string question, string note, string yesLabel, System.Action action)
+        {
+            _confirmQuestion.text = question;
+            _confirmNote.text = note;
+            _confirmYesLabel.text = yesLabel;
+            _confirmAction = action;
             SetConfirm(true);
         }
 
@@ -166,19 +190,29 @@ namespace BoneBreaker
             _menuPanel.SetActive(!on);   // LateUpdate도 같은 규칙으로 맞춘다
         }
 
-        private void Leave()
+        private void Restart()
         {
-            TimeControl.Release(this);
-            SceneFader.Load(_titleSceneName);
+            GameFlow flow = FindFirstObjectByType<GameFlow>();   // 누를 때만 찾는다 (씬에 하나)
+            if (flow == null)
+            {
+                return;
+            }
+
+            _leaving = true;
+            AudioListener.pause = false;
+            flow.Restart();   // 시간 멈춤을 모두 풀고 이 씬을 다시 불러온다
         }
 
-        private static void Quit()
+        private void Leave()
         {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit();
-#endif
+            _leaving = true;
+            AudioListener.pause = false;
+            TimeControl.Clear();
+            // 11/29 (송재현): 시연 중 다음 사람이 처음부터 하도록 지난 판의 정적 상태를 비운다 (결과 화면의 재선택과 같은 초기화)
+            GameSession.Reset();
+            CompanionSession.Reset();
+            RunResult.Clear();
+            SceneFader.Load(_titleSceneName);
         }
 
         private void Build()
@@ -202,9 +236,9 @@ namespace BoneBreaker
             float y = 66f;
             Button resume = UIKit.CreateButton("계속하기", box, new Vector2(0f, y), Close);
             Button settings = UIKit.CreateButton("설정", box, new Vector2(0f, y - ButtonGap), OpenSettings);
-            Button leave = UIKit.CreateButton("타이틀로", box, new Vector2(0f, y - ButtonGap * 2f), AskLeave);
-            Button quit = UIKit.CreateButton("게임 종료", box, new Vector2(0f, y - ButtonGap * 3f), Quit);
-            foreach (Button button in new[] { resume, settings, leave, quit })
+            Button restart = UIKit.CreateButton("처음부터", box, new Vector2(0f, y - ButtonGap * 2f), AskRestart);
+            Button leave = UIKit.CreateButton("타이틀로", box, new Vector2(0f, y - ButtonGap * 3f), AskLeave);
+            foreach (Button button in new[] { resume, settings, restart, leave })
             {
                 ((RectTransform)button.transform).sizeDelta = ButtonSize;
             }
@@ -212,6 +246,8 @@ namespace BoneBreaker
             BuildConfirm(root, theme);
             UIKit.EnsureEventSystem();
         }
+
+        private Text _confirmYesLabel;
 
         // 메뉴 판 자리에 작은 판을 띄운다. 테두리(약 50) 안쪽 칸 가운데에 질문·안내·버튼을 위아래 고르게 둔다
         private void BuildConfirm(RectTransform root, UIThemeData theme)
@@ -222,12 +258,13 @@ namespace BoneBreaker
             _confirm = dim.gameObject;
 
             RectTransform box = UIKit.CreateFramedPanel("ConfirmPanel", dim.rectTransform, Vector2.zero, ConfirmSize).rectTransform;
-            Text question = UIKit.CreateText("Question", box, "타이틀로 돌아갈까요?", theme.BodySize + 4, theme.Accent, FontStyle.Bold);
-            UIKit.Place(question.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 52f), new Vector2(480f, 44f));
-            Text note = UIKit.CreateText("Note", box, "진행 중인 판은 사라져요.", theme.SmallSize, theme.SubText);
-            UIKit.Place(note.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 12f), new Vector2(480f, 32f));
-            Button yes = UIKit.CreateButton("나가기", box, new Vector2(-112f, -52f), Leave);
+            _confirmQuestion = UIKit.CreateText("Question", box, string.Empty, theme.BodySize + 4, theme.Accent, FontStyle.Bold);
+            UIKit.Place(_confirmQuestion.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 52f), new Vector2(480f, 44f));
+            _confirmNote = UIKit.CreateText("Note", box, string.Empty, theme.SmallSize, theme.SubText);
+            UIKit.Place(_confirmNote.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 12f), new Vector2(480f, 32f));
+            Button yes = UIKit.CreateButton("확인", box, new Vector2(-112f, -52f), () => _confirmAction?.Invoke());
             Button no = UIKit.CreateButton("취소", box, new Vector2(112f, -52f), () => SetConfirm(false));
+            _confirmYesLabel = yes.GetComponentInChildren<Text>();
             ((RectTransform)yes.transform).sizeDelta = ConfirmButtonSize;
             ((RectTransform)no.transform).sizeDelta = ConfirmButtonSize;
             _confirm.SetActive(false);

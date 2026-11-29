@@ -12,6 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 50a19c10904a45738107012a5a1e3701, type: 3}
   m_Name: CompanionScore
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CompanionScoreData
-  AssistTarget: 60
-  AssistWeight: 60
-  HitWeight: 40
+  BaseScore: 70
+  RescueBonus: 10
+  DownPenalty: 15
