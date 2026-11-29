@@ -28,11 +28,11 @@
 | 2 | 양피지 높이를 줄이고 조금 올렸다. 닫기 안내는 양피지 바로 밑으로 옮겼다 | `MinimapView.cs` |
 | 3 | 글자 그림을 전부 대문자 `LEVEL UP`으로 새로 그렸다. 둘레 빛은 부드럽게 다시 입혔다 | `Word_LevelUp.png` |
 
-![책 수치 고친 뒤](img/24b_book_left_after.png)
+![책 수치 고친 뒤](img/24b_book_left_after.jpg)
 
-![지도 고친 뒤](img/15_map_after.png)
+![지도 고친 뒤](img/15_map_after.jpg)
 
-![레벨업 고친 뒤](img/19_levelup_after.png)
+![레벨업 고친 뒤](img/19_levelup_after.jpg)
 
 ### 고친 것 (4~8번, 같은 날, 커밋 전)
 
@@ -44,17 +44,17 @@
 | 7 | 습격을 다 막으면 미니맵 밑 글자와 막대도 금색이 된다 | `RaidWaveBanner.cs` |
 | 8 | 능력치 아이콘은 원래 서로 다른 그림이었다. 작아서 방패 테두리만 보이던 것을 가운데 문양이 보이게 키워서 잘랐다 | `UI_CharacterBook.cs` |
 
-![타이틀 고친 뒤](img/01_title_after.png)
+![타이틀 고친 뒤](img/01_title_after.jpg)
 
-![설정 창 고친 뒤](img/02_title_settings_after.png)
+![설정 창 고친 뒤](img/02_title_settings_after.jpg)
 
-![건너뛰기 확인 창 고친 뒤](img/03_skip_confirm_after.png)
+![건너뛰기 확인 창 고친 뒤](img/03_skip_confirm_after.jpg)
 
-![직업 선택 고친 뒤](img/05_class_info_after.png)
+![직업 선택 고친 뒤](img/05_class_info_after.jpg)
 
-![습격 종료 고친 뒤](img/13_raid_over_after.png)
+![습격 종료 고친 뒤](img/13_raid_over_after.jpg)
 
-![능력치 아이콘 고친 뒤](img/24d_book_stats_after.png)
+![능력치 아이콘 고친 뒤](img/24d_book_stats_after.jpg)
 
 ### 취향·확인이 필요한 것
 
@@ -81,49 +81,49 @@
 
 ### 1. 타이틀
 
-![타이틀](img/01_title.png)
+![타이틀](img/01_title.jpg)
 
 - 로고 아래와 무대 아래쪽에 어두운 띠의 경계선이 보인다 (6번).
 - 메뉴 배치, 금색 꺾쇠, 뼈 구분선은 이상 없다.
 
 ### 2. 타이틀 설정 창
 
-![타이틀 설정 창](img/02_title_settings.png)
+![타이틀 설정 창](img/02_title_settings.jpg)
 
 - 로고 글자와 해골 머리는 어두워졌는데 양옆 해골 병사는 밝게 남았다 (4번).
 - 슬라이더(돌 홈, 금색 채움, 뼈 마디 손잡이)는 이상 없다.
 
 ### 3. 건너뛰기 확인 창 (직업 선택 도입부)
 
-![건너뛰기 확인 창](img/03_skip_confirm.png)
+![건너뛰기 확인 창](img/03_skip_confirm.jpg)
 
 - [확인]과 [취소]가 붙어 있다. 문구는 "정말 스킵하시겠습니까?"다 (5번).
 - 창을 스크립트로 직접 열어서 뒤 연출이 멈추지 않았다. Esc로 열 때의 동작은 따로 확인하지 않았다.
 
 ### 4. 직업 선택
 
-![직업 선택 기본](img/04_class_idle.png)
+![직업 선택 기본](img/04_class_idle.jpg)
 
 - 감옥 중간 높이에 어두운 띠의 경계선이 보인다 (6번).
 
-![직업 정보판](img/05_class_info.png)
+![직업 정보판](img/05_class_info.jpg)
 
 - 정보판, 세로 뼈 구분선, 스킬 이름과 키 표시는 이상 없다.
 - 직업 이름이 `Mage`로 영어다 (A).
 
-![스킬 미리보기 팝업](img/06_class_popup.png)
+![스킬 미리보기 팝업](img/06_class_popup.jpg)
 
 - 팝업이 정보판 위에 떠 있고 겹치지 않는다. 보고 있는 스킬 칸은 금색으로 강조된다.
 
-![직업 결정 확인 창](img/07_class_confirm.png)
+![직업 결정 확인 창](img/07_class_confirm.jpg)
 
 - 확인 창은 이상 없다. "Mage로 결정할까요?"에도 영어 이름이 들어간다 (A).
 
 ### 5. 기본 HUD
 
-![기본 HUD](img/08_hud.png)
+![기본 HUD](img/08_hud.jpg)
 
-![HUD 아래쪽 확대](img/08b_hud_bottom.png)
+![HUD 아래쪽 확대](img/08b_hud_bottom.jpg)
 
 - 구슬, 경험치 바, 스킬 칸, 미니맵, 초상화는 이상 없다.
 - 키 표시 중 R만 금색이다 (C). 키 글자가 작다 (B).
@@ -131,59 +131,59 @@
 
 ### 6. 탈출 카운트다운
 
-![탈출 시작 알림](img/09_escape_center.png)
+![탈출 시작 알림](img/09_escape_center.jpg)
 
-![탈출 마지막 10초](img/14_escape_last10.png)
+![탈출 마지막 10초](img/14_escape_last10.jpg)
 
 - 가운데 알림과 "[M] 자세히 보기"는 겹치지 않는다.
 - 마지막 10초 알림 자리가 `RAID!` 글자 자리와 같다 (E).
 
 ### 7. 습격
 
-![습격 시작](img/10_raid_start.png)
+![습격 시작](img/10_raid_start.jpg)
 
-![미니맵 밑 줄 쌓임](img/10b_side_stack.png)
+![미니맵 밑 줄 쌓임](img/10b_side_stack.jpg)
 
 - 먼저 뜬 탈출 줄이 위, 습격 줄이 아래로 쌓인다. 막대 두께와 뼈 마디 칸막이도 이상 없다.
 
-![무리를 막고 가운데로 불려 옴](img/11_raid_recall.png)
+![무리를 막고 가운데로 불려 옴](img/11_raid_recall.jpg)
 
-![마지막 무리](img/12_raid_final.png)
+![마지막 무리](img/12_raid_final.jpg)
 
 - 단계 색(금 → 주황 → 빨강)이 글자와 막대에 같이 적용된다.
 
-![습격 종료](img/13_raid_over.png)
+![습격 종료](img/13_raid_over.jpg)
 
 - `RAID OVER!`는 금색인데 미니맵 밑 막대는 빨강이다 (7번).
 
 ### 8. 전체 지도
 
-![전체 지도](img/15_map.png)
+![전체 지도](img/15_map.jpg)
 
 - 양피지 아래쪽이 경험치 바를 덮고, 닫기 안내가 스킬 칸 위에 겹친다 (2번).
 - 지도 내용이 오른쪽 아래로 몰려 있다. 테스트용 지도 탓일 수 있어 던전 씬에서 다시 봐야 한다.
 
 ### 9. [F] 상호작용 안내
 
-![F 키 안내](img/22_f_key.png)
+![F 키 안내](img/22_f_key.jpg)
 
-![길게 누르기 안내](img/23_f_hold.png)
+![길게 누르기 안내](img/23_f_hold.jpg)
 
 - 돌 테두리 키와 돌 링은 이상 없다. 게이지가 차는 모습은 확인하지 못했다.
 
 ### 10. 결과 화면
 
-![게임 오버](img/16_gameover.png)
+![게임 오버](img/16_gameover.jpg)
 
-![탈출 성공 글자](img/17_escaped_splash.png)
+![탈출 성공 글자](img/17_escaped_splash.jpg)
 
-![탈출 성공 결과](img/18_escaped.png)
+![탈출 성공 결과](img/18_escaped.jpg)
 
 - 제목, 뼈 구분선, 결과 칸, 버튼은 이상 없다.
 
 ### 11. 레벨업
 
-![레벨업 카드](img/19_levelup.png)
+![레벨업 카드](img/19_levelup.jpg)
 
 - 제목이 "LeveI UP"처럼 읽힌다 (3번).
 - 특성 카드만 테두리가 분홍빛이다 (D).
@@ -191,23 +191,23 @@
 
 ### 12. 일시 정지
 
-![일시 정지](img/20_pause.png)
+![일시 정지](img/20_pause.jpg)
 
-![처음부터 확인 창](img/21_pause_confirm.png)
+![처음부터 확인 창](img/21_pause_confirm.jpg)
 
 - 메뉴와 확인 창은 이상 없다.
 - 캡처에서 레벨업 카드가 뒤에 보이는 것은 점검하려고 스크립트로 강제로 열었기 때문이다. 실제로는 레벨업 중에 일시 정지가 열리지 않는다 (코드로 확인).
 
 ### 13. 캐릭터 책
 
-![캐릭터 책](img/24_book.png)
+![캐릭터 책](img/24_book.jpg)
 
-![왼쪽 페이지 확대](img/24b_book_left.png)
+![왼쪽 페이지 확대](img/24b_book_left.jpg)
 
 - 패시브 표 오른쪽 값이 거의 안 보인다 (1번).
 - 능력치 아이콘이 모두 같은 방패다 (8번).
 
-![오른쪽 페이지 확대](img/24c_book_right.png)
+![오른쪽 페이지 확대](img/24c_book_right.jpg)
 
 - "기본 피해 · 사거리" 숫자가 거의 안 보인다 (1번).
 - 맨 아래 조작 안내와 잠긴 특성 글자가 흐리다.
