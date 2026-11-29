@@ -236,7 +236,7 @@ public class ReactionTestOverlay : MonoBehaviour
         }
 
 #if UNITY_EDITOR
-        // UI 확인 키는 숫자 키에 차례로 단다 (이 씬에서 숫자 키는 비어 있다). 1 탈출 카운트다운, 2 남은 10초 직전으로, 3 습격 배너 다음 단계, 4 전체 지도, 5 [F] 상호작용 안내, 6 결과 화면(게임 오버), 7 결과 화면(탈출 성공), 8 브루트 더미(적 체력 바)
+        // UI 확인 키는 숫자 키에 차례로 단다 (이 씬에서 숫자 키는 비어 있다). 1 탈출 카운트다운, 2 남은 10초 직전으로, 3 습격 배너 다음 단계, 4 전체 지도, 5 [F] 상호작용 안내, 6 결과 화면(게임 오버), 7 결과 화면(탈출 성공), 8 브루트 더미(적 체력 바), 9 습격 적 한 마리 처치(진행 막대)
         if (keyboard.digit3Key.wasPressedThisFrame)
         {
             StepTestRaid();
@@ -275,6 +275,11 @@ public class ReactionTestOverlay : MonoBehaviour
         if (keyboard.digit8Key.wasPressedThisFrame)
         {
             ToggleTestDummy();
+        }
+
+        if (keyboard.digit9Key.wasPressedThisFrame)
+        {
+            KillTestRaidEnemy();
         }
 
         ReviveTestDummy();
@@ -744,6 +749,12 @@ public class ReactionTestOverlay : MonoBehaviour
             ToggleTestResult(true);
         }
 
+        string killLabel = _testRaidWave == 0 ? "9 습격 시작 (처치로 채우기)" : $"9 습격 적 처치 ({_testRaidKills}/{TestRaidKillsPerWave})";
+        if (GUI.Button(new Rect(1136f, row + 32f, 220f, 26f), killLabel))
+        {
+            KillTestRaidEnemy();
+        }
+
         if (GUI.Button(new Rect(1650f, row + 32f, 248f, 26f), _testDummy != null ? "8 브루트 더미 치우기" : "8 브루트 더미 (적 체력 바)"))
         {
             ToggleTestDummy();
@@ -1040,6 +1051,40 @@ public class ReactionTestOverlay : MonoBehaviour
         }
 
         RaidWaveBanner.SetStatus(TestRaidWaves, TestRaidWaves);
+        RaidWaveBanner.Hide();
+        _testRaidWave = 0;
+    }
+
+    // 습격 진행 막대 확인용: 누를 때마다 지금 무리의 적을 한 마리 잡은 것처럼 막대를 조금씩 채운다 (RaidRoom이 적을 셀 때와 같은 호출).
+    // 무리 하나를 다 잡으면 칸이 넘어가며 막대가 가운데로 불려 왔다 돌아가고, 다음 무리 알림이 뜬다. 마지막 무리까지 잡으면 끝
+    private const int TestRaidKillsPerWave = 5;
+    private int _testRaidKills;
+
+    private void KillTestRaidEnemy()
+    {
+        if (_testRaidWave == 0)
+        {
+            _testRaidKills = 0;
+            StepTestRaid();   // 무리 1 시작
+            return;
+        }
+
+        _testRaidKills++;
+        RaidWaveBanner.SetWaveProgress(_testRaidWave - 1, (float)_testRaidKills / TestRaidKillsPerWave, TestRaidWaves);
+        if (_testRaidKills < TestRaidKillsPerWave)
+        {
+            return;
+        }
+
+        _testRaidKills = 0;
+        RaidWaveBanner.SetStatus(_testRaidWave, TestRaidWaves);   // 무리를 막았다
+        if (_testRaidWave < TestRaidWaves)
+        {
+            _testRaidWave++;
+            RaidWaveBanner.Show(_testRaidWave, TestRaidWaves);
+            return;
+        }
+
         RaidWaveBanner.Hide();
         _testRaidWave = 0;
     }
