@@ -236,7 +236,7 @@ public class ReactionTestOverlay : MonoBehaviour
         }
 
 #if UNITY_EDITOR
-        // UI 확인 키는 숫자 키에 차례로 단다 (이 씬에서 숫자 키는 비어 있다). 1 탈출 카운트다운, 2 남은 10초 직전으로, 3 습격 배너 다음 단계, 4 전체 지도, 5 [F] 상호작용 안내
+        // UI 확인 키는 숫자 키에 차례로 단다 (이 씬에서 숫자 키는 비어 있다). 1 탈출 카운트다운, 2 남은 10초 직전으로, 3 습격 배너 다음 단계, 4 전체 지도, 5 [F] 상호작용 안내, 6 결과 화면(게임 오버), 7 결과 화면(탈출 성공), 8 브루트 더미(적 체력 바)
         if (keyboard.digit3Key.wasPressedThisFrame)
         {
             StepTestRaid();
@@ -261,6 +261,23 @@ public class ReactionTestOverlay : MonoBehaviour
         {
             StepTestInteraction();
         }
+
+        if (keyboard.digit6Key.wasPressedThisFrame)
+        {
+            ToggleTestResult(false);
+        }
+
+        if (keyboard.digit7Key.wasPressedThisFrame)
+        {
+            ToggleTestResult(true);
+        }
+
+        if (keyboard.digit8Key.wasPressedThisFrame)
+        {
+            ToggleTestDummy();
+        }
+
+        ReviveTestDummy();
 #endif
     }
 
@@ -715,6 +732,144 @@ public class ReactionTestOverlay : MonoBehaviour
         if (GUI.Button(new Rect(1472f, row, 170f, 26f), interactLabel))
         {
             StepTestInteraction();
+        }
+
+        if (GUI.Button(new Rect(1650f, row, 120f, 26f), _testResult != null ? "6·7 결과 닫기" : "6 게임 오버"))
+        {
+            ToggleTestResult(false);
+        }
+
+        if (_testResult == null && GUI.Button(new Rect(1778f, row, 120f, 26f), "7 탈출 성공"))
+        {
+            ToggleTestResult(true);
+        }
+
+        if (GUI.Button(new Rect(1650f, row + 32f, 248f, 26f), _testDummy != null ? "8 브루트 더미 치우기" : "8 브루트 더미 (적 체력 바)"))
+        {
+            ToggleTestDummy();
+        }
+    }
+
+    // 적 체력 바(UI_TargetBar) 확인용 브루트 더미: 진짜 Brute 프리팹을 조종 캐릭터 앞에 세우고 AI·이동을 꺼서 가만히 맞게 한다.
+    // 쓰러지면 잠시 뒤 다시 살아나 피해 잔상·처치 조각 연출을 계속 볼 수 있다. 다시 누르면 치운다
+    private const float TestDummyDistance = 3.5f;
+    private const float TestDummyReviveSeconds = 1.4f;
+    private GameObject _testDummy;
+    private Health _testDummyHealth;
+    private float _testDummyDeadAt = -1f;
+
+    private void ToggleTestDummy()
+    {
+        if (_testDummy != null)
+        {
+            Destroy(_testDummy);
+            _testDummy = null;
+            _testDummyHealth = null;
+            return;
+        }
+
+        GameObject player = PartyControl.Controlled;
+        GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/03.Prefabs/Enemy/Brute.prefab");
+        if (player == null || prefab == null)
+        {
+            return;
+        }
+
+        Vector3 forward = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
+        Vector3 spawn = player.transform.position + forward * TestDummyDistance;
+        if (NavMesh.SamplePosition(spawn, out NavMeshHit hit, 2f, NavMesh.AllAreas))
+        {
+            spawn = hit.position;
+        }
+
+        _testDummy = Instantiate(prefab, spawn, Quaternion.LookRotation(-forward));
+        _testDummy.name = "BruteDummy (테스트)";
+        if (_testDummy.TryGetComponent(out BoneBreaker.Enemy.EnemyController enemy))
+        {
+            enemy.OnSpawned(spawn, 1f);
+            enemy.enabled = false;   // 생각·공격·이동을 멈춘다 (체력 바는 EnemyController의 종류만 읽는다)
+        }
+
+        if (_testDummy.TryGetComponent(out NavMeshAgent agent))
+        {
+            agent.enabled = false;
+        }
+
+        _testDummyHealth = _testDummy.GetComponentInChildren<Health>();
+        _testDummyDeadAt = -1f;
+        // shortcut: 등장(SpawnState) 동안은 피해를 0으로 막는데, AI를 꺼서 등장이 끝나지 않으므로 그 수정자만 뺀다 (에디터 시험 도구라 private 목록을 리플렉션으로 읽는다)
+        if (_testDummyHealth != null
+            && typeof(Health).GetField("_modifiers", PrivateField)?.GetValue(_testDummyHealth) is System.Collections.Generic.List<IDamageModifier> modifiers)
+        {
+            foreach (IDamageModifier modifier in modifiers.ToArray())
+            {
+                if (modifier is BoneBreaker.Enemy.SpawnState)
+                {
+                    _testDummyHealth.RemoveModifier(modifier);
+                }
+            }
+        }
+    }
+
+    private void ReviveTestDummy()
+    {
+        if (_testDummy == null || _testDummyHealth == null)
+        {
+            return;
+        }
+
+        if (_testDummyHealth.IsAlive)
+        {
+            _testDummyDeadAt = -1f;
+            return;
+        }
+
+        if (_testDummyDeadAt < 0f)
+        {
+            _testDummyDeadAt = Time.unscaledTime;
+            return;
+        }
+
+        if (Time.unscaledTime - _testDummyDeadAt >= TestDummyReviveSeconds)
+        {
+            _testDummy.SetActive(true);   // 죽을 때 꺼졌어도 다시 세운다
+            _testDummyHealth.Revive(1f);
+            _testDummyDeadAt = -1f;
+        }
+    }
+
+    // 결과 화면(ResultPanel) HUD 확인용: 판을 끝내지 않고 게임 오버·탈출 성공 판을 띄운다. 같은 키를 다시 누르거나 버튼을 누르면 닫는다.
+    // 기록 줄은 그럴듯한 시험 값으로 채운다 (실제 판 기록이 아니다)
+    private const int TestResultSortingOrder = 100;   // 결과 화면과 같은 정렬 (ResultScreen 프리팹)
+    private GameObject _testResult;
+
+    private void ToggleTestResult(bool cleared)
+    {
+        bool wasOpen = _testResult != null;
+        CloseTestResult();
+        if (wasOpen)
+        {
+            return;
+        }
+
+        Canvas canvas = UIKit.CreateCanvas("TestResultCanvas", null, TestResultSortingOrder, out CanvasGroup _);
+        _testResult = canvas.gameObject;
+        ResultPanel panel = ResultPanel.Create(canvas.transform, CloseTestResult, CloseTestResult);
+        var summary = new RunSummary
+        {
+            Kills = 42, PlayTime = "12:34", Level = Party.HasPlayer && Party.Player.Leveling != null ? Party.Player.Leveling.Level : 5,
+            CompanionScore = 76, CompanionAssists = 9, CompanionHitRatio = 0.18f,
+        };
+        panel.Show(cleared ? ResultScreen.ClearedTitle : ResultScreen.GameOverTitle, summary, cleared);
+        UIKit.EnsureEventSystem();
+    }
+
+    private void CloseTestResult()
+    {
+        if (_testResult != null)
+        {
+            Destroy(_testResult);
+            _testResult = null;
         }
     }
 
