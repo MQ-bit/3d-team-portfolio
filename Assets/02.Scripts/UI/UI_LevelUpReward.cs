@@ -93,6 +93,25 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
 
     private bool IsOpen => _canvas != null;
 
+    // 11/29 (송재현): 보물 상자 보상. 레벨과 상관없이 증강 카드를 한 번 더 고른다 (레벨업 보상보다 먼저, 제목만 다르다)
+    private const string BonusTitle = "보물 상자";
+    private const float BonusRevealDelay = 0.6f;   // 연출 값: 뚜껑이 열리고 카드가 뜨기까지 (실제 시간)
+    private int _pendingBonus;
+
+    /// <summary>레벨과 상관없이 증강 카드를 한 번 더 띄운다 (보물 상자). 조종 중인 영웅의 것만 받는다.</summary>
+    internal static bool GrantBonus(GameObject hero)
+    {
+        if (hero == null || !hero.TryGetComponent(out UI_LevelUpReward reward))
+        {
+            return false;
+        }
+
+        reward._pendingBonus++;
+        reward._pendingRewards++;
+        reward._revealAt = Mathf.Max(reward._revealAt, Time.unscaledTime + BonusRevealDelay);
+        return true;
+    }
+
     private void OnEnable()
     {
         _leveling = GetComponent<PlayerLeveling>();
@@ -140,13 +159,20 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
             ClassType.Crossbow => "Ranger",
             _ => "Mage",
         };
+        bool bonus = _pendingBonus > 0;
         if (options.Count == 0)
         {
             _pendingRewards = 0;
+            _pendingBonus = 0;
         }
-        else if (Show(heroName, hero.Class, options))
+        else if (Show(heroName, hero.Class, options, bonus ? BonusTitle : null))
         {
             _pendingRewards--;
+            if (bonus)
+            {
+                _pendingBonus--;
+            }
+
             AutoPickForCompanions();
         }
     }
@@ -307,7 +333,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     }
 
 
-    private bool Show(string heroName, ClassType heroClass, IReadOnlyList<Option> options)
+    private bool Show(string heroName, ClassType heroClass, IReadOnlyList<Option> options, string titleOverride = null)
     {
         if (IsOpen || options.Count == 0 || TimeControl.IsPaused || Time.timeScale <= 0f)
         {
@@ -336,6 +362,11 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         _group.alpha = 0f;
         _group.interactable = false;
         Transform panel = Instantiate(_panelPrefab, _canvas.transform, false).transform;
+        if (!string.IsNullOrEmpty(titleOverride) && panel.Find("Title") is Transform titleObject && titleObject.TryGetComponent(out Text titleText))
+        {
+            titleText.text = titleOverride;
+        }
+
         Text subtitle = panel.Find("Subtitle").GetComponent<Text>();
         subtitle.text = $"{heroName}  ·  {subtitle.text}";
         subtitle.color = _accent;

@@ -30,6 +30,7 @@ namespace BoneBreaker
         private RectTransform _glow;
         private Image _glowImage;
         private Image _frame;
+        private CanvasGroup _group;   // 아래쪽 적이 있을 때 하단 HUD와 같이 흐려진다 (UI_BottomHudFade)
         private float _flashUntil;
         private static Sprite _glowSprite;
 
@@ -39,6 +40,9 @@ namespace BoneBreaker
         private const float FramePadding = 5f;
         private const float GlowSize = 22f;
         private const float LevelFlashSeconds = 0.7f;
+        private const string WidestLevelText = "Lv. 99";   // 레벨 글자 칸 너비 기준 (왼쪽 정렬로 "Lv" 자리를 고정)
+        private const float LabelWidthPadding = 4f;        // 외곽선 두께만큼 여유
+        private const float LabelGapAboveBar = FramePadding + 1f;   // 바 테두리(FramePadding) 위로 띄운다
         // 틀은 밝은 청동 대신 HUD 돌 판에 맞춘 어두운 회청동
         private static readonly Color FrameTint = new Color(0.52f, 0.50f, 0.47f, 1f);
 
@@ -61,6 +65,8 @@ namespace BoneBreaker
             {
                 return;
             }
+
+            _group.alpha = UI_BottomHudFade.CurrentAlpha;
 
             var leveling = (PlayerLeveling)Party.Player.Leveling;
             // 레벨이 오르면 끝까지 채운 뒤 0부터 다시 채운다
@@ -106,6 +112,9 @@ namespace BoneBreaker
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
+            _group = canvasObject.AddComponent<CanvasGroup>();
+            _group.interactable = false;
+            _group.blocksRaycasts = false;
 
             Image back = CreateImage("ExpBar", canvasObject.transform, _backColor);
             RectTransform backRect = back.rectTransform;
@@ -171,18 +180,23 @@ namespace BoneBreaker
             var textObject = new GameObject("Level", typeof(RectTransform), typeof(Text), typeof(Outline));
             textObject.transform.SetParent(backRect, false);
             RectTransform textRect = textObject.GetComponent<RectTransform>();
-            textRect.anchorMin = textRect.anchorMax = new Vector2(0f, 0.5f);
-            textRect.pivot = new Vector2(1f, 0.5f);
-            textRect.anchoredPosition = new Vector2(-10f, 0f);
+            // 11/29 (송재현): 바 위 왼쪽 끝. 오른쪽 끝에는 "[Tab] 세부 정보" 안내가 마주 선다 (UI_SkillBar)
+            textRect.anchorMin = textRect.anchorMax = new Vector2(0f, 1f);
+            textRect.pivot = new Vector2(0f, 0f);
+            textRect.anchoredPosition = new Vector2(0f, LabelGapAboveBar);
             textRect.sizeDelta = new Vector2(120f, _fontSize * 1.5f);
             _label = textObject.GetComponent<Text>();
             _label.font = _font != null ? _font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _label.fontSize = _fontSize;
             _label.fontStyle = FontStyle.Bold;
-            _label.alignment = TextAnchor.MiddleRight;
+            // 11/29 (송재현): 왼쪽 정렬. 글자 칸 너비를 가장 긴 레벨("Lv. 99")에 맞춰 두어, 레벨이 두 자리가 되어도 "Lv" 자리가 움직이지 않는다
+            _label.alignment = TextAnchor.MiddleLeft;
             _label.color = _textColor;
             _label.raycastTarget = false;
             textObject.GetComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+            _label.text = WidestLevelText;
+            textRect.sizeDelta = new Vector2(Mathf.Ceil(_label.preferredWidth) + LabelWidthPadding, textRect.sizeDelta.y);
+            _label.text = string.Empty;
         }
 
         private static Sprite CreateGlowSprite()

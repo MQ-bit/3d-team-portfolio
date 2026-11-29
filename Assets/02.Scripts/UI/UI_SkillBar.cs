@@ -151,6 +151,32 @@ public class UI_SkillBar : MonoBehaviour
 
         Show(_classStats, _cooldowns);
         FollowControlled();
+        BuildDetailHint();
+    }
+
+    // 11/29 (송재현): "[Tab] 세부 정보" 안내 (캐릭터 책). 미니맵 아래 "[M] 자세히 보기"와 같은 모양으로,
+    // 경험치 바 위 오른쪽 끝에 늘 띄운다. 왼쪽 끝의 레벨 글자(ExpBarOverlay)와 한 줄로 마주 선다 (연출 값).
+    // 스킬 바에는 칸을 일렬로 세우는 자동 정렬이 있어서, 정렬에서 빼지 않으면 칸 하나로 끼어 다른 칸을 민다 (LayoutElement.ignoreLayout)
+    private const int DetailHintFontSize = 18;
+    // 경험치 바 위 오른쪽 끝, 레벨 글자와 좌우로 마주 선다 (스킬 바 아래 가운데 기준. 스킬 바는 화면 아래 10 위).
+    // 경험치 바(ExpBarOverlay): 화면 가운데 폭 560 → 오른쪽 끝 x 280, 레벨 글자 가운데 높이 화면 약 158 → 스킬 바 기준 148
+    private static readonly Vector2 DetailHintPosition = new(280f, 148f);
+    private const string DetailHintKeyColor = "#FFC23D";                    // 튜토리얼 키 강조·미니맵 안내와 같은 호박색
+
+    private void BuildDetailHint()
+    {
+        Text hint = UIKit.CreateText("DetailHint", transform, $"<color={DetailHintKeyColor}><b>[Tab]</b></color> 세부 정보", DetailHintFontSize, UIKit.Theme.Text);
+        hint.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+        hint.supportRichText = true;
+        hint.raycastTarget = false;
+        hint.alignment = TextAnchor.MiddleRight;
+        hint.horizontalOverflow = HorizontalWrapMode.Overflow;
+        hint.gameObject.AddComponent<Outline>().effectColor = new Color(0.05f, 0.04f, 0.03f, 0.9f);
+        RectTransform rect = hint.rectTransform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+        rect.pivot = new Vector2(1f, 0.5f);
+        rect.anchoredPosition = DetailHintPosition;
+        rect.sizeDelta = new Vector2(150f, DetailHintFontSize + 8f);
     }
 
     private void Update()

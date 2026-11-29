@@ -72,5 +72,11 @@ namespace BoneBreaker.Generation
 
         [Tooltip("습격 방 출구를 칸마다 막는 철창 벽 (RaidGate). 비우면 습격 방이 길을 막지 않는다")]
         public GameObject RaidGate;
+
+        [Tooltip("보물 상자 모델 (KayKit chest_gold, 뚜껑 노드 이름에 lid). 생성기가 TreasureChest를 붙여 곁가지 방에 놓는다. 비우면 놓지 않는다 (11/29)")]
+        public GameObject TreasureChest;
+
+        [Tooltip("빈 보물 상자 모델 (KayKit chest). 보물을 얻고 나면 상자 몸통을 이 모델의 몸통(동전 없음)으로 바꾼다. 비우면 동전이 남는다")]
+        public GameObject TreasureChestEmpty;
     }
 }
