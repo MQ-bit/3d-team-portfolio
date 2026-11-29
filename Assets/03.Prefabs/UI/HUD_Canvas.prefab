@@ -1668,7 +1668,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.055, g: 0.09, b: 0.061, a: 0.95}
+  m_Color: {r: 0.443, g: 0.427, b: 0.427, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -2005,7 +2005,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.055, g: 0.09, b: 0.061, a: 0.95}
+  m_Color: {r: 0.443, g: 0.427, b: 0.427, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -2414,14 +2414,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 2100000, guid: 3bdef2ba14fe4e43acda714c5b9013ae, type: 2}
-  m_Color: {r: 0.45, g: 0.44, b: 0.43, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 89539356c5e04494ebdce46355786324, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 64784f44b26fd6243ad0d42995c5ba07, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -5270,6 +5270,7 @@ GameObject:
   - component: {fileID: 7555004280219205018}
   - component: {fileID: 6439473451044908056}
   - component: {fileID: 2988043175655757852}
+  - component: {fileID: 1087687643652565228}
   m_Layer: 5
   m_Name: HUD_Canvas
   m_TagString: Untagged
@@ -5384,6 +5385,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UI_BottomHudFade
   _fadedAlpha: 0.35
   _fadeSeconds: 0.2
+--- !u!114 &1087687643652565228
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7889838753263034707}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33827585655994d48a0cc64d60118ea5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.UI_PauseMenu
+  _titleSceneName: Title
 --- !u!1 &7893855029612431034
 GameObject:
   m_ObjectHideFlags: 0
@@ -5858,14 +5872,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 2100000, guid: 3bdef2ba14fe4e43acda714c5b9013ae, type: 2}
-  m_Color: {r: 0.45, g: 0.44, b: 0.43, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 89539356c5e04494ebdce46355786324, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 64784f44b26fd6243ad0d42995c5ba07, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
