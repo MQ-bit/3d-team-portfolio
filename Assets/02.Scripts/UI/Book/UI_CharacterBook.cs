@@ -45,6 +45,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
     private static readonly Color Gunmetal = new(0.66f, 0.72f, 0.78f);
     private static readonly Color SelectGold = new(0.95f, 0.76f, 0.36f);   // 켜진 특성·마름모·수치 강조 ([F] 링 게이지와 같은 금색)
+    private static readonly Color NumberInk = new(0.45f, 0.24f, 0.03f);
     private static readonly Color PaperInk = new(0.075f, 0.060f, 0.050f);
     private static readonly Color PaperSubText = new(0.095f, 0.073f, 0.056f);
     private static readonly Color DarkFill = new(0.12f, 0.095f, 0.075f);
@@ -754,7 +755,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
     // 양피지 위 강조 글자색. 지금은 직업 구분 없이 황금색 하나 (직업색으로 돌아갈 수 있게 인자는 남겨 둔다)
     private static Color ClassInk(ClassType classType)
     {
-        return Color.Lerp(SelectGold, PaperInk, 0.45f);   // 수치 글씨: 종이 위에서 읽히게 잉크를 섞은 황금색 (직업 구분 없이)
+        return NumberInk;   // 수치 글씨: 밝은 금색은 종이 위에서 안 읽혀서 짙은 호박색으로 (직업 구분 없이)
     }
 
     // 중심 (cx, cy)에 놓는 작은 마름모 보석: 어두운 테두리 위에 색을 얹는다

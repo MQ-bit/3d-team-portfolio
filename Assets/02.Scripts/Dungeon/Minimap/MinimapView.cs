@@ -22,8 +22,10 @@ namespace BoneBreaker
     {
         // 전체 지도 연출 값: 캔버스 정렬(HUD 위·결과 화면 아래), 지도가 차지할 최대 크기(기준 해상도 px), 판 여백, 아이콘 배율
         private const int FullMapSortingOrder = 90;
-        private static readonly Vector2 FullMapMaxSize = new Vector2(1400f, 620f);   // 세로 두루마리: 위아래 축이 제목·닫기 안내와 안 겹치는 높이
+        private static readonly Vector2 FullMapMaxSize = new Vector2(1400f, 540f);   // 세로 두루마리: 제목 밑에서 시작해 아래 HUD(경험치 바·스킬 칸) 위에서 끝나는 높이
         // 종이 테두리(스프라이트 9칸 경계 100px) 안쪽에 지도가 들어오게 하는 여백
+        private const float FullMapCenterY = 30f;   // 양피지 가운데 높이 (화면 가운데 기준): 아래 HUD를 피해 조금 올린다
+        private const float FullMapHintGap = 24f;   // 양피지 아래 끝에서 닫기 안내 가운데까지
         private const float FullMapPadding = 90f;
         private const float FullMapIconScale = 1.3f;
         // 전체 지도를 가로로 늘리는 배율 (세로로 긴 맵이 좁게 보이지 않게, 연출 값)
@@ -527,7 +529,7 @@ namespace BoneBreaker
             // 펼치기 연출로 움직이는 판: 그림자 → 낱장 종이 → 잉크(지도·아이콘) 순으로 깐다
             Vector2 pageSize = mapSize + Vector2.one * FullMapPadding * 2f;
             _fullPageHeight = pageSize.y;
-            _fullSheetY = -10f;
+            _fullSheetY = FullMapCenterY;
             _fullSheet = new GameObject("Sheet", typeof(RectTransform)).GetComponent<RectTransform>();
             _fullSheet.SetParent(root, false);
             // 판은 윗변 기준: 높이가 줄어도 위 축 자리는 그대로다
@@ -617,7 +619,8 @@ namespace BoneBreaker
             UIKit.Place(titleBone.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, FullMapTitleBoneOffset), titleBone.rectTransform.sizeDelta);
             _fullGroup = group;
             Text hint = UIKit.CreateText("Hint", root, "M, 클릭 또는 Esc로 닫기", theme.SmallSize, theme.SubText);
-            UIKit.Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(600f, 36f));
+            // 닫기 안내는 양피지 바로 밑 (화면 맨 아래에 두면 스킬 칸 위에 겹친다)
+            UIKit.Place(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, FullMapCenterY - pageSize.y * 0.5f - FullMapHintGap), new Vector2(600f, 36f));
 
             _full.Image = map;
             _full.Layer = layer;

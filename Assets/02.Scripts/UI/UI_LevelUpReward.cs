@@ -65,7 +65,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     private const float CardTint = 0.3f;   // 카드 틀에 직업색을 섞는 정도
     private const float LevelUpWordHeight = 190f;  // 제목 뼈 글자 그림 높이 (부제를 뺀 자리까지 크게)
     private const float TitleBoneHeight = 30f;     // 제목 밑 뼈 구분선 굵기
-    private const float TitleBoneWidth = 500f;     // 뼈 글자 "Level Up" 폭과 같게 (캡처로 잰 글자 폭, 가운데 대만 늘린다)
+    private const float TitleBoneWidth = 600f;     // 뼈 글자 "LEVEL UP"보다 양쪽으로 조금 나오게 (가운데 대만 늘린다)
     private static readonly Vector2 TitleBonePosition = new Vector2(0f, 234f);   // 판 가운데 기준: 제목 글자 아래 줄(그림 y 383/512 → 약 259)에서 조금 띄워 밑에
     private const int CategoryFontSize = 21;       // 카드 위 분류 글자 (프리팹 19)
     private static readonly Color CategoryColor = new Color(0.86f, 0.79f, 0.66f);   // 밝은 양피지색 (카드 가죽·청동 틀과 같은 톤, 뼈색보다 한 단계 어둡게)
