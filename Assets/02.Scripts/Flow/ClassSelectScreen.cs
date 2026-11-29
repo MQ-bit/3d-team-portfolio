@@ -55,7 +55,7 @@ namespace BoneBreaker
         [SerializeField] private ClassCardInfo[] _cards = System.Array.Empty<ClassCardInfo>();
         [Tooltip("3D 감옥 무대. 연결하면 카드 대신 감옥을 골라 시작한다")]
         [SerializeField] private ClassSelectStage _stage;
-        [Tooltip("이야기 연출 (오프닝 도입·봉인 풀림). 연결하면 고른 뒤 봉인이 풀리는 연출을 보여 주고 오프닝 씬 없이 바로 던전으로 간다")]
+        [Tooltip("이야기 연출 (오프닝 도입·봉인 풀림). 연결하면 고른 뒤 봉인이 풀리는 연출을 보여 주고 오프닝 씬으로 간다")]
         [SerializeField] private ClassSelectStory _story;
         [Tooltip("스킬 아이콘에 마우스를 올리면 보여 줄 시전 영상 (06.ScriptableObjects/UI/SkillPreviews). 비우면 이름·설명만")]
         [SerializeField] private SkillPreviewData _skillPreviews;
@@ -181,11 +181,11 @@ namespace BoneBreaker
             StartCoroutine(LoadAfterHold(hold));
         }
 
-        // 이야기 연출이 오프닝을 대신하므로 오프닝 씬을 거치지 않는다
+        // 11/29 (송재현): 봉인 풀림 연출 뒤에도 오프닝 씬을 거쳐 던전으로 간다 (타이틀 → 직업 선택 → 오프닝 → 던전 → 엔딩)
         private IEnumerator EscapeThenLoad(ClassType classType)
         {
             yield return _story.PlayEscape(classType);
-            SceneFader.Load(_dungeonSceneName);
+            LoadNext();
         }
 
         /// <summary>제목·안내·설명 판을 보이거나 숨긴다 (이야기 연출이 부른다).</summary>
@@ -207,6 +207,12 @@ namespace BoneBreaker
         private IEnumerator LoadAfterHold(float hold)
         {
             yield return new WaitForSecondsRealtime(hold);
+            LoadNext();
+        }
+
+        // 오프닝이 Build Settings에 있으면 오프닝, 없으면 바로 던전
+        private void LoadNext()
+        {
             bool hasOpening = !string.IsNullOrEmpty(_openingSceneName) && Application.CanStreamedLevelBeLoaded(_openingSceneName);
             SceneFader.Load(hasOpening ? _openingSceneName : _dungeonSceneName);
         }
