@@ -10,5 +10,11 @@ namespace BoneBreaker
     {
         /// <summary>소리 없음.</summary>
         public const string None = "";
+
+        /// <summary>결과 화면의 ESCAPED! 글자가 찍힐 때. 가안: 자물쇠 부서지는 소리를 임시로 쓴다.</summary>
+        public const string UI_ResultStamp = nameof(UI_ResultStamp);
+
+        /// <summary>결과 화면의 GAME OVER 글자가 찍힐 때. 예전 플레이어 사망 소리를 옮겨 왔다.</summary>
+        public const string UI_GameOver = nameof(UI_GameOver);
     }
 }
