@@ -42,13 +42,13 @@ MonoBehaviour:
     - 8
   - Key: Windup
     Values:
-    - 0.8
+    - 0.4
   - Key: ProjectileSpeed
     Values:
     - 3.5
   - Key: PullRadius
     Values:
-    - 3.5
+    - 7
   - Key: PullSpeed
     Values:
     - 2.5

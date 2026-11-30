@@ -50,7 +50,7 @@ public class TutorialData : ScriptableObject
     [Tooltip("던전에 들어와 카메라가 자리를 잡은 뒤 첫 안내까지")]
     [SerializeField] private float _startDelay = 1.2f;
     [Tooltip("안내가 닫히고 다음 안내가 뜨기까지 (요정이 너무 자주 말하지 않게, 가안)")]
-    [SerializeField] private float _gapSeconds = 4f;
+    [SerializeField] private float _gapSeconds = 1.5f;
     [Tooltip("키를 바로 눌러도 이 시간만큼은 보여 준다 (이미 걷던 중이면 읽기도 전에 사라지지 않게)")]
     [SerializeField] private float _minShowSeconds = 1.5f;
     [Tooltip("키가 없는 안내: 기본 표시 시간 + 글자당 시간 (최대 _maxReadSeconds)")]
@@ -58,7 +58,7 @@ public class TutorialData : ScriptableObject
     [SerializeField] private float _readSecondsPerChar = 0.07f;
     [SerializeField] private float _maxReadSeconds = 6f;
     [Tooltip("키가 있는 안내: 이 시간 안에 안 누르면 그냥 사라진다 (게임은 계속되니 다그치지 않는다)")]
-    [SerializeField] private float _actionWaitSeconds = 12f;
+    [SerializeField] private float _actionWaitSeconds = 8f;
 
     [Header("판정 (연출 값)")]
     [Tooltip("플레이어에게서 이 거리(m) 안에 살아 있는 적이 있으면 '전투 중'으로 본다")]

@@ -15,13 +15,13 @@ MonoBehaviour:
   _clips:
   - {fileID: 8300000, guid: 07eba07feda3d9f42a0633240cda563b, type: 3}
   _category: 3
-  _priority: 0
-  _volume: 0.8
+  _priority: 1
+  _volume: 1
   _pitchVariation: 0.1
   _minInterval: 1
   _maxConcurrent: 1
   _is2D: 0
-  _maxDistance: 20
+  _maxDistance: 35
   _loop: 0
   _duck: 0
   _playerOnly: 0
