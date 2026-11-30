@@ -133,6 +133,27 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
 
     internal bool IsOpen => _canvas != null;   // Esc 메뉴(UI_PauseMenu)가 카드가 떠 있으면 열지 않는다
 
+    // 11/29 (송재현): 보물 상자 보상. 레벨과 상관없이 증강 카드를 한 번 더 고른다 (레벨업 보상보다 먼저, 제목만 다르다)
+    // 제목은 "Level Up"처럼 영어 뼈 글자 그림(Resources/Word_Treasure)으로 띄우고, 그림이 없으면 이 글자를 쓴다
+    private const string BonusTitle = "TREASURE";
+    private const string BonusWord = "Treasure";
+    private const float BonusRevealDelay = 0.6f;   // 연출 값: 뚜껑이 열리고 카드가 뜨기까지 (실제 시간)
+    private int _pendingBonus;
+
+    /// <summary>레벨과 상관없이 증강 카드를 한 번 더 띄운다 (보물 상자). 조종 중인 영웅의 것만 받는다.</summary>
+    internal static bool GrantBonus(GameObject hero)
+    {
+        if (hero == null || !hero.TryGetComponent(out UI_LevelUpReward reward))
+        {
+            return false;
+        }
+
+        reward._pendingBonus++;
+        reward._pendingRewards++;
+        reward._revealAt = Mathf.Max(reward._revealAt, Time.unscaledTime + BonusRevealDelay);
+        return true;
+    }
+
     private void OnEnable()
     {
         _leveling = GetComponent<PlayerLeveling>();
@@ -180,13 +201,20 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
             ClassType.Crossbow => "Ranger",
             _ => "Mage",
         };
+        bool bonus = _pendingBonus > 0;
         if (options.Count == 0)
         {
             _pendingRewards = 0;
+            _pendingBonus = 0;
         }
-        else if (Show(heroName, hero.Class, options))
+        else if (Show(heroName, hero.Class, options, bonus ? BonusTitle : null))
         {
             _pendingRewards--;
+            if (bonus)
+            {
+                _pendingBonus--;
+            }
+
             AutoPickForCompanions();
         }
     }
@@ -338,7 +366,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
     }
 
 
-    private bool Show(string heroName, ClassType heroClass, IReadOnlyList<Option> options)
+    private bool Show(string heroName, ClassType heroClass, IReadOnlyList<Option> options, string titleOverride = null)
     {
         if (IsOpen || options.Count == 0 || TimeControl.IsPaused || Time.timeScale <= 0f)
         {
@@ -368,10 +396,11 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         _group.interactable = false;
         Transform panel = Instantiate(_panelPrefab, _canvas.transform, false).transform;
         UIKit.ApplyGameFont(panel);   // 프리팹에 저장된 기본 글꼴을 게임 글꼴로
-        // 제목 "Level Up"은 뼈 글자 그림(Resources/Word_LevelUp)이 있으면 그림으로
+        // 제목 "Level Up"은 뼈 글자 그림(Resources/Word_LevelUp)이 있으면 그림으로. 보물 상자는 같은 자리에 "TREASURE"(Word_Treasure)
         if (panel.Find("Title") is Transform titleObject && titleObject.TryGetComponent(out Text title))
         {
-            UIKit.SetWord(title, UIKit.CreateWordArt(title, LevelUpWordHeight), "LevelUp", title.text);
+            bool bonusTitle = !string.IsNullOrEmpty(titleOverride);
+            UIKit.SetWord(title, UIKit.CreateWordArt(title, LevelUpWordHeight), bonusTitle ? BonusWord : "LevelUp", bonusTitle ? titleOverride : title.text);
         }
 
         // 부제("직업 · 보상 하나를 선택하세요")는 쓰지 않는다: 큰 뼈 글자 제목과 카드만으로 충분하다. 제목 뒤에 옅은 그늘 띠
@@ -505,7 +534,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
             if (root.Find("StoneTint") is Transform stoneTintObject)
             {
                 // 직업색을 그대로 얹으면 밝은 회색 돌이 분홍빛이 된다: 어둡게 눌러 얹어 그을린 돌처럼
-                Color stoneColor = Color.Lerp(_accent, Color.black, BoneStoneDarken);
+                var stoneColor = Color.Lerp(_accent, Color.black, BoneStoneDarken);
                 stoneTintObject.GetComponent<Image>().color = new Color(stoneColor.r, stoneColor.g, stoneColor.b, stoneTint);
             }
         }
@@ -652,7 +681,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         Transform parent = iconRect.parent;
         int index = iconRect.GetSiblingIndex();
 
-        var slotRect = new GameObject("IconSlot", typeof(RectTransform)).GetComponent<RectTransform>();
+        RectTransform slotRect = new GameObject("IconSlot", typeof(RectTransform)).GetComponent<RectTransform>();
         slotRect.SetParent(parent, false);
         slotRect.anchorMin = iconRect.anchorMin;
         slotRect.anchorMax = iconRect.anchorMax;

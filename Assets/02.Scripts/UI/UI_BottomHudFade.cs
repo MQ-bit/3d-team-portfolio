@@ -5,6 +5,7 @@ using UnityEngine;
 /// 하단 HUD 반투명 (11/28 송재현). 화면 아래쪽(스킬바·체력 구슬 자리)에 가까운 적이 들어오면(PartyCameraPullback.BottomEnemyAlert)
 /// 하단 HUD를 잠시 반투명하게 해서 그 뒤의 적이 보이게 하고, 적이 빠지면 다시 또렷하게 돌린다.
 /// 하단 HUD는 이 캔버스 바로 아래 자식 중 화면 아래에 붙은 것(앵커 위쪽이 0)으로 찾아 CanvasGroup을 붙인다 (스킬바·체력·자원·구슬 받침).
+/// 따로 캔버스를 만드는 하단 오버레이(경험치 바·레벨 글자, ExpBarOverlay)는 CurrentAlpha를 읽어 같이 흐려진다.
 /// HUD_Canvas 맨 위에 붙인다. 값은 모두 연출 값이다.
 /// </summary>
 public class UI_BottomHudFade : MonoBehaviour
@@ -16,6 +17,9 @@ public class UI_BottomHudFade : MonoBehaviour
 
     private CanvasGroup[] _groups;
     private float _alpha = 1f;
+
+    /// <summary>지금 하단 HUD 불투명도 (0~1). 이 캔버스 밖의 하단 오버레이가 맞춰 흐려지도록 읽는다. 없으면 1.</summary>
+    public static float CurrentAlpha { get; private set; } = 1f;
 
     private void Awake()
     {
@@ -56,6 +60,7 @@ public class UI_BottomHudFade : MonoBehaviour
     private void Apply(float alpha)
     {
         _alpha = alpha;
+        CurrentAlpha = alpha;
         if (_groups == null)
         {
             return;

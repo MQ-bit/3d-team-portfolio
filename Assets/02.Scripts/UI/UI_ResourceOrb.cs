@@ -356,7 +356,7 @@ internal sealed class UI_OrbRefill
 
         // 수면 빛도 물결과 같은 값으로 함께 잦아든다. 평소에도 은은하게 보이고, 출렁이는 동안 더 또렷해지며 윗선이 밝게 빛난다
         float edgeFade = Mathf.Clamp01(Mathf.Min(fill, 1f - fill) / 0.08f);
-        Color surfaceColor = Color.Lerp(tint, Color.white, 0.08f);
+        var surfaceColor = Color.Lerp(tint, Color.white, 0.08f);
         surfaceColor.a = Mathf.Lerp(RestingSurface, 0.9f, eased) * edgeFade;
         // 타원 폭은 그 높이의 액체 폭 전체(구슬 벽까지). 좁으면 양옆에 평평한 어깨가 남아 판처럼 보인다
         float halfWidth = Chord(fill) * 0.5f;

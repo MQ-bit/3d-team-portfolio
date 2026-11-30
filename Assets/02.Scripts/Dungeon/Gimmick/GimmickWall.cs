@@ -98,7 +98,7 @@ namespace BoneBreaker
 
             Transform box = _interactTrigger.transform;
             Vector3 local = box.InverseTransformPoint(Party.Player.Object.transform.position) - _openBoxCenter;
-            Vector3 clamped = Vector3.Max(-_openBoxHalf, Vector3.Min(_openBoxHalf, local));
+            var clamped = Vector3.Max(-_openBoxHalf, Vector3.Min(_openBoxHalf, local));
             Vector3 gap = box.TransformVector(local - clamped);
             float range = _rules.InteractRange;
             return gap.sqrMagnitude <= range * range;

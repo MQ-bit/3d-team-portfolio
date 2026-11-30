@@ -52,7 +52,7 @@ public static class TitleStageBuilder
             }
         }
 
-        var root = new GameObject(RootName).transform;
+        Transform root = new GameObject(RootName).transform;
         DungeonKit kit = AssetDatabase.LoadAssetAtPath<DungeonKit>(KitPath);
         SetupLighting();
         BuildHall(root, kit);

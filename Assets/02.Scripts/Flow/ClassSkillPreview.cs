@@ -200,7 +200,7 @@ namespace BoneBreaker
 
             // 아이콘 위 가운데, 높이는 설명 판(아이콘 줄을 담은 판) 윗변보다 위로 띄워 판과 겹치지 않게. 화면 밖으로 나가지 않게 좌우를 자른다
             var parent = (RectTransform)_popup.parent;
-            Vector3[] corners = new Vector3[4];
+            var corners = new Vector3[4];
             _cells[index].GetWorldCorners(corners);
             Vector2 top = parent.InverseTransformPoint((corners[1] + corners[2]) * 0.5f);
             if (_cells[index].parent != null && _cells[index].parent.parent is RectTransform panel)

@@ -467,7 +467,7 @@ namespace BoneBreaker
                 Select(index);
                 action();
             });
-            var trigger = hit.gameObject.AddComponent<EventTrigger>();
+            EventTrigger trigger = hit.gameObject.AddComponent<EventTrigger>();
             var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
             enter.callback.AddListener(_ =>
             {
@@ -495,12 +495,12 @@ namespace BoneBreaker
         // 오른쪽을 가리키는 꺾쇠(›): 굵은 금색 획, 위는 밝고 아래는 짙게 (새긴 글자와 같은 명암 방향)
         private static Sprite ChevronSprite(Color gold)
         {
-            Color dark = Color.Lerp(gold, Color.black, 0.45f);
-            Color light = Color.Lerp(gold, Color.white, 0.25f);
+            var dark = Color.Lerp(gold, Color.black, 0.45f);
+            var light = Color.Lerp(gold, Color.white, 0.25f);
             return UI_StarShine.DrawSprite(64, (x, y) =>
             {
-                Vector2 p = new Vector2(x, y);
-                Vector2 tip = new Vector2(0.55f, 0f);
+                var p = new Vector2(x, y);
+                var tip = new Vector2(0.55f, 0f);
                 float d = Mathf.Min(Segment(p, new Vector2(-0.45f, 0.8f), tip), Segment(p, new Vector2(-0.45f, -0.8f), tip));
                 float alpha = Mathf.Clamp01((0.24f - d) * 30f);
                 return WithAlpha(Color.Lerp(dark, light, Mathf.Clamp01(y * 0.6f + 0.55f)), alpha);
@@ -517,8 +517,8 @@ namespace BoneBreaker
         // 마름모 보석: 바깥은 쇠 테(위가 밝다), 안은 위왼쪽이 밝고 아래가 짙은 알 (색은 인자: 장식은 붉은색, 메뉴 선택은 금색)
         private static Sprite GemSprite(Color red)
         {
-            Color darkRed = Color.Lerp(red, Color.black, 0.55f);
-            Color lightRed = Color.Lerp(red, new Color(1f, 0.75f, 0.6f), 0.35f);
+            var darkRed = Color.Lerp(red, Color.black, 0.55f);
+            var lightRed = Color.Lerp(red, new Color(1f, 0.75f, 0.6f), 0.35f);
             return UI_StarShine.DrawSprite(64, (x, y) =>
             {
                 float d = Mathf.Abs(x) + Mathf.Abs(y);

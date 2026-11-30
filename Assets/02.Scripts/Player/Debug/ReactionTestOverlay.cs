@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using BoneBreaker;
+using BoneBreaker.Generation;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
@@ -865,11 +866,15 @@ public class ReactionTestOverlay : MonoBehaviour
 
         Canvas canvas = UIKit.CreateCanvas("TestResultCanvas", null, TestResultSortingOrder, out CanvasGroup _);
         _testResult = canvas.gameObject;
-        ResultPanel panel = ResultPanel.Create(canvas.transform, CloseTestResult, CloseTestResult);
+        var panel = ResultPanel.Create(canvas.transform, CloseTestResult, CloseTestResult);
         var summary = new RunSummary
         {
-            Kills = 42, PlayTime = "12:34", Level = Party.HasPlayer && Party.Player.Leveling != null ? Party.Player.Leveling.Level : 5,
-            CompanionScore = 76, CompanionRescues = 2, CompanionDowns = 1,
+            Kills = 42,
+            PlayTime = "12:34",
+            Level = Party.HasPlayer && Party.Player.Leveling != null ? Party.Player.Leveling.Level : 5,
+            CompanionScore = 76,
+            CompanionRescues = 2,
+            CompanionDowns = 1,
         };
         panel.Show(cleared ? ResultScreen.ClearedTitle : ResultScreen.GameOverTitle, summary, cleared);
         UIKit.EnsureEventSystem();
@@ -951,7 +956,7 @@ public class ReactionTestOverlay : MonoBehaviour
 
     private bool BuildTestMap(MinimapView minimap)
     {
-        var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<BoneBreaker.Generation.DungeonGenerator>("Assets/03.Prefabs/Dungeon/ProceduralDungeon.prefab");
+        DungeonGenerator prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<BoneBreaker.Generation.DungeonGenerator>("Assets/03.Prefabs/Dungeon/ProceduralDungeon.prefab");
         if (prefab == null)
         {
             Debug.LogWarning("[ReactionTestOverlay] ProceduralDungeon 프리팹을 찾지 못했습니다.", this);
@@ -963,7 +968,7 @@ public class ReactionTestOverlay : MonoBehaviour
         var go = new GameObject("DungeonPlan (지도 테스트)");
         go.SetActive(false);
         go.AddComponent<DungeonLayout>();
-        var generator = go.AddComponent<BoneBreaker.Generation.DungeonGenerator>();
+        DungeonGenerator generator = go.AddComponent<BoneBreaker.Generation.DungeonGenerator>();
         type.GetField("_rules", PrivateField).SetValue(generator, type.GetField("_rules", PrivateField).GetValue(prefab));
         type.GetField("_templates", PrivateField).SetValue(generator, type.GetField("_templates", PrivateField).GetValue(prefab));
         BoneBreaker.Generation.MapPlan plan = generator.CreatePlan(Random.Range(1, 100000), out _, out _);
@@ -977,7 +982,7 @@ public class ReactionTestOverlay : MonoBehaviour
         type.GetProperty("Plan").SetValue(generator, plan);
 
         // 시작 칸(없으면 첫 바닥 칸) 가운데가 조종 캐릭터 위치가 되게 생성기를 놓는다
-        Vector2Int start = new Vector2Int(-1, -1);
+        var start = new Vector2Int(-1, -1);
         for (int x = 0; x < plan.TilesX; x++)
         {
             for (int y = 0; y < plan.TilesY; y++)
@@ -999,7 +1004,7 @@ public class ReactionTestOverlay : MonoBehaviour
 
         // 이전에 다녀온 곳처럼 보이게, 시작 칸에서 걸어서 이어진 바닥 칸을 가까운 순서로 TestVisitedRatio만큼 밝힌다.
         // 그 밖은 실제 게임처럼 카메라 화면에 들어오고 벽에 가리지 않은 곳만 밝혀진다
-        var revealed = (bool[,])view.GetField("_revealed", PrivateField).GetValue(minimap);
+        bool[,] revealed = (bool[,])view.GetField("_revealed", PrivateField).GetValue(minimap);
         System.Reflection.MethodInfo drawTile = view.GetMethod("DrawTile", PrivateMethod);
         int walkable = 0;
         foreach (BoneBreaker.Generation.Tile t in plan.Tiles)

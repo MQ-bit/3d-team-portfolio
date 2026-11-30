@@ -221,7 +221,7 @@ namespace BoneBreaker
             // HUD 캔버스 안에 넣으면 화면을 덮지 못하므로 씬 맨 위에 따로 만든다 (이 컴포넌트가 사라질 때 같이 지운다)
             Canvas canvas = UIKit.CreateCanvas("PauseCanvas", null, SortingOrder, out _group);
             _group.gameObject.SetActive(false);
-            RectTransform root = (RectTransform)canvas.transform;
+            var root = (RectTransform)canvas.transform;
 
             Image dim = UIKit.CreateImage("Dim", root, null, theme.Dim);
             dim.raycastTarget = true;   // 뒤의 HUD·게임을 누르지 못하게

@@ -205,8 +205,8 @@ namespace BoneBreaker
             UIKit.SetWord(_banner, _bannerArt, null, string.Format(HoldingFormat, time));
             _trackerTime.text = time;
             _finalLevel = second <= FinalSeconds ? Mathf.Clamp01((FinalSeconds - second) / (FinalSeconds - 1f)) : 0f;
-            Color holding = Color.Lerp(Bone, _holdingColor, WarmBlend);
-            Color urgentColor = Color.Lerp(Bone, UIKit.Theme.HudRed, UrgentBlend);
+            var holding = Color.Lerp(Bone, _holdingColor, WarmBlend);
+            var urgentColor = Color.Lerp(Bone, UIKit.Theme.HudRed, UrgentBlend);
             _trackerTime.color = holding;
             _banner.color = Color.Lerp(holding, urgentColor, _finalLevel);
             _barFillImage.color = Color.Lerp(Bronze, UIKit.Theme.HudRed, _finalLevel);

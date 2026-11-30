@@ -256,7 +256,8 @@ public sealed class UI_CharacterBook : MonoBehaviour
     {
         // 다른 화면(조작 안내, 특성 팝업, 결과 화면)이 게임을 멈춘 동안이나 조종 중인 영웅이 쓰러진 동안에는 열지 않는다.
         // 결과 화면은 TimeControl 없이 timeScale을 0으로 두므로 timeScale도 같이 본다
-        if (_open || !Party.HasPlayer || Party.Player.Object == null || TimeControl.IsPaused || Time.timeScale <= 0f
+        // 11/29: 던전 시작 카메라 연출 중에도 열지 않는다 (DungeonIntroCamera)
+        if (_open || !Party.HasPlayer || Party.Player.Object == null || TimeControl.IsPaused || Time.timeScale <= 0f || DungeonIntroCamera.IsPlaying
             || (Party.Player.Health != null && Party.Player.Health.Current <= 0f))
         {
             return;
@@ -601,7 +602,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
             plate.raycastTarget = false;
             // 방패 그림 전체를 넣으면 이 크기에서는 다섯 개가 똑같아 보인다: 가운데 문양(하트·칼·모래시계…)만 보이게 키워서 자른다
             const float iconZoom = 1.7f;
-            var clip = new GameObject("StatIconClip_" + upgrade, typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
+            RectTransform clip = new GameObject("StatIconClip_" + upgrade, typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
             clip.SetParent(plate.transform, false);
             Anchor(clip, 4f, 4f, iconSize - 8f, iconSize - 8f);
             Image statImage = UIKit.CreateImage("StatIcon_" + upgrade, clip, statIcon, Color.white);

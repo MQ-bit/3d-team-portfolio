@@ -203,7 +203,7 @@ public class UI_TargetBar : MonoBehaviour
                 SetCrackStage(stage, effects: stage > _crackStage);   // 회복해서 단계가 내려가면 조용히 바꾼다
             }
             _fill.fillAmount = ratio;   // 빨강은 바로 (줄어드는 움직임은 잔상이 맡는다)
-            Color chipColor = Color.Lerp(ChipFlashColor, ChipColor, Mathf.Clamp01((now - _chipFlashAt) / ChipFlashSeconds));
+            var chipColor = Color.Lerp(ChipFlashColor, ChipColor, Mathf.Clamp01((now - _chipFlashAt) / ChipFlashSeconds));
             if (now >= _chipHoldUntil)
             {
                 // 따라 줄어드는 동안은 남은 잔상 길이에 맞춰 옅어진다 (잔상이 스러지는 느낌)
@@ -430,7 +430,7 @@ public class UI_TargetBar : MonoBehaviour
             bool left = i == 0;
             // 자르는 칸: 막대 가운데를 축으로 한쪽 절반 (돌릴 때 가운데가 경첩이 된다)
             // 돌려도 잘리는 칸이 같이 돌도록 스텐실 마스크(Mask)를 쓴다 (RectMask2D는 회전을 따라가지 않는다)
-            var clip = new GameObject(left ? "HalfLeft" : "HalfRight", typeof(RectTransform), typeof(Image), typeof(Mask)).GetComponent<RectTransform>();
+            RectTransform clip = new GameObject(left ? "HalfLeft" : "HalfRight", typeof(RectTransform), typeof(Image), typeof(Mask)).GetComponent<RectTransform>();
             clip.SetParent(_root, false);
             clip.GetComponent<Mask>().showMaskGraphic = false;
             clip.anchorMin = clip.anchorMax = new Vector2(0.5f, 0f);

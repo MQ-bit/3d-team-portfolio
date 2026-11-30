@@ -21,7 +21,12 @@ namespace BoneBreaker
 
         public static RunSummary Empty => new RunSummary
         {
-            Kills = -1, PlayTime = string.Empty, Level = -1, CompanionScore = -1, CompanionRescues = -1, CompanionDowns = -1
+            Kills = -1,
+            PlayTime = string.Empty,
+            Level = -1,
+            CompanionScore = -1,
+            CompanionRescues = -1,
+            CompanionDowns = -1
         };
     }
 

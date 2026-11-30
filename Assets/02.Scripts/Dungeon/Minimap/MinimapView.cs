@@ -334,7 +334,8 @@ namespace BoneBreaker
         private void OpenFullMap()
         {
             // 결과 화면·레벨업 카드처럼 이미 멈춘 동안에는 열지 않는다
-            if (_fullOpen || _plan == null || _texture == null || TimeControl.IsPaused || Time.timeScale <= 0f || !Party.HasPlayer)
+            // 11/29: 던전 시작 카메라 연출 중에도 열지 않는다 (DungeonIntroCamera)
+            if (_fullOpen || _plan == null || _texture == null || TimeControl.IsPaused || Time.timeScale <= 0f || !Party.HasPlayer || DungeonIntroCamera.IsPlaying)
             {
                 return;
             }
@@ -545,7 +546,7 @@ namespace BoneBreaker
             shadow.rectTransform.offsetMax = new Vector2(pageSize.x * 0.125f + 14f, pageSize.y * 0.125f - 22f);
 
             // 펴진 높이만큼만 보이게 자르는 칸. 종이는 늘 다 편 크기로 위에 붙여 두고, 이 칸(=판)의 높이가 변한다
-            var clip = new GameObject("Unrolled", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
+            RectTransform clip = new GameObject("Unrolled", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
             clip.SetParent(_fullSheet, false);
             UIKit.Stretch(clip);
 
@@ -584,7 +585,7 @@ namespace BoneBreaker
             map.raycastTarget = false;
             UIKit.Stretch(map.rectTransform);
 
-            var layer = new GameObject("Icons", typeof(RectTransform)).GetComponent<RectTransform>();
+            RectTransform layer = new GameObject("Icons", typeof(RectTransform)).GetComponent<RectTransform>();
             layer.SetParent(_fullInk.transform, false);
             UIKit.Stretch(layer);
 
@@ -642,8 +643,8 @@ namespace BoneBreaker
 
             // 후보 칸 범위: 화면 네 귀퉁이가 플레이어 높이의 바닥면에 닿는 곳을 감싼 상자 (카메라가 없으면 반경 상자)
             float radius = _data.RevealRadiusMeters;
-            Vector2 min = new Vector2(local.x - radius, local.z - radius);
-            Vector2 max = new Vector2(local.x + radius, local.z + radius);
+            var min = new Vector2(local.x - radius, local.z - radius);
+            var max = new Vector2(local.x + radius, local.z + radius);
             Transform map = _generator.transform;
             Vector3 world = map.TransformPoint(local);
             if (_camera != null)
@@ -908,7 +909,7 @@ namespace BoneBreaker
                 icon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(n.y, n.x) * Mathf.Rad2Deg - 90f);
             }
 
-            Vector2 position = new Vector2(n.x * rect.width, n.y * rect.height);
+            var position = new Vector2(n.x * rect.width, n.y * rect.height);
             icon.rectTransform.anchoredPosition = position;
 
             // 글자는 전체 지도에만 (미니맵 칸은 작아서 가린다)
