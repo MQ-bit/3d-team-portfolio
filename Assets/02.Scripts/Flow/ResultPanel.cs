@@ -93,7 +93,7 @@ namespace BoneBreaker
             _splashAt = Time.unscaledTime;
             _closedAt = -1f;
             _shownAt = Time.unscaledTime + (splash != null ? SplashHoldSeconds : 0f);
-            SoundManager.Play(SoundId.UI_ResultStamp);
+            SoundManager.Play(cleared ? SoundId.UI_ResultStamp : SoundId.UI_GameOver);
             Refresh(0f);
         }
 
