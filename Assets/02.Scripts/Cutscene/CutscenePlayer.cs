@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 컷신 씬(오프닝·엔딩) 공용 진행기. Timeline을 재생하고, 끝나면 다음 씬을 불러온다.
-/// - 건너뛸 수 없다 (11/28 송재현). 대신 마우스 버튼(패드 A)을 누르고 있으면 2배속으로 재생하고, 그동안 오른쪽 위에 배속 중 표시(UI_SpeedBadge)를 띄운다.
+/// - 건너뛸 수 없다 (11/28 송재현). 대신 마우스 버튼·스페이스바(패드 A)를 누르고 있으면 2배속으로 재생하고, 그동안 오른쪽 위에 배속 중 표시(UI_SpeedBadge)를 띄운다.
 ///   (11/29: 시작할 때 배속·건너뛰기 방법을 알려 주던 안내 글은 끈다. ShowIntroHint)
 /// - 11/28 (송재현): Esc를 누르면 "정말 스킵하시겠습니까?" 확인 창(UI_SkipConfirm)을 띄우고 그동안 멈춘다. [확인]이면 검게 가린 뒤 건너뛴다.
 /// - 카메라 진동: 연출 코드가 Shake를 부르면 Timeline이 움직이는 카메라 리그의 자식(카메라)만 흔든다.
@@ -213,9 +213,15 @@ public sealed class CutscenePlayer : MonoBehaviour
         }
     }
 
-    /// <summary>마우스 버튼·패드 확인 버튼을 누르고 있는지 (배속 입력).</summary>
+    /// <summary>마우스 버튼·스페이스바·패드 확인 버튼을 누르고 있는지 (배속 입력). 11/30 (송재현): 스페이스바 추가</summary>
     public static bool AnyHeld()
     {
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard != null && keyboard.spaceKey.isPressed)
+        {
+            return true;
+        }
+
         Mouse mouse = Mouse.current;
         if (mouse != null && (mouse.leftButton.isPressed || mouse.rightButton.isPressed))
         {
