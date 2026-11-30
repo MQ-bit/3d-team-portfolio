@@ -153,7 +153,8 @@ namespace BoneBreaker.Enemy
             if (_backstabView == null)
                 return;
 
-            if (IsBehindTarget())
+            // 은신 중이면 켜지 않는다 (반짝임은 Update에서 바로 지워지지만 경고음이 숨은 위치를 알린다)
+            if (IsBehindTarget() && !WantsStealth)
                 _backstabView.StartGlint();
             else
                 _backstabView.CancelWarning();
@@ -169,7 +170,8 @@ namespace BoneBreaker.Enemy
                 return;
 
             _backstabView.StartDashTrail();
-            _backstabView.StartGlint();
+            if (!WantsStealth)
+                _backstabView.StartGlint();
         }
 
         // 등 뒤 공격이 맞았으면 대상 등에 칼자국. 은신 일격이었으면 이 순간 드러나고 덮치기 대기시간을 다시 센다 (빗나가도)

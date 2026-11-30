@@ -90,6 +90,7 @@ namespace BoneBreaker.Enemy
             {
                 Action impact = _onImpact;
                 _onImpact = null;
+                SoundManager.Play(SoundId.Enemy_RescueKick, transform.position + transform.forward * 0.6f);
                 impact();
             }
 

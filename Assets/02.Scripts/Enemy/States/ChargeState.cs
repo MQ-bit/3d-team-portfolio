@@ -197,6 +197,7 @@ namespace BoneBreaker.Enemy
                     }
 
                     _phase = Phase.Dash;
+                    SoundManager.Play(SoundId.Enemy_BruteDash, _controller.transform.position);
                     HideTelegraph();
                     _controller.Anim.PlayCharge(_speed);
                     IgnorePartyCollisions();
@@ -260,6 +261,10 @@ namespace BoneBreaker.Enemy
             SweepResult result = Sweep(from + Vector3.up * CastHeight, moved, out float hitDistance);
             if (result != SweepResult.None)
             {
+                // 막힌 경우(Resisted)는 벽 기절 소리가 따로 난다
+                if (result == SweepResult.KnockedDown)
+                    SoundManager.Play(SoundId.Enemy_BruteChargeHit, _controller.transform.position + _direction);
+
                 // 판정이 일으킨 연쇄(대상 사망 이벤트 등)로 이미 상태가 바뀌었으면 손대지 않는다
                 if (_controller.CurrentState != this)
                     return;
