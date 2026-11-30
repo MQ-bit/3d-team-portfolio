@@ -158,18 +158,7 @@ namespace BoneBreaker
         }
 
         // 들을 동료가 없으면(아직 구출 전·모두 쓰러짐) 지시 대신 동료가 있었으면 하는 말
-        private static string LineFor(Ping ping) => HasListener() ? ping.PlayerLine : ping.SoloLine;
-
-        private static bool HasListener()
-        {
-            foreach (CompanionBrain companion in CompanionBrain.All)
-            {
-                if (companion.IsAvailable)
-                    return true;
-            }
-
-            return false;
-        }
+        private static string LineFor(Ping ping) => PingBoard.HasListener() ? ping.PlayerLine : ping.SoloLine;
 
         private void OnEnded(Ping ping, bool completed)
         {
