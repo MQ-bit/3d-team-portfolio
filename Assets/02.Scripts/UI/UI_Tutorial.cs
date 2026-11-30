@@ -159,6 +159,14 @@ public class UI_Tutorial : MonoBehaviour
 
         if (!_runStarted)
         {
+            // 11/30: 시작 카메라 연출이 끝나고 게임이 멈춰 있지 않을 때부터 시작 지연을 센다.
+            // (카메라는 화면을 그릴 때만 연출 자리로 옮겨져 CameraSettled로는 연출 중인지 알 수 없다)
+            if (DungeonIntroCamera.IsPlaying || TimeControl.IsPaused)
+            {
+                _startTime = Time.unscaledTime + _data.StartDelay;
+                return;
+            }
+
             if (Time.unscaledTime >= _startTime && (CameraSettled() || Time.unscaledTime >= _startTime + MaxCameraWaitSeconds))
             {
                 _runStarted = true;

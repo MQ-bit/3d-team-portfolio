@@ -223,7 +223,8 @@ namespace BoneBreaker
         }
 
         // 습격·탈출구 버티기 중에는 길 안내를 쉰다
-        private bool GuideBlocked => _holding || RaidRoom.AnyRunning;
+        // 시작 카메라 연출 중에는 조작이 막혀 있으니 헤맴 시간도 세지 않는다 (11/30)
+        private bool GuideBlocked => _holding || RaidRoom.AnyRunning || DungeonIntroCamera.IsPlaying;
 
         private void Start()
         {
