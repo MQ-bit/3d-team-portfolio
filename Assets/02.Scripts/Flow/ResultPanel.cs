@@ -20,11 +20,15 @@ namespace BoneBreaker
         private const float CountUpSeconds = 0.8f;
         private static readonly Vector2 PanelSize = new Vector2(1000f, 600f);
         private const float PanelScale = 1.3f;      // 화면에 띄우는 배율 (1300×780)
-        // 결말 글자 (판보다 먼저 혼자 뜬다. 연출 값)
-        private const float SplashSeconds = 1.8f;      // 결말 글자가 떠 있는 시간. 끝나면 판이 뜬다
+        // 결말 글자 (판보다 먼저 혼자 찍힌 뒤, 위로 올라가 판의 제목이 된다. 연출 값)
+        private const float SplashHoldSeconds = 0.9f;   // 찍히고 가운데 머무는 시간. 끝나면 올라가기 시작하고 판이 함께 뜬다
         private const float SplashStampSeconds = 0.25f;
-        private const float SplashFadeSeconds = 0.4f;
+        private const float SplashRiseSeconds = 0.45f;  // 판 제목 자리까지 올라가는 시간
         private const float SplashStartScale = 1.4f;
+        private const float SplashTitleScale = 0.45f;   // 판 제목 자리에 앉았을 때 크기
+        private const float TitleY = 200f;              // 판 안 제목 높이 (판 배율 적용 전)
+        // 버튼을 누르면 판을 걷는 시간 (결말 글자는 바로 지운다). 씬 전환 검은 막보다 빠르게
+        private const float CloseSeconds = 0.2f;
         private static readonly Vector2 SplashSize = new Vector2(1100f, 330f);
         private const float SplashRaise = 120f;         // 결말 글자(ESCAPED!·GAME OVER)를 화면 가운데보다 올리는 거리 (px)
         private const float DividerBoneHeight = 24f;     // 부제 밑 뼈 구분선 굵기 (폭은 판의 60%)
@@ -46,7 +50,9 @@ namespace BoneBreaker
         private float _shownAt = -1f;
         private CanvasGroup _splashGroup;
         private Image _splash;
+        private Image _splashShade;
         private float _splashAt;
+        private float _closedAt = -1f;
 
         /// <summary>parent 아래에 결과 판을 만든다 (처음엔 숨김). 버튼 동작은 부르는 쪽이 정한다.</summary>
         public static ResultPanel Create(Transform parent, UnityAction onRestart, UnityAction onClassSelect)
@@ -72,20 +78,26 @@ namespace BoneBreaker
             _subtitle.text = Comment(summary, cleared);
             // 동료 점수 근거를 칸 이름 아래에 작게 적는다
             _scoreDetail.text = summary.CompanionScore >= 0
-                ? $"구출 {Mathf.Max(0, summary.CompanionRescues)}회 · 동료 쓰러짐 {Mathf.Max(0, summary.CompanionDowns)}회"
+                ? $"도와줌 {Mathf.Max(0, summary.CompanionHelpPercent)}% · 구출 {Mathf.Max(0, summary.CompanionRescues)} · 쓰러짐 {Mathf.Max(0, summary.CompanionDowns)}"
                 : string.Empty;
             UIKit.EnsureEventSystem();
             _group.gameObject.SetActive(true);
             _group.alpha = 0f;
-            // 판보다 먼저 결말 글자(뼈 글자 그림)만 화면 가운데에 혼자 크게 띄운다. 그림이 없으면 판이 바로 뜬다
+            // 판보다 먼저 결말 글자(뼈 글자 그림)만 화면 가운데에 혼자 크게 찍는다. 그림이 없으면 판이 바로 뜬다
             Sprite splash = Resources.Load<Sprite>(cleared ? "Word_EscapeSuccess_EN" : "Word_GameOver_EN");   // 영어 ESCAPED! / GAME OVER
             _splash.sprite = splash;
             // 결말 글자는 화면 가운데보다 위에 띄운다 (가운데면 낮아 보인다). ESCAPED!·GAME OVER 같은 높이
             _splash.rectTransform.anchoredPosition = new Vector2(0f, SplashRaise);
             _splashGroup.gameObject.SetActive(splash != null);
             _splashGroup.alpha = 0f;
+            _splashShade.color = new Color(0f, 0f, 0f, 0.6f);
+            // 결말 글자가 그대로 판 제목이 되므로 글자 제목은 그림이 없을 때만 쓴다 (같은 말이 두 번 나오지 않게)
+            _title.enabled = splash == null;
             _splashAt = Time.unscaledTime;
-            _shownAt = Time.unscaledTime + (splash != null ? SplashSeconds : 0f);
+            _closedAt = -1f;
+            _shownAt = Time.unscaledTime + (splash != null ? SplashHoldSeconds : 0f);
+            SoundManager.Play(cleared ? SoundId.UI_ResultStamp : SoundId.UI_GameOver);
+            // 11/30 기록 칸 소리: 칸마다 떠오를 때 한 번, 숫자가 바뀔 때마다 (PlayTileSound)
             for (int i = 0; i < TileCount; i++)
             {
                 _tileSounded[i] = false;
@@ -93,8 +105,6 @@ namespace BoneBreaker
             }
 
             Refresh(0f);
-            // 결말 글자가 찍히는 순간 결과 음 (게임 오버: 낮은 종, 탈출 성공: 밝은 화음)
-            SoundManager.Play(cleared ? SoundId.UI_Victory : SoundId.UI_GameOver);
         }
 
         private void Update()
@@ -110,9 +120,32 @@ namespace BoneBreaker
             // 결말 글자가 떠 있는 동안은 보이지 않는 판의 버튼이 눌리지 않게
             _group.blocksRaycasts = elapsed >= 0f;
             Refresh(Mathf.Max(0f, elapsed));
+
+            // 닫는 중이면 판을 걷는다 (결말 글자는 누르는 순간 Closing에서 바로 지웠다)
+            if (_closedAt >= 0f)
+            {
+                _group.alpha *= 1f - Mathf.Clamp01((Time.unscaledTime - _closedAt) / CloseSeconds);
+                _group.interactable = false;
+            }
         }
 
-        // 크게 나타나 쿡 내려앉고, 잠시 머문 뒤 흐려진다 (그 뒤에 판이 뜬다)
+        // 버튼을 누르면 판을 걷기 시작하고 부르는 쪽 동작(씬 이동 등)을 한다
+        private UnityAction Closing(UnityAction action)
+        {
+            return () =>
+            {
+                if (_closedAt < 0f)
+                {
+                    _closedAt = Time.unscaledTime;
+                    // 밝은 결말 글자는 조금만 남아도 어두운 판보다 오래 비쳐 보여서, 흐리게 걷지 않고 바로 지운다
+                    _splashGroup.gameObject.SetActive(false);
+                }
+
+                action?.Invoke();
+            };
+        }
+
+        // 크게 나타나 쿵 내려앉고, 잠시 머문 뒤 판 제목 자리로 올라가 작아진다 (올라가는 동안 판이 그 아래로 뜬다)
         private void AnimateSplash(float age)
         {
             if (!_splashGroup.gameObject.activeSelf)
@@ -121,13 +154,13 @@ namespace BoneBreaker
             }
 
             float stamp = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / SplashStampSeconds));
-            float fade = Mathf.Clamp01((age - (SplashSeconds - SplashFadeSeconds)) / SplashFadeSeconds);
-            _splashGroup.alpha = stamp * (1f - fade);
-            _splash.rectTransform.localScale = Vector3.one * Mathf.Lerp(SplashStartScale, 1f, stamp);
-            if (fade >= 1f)
-            {
-                _splashGroup.gameObject.SetActive(false);
-            }
+            float rise = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((age - SplashHoldSeconds) / SplashRiseSeconds));
+            _splashGroup.alpha = stamp;
+            float scale = rise > 0f ? Mathf.Lerp(1f, SplashTitleScale, rise) : Mathf.Lerp(SplashStartScale, 1f, stamp);
+            _splash.rectTransform.localScale = Vector3.one * scale;
+            _splash.rectTransform.anchoredPosition = new Vector2(0f, Mathf.Lerp(SplashRaise, TitleY * PanelScale, rise));
+            // 글자 뒤 그늘은 판이 뜨면 필요 없어서 올라가며 걷어 낸다
+            _splashShade.color = new Color(0f, 0f, 0f, 0.6f * (1f - rise));
         }
 
         // 칸이 차례로 떠오르고, 숫자는 0부터 올라간다
@@ -228,8 +261,8 @@ namespace BoneBreaker
 
             _splashGroup.blocksRaycasts = false;
             _splashGroup.interactable = false;
-            Image splashShade = UIKit.CreateImage("Shade", _splashGroup.transform, UIKit.SoftGlow, new Color(0f, 0f, 0f, 0.6f));
-            UIKit.Place(splashShade.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, SplashSize * 1.4f);
+            _splashShade = UIKit.CreateImage("Shade", _splashGroup.transform, UIKit.SoftGlow, new Color(0f, 0f, 0f, 0.6f));
+            UIKit.Place(_splashShade.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, SplashSize * 1.4f);
             _splash = UIKit.CreateImage("Word", _splashGroup.transform, null, Color.white);
             _splash.preserveAspect = true;
             UIKit.Place(_splash.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, SplashSize);
@@ -245,9 +278,9 @@ namespace BoneBreaker
             box.localScale = Vector3.one * PanelScale;   // 판 전체(안의 글·칸·버튼 포함)를 같은 비율로 키운다
 
             _titleGlow = UIKit.CreateImage("TitleGlow", box, UIKit.SoftGlow, Color.clear);
-            UIKit.Place(_titleGlow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 200f), new Vector2(PanelSize.x * 0.7f, 200f));
+            UIKit.Place(_titleGlow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, TitleY), new Vector2(PanelSize.x * 0.7f, 200f));
             _title = UIKit.CreateTitle("Title", box, string.Empty, theme.TitleSize + 20);   // 색은 Show에서 결과에 맞춰 바꾼다
-            UIKit.Place(_title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 200f), new Vector2(PanelSize.x - 60f, 110f));
+            UIKit.Place(_title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, TitleY), new Vector2(PanelSize.x - 60f, 110f));
 
             _subtitle = UIKit.CreateText("Comment", box, string.Empty, theme.BodySize - 2, theme.SubText);
             UIKit.Place(_subtitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 128f), new Vector2(PanelSize.x - 60f, 44f));
@@ -264,8 +297,8 @@ namespace BoneBreaker
             }
 
             float buttonGap = theme.ButtonSize2.x * 0.5f + 24f;
-            UIKit.CreateButton("다시 하기", box, new Vector2(-buttonGap, -205f), onRestart);
-            UIKit.CreateButton("재선택", box, new Vector2(buttonGap, -205f), onClassSelect);   // 11/29: 직업 선택 → 재선택
+            UIKit.CreateButton("다시 하기", box, new Vector2(-buttonGap, -205f), Closing(onRestart));
+            UIKit.CreateButton("재선택", box, new Vector2(buttonGap, -205f), Closing(onClassSelect));   // 11/29: 직업 선택 → 재선택
 
             _group.gameObject.SetActive(false);
         }

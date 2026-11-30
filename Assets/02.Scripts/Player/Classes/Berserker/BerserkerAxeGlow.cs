@@ -30,6 +30,7 @@ public sealed class BerserkerAxeGlow : MonoBehaviour
     private float _hit;
     private bool _playing;
     private bool _flashed;
+    private float _strength = 1f;
 
     private void Awake()
     {
@@ -39,11 +40,20 @@ public sealed class BerserkerAxeGlow : MonoBehaviour
 
     public void Play(float hitTime)
     {
+        Play(hitTime, 1f, true);
+    }
+
+    /// <summary>
+    /// strength배 밝기로 달아오른다 (평타 3타처럼 짧게 강조할 때는 1보다 작게). embers가 false면 들어 올리는 동안 불씨를 뿜지 않고 빛과 타격 불꽃만 낸다.
+    /// </summary>
+    public void Play(float hitTime, float strength, bool embers)
+    {
         _start = Time.time;
         _hit = Mathf.Max(hitTime, _start + 0.01f);
+        _strength = Mathf.Max(0f, strength);
         _playing = true;
         _flashed = false;
-        if (_embers != null) _embers.Play(true);
+        if (embers && _embers != null) _embers.Play(true);
     }
 
     public void Stop()
@@ -87,7 +97,7 @@ public sealed class BerserkerAxeGlow : MonoBehaviour
             alpha = _flashAlpha * (1f - t) * (1f - t);
         }
 
-        Apply(alpha);
+        Apply(alpha * _strength);
     }
 
     private void Apply(float alpha)

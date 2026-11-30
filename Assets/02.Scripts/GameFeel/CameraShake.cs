@@ -13,7 +13,16 @@ public enum ShakeKind
     // 광폭화 중 모든 공격·행동에 들어가는 아주 약한 흔들림
     BerserkAction = 7,
     // 광전사 E 발도 베기가 시작되는 순간의 짧고 날카로운 흔들림
-    BerserkSlash = 8
+    BerserkSlash = 8,
+    // 아래는 게임필 보강(GameFeelTuning)이 조작 캐릭터의 적중·처치에 거는 흔들림
+    // 평타 적중: 아주 짧고 약하게
+    HitLight = 9,
+    // 강공격·평타 마무리 타 적중
+    HitHeavy = 10,
+    // 처치
+    Kill = 11,
+    // 주변의 마지막 적 처치 (슬로모션과 함께)
+    LastKill = 12
 }
 
 /// <summary>

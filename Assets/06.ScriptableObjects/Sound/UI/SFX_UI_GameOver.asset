@@ -13,21 +13,18 @@ MonoBehaviour:
   m_Name: SFX_UI_GameOver
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
   _clips:
-  - {fileID: 8300000, guid: 757227268ebd3cf429a32f97dd0d4fc2, type: 3}
+  - {fileID: 8300000, guid: 64ad90e1202749eea60d07bf6685b58a, type: 3}
   _category: 5
   _priority: 3
-  _volume: 0.9
+  _volume: 1
   _pitchVariation: 0
-  _minInterval: 1
+  _minInterval: 0
   _maxConcurrent: 1
   _is2D: 1
   _maxDistance: 25
   _loop: 0
-  _duck: 5
+  _duck: 6
   _playerOnly: 0
-  _burstCount: 1
-  _burstSpacing: 0.05
-  _burstVolume: 0.8
   _rampStep: 0
   _rampMax: 0
   _rampResetSeconds: 1

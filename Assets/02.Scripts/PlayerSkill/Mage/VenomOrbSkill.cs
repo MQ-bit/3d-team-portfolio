@@ -8,7 +8,8 @@ using UnityEngine;
 /// 도착하면 Radius 안의 적에게 Damage(지금 가안 0)를 주고 마법 중독(MagicPoison)을 건다. 그 뒤 Duration 동안 구슬이 보라 기운(_auraPrefab)을 뿜고,
 /// AuraRadius 반경에 은은한 보라 막(ManaFieldVfx)으로 마나 증폭 공간을 만든다. 이 마법사의 마력 폭풍(E)이 이 공간 안에서 터지면 피해·폭발 범위가 ZoneAmplify배가 된다 (AmplifyAt).
 /// TickInterval마다 AuraRadius 안의 적 모두(최대 MaxTargets명)에게 검보라 조각(_shardPrefab)을 사방으로 동시에 뿌린다 (이미 중독된 적도 다시 맞는다).
-/// 조각이 닿으면 약한 피해 ShardDamage를 주고 PoisonDuration 동안 중독시킨다 (걸려 있으면 시간을 새로 고친다). 중독된 적 몸에는 보라 기운(MagicPoisonMark)이 붙는다.
+/// 조각이 닿으면 약한 피해 ShardDamage를 주고 PoisonDuration 동안 중독시킨다 (걸려 있으면 시간을 새로 고치고 중첩을 1 쌓는다, 최대 PoisonMaxStacks).
+/// 중첩이 쌓일수록 조각 피해와 폭발 피해가 중첩 하나당 PoisonStackBonus만큼 세진다. 중독된 적 몸에는 보라 기운(MagicPoisonMark)이 붙고 중첩만큼 짙어진다.
 /// 이 마법사의 다른 스킬(_detonateSlots, 기본 E·R)이 중독된 적을 맞히면 중독을 풀고, 몸의 보라 가스가 머리 위로 빨려 들어간 뒤 터지며(_detonateVfx) 그 순간 BurstDamage를 더 준다.
 /// 시전(캐스팅)은 준비가 끝나면 끝난다: 그 뒤 구슬 비행·기운은 따로 돌고, 마법사는 바로 움직이거나 다음 마법을 쓸 수 있다.
 /// 준비 중에만 제자리에 선다.
@@ -248,7 +249,7 @@ public class VenomOrbSkill : SkillBehaviour
             foreach (IDamageable target in _targets)
             {
                 SkillDamage.Deal(context, target, context.Value(SkillKeys.Damage), DamageKind.Skill);
-                MagicPoison.Apply(context, target, poisonSeconds, _poisonStatus);
+                MagicPoison.Apply(context, target, poisonSeconds, _poisonStatus, MaxStacks(context));
             }
 
             float auraRadius = context.Value(SkillKeys.AuraRadius);
@@ -329,9 +330,16 @@ public class VenomOrbSkill : SkillBehaviour
                 return;
             }
 
-            SkillDamage.Deal(context, hit, context.Value(SkillKeys.ShardDamage), DamageKind.SkillTick);
-            MagicPoison.Apply(context, hit, context.Value(SkillKeys.PoisonDuration), _poisonStatus);
+            // 이미 쌓인 중첩만큼 세게 맞힌 뒤 중첩을 하나 더 쌓는다
+            float multiplier = MagicPoison.DamageMultiplier(MagicPoison.GetStacks(hit, Data), context.Value(SkillKeys.PoisonStackBonus));
+            SkillDamage.Deal(context, hit, context.Value(SkillKeys.ShardDamage) * multiplier, DamageKind.SkillTick);
+            MagicPoison.Apply(context, hit, context.Value(SkillKeys.PoisonDuration), _poisonStatus, MaxStacks(context));
         });
+    }
+
+    private static int MaxStacks(in SkillCastContext context)
+    {
+        return Mathf.Max(1, Mathf.RoundToInt(context.Value(SkillKeys.PoisonMaxStacks, 1f)));
     }
 
     // 이 마법사의 다른 스킬이 중독된 적을 맞히면 중독을 풀고 보라 폭발과 추가 피해를 준다.
@@ -344,7 +352,7 @@ public class VenomOrbSkill : SkillBehaviour
         }
 
         IDamageable target = report.Target;
-        if (!MagicPoison.Consume(target, Data))
+        if (!MagicPoison.Consume(target, Data, out int stacks))
         {
             return;
         }
@@ -359,7 +367,7 @@ public class VenomOrbSkill : SkillBehaviour
         var detonate = PoisonDetonateVfx.Play(_detonateVfx, center, component.transform);
         if (detonate != null && isActiveAndEnabled)
         {
-            StartCoroutine(BurstAfter(target, detonate.SuctionSeconds));
+            StartCoroutine(BurstAfter(target, detonate.SuctionSeconds, stacks));
             return;
         }
 
@@ -368,20 +376,22 @@ public class VenomOrbSkill : SkillBehaviour
             Instantiate(_detonatePrefab, center, Quaternion.identity);
         }
 
-        DealBurst(target);
+        DealBurst(target, stacks);
     }
 
-    private IEnumerator BurstAfter(IDamageable target, float seconds)
+    private IEnumerator BurstAfter(IDamageable target, float seconds, int stacks)
     {
         yield return new WaitForSeconds(seconds);
-        DealBurst(target);
+        DealBurst(target, stacks);
     }
 
-    private void DealBurst(IDamageable target)
+    // 폭발 피해는 터질 때 쌓여 있던 중첩 수만큼 세진다
+    private void DealBurst(IDamageable target, int stacks)
     {
         if (target is Component component && component != null && target.IsAlive)
         {
-            SkillDamage.Deal(_lastCast, target, _lastCast.Value(SkillKeys.BurstDamage), DamageKind.Skill);
+            float multiplier = MagicPoison.DamageMultiplier(stacks, _lastCast.Value(SkillKeys.PoisonStackBonus));
+            SkillDamage.Deal(_lastCast, target, _lastCast.Value(SkillKeys.BurstDamage) * multiplier, DamageKind.Skill);
         }
     }
 

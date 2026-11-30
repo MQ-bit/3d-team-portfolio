@@ -10,24 +10,21 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 091d94f9fbe7c714c96db0df792ff4c3, type: 3}
-  m_Name: SFX_UI_Victory
+  m_Name: SFX_UI_ResultStamp
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
   _clips:
-  - {fileID: 8300000, guid: 5d21d906e30c8e443b9ade2c2c89257b, type: 3}
+  - {fileID: 8300000, guid: c2c5b2a2f66f45d781992ce517815562, type: 3}
   _category: 5
   _priority: 3
-  _volume: 0.9
+  _volume: 1
   _pitchVariation: 0
-  _minInterval: 1
+  _minInterval: 0
   _maxConcurrent: 1
   _is2D: 1
   _maxDistance: 25
   _loop: 0
   _duck: 5
   _playerOnly: 0
-  _burstCount: 1
-  _burstSpacing: 0.05
-  _burstVolume: 0.8
   _rampStep: 0
   _rampMax: 0
   _rampResetSeconds: 1

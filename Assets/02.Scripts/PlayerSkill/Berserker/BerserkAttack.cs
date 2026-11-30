@@ -20,6 +20,15 @@ public class BerserkAttack : MonoBehaviour, IInterruptible
     private static readonly float[] ClipSeconds = { 1.00f, 1.63f, 2.40f };
     private static readonly string[] SwingSounds = { SoundId.Player_BasicSwing, SoundId.Player_BasicSwing2, SoundId.Player_BasicSwing3 };
 
+    // 콤보·연계 흐름은 기본 공격(BerserkerAttack)과 같은 값을 쓴다 (연출 파라미터):
+    // 다음 타는 지금 타의 이 비율 지점부터 이어 친다 (끝까지 기다리면 타 사이에 대기 자세가 잠깐 끼어든다)
+    private const float ComboAdvanceRatio = 0.7f;
+    // 평타 중에 이어 친 우클릭은 이 시간 동안 섞으며 시작한다 (자세가 튀지 않게)
+    private const float BasicToHeavyBlend = 0.18f;
+    // 우클릭 회수 동작의 이 비율 지점부터 평타로 이어 치고, 그때 내려찍기 모션을 이 시간 동안 걷어 낸다
+    private const float HeavyChainRatio = 0.45f;
+    private const float HeavyToBasicBlend = 0.2f;
+
     private const string IntervalKey = "Interval";
     private const string AttackSpeedMulKey = "AttackSpeedMul";
     private const string ComboResetKey = "ComboResetTime";
@@ -59,6 +68,8 @@ public class BerserkAttack : MonoBehaviour, IInterruptible
     private bool _isHeavy;
     private bool _heavyRequested;
     private bool _isSlowed;
+    private float _nextBasicTime;     // 이 시각부터 다음 평타를 시작할 수 있다
+    private float _heavyQueuedUntil;  // 평타 중에 누른 우클릭을 이 시각까지 기억한다 (0이면 없음)
 
     private void Awake()
     {
@@ -86,6 +97,7 @@ public class BerserkAttack : MonoBehaviour, IInterruptible
 
         _pendingHit = PendingHit.None;
         _heavyRequested = false;
+        _heavyQueuedUntil = 0f;
         if (_isSlowed)
         {
             SetSlowed(false, 1f);
@@ -113,13 +125,29 @@ public class BerserkAttack : MonoBehaviour, IInterruptible
         bool hitDue = _pendingHit != PendingHit.None && Time.time >= _hitTime;
         if (!_animator.IsCastingSkill && !hitDue)
         {
+            bool heavyPressed = _control.Intent.HeavyPressed;
             bool heavyBusy = _isHeavy && Time.time < _actionEndTime;
-            if (_control.Intent.HeavyPressed && !heavyBusy && HeavyReady)
+            // 평타가 베기 전에 누른 우클릭은 버리지 않고 기억했다가, 그 평타가 벤 직후 이어서 내려찍는다 (좌클 → 우클 연계, 기본 공격과 같다)
+            bool basicSwinging = !_isHeavy && _pendingHit == PendingHit.Basic;
+            if (heavyPressed && basicSwinging && HeavyReady)
             {
+                _heavyQueuedUntil = _actionEndTime;
+                heavyPressed = false;
+            }
+
+            if (_heavyQueuedUntil > 0f && Time.time > _heavyQueuedUntil)
+            {
+                _heavyQueuedUntil = 0f;
+            }
+
+            bool queuedHeavy = _heavyQueuedUntil > 0f && !basicSwinging;
+            if ((heavyPressed || queuedHeavy) && !heavyBusy && HeavyReady)
+            {
+                _heavyQueuedUntil = 0f;
                 _heavyRequested = true;
                 _aim.Face(_aim.AttackDirection, StartHeavy);
             }
-            else if (!_heavyRequested && !_aim.IsTurning && _control.Intent.BasicHeld && Time.time >= _actionEndTime)
+            else if (!_heavyRequested && !_aim.IsTurning && _control.Intent.BasicHeld && Time.time >= _nextBasicTime)
             {
                 _aim.Face(_aim.AttackDirection, StartBasic);
             }
@@ -167,6 +195,12 @@ public class BerserkAttack : MonoBehaviour, IInterruptible
             _comboIndex = 0;
         }
 
+        // 내려찍기가 끝나기 전에 이어 치면, FullBody에서 돌던 내려찍기 모션을 걷어 내며 평타가 드러나게 한다
+        if (_isHeavy && Time.time < _actionEndTime)
+        {
+            _animator.FadeOutFullBodyAttack(HeavyToBasicBlend);
+        }
+
         _isHeavy = false;
         _swingIndex = _comboIndex;
         int rank = _swingIndex + 1;
@@ -176,6 +210,7 @@ public class BerserkAttack : MonoBehaviour, IInterruptible
         _pendingHit = PendingHit.Basic;
         _hitTime = Time.time + interval * HitRatios[_swingIndex];
         _actionEndTime = Time.time + interval;
+        _nextBasicTime = Time.time + interval * ComboAdvanceRatio;
         float swingAt = _hitTime - interval * (_swingIndex < 2 ? 0.16f : 0.22f);
         SoundManager.PlayTuned(SwingSounds[_swingIndex], transform.position, gameObject, 0.9f, 1f, Mathf.Max(0f, swingAt - Time.time));
         _comboIndex = (_comboIndex + 1) % ComboCount;
@@ -220,12 +255,23 @@ public class BerserkAttack : MonoBehaviour, IInterruptible
         float speed = Mathf.Max(_data.Get(HeavyAttackSpeedMulKey, 1, 1f), 0.01f);
         float windup = _data.Get(HeavyWindupKey, 1) / speed;
         float recovery = _data.Get(HeavyRecoveryKey, 1) / speed;
+        // 평타 동작 중에 이어 치면 자세가 튀지 않게 섞으며 시작한다 (좌클 → 우클 연계)
+        bool fromBasic = !_isHeavy && Time.time < _actionEndTime;
         _comboIndex = 0;
         _isHeavy = true;
-        _animator.PlayHeavy(speed);
+        if (fromBasic)
+        {
+            _animator.PlayHeavyBlended(speed, BasicToHeavyBlend);
+        }
+        else
+        {
+            _animator.PlayHeavy(speed);
+        }
+
         _pendingHit = PendingHit.Heavy;
         _hitTime = Time.time + windup;
         _actionEndTime = _hitTime + recovery;
+        _nextBasicTime = _hitTime + recovery * HeavyChainRatio;
         if (_cooldowns != null)
         {
             _cooldowns.StartCooldown(SkillSlot.Heavy);

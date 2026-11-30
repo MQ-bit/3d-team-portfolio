@@ -110,6 +110,8 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
     private bool _modelFrozen;
     // 조작 중인 캐릭터가 써서 게임 전체를 느리게 했는지 (동료는 슬로우 없이 게임 시간으로 진행한다)
     private bool _slowed;
+    // 내가 건 슬로우 배율. 히트스톱·핑 휠이 섞인 Time.timeScale 대신 이 값으로 실제 시간 보정을 한다 (11/30)
+    private float _slowScale = 1f;
     private Health _health;
 
     public override bool IsChanneling => IsCasting;
@@ -212,7 +214,7 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
             // 반동은 게임 시간으로 흐르므로 슬로우만큼 빠르게 걸어 실제 시간으로는 모션과 같은 빠르기가 되게 한다
             if (_arms != null && Time.timeScale > 0f)
             {
-                _arms.Kick(side == Right ? RogueMotionBake.Right : RogueMotionBake.Left, _slowed ? motionSpeed / Time.timeScale : motionSpeed);
+                _arms.Kick(side == Right ? RogueMotionBake.Right : RogueMotionBake.Left, _slowed ? motionSpeed / _slowScale : motionSpeed);
             }
 
             if (_armAim != null)
@@ -281,16 +283,19 @@ public class StrafeSkill : SkillBehaviour, IDamageModifier, IStatusFilter
 
         // 동료가 쓴 난사는 게임 전체를 느리게 하지 않는다 (플레이어 조작·적·쿨타임이 함께 느려지는 것을 막는다)
         _slowed = TryGetComponent(out PlayerSkill caster) && caster.IsControlled;
+        _slowScale = 1f;
         if (_slowed)
         {
-            TimeControl.Set(this, context.Value(SkillKeys.TimeScale, 1f));
+            // 0이면 나눗셈이 깨지므로 아주 작은 값으로 막는다 (판정 여유값)
+            _slowScale = Mathf.Max(0.01f, context.Value(SkillKeys.TimeScale, 1f));
+            TimeControl.Set(this, _slowScale);
         }
 
         // MoveSpeedMul은 실제 시간 기준 배율이다: 슬로우 중에는 이동도 게임 시간으로 느려지므로 슬로우 배율만큼 나눠 되돌린다
         float moveScale = context.Value(SkillKeys.MoveSpeedMul, 1f);
-        if (_slowed && Time.timeScale > 0f)
+        if (_slowed)
         {
-            moveScale /= Time.timeScale;
+            moveScale /= _slowScale;
         }
 
         SetMoveSpeedScale(moveScale);

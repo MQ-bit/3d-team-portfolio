@@ -31,7 +31,7 @@ MonoBehaviour:
     - 1.6
   - Key: AttackSpeedMul
     Values:
-    - 3.4
+    - 2.04
   - Key: Range
     Values:
     - 4.2

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SFX_Player_Death
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
   _clips:
-  - {fileID: 8300000, guid: 64ad90e1202749eea60d07bf6685b58a, type: 3}
+  - {fileID: 8300000, guid: 7d3908a1662c4f36a71b0eb69d845492, type: 3}
   _category: 5
   _priority: 3
   _volume: 1

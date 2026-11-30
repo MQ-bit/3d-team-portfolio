@@ -49,6 +49,9 @@ namespace BoneBreaker.Enemy
         private float _recoveryNow;
         // 대상이 회피해서 놓쳤는지, 놓친 순간 대상이 있던 자리 (달려들기 기준)
         private bool _evaded;
+
+        /// <summary>근접 공격 예비 동작 중 대상이 회피(무적)한 것을 봤을 때 (공격한 적, 회피한 대상). 이 공격은 허공에 끝난다.</summary>
+        public static event System.Action<GameObject, GameObject> Evaded;
         private Vector3 _evadedPoint;
         // 이번 공격이 돌진 공격(멀리서, 방향 고정)인지와 이번 예비 동작 시간
         private bool _dash;
@@ -127,6 +130,8 @@ namespace BoneBreaker.Enemy
                         // 회피를 봤다: 여기서 방향을 고정하고 하던 공격을 허공에 마저 한다
                         _evaded = true;
                         _evadedPoint = _controller.Target.Object.transform.position;
+                        // 허공에 휘둘러 피해 호출이 없으므로 저스트 회피(PerfectDodgeWatcher)는 이 알림으로 안다 (11/30)
+                        Evaded?.Invoke(_controller.gameObject, _controller.Target.Object);
                     }
 
                     float moved = 0f;

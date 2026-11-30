@@ -163,3 +163,8 @@ Assets/04.Art/Animation/Player/MartialArts/Martial_Stance.anim
 Assets/04.Art/Animation/Player/MartialArts/Martial_Stance.anim.meta
 Assets/04.Art/Animation/Player/MartialArts/Martial_Uppercut.anim
 Assets/04.Art/Animation/Player/MartialArts/Martial_Uppercut.anim.meta
+
+# graphify / 스크린샷 산출물
+graphify-out/
+graphify-out.meta
+Screenshots/

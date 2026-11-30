@@ -11,9 +11,7 @@ namespace BoneBreaker
         // 탈출 성공 순간 (던전에서 탈출구를 빠져나갈 때, 씬이 바뀌어도 끝까지)
         public const string Gimmick_Escape = nameof(Gimmick_Escape);     // Freesound #859482
 
-        // 결과 화면
-        public const string UI_GameOver = nameof(UI_GameOver);           // 게임 오버 판이 뜰 때
-        public const string UI_Victory = nameof(UI_Victory);             // 탈출 성공 판이 뜰 때
+        // 결과 화면 (결말 글자 소리 UI_GameOver·UI_ResultStamp는 SoundId.cs에 있음)
         public const string UI_ResultSlot = nameof(UI_ResultSlot);       // 기록 칸이 하나씩 떠오를 때
         public const string UI_ResultTick = nameof(UI_ResultTick);       // 기록 숫자가 올라가는 동안
 
