@@ -64,6 +64,7 @@ namespace BoneBreaker
         private static void ResetStatics()
         {
             _sceneMusic = null;
+            PendingSpeech.Clear();
         }
 
         /// <summary>이 화면이 떠 있는 동안 틀 곡을 정한다. 화면이 사라질 때 ClearSceneMusic으로 푼다.</summary>
@@ -500,15 +501,66 @@ namespace BoneBreaker
                 return;
             }
 
+            // 플레이어 머리 위 말풍선(핑 대기·잘못된 핑 되묻기)은 플레이어 자신의 말이라 동료 목소리를 내지 않는다
+            if (Party.HasPlayer && speaker == Party.Player.Object)
+            {
+                return;
+            }
+
             Vector3 position = speaker.transform.position;
+            // 해골의 말(잡몹 불평, 엔딩 컷신 해골 대사)은 해골 투덜.
             // 말이 늦게 떠서(지연 말풍선) 그새 죽어 꺼진 잡몹이어도 잡몹으로 본다
-            if (speaker.GetComponentInParent<EnemyController>(true) != null)
+            if (speaker.GetComponentInParent<EnemyController>(true) != null || speaker.GetComponentInParent<EndingSkeletons>(true) != null)
             {
                 SoundManager.Play(SoundId.Enemy_MinionChatter, position);
                 return;
             }
 
-            SoundManager.Play(kind == SpeechKind.Alert ? SoundId.UI_SpeechAlert : SoundId.UI_Speech, position);
+            // 동료 말은 이 프레임 끝(LateUpdate)에 낸다: 궁극기 요청은 말풍선 직후 같은 프레임에 안내가 떠서, 그 경우 안내 종만 내려고
+            PendingSpeech.Add(new PendingLine { Speaker = speaker.transform, Position = position, Alert = kind == SpeechKind.Alert });
+        }
+
+        private struct PendingLine
+        {
+            public Transform Speaker;
+            public Vector3 Position;
+            public bool Alert;
+        }
+
+        private static readonly List<PendingLine> PendingSpeech = new List<PendingLine>();
+
+        // 말풍선 소리는 화면 글자와 함께 또렷하게 들리도록 2D로 내되, 멀리 있는 동료(갇힌 동료가 멀리서 부르는 말 등)는 작게 (연출 값)
+        private const float FarSpeechStart = 24f;     // 이 거리까지는 제 크기 (구출 요청 거리와 같게)
+        private const float FarSpeechEnd = 60f;       // 이 거리부터는 가장 작게
+        private const float FarSpeechMinVolume = 0.3f;
+
+        private void LateUpdate()
+        {
+            if (PendingSpeech.Count == 0)
+            {
+                return;
+            }
+
+            Vector3? listener = Party.HasPlayer && Party.Player.Object != null ? Party.Player.Object.transform.position : (Vector3?)null;
+            foreach (PendingLine line in PendingSpeech)
+            {
+                // 궁극기 요청: 숫자 키 안내의 종(UI_UltRequest)이 맡으므로 급한 웅얼은 내지 않는다
+                if (line.Alert && UltimateRequestPrompt.WasShownThisFrame(line.Speaker))
+                {
+                    continue;
+                }
+
+                float volume = 1f;
+                if (listener.HasValue)
+                {
+                    float distance = Vector3.Distance(listener.Value, line.Position);
+                    volume = Mathf.Lerp(1f, FarSpeechMinVolume, Mathf.InverseLerp(FarSpeechStart, FarSpeechEnd, distance));
+                }
+
+                SoundManager.PlayTuned(line.Alert ? SoundId.UI_SpeechAlert : SoundId.UI_Speech, line.Position, null, 1f, volume);
+            }
+
+            PendingSpeech.Clear();
         }
 
         // 탈출 성공 순간 (11/30). 곧바로 엔딩 씬으로 넘어가므로 씬이 바뀌어도 끝까지 나는 스피커로 낸다

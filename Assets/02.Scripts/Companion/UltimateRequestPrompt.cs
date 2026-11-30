@@ -32,6 +32,23 @@ namespace BoneBreaker
             public Text Key;
         }
 
+        // 11/30 소리: 궁극기 요청 말풍선(급한 말)과 이 안내가 같은 프레임에 뜨므로, 말풍선 소리 쪽이 안내 종과 겹치지 않게 확인한다
+        private static Transform _lastShownTarget;
+        private static int _lastShownFrame = -1;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetShownStatics()
+        {
+            _lastShownTarget = null;
+            _lastShownFrame = -1;
+        }
+
+        /// <summary>이번(또는 바로 전) 프레임에 target 머리 위에 궁극기 요청 안내를 띄웠는지. 말풍선 소리는 프레임 끝에 처리하므로 한 프레임 여유를 둔다.</summary>
+        public static bool WasShownThisFrame(Transform target)
+        {
+            return target != null && _lastShownTarget == target && Time.frameCount - _lastShownFrame <= 1;
+        }
+
         /// <summary>target 머리 위에 key 안내를 seconds 동안 띄운다. 같은 동료면 새로 갱신한다.</summary>
         public static void Show(Transform target, ClassType classType, int key, float seconds)
         {
@@ -47,6 +64,8 @@ namespace BoneBreaker
             }
 
             _instance.Add(target, classType, key, seconds);
+            _lastShownTarget = target;
+            _lastShownFrame = Time.frameCount;
             // 11/30: 지금 숫자 키로 궁극기를 지시하라는 신호
             SoundManager.Play(SoundId.UI_UltRequest);
         }
