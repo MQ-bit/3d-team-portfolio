@@ -1693,6 +1693,9 @@ namespace BoneBreaker.Generation
             return instance;
         }
 
+        // NavMesh 기본 영역 "Not Walkable"의 번호 (Unity 내장 영역이라 이름 대신 번호로 고정되어 있다)
+        private const int NotWalkableArea = 1;
+
         private Transform Group(string name)
         {
             if (!_groups.TryGetValue(name, out Transform group))
@@ -1700,6 +1703,14 @@ namespace BoneBreaker.Generation
                 group = new GameObject(name).transform;
                 group.SetParent(_root, false);
                 _groups[name] = group;
+                // 벽·기둥 꼭대기에 떨어진 NavMesh 조각이 구워져, 벽 속에 박힌 적이 가까운 NavMesh를 찾다 벽 위로 올라갔다 (11/30).
+                // 굽기에서 빼면(ignoreFromBuild) 벽이 길을 막지 못하므로, 길은 막되 그 위는 걸을 수 없는 곳으로 둔다
+                if (name == "Walls")
+                {
+                    Unity.AI.Navigation.NavMeshModifier modifier = group.gameObject.AddComponent<Unity.AI.Navigation.NavMeshModifier>();
+                    modifier.overrideArea = true;
+                    modifier.area = NotWalkableArea;
+                }
             }
 
             return group;
