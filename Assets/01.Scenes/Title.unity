@@ -2664,8 +2664,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TitleScreen
   _theme: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
   _gameTitle: BONE BREAKER
-  _tagline: "\uAC07\uD78C \uB3D9\uB8CC\uB97C \uAD6C\uD558\uACE0, \uBF08\uB97C \uBD80\uC218\uBA70
-    \uB358\uC804\uC744 \uD0C8\uCD9C\uD558\uB77C"
   _classSelectSceneName: ClassSelect
   _background: {fileID: 0}
   _sentinel: {fileID: 21300000, guid: ffa7332fd3a04564db5259ae54850fce, type: 3}
@@ -7304,6 +7302,63 @@ Animator:
   m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: a06ebceda25fc9c43b2c755823264864, type: 3}
   m_PrefabInstance: {fileID: 1962218238}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &2022962734
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1735848556330099576, guid: 2fb1148ff02e952488581979b19be3dc, type: 3}
+      propertyPath: m_Name
+      value: SoundManager
+      objectReference: {fileID: 0}
+    - target: {fileID: 4163510246594665098, guid: 2fb1148ff02e952488581979b19be3dc, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4163510246594665098, guid: 2fb1148ff02e952488581979b19be3dc, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4163510246594665098, guid: 2fb1148ff02e952488581979b19be3dc, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4163510246594665098, guid: 2fb1148ff02e952488581979b19be3dc, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4163510246594665098, guid: 2fb1148ff02e952488581979b19be3dc, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4163510246594665098, guid: 2fb1148ff02e952488581979b19be3dc, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4163510246594665098, guid: 2fb1148ff02e952488581979b19be3dc, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4163510246594665098, guid: 2fb1148ff02e952488581979b19be3dc, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4163510246594665098, guid: 2fb1148ff02e952488581979b19be3dc, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4163510246594665098, guid: 2fb1148ff02e952488581979b19be3dc, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 2fb1148ff02e952488581979b19be3dc, type: 3}
 --- !u!1001 &2041155311
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7894,3 +7949,4 @@ SceneRoots:
   - {fileID: 1081509708}
   - {fileID: 197426479}
   - {fileID: 525653911}
+  - {fileID: 2022962734}
