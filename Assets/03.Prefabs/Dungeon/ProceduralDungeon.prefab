@@ -13,6 +13,8 @@ GameObject:
   - component: {fileID: 4142720547061716593}
   - component: {fileID: 5034026848489397188}
   - component: {fileID: 577421215652034177}
+  - component: {fileID: 8770723483314642936}
+  - component: {fileID: 4143340564722358952}
   m_Layer: 0
   m_Name: ProceduralDungeon
   m_TagString: Untagged
@@ -116,3 +118,33 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Wayfinder
   _data: {fileID: 11400000, guid: 980d12e4e90feb14fa12167d8d9f1dda, type: 2}
+--- !u!114 &8770723483314642936
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5890170200220168074}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f6de1f63a03f8eb4b8f93da9957640cd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.DungeonAmbience
+  _data: {fileID: 11400000, guid: 50ef10ccb8a47184c9ad3ed72fdee4bd, type: 2}
+--- !u!114 &4143340564722358952
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5890170200220168074}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
+  m_IsGlobal: 1
+  priority: 1
+  blendDistance: 0
+  weight: 1
+  sharedProfile: {fileID: 11400000, guid: 59f986d19b2f481698197eb0f53cb1c8, type: 2}
