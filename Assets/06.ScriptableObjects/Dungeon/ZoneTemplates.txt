@@ -1,0 +1,184 @@
+// 절차적 던전 구역 템플릿과 덩어리 (형식은 ZoneTemplateSet.cs 주석 참고)
+// 기호: . 바닥  # 막힘  1 반반(막힘/바닥)  ^ 바닥(11/25부터 단상 없음)  c 기둥  b 낮은 벽  r 잔해  ? 덩어리 자리(3×3)  S 시작  J 감옥  E 탈출
+// 첫 줄이 북쪽. 생성기가 회전·좌우 반전해서 쓰므로 방향은 신경 쓰지 않아도 된다.
+// 열린 면 안쪽 두 줄은 생성기가 비우므로, 가장자리에 막힘을 넣어도 길이 막히지 않는다.
+
+// ───────── 보통 구역 ─────────
+
+@template open
+roles: Normal, Arena
+weight: 3
+.....
+.???.
+.???.
+.???.
+.....
+
+@template ragged
+roles: Normal
+weight: 3
+1...1
+.???.
+.???.
+.???.
+1...1
+
+@template pillars
+roles: Normal
+weight: 2
+.....
+.c.c.
+.....
+.c.c.
+.....
+
+@template ledge
+roles: Normal, Arena
+weight: 2
+^^^1.
+^^^..
+.....
+..c..
+1....
+
+@template cut_corner
+roles: Normal
+weight: 2
+##...
+#....
+..???
+..???
+..???
+
+@template pinch
+roles: Normal
+weight: 1
+1#.#1
+.....
+.???.
+.???.
+1...1
+
+@template side_shelf
+roles: Normal
+weight: 2
+.....
+.???.
+.???.
+.???.
+^^^^^
+
+// ───────── 전투장 ─────────
+
+@template arena_mesa
+roles: Arena
+weight: 3
+.....
+.^^^.
+.^^^.
+.....
+.b.b.
+
+@template arena_ring
+roles: Arena
+weight: 2
+c...c
+.???.
+.???.
+.???.
+c...c
+
+// ───────── 역할 구역 ─────────
+
+@template start
+roles: Start
+weight: 1
+.....
+.....
+..S..
+.....
+.....
+
+@template jail
+roles: Jail
+weight: 1
+1...1
+.....
+..J..
+.c.c.
+.....
+
+@template escape
+roles: Escape
+weight: 1
+.....
+.c.c.
+..E..
+.c.c.
+.....
+
+// ───────── 덩어리 (3×3) ─────────
+// arena: 전투장에서 쓸 비중. 없으면 weight와 같다.
+
+@chunk empty
+weight: 4
+arena: 1
+...
+...
+...
+
+@chunk pillar
+weight: 2
+arena: 1
+...
+.c.
+...
+
+@chunk pillars_diag
+weight: 2
+arena: 1
+c..
+...
+..c
+
+@chunk mesa
+weight: 2
+arena: 4
+^^^
+^^^
+^^^
+
+@chunk mesa_l
+weight: 2
+arena: 3
+^^.
+^^.
+...
+
+@chunk cover
+weight: 2
+arena: 3
+.b.
+...
+.b.
+
+@chunk rubble
+weight: 1
+arena: 0
+...
+.r.
+...
+
+@chunk rock
+weight: 1
+arena: 0
+...
+.#.
+...
+
+@chunk mixed
+weight: 1
+arena: 2
+^^.
+^..
+..c

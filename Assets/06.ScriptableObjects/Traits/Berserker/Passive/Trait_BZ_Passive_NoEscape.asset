@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_BZ_Passive_NoEscape
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 0
+  _slot: 6
+  _tier: 0
+  _cost: 1
+  _choiceIndex: -1
+  _displayName: "\uCD94\uACA9 \uBCF8\uB2A5"
+  _description: "\uD22C\uC9C0\uAC00 \uAC00\uB4DD(10\uC911\uCCA9)\uD55C \uB3D9\uC548 \uC774\uB3D9 \uC18D\uB3C4\uAC00 8% \uBE68\uB77C\uC9C4\uB2E4."
+  _modifiers: []
+  _behaviour: {fileID: 11400000, guid: 24b0b5a9a38a88946b866e7104c24087, type: 2}

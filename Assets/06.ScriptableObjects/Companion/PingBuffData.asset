@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a104503af331db247b0cb8eefc56a63f, type: 3}
+  m_Name: PingBuffData
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PingBuffData
+  MoveSpeedBonus: 0.1
+  MoveAngle: 60
+  MoveArriveDistance: 2
+  DefendDamageReduction: 0.1
+  DefendRadius: 5
+  AttackDamageBonus: 0.1
+  AttackGroupRadius: 4
+  AvoidSpeedBonus: 0.1
+  AvoidAngle: 60
+  AvoidRange: 5
+  MoveStatus: {fileID: 11400000, guid: 50009ba88fd6499d9bd47bd97c529c4d, type: 2}
+  AvoidStatus: {fileID: 11400000, guid: 342c2cfc15d340aea60ed51c47240125, type: 2}
+  DefendStatus: {fileID: 11400000, guid: 0589e0075131473f819d03e8ba315492, type: 2}
+  AttackStatus: {fileID: 11400000, guid: 9317db6a897349ffb24cd61ba922c95d, type: 2}

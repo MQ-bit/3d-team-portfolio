@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_BZ_Q_ArreatCrater
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 0
+  _slot: 3
+  _tier: 1
+  _cost: 2
+  _choiceIndex: 0
+  _displayName: "\uCC29\uC9C0 \uBD84\uD654\uAD6C"
+  _description: "\uCC29\uC9C0\uD55C \uC790\uB9AC\uC5D0 2\uCD08 \uB3D9\uC548 \uADE0\uC5F4\uC774 \uB0A8\uB294\uB2E4. \uADE0\uC5F4 \uC704\uC758 \uC801\uC740 25% \uB290\uB824\uC9C4\uB2E4."
+  _modifiers:
+  - Slot: 3
+    Key: CraterDuration
+    Op: 0
+    Value: 2
+  - Slot: 3
+    Key: CraterSlow
+    Op: 0
+    Value: 0.25
+  _behaviour: {fileID: 0}

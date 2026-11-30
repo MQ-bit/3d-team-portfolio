@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_MG_Q_QuickCast
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 2
+  _slot: 3
+  _tier: 0
+  _cost: 1
+  _choiceIndex: -1
+  _displayName: "\uBE60\uB978 \uC601\uCC3D"
+  _description: "\uC911\uB3C5\uC758 \uAD6C\uC2AC\uC744 \uC900\uBE44\uD558\uB294 \uC2DC\uAC04\uC774 30% \uC904\uC5B4\uB4E0\uB2E4."
+  _modifiers:
+  - Slot: 3
+    Key: Windup
+    Op: 1
+    Value: 0.7
+  _behaviour: {fileID: 0}

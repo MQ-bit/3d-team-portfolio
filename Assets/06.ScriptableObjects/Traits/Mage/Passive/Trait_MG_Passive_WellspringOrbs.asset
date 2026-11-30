@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_MG_Passive_WellspringOrbs
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 2
+  _slot: 6
+  _tier: 0
+  _cost: 1
+  _choiceIndex: -1
+  _displayName: "\uC0D8\uC19F\uB294 \uAD6C\uC2AC"
+  _description: "\uB9C8\uBC95 \uAD6C\uC2AC\uC774 \uB354 \uBE68\uB9AC \uB2E4\uC2DC \uC0DD\uAE34\uB2E4 (5\uCD08 \u2192 4\uCD08). (\uAC00\uC548)"
+  _modifiers: []
+  _behaviour: {fileID: 11400000, guid: d1bebbb2c06f32a46895e70f0c91b22f, type: 2}

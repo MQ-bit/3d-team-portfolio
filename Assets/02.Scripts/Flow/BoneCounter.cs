@@ -1,0 +1,176 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace BoneBreaker
+{
+    /// <summary>적 처치 수를 집계하고 전투 HUD의 체력 및 자원 링을 그린다.</summary>
+    public class BoneCounter : MonoBehaviour
+    {
+        private const float HudRingSize = 200f;
+        internal const float RingPlaqueHalfAngle = 0.505f;
+        private static readonly Vector2 HealthRingCenter = new Vector2(-450f, HudRingSize * 0.5f);
+        private static Sprite _ringInlaySprite;
+        private static Sprite _ringCrestSprite;
+        private static Sprite _ringPlaquesSprite;
+
+        [SerializeField] private bool _showHud = true;
+        [SerializeField] private UIThemeData _theme;
+        [Tooltip("HUD(10) 위, 결과 화면(100) 아래")]
+        [SerializeField] private int _sortingOrder = 20;
+
+        public int Count { get; private set; }
+        public event Action<int> Changed;
+
+        private void Awake()
+        {
+            UIKit.Use(_theme);
+            if (_showHud)
+            {
+                CreateRingOverlay();
+            }
+        }
+
+
+        private void OnEnable()
+        {
+            GameEvents.EnemyKilled += OnEnemyKilled;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.EnemyKilled -= OnEnemyKilled;
+        }
+
+        private void OnEnemyKilled(EnemyType type)
+        {
+            Count++;
+            Changed?.Invoke(Count);
+        }
+
+        private void CreateRingOverlay()
+        {
+            Canvas canvas = UIKit.CreateCanvas("CombatRingCanvas", transform, _sortingOrder, out CanvasGroup group);
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            BuildRingDetails(canvas.transform);
+        }
+
+
+        public static void BuildRingDetails(Transform parent)
+        {
+            var bottomCenter = new Vector2(0.5f, 0f);
+            Vector2 ringSize = Vector2.one * HudRingSize;
+            PlaceRingDetail(parent, bottomCenter, HealthRingCenter, ringSize, false);
+            PlaceRingDetail(parent, bottomCenter, new Vector2(-HealthRingCenter.x, HealthRingCenter.y), ringSize, true);
+        }
+
+        internal static Sprite RingInlay => _ringInlaySprite ??= UI_StarShine.DrawSprite(256, RingInlayPixel);
+
+        internal static Sprite RingCrest => _ringCrestSprite ??= UI_StarShine.DrawSprite(256, RingCrestPixel);
+
+        /// <summary>위쪽 판 하나만 있는 문양 (작은 링용: 동료 초상화, [F] 길게 누르기). 좌우·아래 문양은 작은 링에서 복잡해 보인다.</summary>
+        internal static Sprite RingPlaques => _ringPlaquesSprite ??= UI_StarShine.DrawSprite(256,
+            (x, y) => y > 0f && y >= Mathf.Abs(x) ? RingCrestPixel(x, y) : Color.clear);
+
+        private static void PlaceRingDetail(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, bool resource)
+        {
+            UI_HealthRing.Build(parent, anchor, position, size, RingInlay, resource);
+
+            Image ornaments = UIKit.CreateImage("RingOrnaments", parent, RingCrest, Color.white);
+            UIKit.Place(ornaments.rectTransform, anchor, position, size);
+        }
+
+        private static Color RingInlayPixel(float x, float y)
+        {
+            // 기존 리벳 위치까지 덮되 양쪽 테두리 선은 살린다.
+            float radius = Mathf.Sqrt(x * x + y * y);
+            float band = Mathf.Clamp01(Mathf.Min(radius - 0.864f, 0.965f - radius) * 200f);
+            // 카툰: 철판 결 노이즈 없이 위는 밝고 아래는 한 단 어두운 두 톤 띠
+            float shade = Mathf.Lerp(0.72f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.05f, 0.05f, y)));
+            return new Color(shade, shade, shade, band);
+        }
+
+        private static Color RingCrestPixel(float x, float y)
+        {
+            // 상하좌우에 링 곡선을 따르는 얕은 철제 문양을 만든다. 위·아래는 체력 게이지가 닿지 않는 구간을 덮는 긴 판이다.
+            float absX = Mathf.Abs(x);
+            float absY = Mathf.Abs(y);
+            if (absY >= absX)
+            {
+                return RingPlaquePixel(x, y);
+            }
+
+            float angle = Mathf.Atan2(Mathf.Min(absX, absY), Mathf.Max(absX, absY));
+            float radius = Mathf.Sqrt(x * x + y * y);
+            // 좌우도 상하 판처럼 링 띠(0.864~0.965) 전체 두께를 덮고, 끝부분만 가늘게 깎는다.
+            float radial = radius - 0.9145f;
+            float thick = 0.056f - Mathf.Max(0f, angle - 0.13f) * 0.8f;
+            float edge = Mathf.Min((0.175f - angle) * radius, thick - Mathf.Abs(radial));
+            float opacity = Mathf.Clamp01(edge * 240f);
+            float bevel = 1f - Mathf.SmoothStep(0f, 0.013f, edge);
+            float light = Mathf.Lerp(0.19f, 0.54f, Mathf.Clamp01(0.5f + Mathf.Sign(radial) * (0.24f * x + 0.48f * y)));
+            float face = Mathf.Lerp(0.27f, 0.39f, Mathf.Clamp01((y + 1f) * 0.5f));
+            float groove = Mathf.Clamp01((0.009f - Mathf.Abs(radial + 0.012f)) * 135f)
+                * (1f - Mathf.SmoothStep(0.048f, 0.13f, angle));
+            float shade = Mathf.Lerp(Mathf.Lerp(face, light, bevel), 0.15f, groove * 0.7f);
+
+            // 문양 면: 가로로 새긴 세 줄 홈, 가운데 박힌 쇠못 (카툰 톤이라 돌 결 노이즈는 넣지 않는다)
+            float tangent = Mathf.Min(absX, absY);
+            float ribs = 0f;
+            for (int i = 1; i <= 3; i++)
+            {
+                ribs = Mathf.Max(ribs, Mathf.Clamp01((0.0035f - Mathf.Abs(tangent - 0.034f * i)) * 260f));
+            }
+
+            ribs *= Mathf.Clamp01(0.6f - Mathf.Abs(radial) * 14f) * (1f - bevel);
+            float stud = Mathf.Clamp01((0.021f - Mathf.Sqrt(tangent * tangent + radial * radial)) * 180f);
+            float studLight = Mathf.Clamp01(0.5f + (0.021f - Mathf.Sqrt(
+                (tangent + 0.006f) * (tangent + 0.006f) + (radial - 0.006f) * (radial - 0.006f))) * 40f);
+            shade = Mathf.Lerp(shade, shade * 0.45f, ribs);
+            shade = Mathf.Lerp(shade, Mathf.Lerp(0.30f, 0.78f, studLight), stud);
+            return new Color(Toon(shade), Toon(shade), Toon(shade), opacity);
+        }
+
+        // 링 위·아래를 덮는 판. 구슬(반높이 82)이 링 띠(반지름 91.45)보다 작아서, 구슬 액체선이 닿지 않는
+        // 위아래 각 약 26.3도(0.459rad)는 게이지가 보이면 안 된다. 띠 전체 두께를 덮고 그 각도를 넘어서까지 이어진다.
+        private static Color RingPlaquePixel(float x, float y)
+        {
+            float absX = Mathf.Abs(x);
+            float radius = Mathf.Sqrt(x * x + y * y);
+            float angle = Mathf.Atan2(absX, Mathf.Abs(y));         // 세로 축에서 벌어진 각
+            float radial = radius - 0.9145f;                        // 띠 가운데(BoneCounter의 RingInlay 0.864~0.965) 기준
+            float thick = 0.056f - Mathf.Max(0f, angle - 0.47f) * 0.8f;
+            float edge = Mathf.Min((RingPlaqueHalfAngle - angle) * radius, thick - Mathf.Abs(radial));
+            float opacity = Mathf.Clamp01(edge * 240f);
+            float bevel = 1f - Mathf.SmoothStep(0f, 0.013f, edge);
+            float light = Mathf.Lerp(0.19f, 0.54f, Mathf.Clamp01(0.5f + Mathf.Sign(radial) * (0.24f * x + 0.48f * y)));
+            float face = Mathf.Lerp(0.27f, 0.39f, Mathf.Clamp01((y + 1f) * 0.5f));
+            float shade = Mathf.Lerp(face, light, bevel);
+
+            // 판 면: 안쪽 오목한 홈 판, 그 테두리의 가는 빛, 세로 홈 세 쌍, 가운데 쇠못, 돌 결과 알갱이
+            float panelEdge = Mathf.Min((0.43f - angle) * radius, 0.034f - Mathf.Abs(radial));
+            float panel = Mathf.Clamp01(panelEdge * 180f);
+            float panelRim = Mathf.Clamp01(1f - Mathf.Abs(panelEdge - 0.004f) * 260f);
+            shade = Mathf.Lerp(shade, shade * 0.55f, panel);
+            shade += panelRim * 0.16f * (1f - bevel);
+
+            float ribs = 0f;
+            for (int i = 1; i <= 3; i++)
+            {
+                ribs = Mathf.Max(ribs, Mathf.Clamp01((0.0035f - Mathf.Abs(absX - 0.085f * i)) * 260f));
+            }
+
+            ribs *= panel;
+            shade = Mathf.Lerp(shade, shade * 0.5f, ribs);
+            float stud = Mathf.Clamp01((0.026f - Mathf.Sqrt(x * x + radial * radial)) * 180f);
+            float studLight = Mathf.Clamp01(0.5f + (0.026f - Mathf.Sqrt(
+                (x + 0.008f) * (x + 0.008f) + (radial - 0.008f) * (radial - 0.008f))) * 40f);
+            shade = Mathf.Lerp(shade, Mathf.Lerp(0.30f, 0.78f, studLight), stud);
+            return new Color(Toon(shade), Toon(shade), Toon(shade), opacity);
+        }
+
+        // 어두운 철판 명암(0.1~0.6)을 스킬 판·레벨업 카드와 같은 회색 돌 범위로 옮긴다 (명암 순서는 그대로)
+        private static float Toon(float shade) => Mathf.Lerp(0.44f, 0.71f, Mathf.InverseLerp(0.1f, 0.6f, shade));   // 레벨업 뼈 카드 돌 밝기 범위 (113~180)
+    }
+}

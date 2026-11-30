@@ -1,0 +1,116 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f807f33f7ce438d85b433915f21f000, type: 3}
+  m_Name: Enemy_Rogue
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.EnemyData
+  _enemyType: 2
+  _maxHp: 200
+  _moveSpeed: 6
+  _detectRange: 10
+  _spawnSeconds: 0.8
+  _attackDamage: 5
+  _attackInterval: 0.8
+  _attackRange: 1.6
+  _attackWindup: 0.25
+  _attackRecovery: 0.45
+  _attackAngle: 90
+  _specialWarning: 0.45
+  _specialRange: 10
+  _specialDamage: 0
+  _specialDamagePerSecond: 8
+  _specialCooldown: 5
+  _specialStatus: 1
+  _escapeMashCount: 5
+  _chargeSpeed: 0
+  _chargeWidth: 0
+  _wallStunSeconds: 0
+  _chargeAimLockSeconds: 0
+  _chargeMinRange: 0
+  _chargeRecoverySeconds: 0
+  _chargeKnockdownSeconds: 0
+  _chargeEaseOut: 0
+  _chargeKnockbackDistance: 0
+  _chargeKnockbackSeconds: 0
+  _chargeBounceDistance: 0
+  _chargeBounceSeconds: 0
+  _flankAngleRange: {x: 100, y: 140}
+  _flankDistanceRange: {x: 5, y: 7}
+  _pounceMinRange: 3
+  _pounceBackoffDistance: 6
+  _pounceBackoffSpeed: 2.5
+  _pounceBackoffFrontAngle: 45
+  _pounceAimLockSeconds: 0.45
+  _pounceLeapSeconds: 0.35
+  _pounceCatchRadius: 1.2
+  _pounceMissStumbleSeconds: 1
+  _grabReleaseKnockback: 2
+  _grabReleaseStunSeconds: 1
+  _grabRetreatDistance: 8
+  _grabTickSeconds: 1
+  _pounceForceSeconds: 1.5
+  _grabBreakDamageRatio: 0.3
+  _rescuePushRadius: 5
+  _rescuePushDistance: 2
+  _rescuePushSeconds: 0.25
+  _rescueKnockdownSeconds: 1.5
+  _armorStage2HpRatio: 0
+  _armorStage3HpRatio: 0
+  _armorBreakSeconds: 0
+  _stage2MoveMultiplier: 1
+  _stage2AttackSpeedMultiplier: 1
+  _stage3MoveMultiplier: 1
+  _stage3AttackSpeedMultiplier: 1
+  _stage3ChargeChain: 1
+  _chargeChainDelay: 0
+  _chainChargeMinRange: 0
+  _stage3ChargeCooldownMultiplier: 1
+  _comboGapSeconds: 0
+  _comboSecondWindup: 0.35
+  _skirmishStrikeRange: {x: 1, y: 2}
+  _skirmishRadius: 3.5
+  _skirmishTimeout: 3
+  _backstabAngle: 110
+  _backstabMultiplier: 3
+  _rangedKeepDistance: {x: 0, y: 0}
+  _projectileSpeed: 0
+  _buffAttackSpeedBonus: 0
+  _buffMoveSpeedBonus: 0
+  _buffSeconds: 0
+  _buffMinAllies: 1
+  _buffMaxTargets: 5
+  _rangedRepositionInterval: 0.5
+  _rangedArriveDistance: 0.75
+  _rangedStuckSeconds: 0.5
+  _rangedStuckSpeed: 0.3
+  _staggerResistanceBasic: 1
+  _staggerResistanceSkill: 0
+  _pullImmune: 0
+  _knockbackImmune: 0
+  _knockdownImmune: 0
+  _aimTurnSpeed: 540
+  _longStaggerSeconds: 3
+  _retargetInterval: 0.5
+  _retargetSwitchMargin: 2
+  _preferIncapacitatedRange: 0
+  _incapacitatedDamageMultiplier: 1
+  _chargeWallSlamDamage: 0
+  _aimLeadRatio: 1
+  _fuseChaseSpeed: 0
+  _usesAttackSlot: 0
+  _slotWaitRadiusRange: {x: 2.5, y: 3.5}
+  _slotEngageMargin: 1.5
+  _slotReleaseMargin: 2
+  _slotWaitLeaveMargin: 3
+  _slotRetryInterval: 0.5
+  _slotWaitSpeedMultiplier: 0.5
+  _slotBlockedSeconds: 0.5
+  _slotGiveUpSeconds: 2

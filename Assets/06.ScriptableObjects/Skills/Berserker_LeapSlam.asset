@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36fde78f45f643a4802081aaaa8098fb, type: 3}
+  m_Name: Berserker_LeapSlam
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillData
+  _displayName: "\uB3C4\uC57D \uAC15\uD0C0"
+  _icon: {fileID: 21300000, guid: 7c97d154858b34b41be245f9d768196c, type: 3}
+  _classType: 0
+  _slot: 3
+  _maxRank: 1
+  _maxReductionPerCast: 0
+  _stats:
+  - Key: Damage
+    Values:
+    - 33.6
+  - Key: Range
+    Values:
+    - 6
+  - Key: Radius
+    Values:
+    - 2.8
+  - Key: StaggerTime
+    Values:
+    - 0.35
+  - Key: Windup
+    Values:
+    - 0.1
+  - Key: LeapTime
+    Values:
+    - 0.6
+  - Key: LeapHeight
+    Values:
+    - 5.2
+  - Key: LeapApexRatio
+    Values:
+    - 0.65
+  - Key: Recovery
+    Values:
+    - 0.2
+  - Key: KnockdownTime
+    Values:
+    - 1
+  - Key: Cooldown
+    Values:
+    - 3.5
+  _effectPrefab: {fileID: 0}

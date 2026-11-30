@@ -1,0 +1,97 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b681dfa93c234cc78a2d7376198e7163, type: 3}
+  m_Name: LevelTable
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.LevelTableData
+  _levels:
+  - Level: 1
+    ProgressThreshold: 0
+    SkillPoints: 0
+    TraitPoints: 0
+  - Level: 2
+    ProgressThreshold: 0.05
+    SkillPoints: 0
+    TraitPoints: 0
+  - Level: 3
+    ProgressThreshold: 0.1
+    SkillPoints: 0
+    TraitPoints: 0
+  - Level: 4
+    ProgressThreshold: 0.15
+    SkillPoints: 0
+    TraitPoints: 2
+  - Level: 5
+    ProgressThreshold: 0.2
+    SkillPoints: 1
+    TraitPoints: 0
+  - Level: 6
+    ProgressThreshold: 0.26
+    SkillPoints: 0
+    TraitPoints: 0
+  - Level: 7
+    ProgressThreshold: 0.32
+    SkillPoints: 1
+    TraitPoints: 3
+  - Level: 8
+    ProgressThreshold: 0.38
+    SkillPoints: 1
+    TraitPoints: 0
+  - Level: 9
+    ProgressThreshold: 0.44
+    SkillPoints: 1
+    TraitPoints: 0
+  - Level: 10
+    ProgressThreshold: 0.5
+    SkillPoints: 0
+    TraitPoints: 4
+  - Level: 11
+    ProgressThreshold: 0.54
+    SkillPoints: 1
+    TraitPoints: 0
+  - Level: 12
+    ProgressThreshold: 0.58
+    SkillPoints: 1
+    TraitPoints: 0
+  - Level: 13
+    ProgressThreshold: 0.62
+    SkillPoints: 0
+    TraitPoints: 3
+  - Level: 14
+    ProgressThreshold: 0.66
+    SkillPoints: 1
+    TraitPoints: 0
+  - Level: 15
+    ProgressThreshold: 0.7
+    SkillPoints: 0
+    TraitPoints: 0
+  - Level: 16
+    ProgressThreshold: 0.74
+    SkillPoints: 1
+    TraitPoints: 4
+  - Level: 17
+    ProgressThreshold: 0.78
+    SkillPoints: 1
+    TraitPoints: 0
+  - Level: 18
+    ProgressThreshold: 0.82
+    SkillPoints: 1
+    TraitPoints: 0
+  - Level: 19
+    ProgressThreshold: 0.86
+    SkillPoints: 0
+    TraitPoints: 0
+  - Level: 20
+    ProgressThreshold: 0.9
+    SkillPoints: 0
+    TraitPoints: 4
+  _hpGrowthPerLevel: 0.015
+  _basicDamageGrowthPerLevel: 0.01

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_CB_Passive_Boiling
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 1
+  _slot: 6
+  _tier: 1
+  _cost: 2
+  _choiceIndex: -1
+  _displayName: "\uB053\uC5B4\uC624\uB974\uB294 \uC99D\uC624"
+  _description: "\uC99D\uC624\uAC00 \uAC00\uB4DD\uD55C \uB3D9\uC548 Q\u00B7E\u00B7R \uC2A4\uD0AC \uD53C\uD574\uAC00 10% \uB298\uC5B4\uB09C\uB2E4."
+  _modifiers: []
+  _behaviour: {fileID: 11400000, guid: e49db7b745f74354fb71b847cb333655, type: 2}

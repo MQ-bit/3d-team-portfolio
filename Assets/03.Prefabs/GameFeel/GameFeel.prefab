@@ -1,0 +1,262 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4058397050108898012
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1150971549322928184}
+  - component: {fileID: 942669456038330004}
+  - component: {fileID: 8389140990827983197}
+  - component: {fileID: 4435826463962153809}
+  - component: {fileID: 2953927982413486850}
+  - component: {fileID: 707633389750655390}
+  - component: {fileID: 6182387168075845619}
+  - component: {fileID: 7544357499232593842}
+  - component: {fileID: 3755249936295396426}
+  - component: {fileID: 4681132279892441882}
+  m_Layer: 0
+  m_Name: GameFeel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1150971549322928184
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &942669456038330004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 370fe291b8cf3de4eb633e7b851aa4ce, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HitFeedbackHub
+--- !u!114 &8389140990827983197
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad7a8c8b417101a43a16a1a9f3d69c5e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HitSparkSpawner
+  _defaultSpark: {fileID: 3020006027622898058, guid: 0db9a576ef69ac6488a752a08d822701, type: 3}
+  _overrides:
+  - ClassType: 1
+    Kind: 0
+    Prefab: {fileID: 0}
+--- !u!114 &4435826463962153809
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 88c94fcf9c109e84ea8f124314833428, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DamageNumberSpawner
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+  _poolSize: 40
+  _riseHeight: 1.2
+  _jitter: 0.35
+  _basic:
+    Color: {r: 1, g: 1, b: 1, a: 1}
+    FontSize: 34
+  _strong:
+    Color: {r: 1, g: 0.83, b: 0.3, a: 1}
+    FontSize: 44
+  _tick:
+    Color: {r: 1, g: 1, b: 1, a: 0.85}
+    FontSize: 26
+  _kill:
+    Color: {r: 1, g: 0.42, b: 0.24, a: 1}
+    FontSize: 52
+  _comboFirst:
+    Color: {r: 1, g: 1, b: 1, a: 1}
+    FontSize: 40
+  _comboMiddleColor: {r: 1, g: 0.86, b: 0.35, a: 1}
+  _comboLast:
+    Color: {r: 0.9, g: 0.08, b: 0.04, a: 1}
+    FontSize: 74
+  _comboMemorySeconds: 1.5
+  _comboOutlineColor: {r: 0.3, g: 0, b: 0, a: 1}
+  _comboOutlineMin: 2.5
+  _comboOutlineMax: 4.5
+  _comboKillBonusSize: 8
+--- !u!114 &2953927982413486850
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1468f878eda3e34aa2a1860a36fc9b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HitFlash
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+  _flashMaterial: {fileID: 2100000, guid: c31c7fe3020620a4484325713cd96d27, type: 2}
+--- !u!114 &707633389750655390
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7400ffce18774d4581832f1309e1dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CameraShaker
+  _config: {fileID: 11400000, guid: 64389289572371f4ab19b7a888eb2fb6, type: 2}
+  _presets:
+  - Kind: 0
+    Amplitude: 0.1
+    Frequency: 22
+    KickRatio: 0.6
+    MinInterval: 0.25
+  - Kind: 1
+    Amplitude: 0.35
+    Frequency: 18
+    KickRatio: 0.7
+    MinInterval: 0
+  - Kind: 2
+    Amplitude: 0.22
+    Frequency: 9
+    KickRatio: 0
+    MinInterval: 0
+  - Kind: 3
+    Amplitude: 0.08
+    Frequency: 24
+    KickRatio: 0.6
+    MinInterval: 0.15
+  - Kind: 4
+    Amplitude: 0.3
+    Frequency: 12
+    KickRatio: 0.4
+    MinInterval: 0
+  - Kind: 5
+    Amplitude: 0.45
+    Frequency: 14
+    KickRatio: 0.8
+    MinInterval: 0
+  - Kind: 6
+    Amplitude: 0.25
+    Frequency: 30
+    KickRatio: 0.6
+    MinInterval: 0
+  - Kind: 7
+    Amplitude: 0.035
+    Frequency: 24
+    KickRatio: 0.3
+    MinInterval: 0.08
+  - Kind: 8
+    Amplitude: 0.14
+    Frequency: 22
+    KickRatio: 0.55
+    MinInterval: 0.1
+  - Kind: 9
+    Amplitude: 0.04
+    Frequency: 26
+    KickRatio: 0.7
+    MinInterval: 0.06
+  - Kind: 10
+    Amplitude: 0.12
+    Frequency: 20
+    KickRatio: 0.7
+    MinInterval: 0.1
+  - Kind: 11
+    Amplitude: 0.1
+    Frequency: 18
+    KickRatio: 0.6
+    MinInterval: 0.1
+  - Kind: 12
+    Amplitude: 0.3
+    Frequency: 14
+    KickRatio: 0.5
+    MinInterval: 0.5
+  _companionScale: 0.5
+  _fullDistance: 6
+  _zeroDistance: 14
+--- !u!114 &6182387168075845619
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 636c009ea58ca6640b2723365d95e5ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerHitFeedback
+--- !u!114 &7544357499232593842
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 318deb648d6e68045a6f736bdffe26a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameFeelTuning
+  _data: {fileID: 11400000, guid: 5aec9facac14e1c44bf36685f4df36d4, type: 2}
+  _punch: {fileID: 3755249936295396426}
+--- !u!114 &3755249936295396426
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb72b833b2dc200479ba5c1a916624f2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScreenPunch
+  _chromaticAberration: 1
+  _vignette: 0.42
+  _vignetteColor: {r: 0.35, g: 0.02, b: 0.02, a: 1}
+  _lensDistortion: -0.18
+  _priority: 100
+--- !u!114 &4681132279892441882
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 017c9cdba5043774b84efd4a58a188bf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PerfectDodgeWatcher

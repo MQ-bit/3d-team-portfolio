@@ -1,0 +1,311 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace BoneBreaker.Enemy
+{
+    /// <summary>
+    /// 마법사(버퍼): 공격 슬롯 없이 대상과 RangedKeepDistance(최소~최대) 거리를 두고, 아군 무리 뒤쪽에 선다(WizardKeepRangeState).
+    /// 평타 = 마법탄: AttackWindup 동안 지팡이를 내민 뒤(바닥 경고 없음) ProjectileSpeed로 AttackRange까지 날아간다(WizardBoltState). 간격 AttackInterval.
+    /// 특수 = 가속 버프: 싸우는 중(대상이 사거리 AttackRange 안이고 벽에 가리지 않음)이고 반경 SpecialRange 안에 받을 적이 BuffMinAllies 이상이면
+    /// SpecialWarning 동안 시전하고(맞으면 끊김) 끝나면 반경 안의 미니언·폭탄병 중 가까운 BuffMaxTargets마리에게 공속·이속 버프를 BuffSeconds 동안 건다(WizardBuffState).
+    /// 버프는 잡몹(미니언·폭탄병)만 받는다. 특수 몬스터(브루트·로그)와 마법사는 받지 않는다 (11/21 사용자 결정).
+    /// 대기시간 SpecialCooldown. 화면 밖에서 스폰되자마자 거는 일이 없도록 사거리 조건을 둔다. 바닥 범위 원은 없다(11/18 사용자 결정, 위험 지역으로 오해).
+    /// 시전·빙의 연출은 WizardCastView가 맡는다 (없어도 버프는 동작).
+    /// </summary>
+    public sealed class WizardBehaviour : EnemyBehaviour
+    {
+        [Header("마법탄")]
+        [SerializeField] private WizardBolt _boltPrefab;
+
+        [Tooltip("마법탄이 나가는 위치 (지팡이 끝). 비우면 몸 앞 위쪽")]
+        [SerializeField] private Transform _muzzle;
+
+        [Tooltip("마법탄 비행 높이(m). 바닥 기준. 파티원 몸통에 닿는 높이 (물리 판정 여유값)")]
+        [SerializeField, Min(0.1f)] private float _boltHeight = 1.1f;
+
+        [Tooltip("마법탄이 맞힐 대상 레이어 (Player·Companion). 벽(Ground·Environment)은 따로 더한다")]
+        [SerializeField] private LayerMask _boltTargetMask;
+
+        private readonly List<WizardBolt> _bolts = new List<WizardBolt>();
+        private readonly List<EnemyController> _buffTargets = new List<EnemyController>();
+        // 버프 대상을 가까운 순으로 정렬한다. 람다를 매번 만들면 할당이 생기므로 한 번 만들어 둔다
+        private Comparison<EnemyController> _byDistance;
+        private EnemyController _controller;
+        private WizardKeepRangeState _keepRangeState;
+        private WizardCastView _castView;
+        private float _nextBoltTime;
+        private float _nextBuffTime;
+
+        public WizardBoltState BoltState { get; private set; }
+        public WizardBuffState BuffState { get; private set; }
+
+        protected override void Reset()
+        {
+            base.Reset();
+            _boltTargetMask = GameLayers.PartyMask;
+        }
+
+        protected override IEnemyState CreateChaseState(EnemyController controller)
+        {
+            _keepRangeState = new WizardKeepRangeState(controller, this);
+            return _keepRangeState;
+        }
+
+        protected override void BuildSpecialStates(EnemyController controller)
+        {
+            _controller = controller;
+            _byDistance = CompareDistance;
+            // 시전 연출은 없어도 버프는 동작한다 (프리팹에 WizardCastView가 빠진 경우)
+            _castView = GetComponent<WizardCastView>();
+            BoltState = new WizardBoltState(controller, this);
+            BuffState = new WizardBuffState(controller, this, _castView);
+        }
+
+        public override void ResetForReuse()
+        {
+            _nextBoltTime = 0f;
+            _nextBuffTime = 0f;
+        }
+
+        public override IEnemyState PickSpecialState()
+        {
+            if (_controller == null || !_controller.HasTarget || Time.time < _nextBuffTime)
+                return null;
+
+            // 싸우는 중일 때만: 대상이 사거리 안이고 보인다
+            Vector3 target = _controller.Target.Object.transform.position;
+            float range = _controller.Data.AttackRange;
+            if (HorizontalSqrDistance(target, transform.position) > range * range || !HasLineOfSight(target))
+                return null;
+
+            return CountBuffTargets() >= _controller.Data.BuffMinAllies ? BuffState : null;
+        }
+
+        /// <summary>마법탄을 쏠 수 있으면(간격이 지났고 대상까지 벽이 없으면) 마법탄 상태. 아니면 null(거리만 맞춘다).</summary>
+        public override IEnemyState PickAttackState()
+        {
+            if (_controller == null || !_controller.HasTarget || Time.time < _nextBoltTime)
+                return null;
+
+            return HasLineOfSight(_controller.Target.Object.transform.position) ? BoltState : null;
+        }
+
+        /// <summary>지금 자리에서 대상에게 마법탄이 닿는지 (기둥 뒤로는 쏘지 않는다).</summary>
+        public bool HasLineOfSight(Vector3 targetPosition)
+        {
+            return HasLineOfSight(transform.position, targetPosition);
+        }
+
+        /// <summary>
+        /// from(발)에서 to(발)까지 마법탄이 날아갈 선(둘 다 발 + _boltHeight)이 벽·바닥(Ground·Environment)에 막히지 않았는지.
+        /// 마법탄과 같은 선을 검사하므로 경사로·단상 위아래도 맞으면 쏘고, 언덕 너머처럼 막히면 쏘지 않는다.
+        /// </summary>
+        public bool HasLineOfSight(Vector3 from, Vector3 to)
+        {
+            Vector3 height = Vector3.up * _boltHeight;
+            return !Physics.Linecast(from + height, to + height, GameLayers.TerrainMask, QueryTriggerInteraction.Ignore);
+        }
+
+        /// <summary>마법탄 상태가 시작될 때 다음 마법탄 시각을 정한다 (예비 동작부터 AttackInterval).</summary>
+        public void StartBoltCooldown()
+        {
+            float attackSpeed = Mathf.Max(0.01f, _controller.Haste.AttackSpeedMultiplier);
+            _nextBoltTime = Time.time + _controller.Data.AttackInterval / attackSpeed;
+        }
+
+        /// <summary>버프 시전이 끝나거나 끊기면 대기시간을 시작한다.</summary>
+        public void StartBuffCooldown()
+        {
+            _nextBuffTime = Time.time + Mathf.Max(0f, _controller.Data.SpecialCooldown);
+        }
+
+        /// <summary>마법탄이 나가는 위치. 지팡이 끝이 있으면 그 높이, 없으면 몸 앞.</summary>
+        public Vector3 GetMuzzlePosition(Vector3 direction)
+        {
+            Vector3 position = _muzzle != null
+                ? _muzzle.position
+                : transform.position + direction.normalized * 0.5f;
+            position.y = transform.position.y + _boltHeight;
+            return position;
+        }
+
+        /// <summary>
+        /// 바라보는 방향(direction, 수평)으로 쏜다. 높낮이는 대상 몸통 높이(발 + _boltHeight)에 맞춰 기울인다.
+        /// 수평으로만 쏘면 오르막 위 대상은 바닥에 막히고 내리막 아래 대상은 머리 위로 지나간다. 좌우는 조준대로 두어 옆으로 피할 수 있다.
+        /// </summary>
+        public void FireBolt(Vector3 direction)
+        {
+            if (_boltPrefab == null)
+                return;
+
+            direction.y = 0f;
+            direction.Normalize();
+            Vector3 muzzle = GetMuzzlePosition(direction);
+            Vector3 shot = direction;
+            float rise = 0f;
+            if (_controller.HasTarget)
+            {
+                Vector3 aim = _controller.Target.Object.transform.position + Vector3.up * _boltHeight;
+                Vector3 toAim = aim - muzzle;
+                rise = toAim.y;
+                toAim.y = 0f;
+                shot = direction * toAim.magnitude + Vector3.up * rise;
+            }
+
+            // 사거리는 수평 거리로 잰다(쏠지 정할 때와 같게). 높이 차가 있으면 사거리 끝 대상까지 닿도록 비행 거리를 늘린다
+            EnemyData data = _controller.Data;
+            float range = Mathf.Sqrt(data.AttackRange * data.AttackRange + rise * rise);
+            WizardBolt bolt = GetIdleBolt();
+            bolt.Launch(gameObject, muzzle, shot, data.ProjectileSpeed, range, data.AttackDamage, _boltTargetMask);
+        }
+
+        /// <summary>버프를 받을 수 있는 적: 미니언·폭탄병이고, 살아 있고, 등장 연출이 끝났고, 반경 안.</summary>
+        public int CountBuffTargets()
+        {
+            int count = 0;
+            IReadOnlyList<EnemyController> enemies = ActiveEnemies;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                if (IsBuffTarget(enemies[i]))
+                    count++;
+            }
+
+            return count;
+        }
+
+        /// <summary>반경 안의 다른 적에게 가속 버프를 건다. 건 수를 돌려준다.</summary>
+        public int CastHaste()
+        {
+            EnemyData data = _controller.Data;
+            // 반경 안의 받을 적을 가까운 순으로 골라 최대 BuffMaxTargets까지만 건다
+            _buffTargets.Clear();
+            IReadOnlyList<EnemyController> enemies = ActiveEnemies;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                if (IsBuffTarget(enemies[i]))
+                    _buffTargets.Add(enemies[i]);
+            }
+
+            _buffTargets.Sort(_byDistance);
+            int count = Mathf.Min(_buffTargets.Count, Mathf.Max(1, data.BuffMaxTargets));
+            for (int i = 0; i < count; i++)
+            {
+                EnemyController ally = _buffTargets[i];
+                // 버프 수치는 지금 바로 걸고, 보이는 연출은 혼령이 도착할 때 켠다 (게임플레이 타이밍은 시전 끝 그대로)
+                ally.ApplyHaste(data.BuffAttackSpeedBonus, data.BuffMoveSpeedBonus, data.BuffSeconds);
+                if (_castView != null)
+                    _castView.SendSpirit(ally, i);
+            }
+
+            _buffTargets.Clear();
+            return count;
+        }
+
+        /// <summary>
+        /// 아군 무리 가운데 (대상 둘레 DetectRange 안의 살아 있는 다른 적, 마법사 제외). 없으면 false.
+        /// 마법사는 대상에서 이 무리 쪽으로 더 나간 자리(무리 뒤)에 선다.
+        /// </summary>
+        public bool TryGetAllyCenter(Vector3 targetPosition, out Vector3 center)
+        {
+            center = Vector3.zero;
+            int count = 0;
+            float range = _controller.Data.DetectRange;
+            IReadOnlyList<EnemyController> enemies = ActiveEnemies;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                EnemyController ally = enemies[i];
+                if (ally == _controller || ally.Type == EnemyType.Wizard || !ally.Health.IsAlive)
+                    continue;
+                if (HorizontalSqrDistance(ally.transform.position, targetPosition) > range * range)
+                    continue;
+
+                center += ally.transform.position;
+                count++;
+            }
+
+            if (count == 0)
+                return false;
+
+            center /= count;
+            return true;
+        }
+
+        // 지금 나와 있는 적 목록 (EnemyPool.Active, 사망 연출 중 포함 → Health.IsAlive로 거른다). 풀 없이 만든 마법사는 빈 목록
+        private IReadOnlyList<EnemyController> ActiveEnemies =>
+            _controller.Pool != null ? _controller.Pool.Active : Array.Empty<EnemyController>();
+
+        private bool IsBuffTarget(EnemyController ally)
+        {
+            // 잡몹(미니언·폭탄병)만 받는다. 등장 연출 중인 적은 아직 싸우지 않으니 버프가 낭비된다
+            bool isFodder = ally.Type == EnemyType.Minion || ally.Type == EnemyType.Bomber;
+            if (!isFodder || !ally.Health.IsAlive || ally.CurrentState == ally.SpawnState)
+            {
+                return false;
+            }
+
+            float radius = _controller.Data.SpecialRange;
+            return HorizontalSqrDistance(ally.transform.position, transform.position) <= radius * radius;
+        }
+
+        private WizardBolt GetIdleBolt()
+        {
+            foreach (WizardBolt bolt in _bolts)
+            {
+                if (bolt != null && !bolt.IsFlying)
+                    return bolt;
+            }
+
+            // 처음 쓸 때 만들고 다시 쓴다. 마법사가 풀로 돌아가도 날아가던 탄은 끝까지 가야 하므로 부모 없이 둔다
+            WizardBolt created = Instantiate(_boltPrefab);
+            created.name = $"{_boltPrefab.name} ({name})";
+            created.gameObject.SetActive(false);
+            _bolts.Add(created);
+            return created;
+        }
+
+        private void OnDestroy()
+        {
+            foreach (WizardBolt bolt in _bolts)
+            {
+                if (bolt != null)
+                    Destroy(bolt.gameObject);
+            }
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            if (_controller == null)
+                return;
+
+            if (_controller.CurrentState == BuffState)
+            {
+                // 버프 반경
+                Gizmos.color = Color.yellow;
+                Gizmos.DrawWireSphere(transform.position, _controller.Data.SpecialRange);
+                return;
+            }
+
+            if (_controller.CurrentState != _keepRangeState || !_keepRangeState.HasSpot)
+                return;
+
+            // 거리를 두고 설 자리
+            Gizmos.color = Color.cyan;
+            Gizmos.DrawLine(transform.position + Vector3.up * 0.1f, _keepRangeState.Spot + Vector3.up * 0.1f);
+            Gizmos.DrawWireSphere(_keepRangeState.Spot, 0.3f);
+        }
+
+        private int CompareDistance(EnemyController a, EnemyController b)
+        {
+            Vector3 self = transform.position;
+            return HorizontalSqrDistance(a.transform.position, self).CompareTo(HorizontalSqrDistance(b.transform.position, self));
+        }
+
+        private static float HorizontalSqrDistance(Vector3 a, Vector3 b)
+        {
+            Vector3 offset = a - b;
+            offset.y = 0f;
+            return offset.sqrMagnitude;
+        }
+    }
+}

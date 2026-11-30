@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 250d4fe92c40592409b87aac35d06bd9, type: 3}
+  m_Name: ExperienceData
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ExperienceData
+  _expToNextLevel: 14000000200000002c0000003800000044000000500000005c0000006800000074000000800000008c00000098000000a4000000b0000000bc000000c8000000d4000000e0000000ec000000
+  _enemyExp:
+  - _type: 0
+    _exp: 4
+    _orbs: 1
+  - _type: 2
+    _exp: 25
+    _orbs: 4
+  - _type: 1
+    _exp: 40
+    _orbs: 5
+  - _type: 3
+    _exp: 15
+    _orbs: 1
+  - _type: 4
+    _exp: 20
+    _orbs: 3
+  _maxShardsPerDrop: 3
+  _minExpPerShard: 2
+  _scatterRadius: 1.4
+  _scatterSeconds: 0.35
+  _restSeconds: 0.3
+  _magnetRadius: 5
+  _pickupRadius: 0.7
+  _magnetAcceleration: 28
+  _magnetMaxSpeed: 12.6
+  _autoCollectSeconds: 0.5
+  _poolPrewarm: 60
+  _maxActiveShards: 150

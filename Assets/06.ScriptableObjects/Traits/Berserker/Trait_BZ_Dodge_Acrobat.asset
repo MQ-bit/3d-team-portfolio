@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_BZ_Dodge_Acrobat
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 0
+  _slot: 2
+  _tier: 1
+  _cost: 2
+  _choiceIndex: -1
+  _displayName: "\uC5F0\uC18D \uAD6C\uB974\uAE30"
+  _description: "\uAD6C\uB974\uAE30\uB97C \uB450 \uBC88 \uC5F0\uB2EC\uC544 \uC4F8 \uC218 \uC788\uB2E4. \uC4F4 \uD69F\uC218\uB294 1.5\uCD08\uB9C8\uB2E4 \uD558\uB098\uC529 \uB3CC\uC544\uC628\uB2E4."
+  _modifiers:
+  - Slot: 2
+    Key: Charges
+    Op: 2
+    Value: 2
+  - Slot: 2
+    Key: Cooldown
+    Op: 2
+    Value: 1.5
+  - Slot: 2
+    Key: MinInterval
+    Op: 2
+    Value: 0.6
+  _behaviour: {fileID: 0}

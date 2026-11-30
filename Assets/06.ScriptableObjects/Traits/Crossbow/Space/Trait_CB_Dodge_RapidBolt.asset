@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_CB_Dodge_RapidBolt
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 1
+  _slot: 2
+  _tier: 0
+  _cost: 1
+  _choiceIndex: -1
+  _displayName: "\uC5F0\uBC1C \uBCFC\uD2B8"
+  _description: "\uB3C4\uC57D\uD558\uBA74 Q \uB300\uAE30\uC2DC\uAC04\uC774 \uCD5C\uB300 1.5\uCD08 \uC904\uC5B4\uB4E0\uB2E4. (6\uCD08\uB9C8\uB2E4 \uD55C \uBC88)"
+  _modifiers: []
+  _behaviour: {fileID: 11400000, guid: 04d1a3517e2f34af0ad093d099cdd700, type: 2}

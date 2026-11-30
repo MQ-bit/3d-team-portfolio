@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee4ee99d6a534cbcb294d57757ab6195, type: 3}
+  m_Name: CombatRules
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CombatRulesData
+  _comboWindowSeconds: 1
+  _comboMultipliers:
+  - 1
+  - 1.5
+  - 2
+  _pingWheelTimeScale: 0.3
+  _pingWheelMaxSeconds: 2
+  _pingQuickTapSeconds: 0.2
+  _pingMaxCharges: 5
+  _pingChargeSeconds: 2
+  _pingSnapRadius: 1.5
+  _pingMergeDistance: 2
+  _pingConflictDistance: 3
+  _maxAreaPings: 1
+  _pingSafeSeconds: 2
+  _pingSafeRadius: 3
+  _pingArriveDistance: 3
+  _pingClusterThinCount: 2
+  _interactRange: 2
+  _wallHoldSeconds: 3
+  _escapeHoldSeconds: 90
+  _mashCount: 10
+  _nonCombatRadius: 12
+  _nonCombatSeconds: 4
+  _firstJailProgress: 0.15
+  _blockedWallProgress: 0.3
+  _secondJailProgress: 0.6

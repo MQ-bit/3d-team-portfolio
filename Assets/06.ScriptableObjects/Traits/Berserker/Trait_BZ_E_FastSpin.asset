@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_BZ_E_FastSpin
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 0
+  _slot: 4
+  _tier: 1
+  _cost: 2
+  _choiceIndex: 1
+  _displayName: "\uAE4A\uC740 \uBC1C\uB3C4"
+  _description: "\uBC1C\uB3C4 \uBCA0\uAE30 \uB54C \uC55E\uC73C\uB85C \uB354 \uBA40\uB9AC \uB098\uAC00\uACE0(0.8m \u2192 1.6m), \uBCA0\uB294 \uBC94\uC704\uB3C4 \uB113\uC5B4\uC9C4\uB2E4(2.8m \u2192 3.2m). (\uAC00\uC548)"
+  _modifiers:
+  - Slot: 4
+    Key: StepDistance
+    Op: 0
+    Value: 0.8
+  - Slot: 4
+    Key: Radius
+    Op: 0
+    Value: 0.4
+  _behaviour: {fileID: 0}

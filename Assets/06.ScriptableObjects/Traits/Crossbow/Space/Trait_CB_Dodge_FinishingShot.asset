@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_CB_Dodge_FinishingShot
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 1
+  _slot: 2
+  _tier: 1
+  _cost: 2
+  _choiceIndex: -1
+  _displayName: "\uB9C8\uBB34\uB9AC \uC0AC\uACA9"
+  _description: "Q\uB85C \uC801\uC744 \uCC98\uCE58\uD558\uBA74 \uB3C4\uC57D\uC744 \uBC14\uB85C \uB2E4\uC2DC \uC4F8 \uC218 \uC788\uB2E4. (5\uCD08\uB9C8\uB2E4 \uD55C \uBC88)"
+  _modifiers: []
+  _behaviour: {fileID: 11400000, guid: 07d1a3517e2f34af0ad093d099cdd700, type: 2}

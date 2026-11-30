@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36fde78f45f643a4802081aaaa8098fb, type: 3}
+  m_Name: Mage_Teleport
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillData
+  _displayName: "\uC21C\uAC04\uC774\uB3D9"
+  _icon: {fileID: 21300000, guid: 15f7c5cfba56fd54194b162af0db32fe, type: 3}
+  _classType: 2
+  _slot: 2
+  _maxRank: 1
+  _maxReductionPerCast: 0
+  _stats:
+  - Key: Distance
+    Values:
+    - 5
+  - Key: Duration
+    Values:
+    - 0
+  - Key: InvincibleStart
+    Values:
+    - 0
+  - Key: InvincibleEnd
+    Values:
+    - 0.12
+  - Key: Cooldown
+    Values:
+    - 4.5
+  _effectPrefab: {fileID: 0}

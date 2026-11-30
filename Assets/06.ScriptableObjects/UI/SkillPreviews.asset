@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0cba4a12e2544afc8a3480200f5bcade, type: 3}
+  m_Name: SkillPreviews
+  m_EditorClassIdentifier: 
+  _entries:
+  - Class: 0
+    Slot: 0
+    Clip: {fileID: 32900000, guid: d6c6dd2bb39342545b155b4ee65eda80, type: 3}
+  - Class: 0
+    Slot: 1
+    Clip: {fileID: 32900000, guid: 365c6c0933d6c5648a767cd35da442c8, type: 3}
+  - Class: 0
+    Slot: 2
+    Clip: {fileID: 32900000, guid: 2b1647906ad6c2b45ad1fdbe5e479fd4, type: 3}
+  - Class: 0
+    Slot: 3
+    Clip: {fileID: 32900000, guid: b2e32cce55dc29b4791a2eaaad06c05f, type: 3}
+  - Class: 0
+    Slot: 4
+    Clip: {fileID: 32900000, guid: b7682647c987c9b4583209c43c40a244, type: 3}
+  - Class: 0
+    Slot: 5
+    Clip: {fileID: 32900000, guid: 8f360368292ffa847a6e5a8dfe816dd8, type: 3}
+  - Class: 0
+    Slot: 6
+    Clip: {fileID: 32900000, guid: 5c45e2326d0efdd4bb98214e78f61808, type: 3}
+  - Class: 1
+    Slot: 0
+    Clip: {fileID: 32900000, guid: 5e6f6a0bdb69b494daeee9fb2cccf58f, type: 3}
+  - Class: 1
+    Slot: 1
+    Clip: {fileID: 32900000, guid: f9225a49cab2f644287fd273954caa2e, type: 3}
+  - Class: 1
+    Slot: 2
+    Clip: {fileID: 32900000, guid: a445081544655a64987fdd75dd4243d3, type: 3}
+  - Class: 1
+    Slot: 3
+    Clip: {fileID: 32900000, guid: fb05084c15f61394b977bd04b572dfb9, type: 3}
+  - Class: 1
+    Slot: 4
+    Clip: {fileID: 32900000, guid: 8856bbdb244b7054aada0870ee7fad00, type: 3}
+  - Class: 1
+    Slot: 5
+    Clip: {fileID: 32900000, guid: 8540cbe1bb74cd345a1e94cd0d5a1ab4, type: 3}
+  - Class: 1
+    Slot: 6
+    Clip: {fileID: 32900000, guid: 40159146e18a5644fb56432ca79bcbb5, type: 3}
+  - Class: 2
+    Slot: 0
+    Clip: {fileID: 32900000, guid: 04d7484ca028eba46a9a7af126c2ead1, type: 3}
+  - Class: 2
+    Slot: 1
+    Clip: {fileID: 32900000, guid: c4e451658fd0c7447b624d5f01be20cd, type: 3}
+  - Class: 2
+    Slot: 2
+    Clip: {fileID: 32900000, guid: c028480b2d5726c458a9a0989ae6ea0f, type: 3}
+  - Class: 2
+    Slot: 3
+    Clip: {fileID: 32900000, guid: 83de9f813dd8bde4ca27953e03398d4a, type: 3}
+  - Class: 2
+    Slot: 4
+    Clip: {fileID: 32900000, guid: 5ae8e4fe8f78a684d8479881d6c2013c, type: 3}
+  - Class: 2
+    Slot: 5
+    Clip: {fileID: 32900000, guid: 0337f23de2b569b45a37d34fd68e7433, type: 3}
+  - Class: 2
+    Slot: 6
+    Clip: {fileID: 32900000, guid: 9bb88cce70a916e4f9ce6c60afbf77a4, type: 3}

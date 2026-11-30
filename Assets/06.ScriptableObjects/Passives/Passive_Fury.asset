@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c5a0f47e2014fccbc622fdaa8589b6c, type: 3}
+  m_Name: Passive_Fury
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.PassiveData
+  _displayName: "\uC804\uD22C\uC758 \uC5F4\uAE30"
+  _icon: {fileID: 21300000, guid: ab2d73f1167ade74c9d451285bb2309c, type: 3}
+  _classType: 0
+  _stats:
+  - Key: StackPerHit
+    Values:
+    - 1
+  - Key: MaxStacksPerAttack
+    Values:
+    - 3
+  - Key: MaxStacks
+    Values:
+    - 10
+  - Key: DamageBonusPerStack
+    Values:
+    - 0.02
+  - Key: ResetSeconds
+    Values:
+    - 4
+  - Key: HeavyRangeBonusAtMax
+    Values:
+    - 0.15

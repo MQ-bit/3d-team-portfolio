@@ -1,0 +1,66 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9da80ae45df1f741ac4c8e307f7bf27, type: 3}
+  m_Name: MapRules
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.Generation.MapRules
+  Zones: {x: 7, y: 19}
+  ZoneTiles: 5
+  TileSize: 4
+  LevelHeight: 2
+  MaxLevel: 2
+  MainPathLength: {x: 27, y: 37}
+  SideStepWeights:
+  - 0.5
+  - 0.35
+  - 0.15
+  MaxStraightRows: 2
+  FirstJailRatio: 0.15
+  BlockedWallRatio: 0.3
+  SecondJailRatio: 0.45
+  SecondBlockedWallRatio: 0.6
+  MinJailStartZones: 3
+  BranchCount: {x: 7, y: 10}
+  BranchLength: {x: 1, y: 3}
+  HallCount: {x: 4, y: 5}
+  HallMaxSide: 3
+  HallMaxZones: 6
+  HallMinGap: 3
+  HallCornerDropChance: 0.5
+  HallCornerCut: {x: 1, y: 3}
+  HallPillarChance: 0.6
+  CorridorChance: 0.75
+  CorridorRadius: 1
+  LevelChanges: {x: 6, y: 11}
+  OpeningWidth: {x: 2, y: 5}
+  GimmickOpeningWidth: {x: 1, y: 3}
+  MinOpenRatio: 0.6
+  BorderErosion: 0.35
+  CornerErosionMultiplier: 1.8
+  OpeningClearDepth: 2
+  TorchEveryWalls: 4
+  LightSpacing: 9
+  PropClustersPerZone: {x: 2, y: 3}
+  PropClusterSpacing: 6
+  SpikeTrapSpacing: 24
+  AltarCount: 2
+  AltarMinMainGap: 8
+  ChestCount: {x: 2, y: 3}
+  ChestSpacing: 30
+  RaidRoomCount: 1
+  RaidTriggerInset: 1
+  RaidSpawnPoints: 10
+  MarkerRevealDistance: 28
+  RescueCallDistance: 24
+  RescueCallInterval: 18
+  RescueFarCallInterval: 9
+  MaxAttempts: 60
+  TemplateAttempts: 12

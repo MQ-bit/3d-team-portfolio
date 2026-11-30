@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 24f20ade15814035ab53d43197f15285, type: 3}
+  m_Name: ClassStats_Mage
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.ClassStatsData
+  _classType: 2
+  _maxHp: 140
+  _moveSpeed: 5
+  _turnSpeed: 1440
+  _moveTurnSpeed: 900
+  _acceleration: 45
+  _deceleration: 60
+  _basic: {fileID: 11400000, guid: 5c83e79d786fd684ca32d53fd6d53ade, type: 2}
+  _heavy: {fileID: 11400000, guid: ccec581e3ed588a4fbfa9ff997ab86a1, type: 2}
+  _dodge: {fileID: 11400000, guid: 2d4a47ccc72894c41aafb2dcc95b7193, type: 2}
+  _q: {fileID: 11400000, guid: 0f3f7bb8ca2246a418a39d63eda72c7f, type: 2}
+  _e: {fileID: 11400000, guid: 9206f083c2c4fed48af7f92b76455b9d, type: 2}
+  _r: {fileID: 11400000, guid: c5e89cd675aabc643a7bf1447bbf440d, type: 2}
+  _passive: {fileID: 0}
+  _companionSkillSlot: 5
+  _companionDamageRatio: 0.8
+  _traits: []

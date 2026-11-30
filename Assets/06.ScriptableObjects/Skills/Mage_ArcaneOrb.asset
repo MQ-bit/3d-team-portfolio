@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36fde78f45f643a4802081aaaa8098fb, type: 3}
+  m_Name: Mage_ArcaneOrb
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SkillData
+  _displayName: "\uB9C8\uB825 \uAD6C\uCCB4"
+  _icon: {fileID: 21300000, guid: 1a61d8b7e7f2262419f38a2683250330, type: 3}
+  _classType: 2
+  _slot: 5
+  _maxRank: 1
+  _maxReductionPerCast: 2
+  _stats:
+  - Key: MinDamage
+    Values:
+    - 276
+  - Key: MaxDamage
+    Values:
+    - 456
+  - Key: MinRadius
+    Values:
+    - 1.3
+  - Key: MaxRadius
+    Values:
+    - 2.3
+  - Key: MinDistance
+    Values:
+    - 2
+  - Key: MaxDistance
+    Values:
+    - 8
+  - Key: Range
+    Values:
+    - 8
+  - Key: Windup
+    Values:
+    - 0.8
+  - Key: ProjectileSpeed
+    Values:
+    - 3.5
+  - Key: PullRadius
+    Values:
+    - 3.5
+  - Key: PullSpeed
+    Values:
+    - 2.5
+  - Key: TickDamage
+    Values:
+    - 16.8
+  - Key: TickInterval
+    Values:
+    - 0.5
+  - Key: OrbCost
+    Values:
+    - 3
+  - Key: ManaCost
+    Values:
+    - 80
+  _effectPrefab: {fileID: 0}

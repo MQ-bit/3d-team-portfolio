@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_MG_R_SwiftSingularity
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 2
+  _slot: 5
+  _tier: 2
+  _cost: 1
+  _choiceIndex: -1
+  _displayName: "\uAC00\uC18D\uD558\uB294 \uD2B9\uC774\uC810"
+  _description: "\uB9C8\uB825 \uAD6C\uCCB4\uAC00 \uB354 \uBE68\uB9AC \uB0A0\uC544\uAC04\uB2E4 (\uCD08\uC18D 3.5m \u2192 5m)."
+  _modifiers:
+  - Slot: 5
+    Key: ProjectileSpeed
+    Op: 2
+    Value: 5
+  _behaviour: {fileID: 0}

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_MG_Passive_AmplifiedMagic
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 2
+  _slot: 6
+  _tier: 1
+  _cost: 2
+  _choiceIndex: -1
+  _displayName: "\uC99D\uD3ED\uB41C \uB9C8\uBC95"
+  _description: "\uBAA8\uB4E0 \uACF5\uACA9\uACFC \uC2A4\uD0AC\uC758 \uD53C\uD574\uAC00 10% \uB298\uC5B4\uB09C\uB2E4. (\uAC00\uC548)"
+  _modifiers: []
+  _behaviour: {fileID: 11400000, guid: 6f82ade2f4479ec4d9428b3084870bb9, type: 2}

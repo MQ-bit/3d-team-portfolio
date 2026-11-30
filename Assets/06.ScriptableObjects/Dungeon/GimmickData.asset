@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f77412820367574bb211b4872f7f7f0, type: 3}
+  m_Name: GimmickData
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.GimmickData
+  _escapeDoorOpenSeconds: 1.5
+  _escapeLeverHoldSeconds: 0
+  _wallOpenSeconds: 1.2
+  _wallInteractDepth: 56
+  _wallOpenDepth: 3
+  _gatePassRatio: 0.8
+  _gateRattleSeconds: 0.25
+  _gateRattle: 0.05
+  _spike:
+    _warnSeconds: 0.8
+    _activeSeconds: 0.5
+    _cooldownSeconds: 2.5
+    _damage: 25
+  _altarRadius: 6.8
+  _altarHealPerSecond: 20
+  _altarActiveSeconds: 5
+  _altarCompanionSeekRange: 14
+  _altarCompanionHpRatio: 0.9
+  _raidWaveCount: 3
+  _raidMinionRatio: 1.2
+  _raidGroupsPerWave: {x: 2, y: 3}
+  _raidGroupSpread: 2.5
+  _raidTelegraphSeconds: 1.2
+  _raidSpawnMinDistance: 7
+  _raidNextWaveAlive: 2
+  _raidWaveMaxSeconds: 20
+  _raidSpecialOnLastWave: 1
+  _raidLeaveDistance: 35
+  _raidRewardBones: 40
+  _smallPropHp: 1
+  _largePropHp: 20
+  _propExpOrbs: {x: 0, y: 2}
+  _propExpPerOrb: 2

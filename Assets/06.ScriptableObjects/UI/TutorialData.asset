@@ -1,0 +1,335 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86e96e992349b01488a1260c7a28e81e, type: 3}
+  m_Name: TutorialData
+  m_EditorClassIdentifier: Assembly-CSharp::TutorialData
+  _seenKeyPrefix: Tutorial.Hint.
+  _theme: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
+  _startDelay: 1.2
+  _gapSeconds: 4
+  _minShowSeconds: 1.5
+  _readSeconds: 2.5
+  _readSecondsPerChar: 0.07
+  _maxReadSeconds: 6
+  _actionWaitSeconds: 12
+  _combatRadius: 12
+  _hints:
+  - Id: Berserker.Intro
+    Class: 1
+    Trigger: 0
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "이동"
+    Body: "WASD로 움직여 봐."
+    Keys:
+    - W
+    - A
+    - S
+    - D
+  - Id: Crossbow.Intro
+    Class: 2
+    Trigger: 0
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "이동"
+    Body: "WASD로 움직여 봐."
+    Keys:
+    - W
+    - A
+    - S
+    - D
+  - Id: Mage.Intro
+    Class: 3
+    Trigger: 0
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "이동"
+    Body: "WASD로 움직여 봐."
+    Keys:
+    - W
+    - A
+    - S
+    - D
+  - Id: Any.Goal
+    Class: 0
+    Trigger: 0
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "목표"
+    Body: "갇힌 동료를 구해서 같이 나가자!"
+    Keys: []
+  - Id: Berserker.Attack
+    Class: 1
+    Trigger: 2
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "공격"
+    Body: "좌클릭·우클릭으로 공격!"
+    Keys:
+    - "좌클릭"
+    - "우클릭"
+  - Id: Crossbow.Attack
+    Class: 2
+    Trigger: 2
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "공격"
+    Body: "좌클릭·우클릭으로 공격!"
+    Keys:
+    - "좌클릭"
+    - "우클릭"
+  - Id: Mage.Attack
+    Class: 3
+    Trigger: 2
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "공격"
+    Body: "좌클릭·우클릭으로 공격!"
+    Keys:
+    - "좌클릭"
+    - "우클릭"
+  - Id: Berserker.Dodge
+    Class: 1
+    Trigger: 3
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "회피"
+    Body: "Space로 회피!"
+    Keys:
+    - Space
+  - Id: Crossbow.Dodge
+    Class: 2
+    Trigger: 3
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "회피"
+    Body: "Space로 회피!"
+    Keys:
+    - Space
+  - Id: Mage.Dodge
+    Class: 3
+    Trigger: 3
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "회피"
+    Body: "Space로 회피!"
+    Keys:
+    - Space
+  - Id: Any.SkillShop
+    Class: 0
+    Trigger: 5
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "레벨 업"
+    Body: "레벨이 오르면 특성 카드가 떠. 고른 특성은 그 스킬에 붙어."
+    Keys: []
+  - Id: Berserker.Q
+    Class: 1
+    Trigger: 6
+    After:
+    Slot: 3
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "Q 스킬"
+    Body: "새 스킬이 열렸어! Q를 눌러 봐."
+    Keys:
+    - Q
+  - Id: Berserker.E
+    Class: 1
+    Trigger: 6
+    After:
+    Slot: 4
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "E 스킬"
+    Body: "새 스킬이 열렸어! E를 눌러 봐."
+    Keys:
+    - E
+  - Id: Berserker.R
+    Class: 1
+    Trigger: 6
+    After:
+    Slot: 5
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "R 스킬"
+    Body: "새 스킬이 열렸어! R을 눌러 봐."
+    Keys:
+    - R
+  - Id: Crossbow.Q
+    Class: 2
+    Trigger: 6
+    After:
+    Slot: 3
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "Q 스킬"
+    Body: "새 스킬이 열렸어! Q를 눌러 봐."
+    Keys:
+    - Q
+  - Id: Crossbow.E
+    Class: 2
+    Trigger: 6
+    After:
+    Slot: 4
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "E 스킬"
+    Body: "새 스킬이 열렸어! E를 눌러 봐."
+    Keys:
+    - E
+  - Id: Crossbow.R
+    Class: 2
+    Trigger: 6
+    After:
+    Slot: 5
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "R 스킬"
+    Body: "새 스킬이 열렸어! R을 눌러 봐."
+    Keys:
+    - R
+  - Id: Mage.Q
+    Class: 3
+    Trigger: 6
+    After:
+    Slot: 3
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "Q 스킬"
+    Body: "새 스킬이 열렸어! Q를 눌러 봐."
+    Keys:
+    - Q
+  - Id: Mage.E
+    Class: 3
+    Trigger: 6
+    After:
+    Slot: 4
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "E 스킬"
+    Body: "새 스킬이 열렸어! E를 눌러 봐."
+    Keys:
+    - E
+  - Id: Mage.R
+    Class: 3
+    Trigger: 6
+    After:
+    Slot: 5
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "R 스킬"
+    Body: "새 스킬이 열렸어! R을 눌러 봐."
+    Keys:
+    - R
+  - Id: Any.Jail
+    Class: 0
+    Trigger: 7
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "동료 구출"
+    Body: "F로 감옥을 열어 줘!"
+    Keys:
+    - F
+  - Id: Any.Altar
+    Class: 0
+    Trigger: 9
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "회복 제단"
+    Body: "F로 제단을 밝히면 원 안에서 체력이 차올라!"
+    Keys:
+    - F
+  - Id: Any.Ping
+    Class: 0
+    Trigger: 11
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 1
+    Urgent: 0
+    Title: "동료 지시"
+    Body: "Shift를 눌러 공격 지시! 꾹 누르면 다른 지시도 돼."
+    Keys:
+    - LeftShift
+    - RightShift
+  - Id: Any.Map
+    Class: 0
+    Trigger: 11
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "지도"
+    Body: "M이나 미니맵을 누르면 지도가 펼쳐져. 초록색이 탈출구야!"
+    Keys:
+    - M
+  - Id: Any.Wayfinder
+    Class: 0
+    Trigger: 15
+    After:
+    Slot: 7
+    Count: 0
+    OnlyInCombat: 0
+    Urgent: 0
+    Title: "길 안내"
+    Body: "나를 따라와!"
+    Keys: []

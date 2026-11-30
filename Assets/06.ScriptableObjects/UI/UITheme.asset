@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 708312a38fe2cb5418c895ba738cad5a, type: 3}
+  m_Name: UITheme
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.UIThemeData
+  Frame: {fileID: 21300000, guid: 4a025bc0fbcee7d4083d5fdf0ec7fb1a, type: 3}
+  Panel: {fileID: 21300000, guid: 940e7ce9da13a08459832f67eabb81de, type: 3}
+  Ring: {fileID: 21300000, guid: 457764742beb7a344a0a0578ff9aa5ed, type: 3}
+  Circle: {fileID: 21300000, guid: d34bfb8deadc08c478aa8d8e2b417bf0, type: 3}
+  Font: {fileID: 12800000, guid: 38c1bdab73da79e438e4a1b76c62161c, type: 3}
+  Text: {r: 0.93, g: 0.9, b: 0.82, a: 1}
+  SubText: {r: 0.68, g: 0.65, b: 0.6, a: 1}
+  Accent: {r: 1, g: 0.82, b: 0.45, a: 1}
+  FrameNormal: {r: 0.95, g: 0.93, b: 0.9, a: 1}
+  Dim: {r: 0.03, g: 0.03, b: 0.05, a: 0.8}
+  Shade: {r: 0, g: 0, b: 0, a: 0.55}
+  TitleOutline: {r: 0, g: 0, b: 0, a: 0.7}
+  Background: {r: 0.08, g: 0.07, b: 0.1, a: 1}
+  Combo2: {r: 1, g: 0.82, b: 0.35, a: 1}
+  Combo3: {r: 1, g: 0.45, b: 0.2, a: 1}
+  Exp: {r: 0.95, g: 0.9, b: 0.78, a: 1}
+  TitleSize: 64
+  HeadingSize: 46
+  BodySize: 30
+  ButtonSize: 34
+  SmallSize: 24
+  ButtonSize2: {x: 300, y: 84}
+  HoverScale: 1.05
+  FadeSeconds: 0.35
+  PanelFadeSeconds: 0.5
+  LevelUpPickLockSeconds: 1
+  StoneFrame: {fileID: 21300000, guid: a5f4eacb90d3443e893609fb52c95f5d, type: 3}
+  StoneFill: {fileID: 21300000, guid: c3d9a4f1e6b84a27a5b0d7e8f2c19b36, type: 3}
+  SlotFrame: {fileID: 21300000, guid: 6369bd9422c0a96469e56b98b5d3a83a, type: 3}
+  StoneTint: {r: 0.76, g: 0.76, b: 0.76, a: 1}
+  SlotFill: {r: 0.05, g: 0.04, b: 0.04, a: 0.92}
+  HudRed: {r: 0.86, g: 0.2, b: 0.14, a: 1}

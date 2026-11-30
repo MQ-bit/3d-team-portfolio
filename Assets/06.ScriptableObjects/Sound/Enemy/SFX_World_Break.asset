@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 091d94f9fbe7c714c96db0df792ff4c3, type: 3}
+  m_Name: SFX_World_Break
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
+  _clips:
+  - {fileID: 8300000, guid: 8afdfad2f0da4528b653b9c97a6c9f3d, type: 3}
+  - {fileID: 8300000, guid: efe2fe2d834949b0b52a1fdca7f74372, type: 3}
+  - {fileID: 8300000, guid: 90529fa2f4ea4b0bacd23f7740adb516, type: 3}
+  - {fileID: 8300000, guid: a7496092c57f4b608f527ec37eb600da, type: 3}
+  - {fileID: 8300000, guid: 845ee585b0d94bd5ac06b9c991668b64, type: 3}
+  _category: 4
+  _priority: 0
+  _volume: 0.6
+  _pitchVariation: 0.06
+  _minInterval: 0.05
+  _maxConcurrent: 3
+  _is2D: 0
+  _maxDistance: 20
+  _loop: 0
+  _duck: 0
+  _playerOnly: 0
+  _rampStep: 0
+  _rampMax: 0
+  _rampResetSeconds: 1

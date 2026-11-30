@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec019a527c8247daa3875bd97d22180a, type: 3}
+  m_Name: Trait_BZ_R_BloodThirst
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.TraitData
+  _classType: 0
+  _slot: 5
+  _tier: 2
+  _cost: 1
+  _choiceIndex: -1
+  _displayName: "\uD53C\uC758 \uAC08\uC99D"
+  _description: "\uAD11\uD3ED\uD654 \uC911 \uC801\uC744 \uCC98\uCE58\uD560 \uB54C\uB9C8\uB2E4 \uAD11\uD3ED\uD654\uAC00 0.5\uCD08 \uB298\uC5B4\uB09C\uB2E4 (\uCD5C\uB300 3\uCD08)."
+  _modifiers: []
+  _behaviour: {fileID: 11400000, guid: f62f65864c1d10a4ab40bdccbe148c97, type: 2}

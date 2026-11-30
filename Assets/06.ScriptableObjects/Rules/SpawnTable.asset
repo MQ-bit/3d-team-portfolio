@@ -1,0 +1,141 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53409afbe5a24c58a9f9bfac3647231a, type: 3}
+  m_Name: SpawnTable
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SpawnTableData
+  _segments:
+  - StartProgress: 0
+    MinionCount: 8
+    Specials: 
+  - StartProgress: 0.2
+    MinionCount: 11
+    Specials: 01000000
+  - StartProgress: 0.4
+    MinionCount: 14
+    Specials: 0100000002000000
+  - StartProgress: 0.7
+    MinionCount: 16
+    Specials: 0100000002000000
+  _escapeMinionCount: 25
+  _escapeSpecialRespawnSeconds: 20
+  _maxSpecialAtOnce: 3
+  _bruteRespawnSeconds: 20
+  _rogueRespawnSeconds: 15
+  _specialMinGapSeconds: 4
+  _specialRules:
+  - Type: 1
+    UnlockProgress: 0.1
+    MaxAtOnce: 1
+    RespawnSeconds: 6
+  - Type: 2
+    UnlockProgress: 0.3
+    MaxAtOnce: 1
+    RespawnSeconds: 6
+  - Type: 4
+    UnlockProgress: 0.5
+    MaxAtOnce: 1
+    RespawnSeconds: 6
+  _bomberUnlockProgress: 0.5
+  _bomberMaxAtOnce: 1
+  _bomberRespawnSeconds: 10
+  _tensionCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.35
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.13
+      value: 0.35
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.36
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.76
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.9
+      value: 0.35
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0.35
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  _tensionCycleSeconds: 75
+  _specialMinIntensity: 0.7
+  _bomberMinIntensity: 0.5
+  _escortWindowSeconds: 3
+  _peakEndPosition: 0.76
+  _peakHoldMaxSeconds: 30
+  _approachSpeedMultiplier: 0.65
+  _approachMaxSeconds: 4
+  _buildUpSeconds: 20
+  _buildUpStartRatio: 0.5
+  _peakSeconds: 40
+  _relaxSeconds: 15
+  _relaxRatio: 0.3
+  _spawnDistanceRange: {x: 12, y: 40}
+  _spawnViewportMargin: 0.03
+  _spawnBeyondEdgeRange: {x: 1, y: 4}
+  _spawnDirectionWeights: {x: 0.4, y: 0.3, z: 0.3}
+  _groupSizeRange: {x: 3, y: 5}
+  _refillInterval: 0.5
+  _groupScatterRadius: 1.5
+  _offscreenDespawnDistance: 25
+  _offscreenDespawnSeconds: 3
+  _offscreenViewportMargin: 0.1
+  _relocateDirectionWeights: {x: 0.5, y: 0.5, z: 0}
+  _attackSlotsPerTarget: 5
+  _attackSlotRadius: 1.3
+  _useHpMultiplier: 1
+  _hpMultipliers:
+  - 1
+  - 1.25
+  - 1.5
+  - 1.8
