@@ -71,6 +71,10 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
     private CapsuleCollider _capsule;
     private PlayerBodySweep _sweep;
     private CharacterControl _control;
+    private IStatusReceiver _status;
+    // 붙잡힌 동안 위치 고정을 켰는지와, 그때 새로 켠 고정 축 (11/30). 풀리면 내가 켠 축만 끈다
+    private bool _pinnedByGrab;
+    private RigidbodyConstraints _grabAddedConstraints;
     private Vector3 _leapVelocity;
     private float _leapRemaining;
     private Vector3 _arcStart;
@@ -102,7 +106,8 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
         _capsule = GetComponent<CapsuleCollider>();
         _sweep = new PlayerBodySweep(_body, _capsule, transform);
         _control = GetComponent<CharacterControl>();
-        AllyDisplacement = new AllyDisplacement(this, _sweep, GetComponent<IStatusReceiver>(), _displaceRules);
+        _status = GetComponent<IStatusReceiver>();
+        AllyDisplacement = new AllyDisplacement(this, _sweep, _status, _displaceRules);
         // 조종 전환이 없는 몸(테스트 더미)은 플레이어 레이어에 둔다. 있으면 CharacterControl이 모드에 맞춰 바꾼다
         if (_control == null)
             gameObject.layer = GameLayers.Player;
@@ -115,6 +120,10 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
 
     private void FixedUpdate()
     {
+        // 로그에게 붙잡힌 동안은 부딪힘·밀기로 움직이지 않는다 (11/30). 로그가 몸 위에 올라타 있어서 밀리면 자세가 깨진다
+        if (UpdateGrabPin())
+            return;
+
         if (IsArcLeaping)
         {
             StepArcLeap();
@@ -213,6 +222,41 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
     {
         Enabled.Remove(this);
         CancelLeap();
+        SetGrabPin(false);
+    }
+
+    private bool IsGrabbed => _status != null && _status.Has(StatusType.Grabbed);
+
+    // 붙잡혀 있으면 몸을 고정하고 true. 풀렸으면 고정을 되돌린다
+    private bool UpdateGrabPin()
+    {
+        bool grabbed = IsGrabbed;
+        SetGrabPin(grabbed);
+        return grabbed;
+    }
+
+    // 위치를 고정한 몸은 다른 몸(적·동료·플레이어)과 부딪혀도 밀리지 않는다. 고정할 때 남은 속도를 지워 풀린 뒤 미끄러지지 않게 한다.
+    // isKinematic은 감옥·부활(Companion, CompanionRevival)이 저장했다 되돌리므로 건드리지 않고 constraints만 쓴다
+    private void SetGrabPin(bool pinned)
+    {
+        if (pinned == _pinnedByGrab || _body == null)
+            return;
+
+        if (pinned)
+        {
+            CancelLeap();
+            _grabAddedConstraints = RigidbodyConstraints.FreezePosition & ~_body.constraints;
+            _body.constraints |= _grabAddedConstraints;
+            if (!_body.isKinematic)
+                _body.linearVelocity = Vector3.zero;
+        }
+        else
+        {
+            _body.constraints &= ~_grabAddedConstraints;
+            _grabAddedConstraints = RigidbodyConstraints.None;
+        }
+
+        _pinnedByGrab = pinned;
     }
 
     // ---------------------------------------------------------------- 공개 API: 속도 배율
@@ -282,6 +326,10 @@ public class PlayerMovement : MonoBehaviour, IInterruptible, IDisplaceable
     /// </summary>
     public void Displace(Vector3 direction, float distance, float duration)
     {
+        // 붙잡힌 동안은 밀리지 않는다 (11/30). 돌진·끌어당기기·아군 연쇄 밀림 모두 여기로 들어온다
+        if (IsGrabbed)
+            return;
+
         AllyDisplacement.Displace(direction, distance, duration);
     }
 
