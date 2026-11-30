@@ -19,6 +19,9 @@ namespace BoneBreaker
         public int CompanionRescues;
         public int CompanionDowns;
 
+        /// <summary>동료 점수의 근거 (11/30): 동료가 살아서 곁에 있던 시간 비율(%). 없으면 -1.</summary>
+        public int CompanionGuardPercent;
+
         public static RunSummary Empty => new RunSummary
         {
             Kills = -1,
@@ -26,7 +29,8 @@ namespace BoneBreaker
             Level = -1,
             CompanionScore = -1,
             CompanionRescues = -1,
-            CompanionDowns = -1
+            CompanionDowns = -1,
+            CompanionGuardPercent = -1
         };
     }
 
