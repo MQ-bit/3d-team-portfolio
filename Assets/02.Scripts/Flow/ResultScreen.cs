@@ -109,17 +109,18 @@ namespace BoneBreaker
                 summary.Level = Party.Player.Leveling.Level;
             }
 
-            // 동료 점수: 도적에게서 구한 횟수와 동료가 쓰러진 횟수로 매긴다 (CompanionScoreTracker, 판이 끝날 때 한 번 찾는다)
+            // 동료 점수: 동료가 맞을 때 플레이어가 도와준 비율 + 구출 − 쓰러짐으로 매긴다 (CompanionScoreTracker, 판이 끝날 때 한 번 찾는다)
             CompanionScoreTracker tracker = FindFirstObjectByType<CompanionScoreTracker>();
             if (tracker != null && tracker.HadCompanions)
             {
                 summary.CompanionRescues = tracker.Rescues;
                 summary.CompanionDowns = tracker.Downs;
                 summary.CompanionScore = tracker.Score;
+                summary.CompanionHelpPercent = Mathf.RoundToInt(tracker.HelpRatio * 100f);
             }
 
             Debug.Log($"[ResultScreen] {result}: 처치 {summary.Kills}, 시간 {summary.PlayTime}, 레벨 {summary.Level}, " +
-                      $"동료 점수 {summary.CompanionScore} (구출 {summary.CompanionRescues}, 쓰러짐 {summary.CompanionDowns})", this);
+                      $"동료 점수 {summary.CompanionScore} (도움 {summary.CompanionHelpPercent}%, 구출 {summary.CompanionRescues}, 쓰러짐 {summary.CompanionDowns})", this);
             return summary;
         }
     }

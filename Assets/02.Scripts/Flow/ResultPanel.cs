@@ -75,7 +75,7 @@ namespace BoneBreaker
             _subtitle.text = Comment(summary, cleared);
             // 동료 점수 근거를 칸 이름 아래에 작게 적는다
             _scoreDetail.text = summary.CompanionScore >= 0
-                ? $"구출 {Mathf.Max(0, summary.CompanionRescues)}회 · 동료 쓰러짐 {Mathf.Max(0, summary.CompanionDowns)}회"
+                ? $"도와줌 {Mathf.Max(0, summary.CompanionHelpPercent)}% · 구출 {Mathf.Max(0, summary.CompanionRescues)} · 쓰러짐 {Mathf.Max(0, summary.CompanionDowns)}"
                 : string.Empty;
             UIKit.EnsureEventSystem();
             _group.gameObject.SetActive(true);
