@@ -216,7 +216,29 @@ namespace BoneBreaker
             ActivePings.Add(ping);
             GameEvents.RaisePingIssued(ToInfo(ping));
             Issued?.Invoke(ping);
+
+            // 들을 동료가 없으면(구출 전·모두 쓰러짐) 혼잣말만 하고 바로 끝낸다.
+            // 남겨 두면 지속 시간 동안 바닥 표시가 남고, 그 사이 동료가 합류·부활하면 버프가 걸린다 (11/30)
+            if (!HasListener())
+            {
+                End(ping, false);
+            }
+
             return ping;
+        }
+
+        /// <summary>핑에 반응할 수 있는 동료(살아 있고 움직일 수 있는)가 한 명이라도 있는지.</summary>
+        public static bool HasListener()
+        {
+            foreach (CompanionBrain companion in CompanionBrain.All)
+            {
+                if (companion.IsAvailable)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public static void End(Ping ping, bool completed)
