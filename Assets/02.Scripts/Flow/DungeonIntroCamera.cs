@@ -107,13 +107,21 @@ namespace BoneBreaker
             _progress = 0f;
             _overriding = true;
 
-            // 탈출구를 잠깐 보여 준 뒤 날아온다 (건너뛰기 없음)
-            float holdUntil = Time.unscaledTime + HoldSeconds;
+            // 탈출구를 잠깐 보여 준 뒤 날아온다 (건너뛰기 없음).
+            // 일시정지 동안은 연출도 멈춘다 (11/30: 멈춘 사이 연출이 끝나 버려 안내 시작이 어긋났다)
+            float held = 0f;
             while (_progress < 1f)
             {
-                if (Time.unscaledTime >= holdUntil)
+                if (!TimeControl.IsPaused)
                 {
-                    _progress = Mathf.Min(1f, _progress + Time.unscaledDeltaTime / TravelSeconds);
+                    if (held < HoldSeconds)
+                    {
+                        held += Time.unscaledDeltaTime;
+                    }
+                    else
+                    {
+                        _progress = Mathf.Min(1f, _progress + Time.unscaledDeltaTime / TravelSeconds);
+                    }
                 }
 
                 yield return null;
