@@ -24,6 +24,8 @@ public class GameFeelTuning : MonoBehaviour
     private float _hitStopEnd;
     private float _hitStopReadyAt;
     private float _slowEnd;
+    // 지금 걸어 둔 슬로모션 배율. 다른 감속(히트스톱·핑 휠)이 섞인 TimeControl.Scale과 따로 기억한다 (11/30)
+    private float _slowScale = 1f;
 
     /// <summary>씬에 켜져 있는 인스턴스. 없으면 null (보강 연출 없이 동작).</summary>
     public static GameFeelTuning Instance { get; private set; }
@@ -60,6 +62,7 @@ public class GameFeelTuning : MonoBehaviour
         TimeControl.Release(_slowKey);
         _hitStopEnd = 0f;
         _slowEnd = 0f;
+        _slowScale = 1f;
     }
 
     private void Update()
@@ -76,6 +79,7 @@ public class GameFeelTuning : MonoBehaviour
         {
             TimeControl.Release(_slowKey);
             _slowEnd = 0f;
+            _slowScale = 1f;
         }
     }
 
@@ -104,9 +108,11 @@ public class GameFeelTuning : MonoBehaviour
             return;
 
         float end = Time.unscaledTime + seconds;
+        // 겹치면 내 슬로모션끼리만 비교한다. TimeControl.Scale은 히트스톱(0.05) 등이 섞여 있어 그 값으로 굳을 수 있었다 (11/30)
         if (_slowEnd > 0f)
-            scale = Mathf.Min(scale, TimeControl.Scale);
+            scale = Mathf.Min(scale, _slowScale);
         _slowEnd = Mathf.Max(_slowEnd, end);
+        _slowScale = scale;
         TimeControl.Set(_slowKey, scale);
     }
 
@@ -134,7 +140,7 @@ public class GameFeelTuning : MonoBehaviour
         if (controlled != null && attacker == controlled)
             PlayAttackerFeel(report, kind, killed, finisher, hitDirection);
 
-        if (killed && IsLastEnemyNear(controlled))
+        if (killed && report.Info.AttackerTeam == Team.Player && IsLastEnemyNear(controlled, report.Info.HitPoint))
             PlayLastKill(report.Info.HitPoint, hitDirection, attacker);
     }
 
@@ -201,13 +207,22 @@ public class GameFeelTuning : MonoBehaviour
     // 광전사 평타 3타처럼 연속 평타의 마지막 타는 강공격과 같은 무게로 친다
     private static bool IsBasicFinisher(GameObject attacker, DamageKind kind)
     {
-        return kind == DamageKind.Basic && attacker.TryGetComponent(out BerserkerAttack berserker) && berserker.SwingRank >= 3;
+        // 광폭화(R) 중에는 BerserkerAttack이 꺼져 있고 타수가 R 직전 값으로 남아 있다. 켜져 있을 때만 본다 (11/30)
+        return kind == DamageKind.Basic && attacker.TryGetComponent(out BerserkerAttack berserker) && berserker.isActiveAndEnabled
+            && berserker.SwingRank >= 3;
     }
 
-    // 맞은 적은 이미 체력이 0이라 세지 않는다
-    private bool IsLastEnemyNear(GameObject controlled)
+    // 맞은 적은 이미 체력이 0이라 세지 않는다. 처치 지점도 조종 캐릭터 근처여야 한다 (11/30: 멀리서 동료·독이 잡아도 슬로모션이 걸렸다)
+    private bool IsLastEnemyNear(GameObject controlled, Vector3 killPoint)
     {
-        return controlled != null && CombatRegistry.CountNear(controlled.transform.position, _data.LastKillRadius) == 0;
+        if (controlled == null)
+            return false;
+
+        Vector3 center = controlled.transform.position;
+        Vector3 offset = killPoint - center;
+        offset.y = 0f;
+        return offset.sqrMagnitude <= _data.LastKillRadius * _data.LastKillRadius
+            && CombatRegistry.CountNear(center, _data.LastKillRadius) == 0;
     }
 
     private static Vector3 FlatDirection(Vector3 from, Vector3 to)
