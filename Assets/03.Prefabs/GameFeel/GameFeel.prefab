@@ -15,6 +15,9 @@ GameObject:
   - component: {fileID: 2953927982413486850}
   - component: {fileID: 707633389750655390}
   - component: {fileID: 6182387168075845619}
+  - component: {fileID: 7544357499232593842}
+  - component: {fileID: 3755249936295396426}
+  - component: {fileID: 4681132279892441882}
   m_Layer: 0
   m_Name: GameFeel
   m_TagString: Untagged
@@ -179,6 +182,26 @@ MonoBehaviour:
     Frequency: 22
     KickRatio: 0.55
     MinInterval: 0.1
+  - Kind: 9
+    Amplitude: 0.04
+    Frequency: 26
+    KickRatio: 0.7
+    MinInterval: 0.06
+  - Kind: 10
+    Amplitude: 0.12
+    Frequency: 20
+    KickRatio: 0.7
+    MinInterval: 0.1
+  - Kind: 11
+    Amplitude: 0.1
+    Frequency: 18
+    KickRatio: 0.6
+    MinInterval: 0.1
+  - Kind: 12
+    Amplitude: 0.3
+    Frequency: 14
+    KickRatio: 0.5
+    MinInterval: 0.5
   _companionScale: 0.5
   _fullDistance: 6
   _zeroDistance: 14
@@ -194,3 +217,46 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 636c009ea58ca6640b2723365d95e5ea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerHitFeedback
+--- !u!114 &7544357499232593842
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 318deb648d6e68045a6f736bdffe26a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameFeelTuning
+  _data: {fileID: 11400000, guid: 5aec9facac14e1c44bf36685f4df36d4, type: 2}
+  _punch: {fileID: 3755249936295396426}
+--- !u!114 &3755249936295396426
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb72b833b2dc200479ba5c1a916624f2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScreenPunch
+  _chromaticAberration: 1
+  _vignette: 0.42
+  _vignetteColor: {r: 0.35, g: 0.02, b: 0.02, a: 1}
+  _lensDistortion: -0.18
+  _priority: 100
+--- !u!114 &4681132279892441882
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4058397050108898012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 017c9cdba5043774b84efd4a58a188bf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PerfectDodgeWatcher

@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 275bf78b11a45f54caadfc5698fc0073, type: 3}
+  m_Name: GameFeelTuning
+  m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.GameFeelTuningData
+  _hitStopTimeScale: 0.05
+  _hitStopBasic: 0.035
+  _hitStopHeavy: 0.07
+  _hitStopSkill: 0.03
+  _hitStopKill: 0.06
+  _hitStopCombo: 0.09
+  _hitStopCooldown: 0.05
+  _knockbackBasic: 0.25
+  _knockbackHeavy: 0.7
+  _knockbackSkill: 0.15
+  _knockbackSeconds: 0.1
+  _lastKillRadius: 18
+  _lastKillTimeScale: 0.25
+  _lastKillSeconds: 0.45
+  _punchKill: 0.35
+  _punchHeavy: 0.25
+  _punchLastKill: 1
+  _punchSeconds: 0.25
+  _meleeAssistAngle: 35
+  _meleeAssistRangeScale: 1.4
+  _perfectDodgeWindow: 0.2
+  _perfectDodgeTimeScale: 0.3
+  _perfectDodgeSeconds: 0.5
+  _perfectDodgeCooldownRefund: 1
+  _perfectDodgeInterval: 1

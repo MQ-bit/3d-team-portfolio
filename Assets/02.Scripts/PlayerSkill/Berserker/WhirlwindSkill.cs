@@ -25,6 +25,8 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     private const float SettleOvershootDegrees = 45f;
     // 베기 반경이 기본에서 바뀐 비율로 무기·궤적·회오리를 키울 때의 한계 (연출 파라미터)
     private const float MinRadiusScale = 0.5f;
+    // 조준 지점이 이보다 가까우면(발밑) 방향이 불안정해 지금 방향 그대로 벤다 (판정 여유값)
+    private const float MinAimSqrDistance = 0.01f;
     private const float MaxRadiusScale = 2f;
     private const string BloodSwirlName = "BloodSwirl";
     private const string BloodSprayName = "BloodSpray";
@@ -127,6 +129,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
     private Quaternion _modelRotation;
     private bool _spinning;
     private PlayerMovement _movement;
+    private PlayerAim _aim;
     private bool _stepped;
     private bool _clipSeen;
     private float _slashOpacity = 1f;   // 이번 시전 궤적의 진하기 (동료가 쓰면 옅게)
@@ -146,6 +149,7 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         if (_slashTrail != null) _axeTrail = null;
         _animator = GetComponentInChildren<UnityEngine.Animator>();
         _movement = GetComponent<PlayerMovement>();
+        _aim = GetComponent<PlayerAim>();
         if (_model == null)
         {
             _model = _animator != null && _animator.transform != transform ? _animator.transform : null;
@@ -461,6 +465,8 @@ public class WhirlwindSkill : ChannelSkillBehaviour
 
     protected override void OnChannelStarted(in SkillCastContext context)
     {
+        // 마우스(조준 지점) 쪽을 바라보고 벤다: 회전 시작 자세·디딤·베기 방향이 모두 그쪽이 되도록 먼저 몸을 돌린다
+        FaceAimPoint(context.AimPoint, context.Value(SkillKeys.Duration));
         _healedThisCast = 0f;
         _stepDistance = context.Value(StepDistanceKey);
         // 특성(깊은 발도 등)으로 베기 반경이 바뀌면 무기·궤적·회오리를 같은 비율로 키워 보이는 범위를 판정에 맞춘다
@@ -505,6 +511,31 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         _spinning = true;
         // 준비 동작(클립 처음 → 도는 자세)을 _windupSeconds 안에 재생한다
         SetMotionSpeed(_clipDriven ? _clipSpeed : _spinPoseClipTime / _windupSeconds);
+    }
+
+    // 시전 순간 몸을 조준 지점 쪽으로 바로 돌린다 (부드럽게 돌면 디딤이 돌기 전 방향으로 나간다). 시전 동안은 이동 입력으로 돌지 않게 그 방향을 붙든다.
+    // 조준 지점이 발밑이면 지금 방향 그대로 쓴다. PlayerAim이 없는 몸(동료 등)은 몸만 돌린다
+    private void FaceAimPoint(Vector3 aimPoint, float holdSeconds)
+    {
+        Vector3 direction = aimPoint - transform.position;
+        direction.y = 0f;
+        if (direction.sqrMagnitude < MinAimSqrDistance)
+        {
+            return;
+        }
+
+        var look = Quaternion.LookRotation(direction.normalized);
+        if (Body != null)
+        {
+            Body.rotation = look;
+        }
+
+        transform.rotation = look;
+        if (_aim != null)
+        {
+            _aim.Face(direction);
+            _aim.Hold(holdSeconds);
+        }
     }
 
     private void ApplyEndRotation()
@@ -564,6 +595,12 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         }
 
         StopTornado();
+        // 붙들어 둔 방향을 풀어, 끝난 뒤 이동·회피 방향으로 바로 돌 수 있게 한다
+        if (_aim != null)
+        {
+            _aim.CancelFacing();
+        }
+
         // 베기가 끝나면 초승달 궤적은 더 그리지 않는다 (정면으로 되감는 동작이 궤적을 한 번 더 남기지 않게)
         if (_slashTrail != null)
         {
