@@ -10,5 +10,8 @@ namespace BoneBreaker
     {
         /// <summary>소리 없음.</summary>
         public const string None = "";
+
+        /// <summary>결과 화면의 결말 글자(GAME OVER·ESCAPED!)가 찍힐 때. 가안: 자물쇠 부서지는 소리를 임시로 쓴다.</summary>
+        public const string UI_ResultStamp = nameof(UI_ResultStamp);
     }
 }
