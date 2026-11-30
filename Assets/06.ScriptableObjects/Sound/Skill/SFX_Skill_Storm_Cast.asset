@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: SFX_Skill_Storm_Cast
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
   _clips:
-  - {fileID: 8300000, guid: fb457630da904aada478f81ce10aa000, type: 3}
+  - {fileID: 8300000, guid: c0b42395478b4cec86ecdf65c871e062, type: 3}
   _category: 1
   _priority: 2
   _volume: 0.7
   _pitchVariation: 0.03
-  _minInterval: 0.3
+  _minInterval: 0.2
   _maxConcurrent: 1
   _is2D: 0
   _maxDistance: 25

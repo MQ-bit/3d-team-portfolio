@@ -1,5 +1,6 @@
 using BoneBreaker;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
@@ -10,9 +11,27 @@ using UnityEngine.UI;
 /// 충전이 여럿인 칸(회피 2회 등)은 오른쪽 아래에 남은 충전 수를 보여 준다. 충전이 남아 있으면 쿨타임이 돌아도 쓸 수 있으므로
 /// 어둡게 덮지 않고 테두리 게이지만 채운다. 다 써서 못 쓸 때만 덮고 아이콘을 어둡게 한다. 다시 쓸 수 있게 되면 칸 뒤가 금색으로 번쩍인다.
 /// 패시브 칸은 같은 자리에 중첩 수를 보여 준다 (광전사 투지, 쌍석궁 증오. 최대면 밝게). 중첩이 없는 패시브(메이지 여세)는 띄우지 않는다.
+/// 11/28 (송재현): 아직 잠긴 Q·E·R 칸은 아이콘 위에 해금 레벨("Lv. N", SkillRules)을 띄운다. 열리면 사라진다.
+/// 11/28 (송재현): 칸에 마우스를 올리면 칸 위에 이름·키·한두 줄 설명(UI_CharacterBook.Summary)을 띄우고, 클릭하면 Tab 책을 그 칸을 고른 채로 연다.
+/// 설명 판은 모든 칸이 하나를 같이 쓴다 (HUD 맨 위 캔버스에 붙는다).
 /// </summary>
-public class UI_SkillSlot : MonoBehaviour
+public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
 {
+    // 마우스 설명 판 (연출 값, HUD 기준 px)
+    private const float TipWidth = 340f;
+    private const float TipGap = 14f;
+    private const int TipTitleSize = 24;
+    private const int TipBodySize = 20;
+    private const int TipHintSize = 16;
+    private static readonly Color TipFill = new(0.06f, 0.05f, 0.05f, 0.94f);
+    private static readonly Color TipBorder = new(0.62f, 0.55f, 0.45f, 0.9f);
+    private const int TipSortingOrder = 300;   // HUD·안내·미니맵 전체 지도(90)보다 앞
+    private static readonly Vector3[] Corners = new Vector3[4];
+    private static RectTransform _tip;
+    private static Text _tipText;
+    private static UI_SkillSlot _tipOwner;
+    private ClassType? _classType;
+
     // 남은 시간이 이보다 짧으면 소수점 한 자리로 표시한다
     private const float DecimalThreshold = 1f;
     // 쿨타임이 끝난 순간 게이지가 반짝이는 연출 (실제 시간 초, 가장 커졌을 때의 배율)
@@ -28,6 +47,9 @@ public class UI_SkillSlot : MonoBehaviour
     private float _unlockFlashUntil;
     private Image _unlockFrame;
     private Text _unlockLabel;
+    // 잠긴 칸 위 해금 레벨 글자 (연출 값)
+    private const int LockLevelFontSize = 20;
+    private Text _lockLevelLabel;
 
     [SerializeField] private SkillSlot _slot;
     [SerializeField] private Image _icon;
@@ -42,7 +64,7 @@ public class UI_SkillSlot : MonoBehaviour
     private const int CooldownFontSize = 26;
     private const int KeyFontSize = 15;
     // 칸(76×76) 아래 끝에서 키 이름(글자·마우스 그림) 가운데까지의 거리
-    private const float KeyRowCenterBelow = 14f;
+    private const float KeyRowCenterBelow = 22f;   // 판에 새긴 가로 홈 아래 돌 띠 가운데 (홈과 위아래 간격을 칸 쪽과 맞춘다)
     private const float MouseIconSize = 22f;
     private static readonly Color UltimateKeyColor = new(1f, 0.84f, 0.42f, 1f);
     private static readonly Color LockedIconColor = new(0.38f, 0.38f, 0.42f, 1f);
@@ -59,17 +81,22 @@ public class UI_SkillSlot : MonoBehaviour
     private const float PipSide = 5f;          // 중첩 점(마름모) 한 변
     private const float PipEdgeOffset = 5f;    // 마름모 아래 두 변에서 점까지 (바깥쪽으로)
     private const string PassiveLabelText = "Passive";   // 다른 칸의 키 이름(Space·Q·E·R)처럼 영어
-    private const float LabelRowBelow = 52f;   // 칸 가운데에서 "패시브" 글자 줄 가운데까지 (다른 칸의 키 이름 줄과 같은 높이)
+    private const float LabelRowBelow = 60f;   // 칸 가운데에서 "패시브" 글자 줄 가운데까지 (다른 칸의 키 이름 줄과 같은 높이)
     private const float ProcFlashSeconds = 0.6f;
     private const float RiseStacksPerSecond = 14f;   // 중첩이 쌓일 때 보이는 값이 따라가는 속도 (빠르게)
     private const float DrainSeconds = 3.5f;           // 중첩이 사라질 때 가득 찬 상태에서 비는 데 걸리는 시간 (서서히)
     private const float FillEdgeHeight = 2f;
-    // 마법사 패시브: 마름모 안 네 꼭짓점 자리에 마법 구슬(MageOrbMana)을 그린다
-    // 네 꼭짓점 자리에 다 놓을 수 있는 가장 큰 크기: 자리를 대각선 절반(h)의 반쯤(OrbReach 0.5)에 두면 구슬 반지름은
-    // 이웃 구슬과 (h/2)/√2 ≈ 15, 테두리와도 (h/2)/√2 ≈ 15까지가 한계다. 겹침을 피하려고 바닥판 지름 27(반지름 13.5)로 둔다.
-    private const float OrbSize = 23f;
-    private const float OrbBaseSize = 27f;
-    private const float OrbReach = 0.5f;           // 마름모 꼭짓점까지 거리(대각선의 절반)에 대한 구슬 자리의 비율
+    // 마법사 패시브: 책 아이콘(MagicSystemIcon)과 같은 모양으로, 칸에는 마법진 고리를 깔고 그 고리 위 삼각형 자리에 실제 마법 구슬을 그린다
+    // 비율은 아이콘 반폭 기준: 고리 반지름 0.56, 구슬 반지름 0.21 (HUD 칸 60이면 고리 16.8, 구슬 지름 약 12.6)
+    private const float MagicRingRadius = 0.56f;
+    private const float MagicOrbRadius = 0.21f;
+    private const float OrbCoreRatio = 0.85f;       // 바닥판 지름에 대한 알맹이 지름
+    private const float HudOrbRadius = 0.36f;       // HUD 구슬 반지름 (칸 반폭 기준): 마름모 테두리에 걸치도록 책 아이콘보다 크게
+    private const float VertexOrbInset = 1.1f;      // 꼭짓점 쪽 구슬을 반지름의 이만큼 안으로 들인다 (위 구슬이 덜 튀어나오게)
+    private const float RingGlowSpeed = 1.8f;       // 구슬 고리 빛이 숨 쉬는 속도
+    private static Sprite _ringGlowSprite;
+    private static Sprite _ringLineSprite;
+    private const float OrbitSpriteRadius = 0.8f;   // 고리 그림 안에서 고리 반지름 (빛이 바깥으로 번질 여백)
     private const float OrbHeldFlickerSpeed = 14f;
     private static Sprite _pipSprite;
     private static Sprite _orbDisc;
@@ -99,6 +126,14 @@ public class UI_SkillSlot : MonoBehaviour
     private static Sprite _chargeGemDefault;
     private RectTransform _chargeRow;
     private readonly System.Collections.Generic.List<Image> _chargeGems = new();
+    // 충전형 칸 (11/29, 연출 값): 쓸 수 있는 동안 도는 테두리 게이지의 투명도, 차오르는 보석 투명도, 충전이 찼을 때 보석이 튀는 크기·시간
+    private const float StackRingAlpha = 0.55f;
+    private const float ChargingGemAlpha = 0.75f;
+    private const float GemPopScale = 1.45f;
+    private const float GemPopSeconds = 0.25f;
+    private int _lastChargeCount = -1;
+    private int _gemPopIndex = -1;
+    private float _gemPopEndTime;
     private int _shownChargeCount;
     private ClassType? _shownChargeClass;
     private Image _readyGlow;
@@ -122,6 +157,10 @@ public class UI_SkillSlot : MonoBehaviour
     private float _fillShown;
     private float _shownStacks;           // 화면에 보여 주는 중첩 수 (쌓일 땐 빠르게 오르고, 줄어들 땐 서서히 내려간다)
     private MageOrbMana _orbMana;         // 마법사면 구슬 수를 보여 준다 (중첩 대신)
+    private Image _ringGlow;              // 마법사 패시브: 구슬 고리 둘레에서 숨 쉬는 보라 빛
+    private Image _ringLine;              // 마법사 패시브: 구슬 3개를 꿰는 가는 빛줄
+    private Sprite _squareMaskSprite;     // 패시브 칸 원래(마름모) 바탕 그림, 원형에서 되돌릴 때 쓴다
+    private static Sprite _roundMaskSprite;
     private readonly System.Collections.Generic.List<UI_OrbView> _orbs = new();
 
     public SkillSlot Slot => _slot;
@@ -136,6 +175,12 @@ public class UI_SkillSlot : MonoBehaviour
 
     private void Awake()
     {
+        // 마우스 설명·클릭을 받는다 (아이콘이 칸을 꽉 채운다)
+        if (_icon != null)
+        {
+            _icon.raycastTarget = true;
+        }
+
         // 아이콘 그림이 칸(마스크)을 빈틈없이 채운다: 정사각형 그림을 칸의 긴 변에 맞춘다
         if (_icon != null)
         {
@@ -161,34 +206,162 @@ public class UI_SkillSlot : MonoBehaviour
         if (_cooldownText != null)
         {
             _cooldownText.fontSize = CooldownFontSize;
-            _cooldownText.fontStyle = FontStyle.Bold;
+            _cooldownText.fontStyle = UIKit.Style(FontStyle.Bold);
         }
     }
 
     // 테마는 다른 화면이 Awake에서 넣으므로 Start에서 꾸민다
+    // 칸 테두리는 프리팹에 넣어 둔 석상 부조풍 돌 액자(HUD_PlateFrame)를 그대로 쓴다
     private void Start()
     {
-        if (transform.Find("Border") is RectTransform borderRect
-            && borderRect.TryGetComponent(out Image border))
-        {
-            Sprite frame = Resources.Load<Sprite>("UILevelUpCard");
-            if (frame != null)
-            {
-                border.sprite = frame;
-                border.material = null;
-                border.type = Image.Type.Sliced;
-                border.fillCenter = false;
-                border.pixelsPerUnitMultiplier = _slot == SkillSlot.Passive ? 17f : 14f;
-                border.color = _slot == SkillSlot.R ? Color.white : new Color(0.92f, 0.92f, 0.92f);
-            }
-        }
-
-
         BuildReadyGlow();
         BuildKeyCap();
         BuildChargeBadge();
         BuildUltimateStyle();
         BuildPassiveStyle();
+    }
+
+    private void OnDisable()
+    {
+        UIPointerBlock.Exit(this);
+        HideTip();
+    }
+
+    // ---------------------------------------------------------------- 마우스 설명·클릭
+
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        // 칸 위에서는 좌·우클릭이 공격으로 나가지 않는다 (UIPointerBlock)
+        UIPointerBlock.Enter(this);
+        ShowTip();
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        UIPointerBlock.Exit(this);
+        HideTip();
+    }
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (eventData.button != PointerEventData.InputButton.Left)
+        {
+            return;
+        }
+
+        HideTip();
+        UI_CharacterBook book = FindFirstObjectByType<UI_CharacterBook>();   // 누를 때만 찾는다 (씬에 하나)
+        if (book != null)
+        {
+            book.OpenAt(_slot);
+        }
+    }
+
+    private void ShowTip()
+    {
+        if (TimeControl.IsPaused || Time.timeScale <= 0f || string.IsNullOrEmpty(SkillName) || !EnsureTip())
+        {
+            return;
+        }
+
+        string key = _slot == SkillSlot.Passive ? "패시브" : KeyName(_slot);
+        string text = $"<b><size={TipTitleSize}>{SkillName}</size></b>  <color=#B8AC98>{key}</color>";
+        string summary = _classType.HasValue ? UI_CharacterBook.Summary(_classType.Value, _slot) : null;
+        if (!string.IsNullOrEmpty(summary))
+        {
+            text += $"\n{summary}";
+        }
+
+        if (_book != null && !_book.IsUnlocked(_slot) && _book is SkillBook skillBook)
+        {
+            text += $"\n<color=#E8B04A>Lv. {skillBook.GetUnlockLevel(_slot)}에 해금</color>";
+        }
+
+        text += $"\n<size={TipHintSize}><color=#8F8678>클릭하면 자세히 (Tab)</color></size>";
+        _tipText.text = text;
+        _tip.sizeDelta = new Vector2(TipWidth, _tipText.preferredHeight + 22f);
+
+        // 칸 가운데 위. 체력·자원 구슬과 받침 등 하단 HUD 전체보다 위에 띄우고, 화면 밖으로 나가지 않게 좌우를 자른다
+        var slotRect = (RectTransform)transform;
+        slotRect.GetWorldCorners(Corners);
+        var parent = (RectTransform)_tip.parent;
+        Vector2 top = parent.InverseTransformPoint((Corners[1] + Corners[2]) * 0.5f);
+        top.y = Mathf.Max(top.y, BottomHudTop(parent));
+        Rect bounds = parent.rect;
+        float half = TipWidth * 0.5f + 8f;
+        top.x = Mathf.Clamp(top.x, bounds.xMin + half, bounds.xMax - half);
+        _tip.anchoredPosition = top + new Vector2(0f, TipGap);
+        _tip.SetAsLastSibling();
+        _tip.gameObject.SetActive(true);
+        _tipOwner = this;
+    }
+
+    // 하단 HUD(맨 위 캔버스 바로 아래 자식 중 화면 아래에 붙은 것: 스킬바·체력·자원·구슬 받침)의 가장 높은 윗변 (parent 기준)
+    private float BottomHudTop(RectTransform parent)
+    {
+        float top = float.NegativeInfinity;
+        foreach (Transform child in parent)
+        {
+            if (child == _tip || !child.gameObject.activeInHierarchy || child is not RectTransform rect || rect.anchorMax.y > 0.01f)
+            {
+                continue;
+            }
+
+            rect.GetWorldCorners(Corners);
+            top = Mathf.Max(top, parent.InverseTransformPoint(Corners[1]).y, parent.InverseTransformPoint(Corners[2]).y);
+        }
+
+        return top;
+    }
+
+    private void HideTip()
+    {
+        if (_tipOwner != this)
+        {
+            return;
+        }
+
+        _tipOwner = null;
+        if (_tip != null)
+        {
+            _tip.gameObject.SetActive(false);
+        }
+    }
+
+    // 설명 판은 처음 쓸 때 HUD 맨 위 캔버스에 한 번 만든다 (어두운 판 + 얇은 테두리 + 글)
+    private bool EnsureTip()
+    {
+        if (_tip != null)
+        {
+            return true;
+        }
+
+        Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas == null)
+        {
+            return false;
+        }
+
+        Transform root = canvas.rootCanvas.transform;
+        Image border = UIKit.CreateImage("SkillTip", root, null, TipBorder);
+        _tip = border.rectTransform;
+        _tip.anchorMin = _tip.anchorMax = new Vector2(0.5f, 0.5f);
+        _tip.pivot = new Vector2(0.5f, 0f);
+        // 따로 맨 앞에 그린다 (다른 HUD 캔버스·안내 말풍선에 가리지 않게). 레이캐스터가 없어 마우스를 가로채지 않는다
+        Canvas tipCanvas = _tip.gameObject.AddComponent<Canvas>();
+        tipCanvas.overrideSorting = true;
+        tipCanvas.sortingOrder = TipSortingOrder;
+        Image fill = UIKit.CreateImage("Fill", _tip, null, TipFill);
+        UIKit.Stretch(fill.rectTransform, 2f);
+        _tipText = UIKit.CreateText("Text", _tip, string.Empty, TipBodySize, UIKit.Theme.Text);
+        _tipText.alignment = TextAnchor.UpperLeft;
+        _tipText.supportRichText = true;
+        _tipText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        _tipText.verticalOverflow = VerticalWrapMode.Overflow;
+        _tipText.lineSpacing = 1.1f;
+        UIKit.Stretch(_tipText.rectTransform, 12f);
+        _tip.gameObject.SetActive(false);
+        return true;
     }
 
     private void OnDestroy()
@@ -302,7 +475,7 @@ public class UI_SkillSlot : MonoBehaviour
         // 패시브는 가운데 마름모 칸이라 이름 글자는 여기 대신 셀에 따로 둔다 (BuildLabel)
         key.text = mouse || _slot == SkillSlot.Passive ? string.Empty : KeyLabel(_slot, key.text);
         key.fontSize = KeyFontSize;
-        key.fontStyle = FontStyle.Bold;
+        key.fontStyle = UIKit.Style(FontStyle.Bold);
         key.color = theme.Text;
 
         var keyRect = (RectTransform)keyTransform;
@@ -412,10 +585,52 @@ public class UI_SkillSlot : MonoBehaviour
 
     private void Update()
     {
+        // 책·결과 화면 등으로 게임이 멈추면 마우스 설명을 거둔다
+        if (_tipOwner == this && (TimeControl.IsPaused || Time.timeScale <= 0f))
+        {
+            HideTip();
+        }
+
         RefreshCooldown();
         if (_slot == SkillSlot.Q || _slot == SkillSlot.E || _slot == SkillSlot.R)
         {
             RefreshUnlockFlash();
+            RefreshLockLevel();
+        }
+    }
+
+    // 잠긴 칸이면 언제 배우는지 레벨을 띄운다. 해금 레벨은 SkillBook(SkillRules)에서 읽는다
+    private void RefreshLockLevel()
+    {
+        bool locked = _book != null && !_book.IsUnlocked(_slot);
+        int level = locked && _book is SkillBook skillBook ? skillBook.GetUnlockLevel(_slot) : 0;
+        bool visible = level > 0;
+        if (!visible && _lockLevelLabel == null)
+        {
+            return;
+        }
+
+        if (_lockLevelLabel == null)
+        {
+            _lockLevelLabel = UIKit.CreateText("SkillLockLevel", transform, string.Empty, LockLevelFontSize, UIKit.Theme.Text, FontStyle.Bold);
+            _lockLevelLabel.alignment = TextAnchor.MiddleCenter;
+            _lockLevelLabel.raycastTarget = false;
+            UIKit.Stretch(_lockLevelLabel.rectTransform);
+            _lockLevelLabel.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f);
+        }
+
+        if (_lockLevelLabel.gameObject.activeSelf != visible)
+        {
+            _lockLevelLabel.gameObject.SetActive(visible);
+        }
+
+        if (visible)
+        {
+            string text = $"Lv. {level}";
+            if (_lockLevelLabel.text != text)
+            {
+                _lockLevelLabel.text = text;
+            }
         }
     }
 
@@ -476,13 +691,15 @@ public class UI_SkillSlot : MonoBehaviour
             return;
         }
 
-        _icon.sprite = icon;
+        // 메이지 패시브: HUD는 고리만 깔고 실제 구슬을 그 위에 그린다 (책·카드는 구슬까지 그려진 아이콘)
+        _icon.sprite = icon == MagicSystemIcon ? MagicSystemRing : icon;
         _icon.color = icon != null ? Color.white : Color.clear;
     }
 
     public void Bind(SkillCooldowns cooldowns, ClassType? classType)
     {
         _cooldowns = cooldowns;
+        _classType = classType;
         _ringColor = classType switch
         {
             ClassType.Berserker => new Color(0.96f, 0.36f, 0.22f, _defaultRingColor.a),
@@ -538,8 +755,11 @@ public class UI_SkillSlot : MonoBehaviour
 
         RefreshOrbCost();
         RefreshCharges(maxCharges, charges);
-        // 충전이 여럿인 칸은 충전 점이 회복을 보여 주므로, 테두리 게이지는 충전이 모두 비었을 때만 돈다
-        RefreshRing((isCooling && (maxCharges <= 1 || charges <= 0)) || resourceRecovering, 1f - remainingRatio);
+        // 11/29 (송재현): 충전이 여럿인 칸(구르기 강화 등)은 충전이 남아 있어도 다음 충전이 도는 동안 테두리 게이지를 돌린다
+        // (예전엔 충전이 모두 비었을 때만 돌아, 하나가 차면 두 번째 충전의 쿨타임이 안 보였다). 쓸 수 있는 동안은 옅게 그린다
+        bool stackRecharging = isCooling && maxCharges > 1 && charges > 0 && !locked;
+        RefreshRing((isCooling && (maxCharges <= 1 || charges <= 0)) || resourceRecovering || stackRecharging, 1f - remainingRatio,
+            stackRecharging ? StackRingAlpha : 1f);
         RefreshReadyGlow();
         RefreshPassiveStyle();
 
@@ -612,9 +832,11 @@ public class UI_SkillSlot : MonoBehaviour
         RebuildOrbs(_orbMana != null ? _orbMana.Max : 0);
         if (_icon != null)
         {
-            // 마법사는 구슬이 칸을 채우니 패시브 그림(여세)은 지우고, 다른 직업은 그림을 보여 준다
-            _icon.enabled = _orbMana == null;
+            // 마법사도 아이콘(마법진 고리)을 보여 주고 그 위에 구슬을 올린다
+            _icon.enabled = true;
         }
+
+        ApplyRoundPassive(_orbMana != null);
         _shownStacks = _stacks != null ? _stacks() : _orbMana != null ? _orbMana.Count + _orbMana.ReservedCount : 0;
     }
 
@@ -669,32 +891,76 @@ public class UI_SkillSlot : MonoBehaviour
         }
     }
 
-    // 구슬 자리: 마름모 안 꼭짓점 위치. 3개는 왼쪽·위·오른쪽, 4개는 거기에 아래를 더한다
-    private static Vector2 OrbPosition(int index, int count, float reach)
+    // 구슬 자리: 책 아이콘과 같은 방향(3개면 위·왼쪽 아래·오른쪽 아래)으로, 마름모 테두리(|x|+|y| = 반대각선) 위에 걸친다.
+    // 꼭짓점 방향(위)은 테두리가 뾰족해 많이 튀어나오므로, 꼭짓점에 가까울수록 구슬 반지름만큼 안으로 들인다
+    private static Vector2 OrbPosition(int index, int count, float diamondHalf, float orbRadius)
     {
-        if (count == 1)
-        {
-            return Vector2.zero;
-        }
+        float angle = (90f + index * 360f / Mathf.Max(count, 1)) * Mathf.Deg2Rad;
+        var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+        float spread = Mathf.Abs(direction.x) + Mathf.Abs(direction.y);   // 꼭짓점 방향 1, 변 가운데 방향 √2
+        float vertexness = Mathf.Clamp01(1f - (spread - 1f) / 0.4142f);
+        return direction * (diamondHalf / spread - orbRadius * VertexOrbInset * vertexness);
+    }
 
-        if (count == 2)
-        {
-            return index == 0 ? new Vector2(-reach, 0f) : new Vector2(reach, 0f);
-        }
+    private static Sprite _magicSystemIcon;
+    private static Sprite _magicSystemRing;
 
-        if (count <= 4)
+    /// <summary>
+    /// 마법 시스템(메이지 패시브) 아이콘: 빛나는 마법진 고리 위에 마법 구슬 3개가 삼각형으로 놓인 문양.
+    /// 다른 스킬 아이콘처럼 투명 바탕의 빛나는 보라 문양이라 아이콘 칸(어두운 판) 안에 그대로 들어간다.
+    /// </summary>
+    internal static Sprite MagicSystemIcon => _magicSystemIcon ??= UI_StarShine.DrawSprite(128, (u, v) => MagicSystemIconPixel(u, v, true));
+
+    // HUD 패시브 칸용: 고리만 그리고 구슬은 실제 구슬 수(켜짐·깜박임·충전)를 그 자리에 올린다
+    private static Sprite MagicSystemRing => _magicSystemRing ??= UI_StarShine.DrawSprite(128, (u, v) => MagicSystemIconPixel(u, v, false));
+
+    private static Color MagicSystemIconPixel(float u, float v, bool withOrbs)
+    {
+        const float orbRadius = MagicOrbRadius;
+        const float ringRadius = MagicRingRadius;
+        const float ringWidth = 0.035f;
+        // 코드로 만든 텍스처는 선형 색으로 읽혀 밝게 뜨므로, 다른 아이콘 색과 같아 보이도록 .linear로 바꿔 쓴다
+        Color line = Color.Lerp(MageAccent, Color.white, withOrbs ? 0.25f : 0.45f).linear;
+        float r = Mathf.Sqrt(u * u + v * v);
+
+        // 마법진 고리: 가는 빛줄과 둘레로 번지는 옅은 빛, 안쪽에 더 옅은 고리 하나.
+        // HUD용은 큰 고리를 칸 테두리 위 별도 층(RebuildOrbs의 _ringLine)에 그려 구슬을 꿰므로 여기선 빼고 안쪽 무늬만 그린다
+        float ring = withOrbs ? Mathf.Clamp01(1f - Mathf.Abs(r - ringRadius) / ringWidth) : 0f;
+        float ringGlow = withOrbs ? Mathf.Clamp01(1f - Mathf.Abs(r - ringRadius) / 0.16f) : 0f;
+        // 안쪽 옅은 고리: 아이콘은 큰 고리의 0.62, HUD는 원래 고리 자리(MagicRingRadius)
+        float innerRadius = withOrbs ? ringRadius * 0.62f : MagicRingRadius;
+        float inner = Mathf.Clamp01(1f - Mathf.Abs(r - innerRadius) / (withOrbs ? 0.02f : 0.03f)) * (withOrbs ? 0.45f : 0.6f);
+        float centerGlow = Mathf.Clamp01(1f - r / 0.32f);
+        float alpha = Mathf.Max(ring, ringGlow * ringGlow * 0.35f, inner, centerGlow * centerGlow * 0.5f);
+        Color color = line;
+
+        // 구슬 3개: 위·왼쪽 아래·오른쪽 아래 (고리 위), 둘레로 빛이 번진다
+        for (int i = 0; withOrbs && i < 3; i++)
         {
-            return index switch
+            float angle = (90f + i * 120f) * Mathf.Deg2Rad;
+            float du = u - Mathf.Cos(angle) * ringRadius;
+            float dv = v - Mathf.Sin(angle) * ringRadius;
+            float d = Mathf.Sqrt(du * du + dv * dv);
+            float halo = Mathf.Clamp01(1f - d / (orbRadius * 1.7f));
+            alpha = Mathf.Max(alpha, halo * halo * 0.6f);
+            if (d > orbRadius)
             {
-                0 => new Vector2(-reach, 0f),
-                1 => new Vector2(0f, reach),
-                2 when count == 4 => new Vector2(0f, -reach),
-                _ => new Vector2(reach, 0f),
-            };
+                continue;
+            }
+
+            // 가운데가 밝고 왼쪽 위에 반짝임이 있는 알맹이, 가장자리는 밝은 테두리
+            float t = d / orbRadius;
+            float highlight = Mathf.Clamp01(1f - Mathf.Sqrt((du / orbRadius + 0.32f) * (du / orbRadius + 0.32f)
+                + (dv / orbRadius - 0.34f) * (dv / orbRadius - 0.34f)) / 0.36f);
+            float shade = Mathf.Lerp(0.8f, 1f, 1f - t);
+            color = t > 0.86f
+                ? Color.Lerp(MageAccent, Color.white, 0.55f).linear
+                : Color.Lerp(Color.Lerp(MageAccent, Color.white, 0.2f) * shade, Color.white, highlight * 0.6f).linear;
+            alpha = 1f;
         }
 
-        float angle = (180f - index * 360f / count) * Mathf.Deg2Rad;
-        return new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * reach;
+        color.a = alpha;
+        return color;
     }
 
     private static void EnsureOrbSprites()
@@ -735,30 +1001,49 @@ public class UI_SkillSlot : MonoBehaviour
         }
 
         _orbs.Clear();
-        if (count <= 0 || transform.parent is not RectTransform cell)
+        bool show = count > 0 && transform.parent is RectTransform;
+        if (_ringLine != null)
+        {
+            _ringLine.enabled = _ringGlow.enabled = show;
+        }
+
+        if (!show || transform.parent is not RectTransform cell)
         {
             return;
         }
 
         EnsureOrbSprites();
-        float reach = ((RectTransform)transform).rect.size.x * 0.7071f * OrbReach;
+        // 칸은 45도 돌아 있어 셀 기준 마름모 반대각선은 반폭 × √2다. 구슬은 그 테두리 위에 걸친다
+        float half = ((RectTransform)transform).rect.size.x * 0.5f;
+        float reach = half * 1.4142f;
+        float orbBaseSize = half * HudOrbRadius * 2f;
+        float orbSize = orbBaseSize * OrbCoreRatio;
+
+        // 구슬들을 꿰는 원형 고리: 구슬 중심까지의 평균 거리를 반지름으로, 칸(테두리)보다 위·구슬보다 아래에 깐다
+        float orbit = 0f;
+        for (int i = 0; i < count; i++)
+        {
+            orbit += OrbPosition(i, count, reach, orbBaseSize * 0.5f).magnitude / count;
+        }
+
+        EnsureOrbitRing(cell, orbit);
         for (int i = 0; i < count; i++)
         {
             RectTransform root = UI_StarShine.CreateRect("PassiveOrb", cell);
-            root.sizeDelta = Vector2.one * OrbBaseSize;
-            root.anchoredPosition = OrbPosition(i, count, reach);
+            root.sizeDelta = Vector2.one * orbBaseSize;
+            root.anchoredPosition = OrbPosition(i, count, reach, orbBaseSize * 0.5f);
 
             // 어두운 바닥판 위에 알맹이·테두리·회복 진행 테두리를 쌓는다
             Image back = UI_StarShine.CreateImage("Base", root, _orbDisc);
             back.color = new Color(0.05f, 0.03f, 0.08f, 0.96f);
-            back.rectTransform.sizeDelta = Vector2.one * OrbBaseSize;
+            back.rectTransform.sizeDelta = Vector2.one * orbBaseSize;
             var view = new UI_OrbView { Root = root };
             view.Core = UI_StarShine.CreateImage("Core", root, _orbCore);
-            view.Core.rectTransform.sizeDelta = Vector2.one * OrbSize;
+            view.Core.rectTransform.sizeDelta = Vector2.one * orbSize;
             view.Ring = UI_StarShine.CreateImage("Ring", root, _orbRing);
-            view.Ring.rectTransform.sizeDelta = Vector2.one * OrbBaseSize;
+            view.Ring.rectTransform.sizeDelta = Vector2.one * orbBaseSize;
             view.Progress = UI_StarShine.CreateImage("Progress", root, _orbRing);
-            view.Progress.rectTransform.sizeDelta = Vector2.one * OrbBaseSize;
+            view.Progress.rectTransform.sizeDelta = Vector2.one * orbBaseSize;
             view.Progress.type = Image.Type.Filled;
             view.Progress.fillMethod = Image.FillMethod.Radial360;
             view.Progress.fillOrigin = (int)Image.Origin360.Top;
@@ -767,12 +1052,85 @@ public class UI_SkillSlot : MonoBehaviour
         }
     }
 
+    // 마법사 패시브 칸만 원형: 마름모 바탕(IconMask)을 원으로 바꾸고 청동 마름모 테두리를 끈다 (구슬을 꿰는 고리가 원 테두리가 된다).
+    // 다른 직업이면 원래 마름모로 되돌린다
+    private void ApplyRoundPassive(bool round)
+    {
+        if (_slot != SkillSlot.Passive || transform.Find("IconMask") is not RectTransform maskRect
+            || !maskRect.TryGetComponent(out Image mask))
+        {
+            return;
+        }
+
+        if (_squareMaskSprite == null && mask.sprite != RoundMaskSprite)
+        {
+            _squareMaskSprite = mask.sprite;
+        }
+
+        mask.sprite = round ? RoundMaskSprite : _squareMaskSprite;
+        // Start보다 먼저 묶일 수 있어 _border 대신 직접 찾는다
+        if (transform.Find("Border") is RectTransform borderRect && borderRect.TryGetComponent(out Image border))
+        {
+            border.enabled = !round;
+        }
+    }
+
+    private static Sprite RoundMaskSprite => _roundMaskSprite ??= UI_StarShine.DrawSprite(128, (u, v) =>
+        new Color(1f, 1f, 1f, Mathf.Clamp01((1f - Mathf.Sqrt(u * u + v * v)) * 64f)));
+
+    // 구슬 고리 층: 숨 쉬는 빛 띠와 가는 빛줄 두 장. 칸 바로 다음 순서에 둬서 칸 테두리 위, 구슬 아래에 그려진다
+    private void EnsureOrbitRing(RectTransform cell, float orbit)
+    {
+        if (_ringLine == null)
+        {
+            _ringGlowSprite ??= UI_StarShine.DrawSprite(64, (u, v) =>
+            {
+                float band = Mathf.Clamp01(1f - Mathf.Abs(Mathf.Sqrt(u * u + v * v) - OrbitSpriteRadius) / 0.1f);
+                return new Color(1f, 1f, 1f, band * band * (3f - 2f * band));
+            });
+            _ringLineSprite ??= UI_StarShine.DrawSprite(128, (u, v) =>
+            {
+                float d = Mathf.Abs(Mathf.Sqrt(u * u + v * v) - OrbitSpriteRadius);
+                float line = Mathf.Clamp01(1f - d / 0.03f);
+                float soft = Mathf.Clamp01(1f - d / 0.09f);
+                return new Color(1f, 1f, 1f, Mathf.Max(line, soft * soft * 0.4f));
+            });
+            _ringGlow = CreateOrbitImage("OrbitGlow", cell, _ringGlowSprite);
+            _ringLine = CreateOrbitImage("OrbitLine", cell, _ringLineSprite);
+        }
+
+        float size = orbit * 2f / OrbitSpriteRadius;
+        _ringGlow.rectTransform.sizeDelta = _ringLine.rectTransform.sizeDelta = Vector2.one * size;
+        int index = transform.GetSiblingIndex();
+        _ringGlow.transform.SetSiblingIndex(index + 1);
+        _ringLine.transform.SetSiblingIndex(index + 2);
+        _ringLine.color = Color.Lerp(_accent, Color.white, 0.45f);
+    }
+
+    private static Image CreateOrbitImage(string objectName, RectTransform cell, Sprite sprite)
+    {
+        Image image = UIKit.CreateImage(objectName, cell, sprite, Color.clear);
+        image.raycastTarget = false;
+        // 셀의 레이아웃 그룹이 위치를 건드리지 않게 한다
+        image.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+        RectTransform rect = image.rectTransform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = Vector2.zero;
+        return image;
+    }
+
     // 켜진 구슬은 밝게, 시전이 잡아 둔 구슬은 깜박이게, 다시 생기는 구슬은 커지며 테두리가 한 바퀴 돌고, 빈 구슬은 어둡게
     private void RefreshOrbs()
     {
         if (_orbMana == null)
         {
             return;
+        }
+
+        if (_ringGlow != null)
+        {
+            float breath = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * RingGlowSpeed);
+            _ringGlow.color = new Color(_accent.r, _accent.g, _accent.b, Mathf.Lerp(0.15f, 0.32f, breath));
         }
 
         int max = _orbMana.Max;
@@ -1021,11 +1379,28 @@ public class UI_SkillSlot : MonoBehaviour
         float remaining = _cooldowns != null ? _cooldowns.GetRemaining(_slot) : 0f;
         float duration = _cooldowns != null ? _cooldowns.GetDuration(_slot) : 0f;
         float progress = remaining > 0f && duration > 0f ? 1f - Mathf.Clamp01(remaining / duration) : 0f;
+
+        // 충전이 하나 늘면 그 보석이 톡 튄다
+        float now = Time.unscaledTime;
+        if (charges > _lastChargeCount && _lastChargeCount >= 0)
+        {
+            _gemPopIndex = charges - 1;
+            _gemPopEndTime = now + GemPopSeconds;
+        }
+
+        _lastChargeCount = charges;
+
+        // 11/29: 찬 충전은 꽉 찬 보석, 돌아오는 중인 충전은 아래에서 위로 차오르는 보석 (스택처럼 하나씩 찬다), 나머지는 빈 받침
         for (int i = 0; i < _chargeGems.Count; i++)
         {
             Image gem = _chargeGems[i];
-            gem.enabled = i <= charges && i < count;
-            gem.color = i < charges ? Color.white : new Color(1f, 1f, 1f, Mathf.Lerp(0.15f, 0.7f, progress));
+            bool full = i < charges;
+            bool filling = i == charges && remaining > 0f;
+            gem.enabled = (full || filling) && i < count;
+            gem.fillAmount = full ? 1f : progress;
+            gem.color = full ? Color.white : new Color(1f, 1f, 1f, ChargingGemAlpha);
+            float pop = i == _gemPopIndex ? Mathf.Clamp01((_gemPopEndTime - now) / GemPopSeconds) : 0f;
+            gem.rectTransform.localScale = Vector3.one * (1f + (GemPopScale - 1f) * Mathf.Sin(pop * Mathf.PI));
         }
     }
 
@@ -1033,6 +1408,8 @@ public class UI_SkillSlot : MonoBehaviour
     {
         _shownChargeCount = count;
         _shownChargeClass = heroClass;
+        _lastChargeCount = -1;   // 새로 만든 보석은 튀지 않는다
+        _gemPopIndex = -1;
         _chargeGems.Clear();
         if (_chargeRow != null)
         {
@@ -1063,6 +1440,9 @@ public class UI_SkillSlot : MonoBehaviour
             socket.rectTransform.sizeDelta = new Vector2(diameter + 4f, diameter + 3f);
             Image gem = UIKit.CreateImage("Gem", socket.transform, gemSprite, Color.white);
             gem.raycastTarget = false;
+            gem.type = Image.Type.Filled;
+            gem.fillMethod = Image.FillMethod.Vertical;
+            gem.fillOrigin = (int)Image.OriginVertical.Bottom;
             gem.rectTransform.sizeDelta = Vector2.one * diameter;
             _chargeGems.Add(gem);
         }
@@ -1128,7 +1508,7 @@ public class UI_SkillSlot : MonoBehaviour
     }
 
     // 쿨타임 중에는 흐른 비율만큼 채우고, 끝난 순간에는 가득 찬 채로 살짝 커지며 사라진다
-    private void RefreshRing(bool isCooling, float progress)
+    private void RefreshRing(bool isCooling, float progress, float alpha = 1f)
     {
         if (_cooldownRing == null)
         {
@@ -1145,7 +1525,9 @@ public class UI_SkillSlot : MonoBehaviour
         if (isCooling)
         {
             _readyFlashEndTime = 0f;
-            Show(progress, _ringColor, 1f);
+            Color ring = _ringColor;
+            ring.a *= alpha;
+            Show(progress, ring, 1f);
             return;
         }
 

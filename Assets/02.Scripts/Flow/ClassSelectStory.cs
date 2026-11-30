@@ -17,7 +17,8 @@ namespace BoneBreaker
     ///   재도전(결과 화면 → 직업 선택)에서는 도입 없이 바로 고른다.
     /// - 봉인 풀림 (고른 뒤, ClassSelectScreen이 PlayEscape를 부른다): 경비병이 고른 방에 들어와 봉인석을 닦다가 깨뜨린다 →
     ///   창살이 오르고 악당이 걸어 나오며, 경비병은 놀라 도망친다 → 던전으로.
-    /// 아무 키나 누르면 건너뛴다. 자막은 인스펙터에서 고친다. 시간·위치는 모두 연출 값이다.
+    /// 마우스 버튼(패드 A)을 누르고 있으면 2배속으로 흐른다 (오프닝·엔딩 CutscenePlayer와 같은 입력, 11/28 송재현).
+    /// 11/28: Esc를 누르면 건너뛰기 확인 창(UI_SkipConfirm)을 띄우고 그동안 멈춘다. [확인]이면 검게 가린 뒤 건너뛴다. 자막은 인스펙터에서 고친다. 시간·위치는 모두 연출 값이다.
     /// 위치는 감옥 기준 좌표로 적는다: 앞(창살 쪽, 카메라 쪽) = +X, 옆 = ±Z. 감옥 상자는 ±2.5, 방 바닥은 그 앞 2.5 ~ 6.5.
     /// </summary>
     public class ClassSelectStory : MonoBehaviour
@@ -49,8 +50,10 @@ namespace BoneBreaker
         private const float PullBackStart = 13.4f;      // 세 방이 다 보이는 자리로 물러난다
         private const float IntroCameraEnd = 15.6f;
         private const float IntroSeconds = 16.1f;
+        private const float ClearFadeSeconds = 0.3f;
         private const float SkipFadeSeconds = 0.3f;
-        private const float SkipArmDelay = 0.5f;        // 시작 직후 입력은 건너뛰기로 치지 않는다 (Enter·Space로 고른 그 키가 바로 건너뛰지 않게)
+        private const float SpeedArmDelay = 0.5f;       // 시작 직후 입력은 배속으로 치지 않는다 (직업을 고른 그 클릭이 바로 배속이 되지 않게)
+        private const float FastSpeed = 2f;
 
         private static readonly Shot[] IntroShots =
         {
@@ -131,12 +134,22 @@ namespace BoneBreaker
         private Transform _cameraRig;
         private PlayableGraph _guardGraph;
         private float _shake;
-        private bool _skip;
         private bool _escaping;
-        private float _skipArmedAt;
+        private bool _skip;
+        private float _speedArmedAt;
+        private float _speed = 1f;
 
         /// <summary>도입이 끝나 고를 수 있는지.</summary>
         public bool Ready { get; private set; }
+
+        /// <summary>
+        /// 다음에 직업 선택에 오면 도입을 다시 보여 준다. 타이틀에서 [시작]을 누를 때 부른다 (11/29 송재현: 시연 중 새로 앉은 사람도
+        /// 이야기를 처음부터 보게). 결과 화면의 다시 하기·재선택은 같은 사람이라 도입 없이 바로 고른다.
+        /// </summary>
+        public static void ReplayIntro()
+        {
+            _introSeen = false;
+        }
 
         // 플레이 모드에 들어갈 때마다 다시 처음부터 도입을 보여 준다 (도메인 다시 불러오기를 끈 설정)
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -175,9 +188,20 @@ namespace BoneBreaker
 
         private void Update()
         {
-            if ((!Ready || _escaping) && !_skip && Time.unscaledTime >= _skipArmedAt && CutscenePlayer.AnyPressed())
+            // 연출 중에만, 누르고 있는 동안 2배속. 경비병 애니메이션 그래프도 같은 배속으로 돈다
+            bool playing = (!Ready || _escaping) && !_skip;
+            if (playing && UI_SkipConfirm.Poll())
             {
-                _skip = true;
+                _skip = true;   // 확인 창에서 [확인]: 도는 연출이 검게 가린 뒤 건너뛴다
+            }
+
+            // 확인 창이 떠 있는 동안은 멈춘다
+            _speed = playing && UI_SkipConfirm.IsOpen ? 0f
+                : playing && Time.unscaledTime >= _speedArmedAt && CutscenePlayer.AnyHeld() && !UI_SkipConfirm.JustClosed ? FastSpeed : 1f;
+            UI_SpeedBadge.Report(_speed > 1f);   // 배속 중 표시 (11/28 송재현)
+            if (_guardGraph.IsValid() && _guardGraph.GetRootPlayableCount() > 0)
+            {
+                _guardGraph.GetRootPlayable(0).SetSpeed(_speed);
             }
         }
 
@@ -208,7 +232,7 @@ namespace BoneBreaker
         private IEnumerator PlayIntro()
         {
             Ready = false;
-            _skipArmedAt = Time.unscaledTime + SkipArmDelay;
+            _speedArmedAt = Time.unscaledTime + SpeedArmDelay;
             _stage.InputEnabled = false;
             _screen.SetOverlayVisible(false, true);
             _black.color = Color.black;
@@ -221,10 +245,15 @@ namespace BoneBreaker
                 if (_skip)
                 {
                     yield return SkipFade();
+                    if (guardOn)
+                    {
+                        HideGuard();
+                    }
+
                     break;
                 }
 
-                time += Time.unscaledDeltaTime;
+                time += Time.unscaledDeltaTime * _speed;
 
                 // 검은 화면 → 밝아짐, 방과 방 사이는 잠깐 검게 끊는다
                 float black = 1f - Mathf.Clamp01((time - IntroFadeInStart) / IntroFadeIn);
@@ -266,7 +295,7 @@ namespace BoneBreaker
             float clear = 0f;
             while (clear < 1f && _black.color.a > 0f)
             {
-                clear += Time.unscaledDeltaTime / SkipFadeSeconds;
+                clear += Time.unscaledDeltaTime / ClearFadeSeconds;
                 _black.color = new Color(0f, 0f, 0f, Mathf.Min(_black.color.a, 1f - clear));
                 yield return null;
             }
@@ -340,12 +369,12 @@ namespace BoneBreaker
 
         // ──────────────────────────────── 봉인 풀림
 
-        /// <summary>경비병이 고른 방에 들어와 봉인석을 실수로 깨뜨리고, 악당이 걸어 나온다. 끝나면(또는 건너뛰면) 돌아온다.</summary>
+        /// <summary>경비병이 고른 방에 들어와 봉인석을 실수로 깨뜨리고, 악당이 걸어 나온다. 끝나면 돌아온다.</summary>
         public IEnumerator PlayEscape(ClassType classType)
         {
             _escaping = true;
             _skip = false;
-            _skipArmedAt = Time.unscaledTime + SkipArmDelay;
+            _speedArmedAt = Time.unscaledTime + SpeedArmDelay;
             _stage.InputEnabled = false;
             _screen.SetOverlayVisible(false, false);
             int chosen = _stage.IndexOf(classType);
@@ -372,6 +401,7 @@ namespace BoneBreaker
 
             PlayGuard(_guardWalk);
             int stage = 0;   // 0 걷기, 1 닦기, 2 두 번째 닦기, 3 건드림, 4 깨짐, 5 움찔, 6 도망, 7 다른 방 어두움
+            float heroStepAt = -1f;   // 악당이 걸어 나오기 시작한 때 (경비병 도착 기준, 창살이 열린 뒤)
             float time = 0f;
             float end = walkSeconds + EscapeEnd;
             while (time < end)
@@ -382,7 +412,7 @@ namespace BoneBreaker
                     yield break;
                 }
 
-                time += Time.unscaledDeltaTime;
+                time += Time.unscaledDeltaTime * _speed;
                 float local = time - walkSeconds;   // 경비병이 칸 앞에 도착한 뒤 흐른 시간
 
                 // 카메라: 고른 방으로 다가가고, 악당이 나온 뒤 천천히 밀고 들어간다
@@ -394,10 +424,16 @@ namespace BoneBreaker
 
                 UpdateEscapeGuard(time, local, walkSeconds, fleeSeconds, room, ref stage, jail);
 
-                // 창살이 오르면 악당이 걸어 나온다
-                if (hero != null && local >= HeroStepTime)
+                // 창살이 지나갈 만큼 오른 뒤에 악당이 걸어 나온다 (11/29: 시간표만 보면 창살이 오르기 전에 나왔다.
+                // 창살은 실제 시간으로 오르고 이 연출은 2배속이 되므로 감옥의 길 열림을 기다린다)
+                if (heroStepAt < 0f && local >= HeroStepTime && (jail == null || jail.IsPathOpen))
                 {
-                    float step = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((local - HeroStepTime) / HeroStepSeconds));
+                    heroStepAt = local;
+                }
+
+                if (hero != null && heroStepAt >= 0f)
+                {
+                    float step = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((local - heroStepAt) / HeroStepSeconds));
                     hero.localPosition = Vector3.Lerp(heroFrom, new Vector3(heroFrom.x, heroFrom.y, HeroStepOut), step);
                 }
 
@@ -425,7 +461,7 @@ namespace BoneBreaker
             {
                 // 오른쪽 앞 어둠에서 방 입구로 들어와 창살 앞으로 걸어간다
                 Vector3 position = Along(room, GuardEnterPath, Mathf.Clamp01(time / walkSeconds), out Vector3 heading);
-                _guard.SetPositionAndRotation(position, Quaternion.Slerp(_guard.rotation, Quaternion.LookRotation(heading), Time.unscaledDeltaTime * 8f));
+                _guard.SetPositionAndRotation(position, Quaternion.Slerp(_guard.rotation, Quaternion.LookRotation(heading), Time.unscaledDeltaTime * _speed * 8f));
                 return;
             }
 
@@ -435,7 +471,7 @@ namespace BoneBreaker
                 Vector3 toStone = room.TransformPoint(JailSeal.StoneLocal) - _guard.position;
                 toStone.y = 0f;
                 var faceCell = Quaternion.LookRotation(toStone);
-                _guard.rotation = Quaternion.Slerp(_guard.rotation, faceCell, Time.unscaledDeltaTime * 8f);
+                _guard.rotation = Quaternion.Slerp(_guard.rotation, faceCell, Time.unscaledDeltaTime * _speed * 8f);
             }
 
             if (stage == 0)
@@ -483,7 +519,7 @@ namespace BoneBreaker
                 // 놀라 방 입구로 뛰쳐나가 왼쪽 앞 어둠으로 도망친다
                 float flee = Mathf.Clamp01((local - FleeTime) / fleeSeconds);
                 Vector3 position = Along(room, GuardExitPath, flee, out Vector3 heading);
-                _guard.SetPositionAndRotation(position, Quaternion.Slerp(_guard.rotation, Quaternion.LookRotation(heading), Time.unscaledDeltaTime * 10f));
+                _guard.SetPositionAndRotation(position, Quaternion.Slerp(_guard.rotation, Quaternion.LookRotation(heading), Time.unscaledDeltaTime * _speed * 10f));
                 if (flee >= 1f && _guard.gameObject.activeSelf)
                 {
                     HideGuard();
@@ -537,6 +573,7 @@ namespace BoneBreaker
 
         // ──────────────────────────────── 화면
 
+        // 건너뛸 때 검게 가린다
         private IEnumerator SkipFade()
         {
             float start = _black.color.a;

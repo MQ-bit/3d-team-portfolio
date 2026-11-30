@@ -363,14 +363,14 @@ public class DamageNumberSpawner : MonoBehaviour
         // HUD 아래에 그려 숫자가 HUD를 가리지 않게 한다
         canvas.sortingOrder = -1;
 
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        Font font = UIKit.Font;
         for (int i = 0; i < _poolSize; i++)
         {
             var textObject = new GameObject("DamageNumber", typeof(RectTransform), typeof(Text), typeof(Outline));
             textObject.transform.SetParent(canvasObject.transform, false);
             Text text = textObject.GetComponent<Text>();
             text.font = font;
-            text.fontStyle = FontStyle.Bold;
+            text.fontStyle = UIKit.Style(FontStyle.Bold);
             text.alignment = TextAnchor.MiddleCenter;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
             text.verticalOverflow = VerticalWrapMode.Overflow;

@@ -23,7 +23,7 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
     private const float LabelHeight = 44f;
     private const float LabelGap = 10f;
     private const float FontSize = 28f;
-    private const float KeyFontSize = 34f;
+    private const float KeyFontSize = 30f;
     private const float HeightAboveArea = 0.5f;               // 상호작용 영역 꼭대기 위로 띄우는 높이
     private const float MinHeightAboveTarget = 1.7f;          // 영역이 낮아도 이보다는 위에 띄운다
     private const float ScreenMargin = 70f;
@@ -33,7 +33,7 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
     private static readonly Color KeyFill = new(0.10f, 0.081f, 0.079f, 0.96f);
     private static readonly Color LabelFill = new(0.058f, 0.044f, 0.043f, 0.86f);
     private static readonly Color RingTrack = new(0.23f, 0.19f, 0.18f, 0.95f);
-    private static readonly Color RingFill = new(0.78f, 0.47f, 0.39f, 1f);
+    private static readonly Color RingFill = new(0.95f, 0.76f, 0.36f, 1f);   // 레벨업 글자·뼈 장식과 같은 따뜻한 금색 (형광 노랑은 돌 톤과 겉돈다)
     private static readonly Color RingFull = new(1f, 0.76f, 0.62f, 1f);
 
     private readonly List<Object> _owned = new();
@@ -44,6 +44,11 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
     private RectTransform _root;
     private CanvasGroup _group;
     private RectTransform _key;
+    private Image _keyCap;    // 한 번 누르는 대상: 뼈 모서리 돌 테두리
+    private Image _keyDisc;   // 길게 누르는 대상: 링 안쪽 어두운 원판
+    private const float KeyFrameMultiplier = 7f;   // HUD_KeyFrame(9-slice 96) ÷ 7 ≈ 14px
+    private const float KeyDiscSize = 62f;         // 게이지 띠(반지름 0.66) 안쪽에 맞춘다
+    private static readonly Color KeyDiscColor = new Color(0.11f, 0.10f, 0.10f, 0.95f);
     private RectTransform _ringRoot;
     private Image _ringFill;
     private RectTransform _label;
@@ -140,6 +145,8 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
         bool hold = interaction.HoldSeconds > 0f;
         float progress = hold ? interaction.HoldProgress : 0f;
         _ringRoot.gameObject.SetActive(hold);
+        _keyCap.gameObject.SetActive(!hold);
+        _keyDisc.gameObject.SetActive(hold);
         _ringFill.fillAmount = progress;
 
         // 다 채우는 순간 링이 밝게 번쩍인다
@@ -263,10 +270,11 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
         _group.blocksRaycasts = false;
         _group.interactable = false;
 
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        Font font = UIKit.Font;
 
         // 링 게이지 (길게 누르는 대상만): 어두운 바탕 링 위에 위쪽부터 시계 방향으로 채운다
-        Sprite ring = BoneCounter.RingInlay;
+        // 구슬 둘레와 같은 굵은 돌 링(HUD_KeyRing) 안쪽에 한 톤 게이지 띠가 찬다
+        Sprite ring = Own(UI_StarShine.DrawSprite(256, FlatRingPixel));
         _ringRoot = NewRect("Ring", _root, new Vector2(RingSize, RingSize));
         Image track = NewImage("Track", _ringRoot, new Vector2(RingSize, RingSize), ring, RingTrack);
         track.type = Image.Type.Simple;
@@ -276,17 +284,34 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
         _ringFill.fillOrigin = (int)Image.Origin360.Top;
         _ringFill.fillClockwise = true;
         _ringFill.fillAmount = 0f;
-        NewImage("StoneCrest", _ringRoot, Vector2.one * RingSize, BoneCounter.RingCrest, Color.white);
+        Sprite stoneRing = Resources.Load<Sprite>("HUD_KeyRing");
+        if (stoneRing != null)
+        {
+            NewImage("StoneRing", _ringRoot, Vector2.one * RingSize, stoneRing, Color.white);
+        }
 
-        // [F] 키: 어두운 칸에 금속 테두리 (HUD 칸과 같은 느낌)
-        Sprite keyCap = Own(Sprite.Create(DrawKeyCap(64), new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f, 0,
+        // [F] 키: 미니맵·타이틀 메뉴 돌 테두리에서 모서리 뼈만 지운 그림 (속은 테두리의 어두운 바탕). 그림이 없으면 예전 금속 키캡
+        // 길게 누르는 대상은 둥근 링 안이라 네모 대신 어두운 원판으로 바꾼다 (Refresh에서 고른다)
+        Sprite stoneCap = Resources.Load<Sprite>("HUD_KeyFrame");
+        Sprite keyCap = stoneCap != null ? stoneCap : Own(Sprite.Create(DrawKeyCap(64), new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f, 0,
             SpriteMeshType.FullRect, new Vector4(18f, 18f, 18f, 18f)));
         _key = NewRect("Key", _root, new Vector2(KeySize, KeySize));
-        Image keyImage = NewImage("Cap", _key, new Vector2(KeySize, KeySize), keyCap, Color.white);
-        keyImage.type = Image.Type.Sliced;
+        _keyCap = NewImage("Cap", _key, new Vector2(KeySize, KeySize), keyCap, Color.white);
+        _keyCap.type = Image.Type.Sliced;
+        if (stoneCap != null)
+        {
+            _keyCap.pixelsPerUnitMultiplier = KeyFrameMultiplier;
+        }
+        _keyDisc = NewImage("Disc", _key, Vector2.one * KeyDiscSize, Own(UI_StarShine.DrawSprite(128, DiscPixel)), KeyDiscColor);
+        _keyDisc.gameObject.SetActive(false);
         Text keyText = NewText("F", _key, new Vector2(KeySize, KeySize), font, KeyFontSize, TextAnchor.MiddleCenter);
         keyText.text = "F";
-        keyText.fontStyle = FontStyle.Bold;
+        keyText.fontStyle = UIKit.Style(FontStyle.Bold);
+        // 두꺼운 외곽선은 글자가 두 겹으로 번져 보여서, 새긴 듯한 얕은 그림자로 바꾼다
+        Destroy(keyText.GetComponent<Outline>());
+        Shadow engrave = keyText.gameObject.AddComponent<Shadow>();
+        engrave.effectColor = new Color(0f, 0f, 0f, 0.85f);
+        engrave.effectDistance = new Vector2(1.5f, -1.5f);
 
         // 문구: 키 오른쪽 반투명 띠
         Sprite pill = Own(Sprite.Create(DrawPill(64), new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f, 0,
@@ -375,6 +400,20 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
     }
 
     // 둥근 칸: 어두운 속, 위가 밝고 아래가 어두운 은빛 테두리, 안쪽 아래 그림자
+    // 돌 링(HUD_KeyRing 띠 반지름 0.82~0.985) 바로 안쪽 게이지 띠. 돌 링 밑으로 조금 들어가 틈이 안 보이게 0.84까지. 명암 없이 흰색 (색은 Image가 칠한다)
+    private static Color FlatRingPixel(float x, float y)
+    {
+        float radius = Mathf.Sqrt(x * x + y * y);
+        return new Color(1f, 1f, 1f, Mathf.Clamp01(Mathf.Min(radius - 0.66f, 0.84f - radius) * 200f));
+    }
+
+    // 가장자리만 부드럽게 흐린 흰 원판 (색은 Image가 칠한다)
+    private static Color DiscPixel(float x, float y)
+    {
+        float edge = 1f - Mathf.Sqrt(x * x + y * y);
+        return new Color(1f, 1f, 1f, Mathf.Clamp01(edge * 40f));
+    }
+
     internal static Texture2D DrawKeyCap(int size)
     {
         var pixels = new Color[size * size];

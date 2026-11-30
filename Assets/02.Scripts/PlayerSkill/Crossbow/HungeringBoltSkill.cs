@@ -107,6 +107,8 @@ public class HungeringBoltSkill : SkillBehaviour
 
         Vector3 muzzle = CrossbowTip(direction);
         EndCharge();
+        // 11/29 (송재현): 발사음은 기를 다 모아 화살이 나가는 순간에 낸다 (시전 시작에는 모으는 소리, SkillSoundMap)
+        SoundManager.Play(SoundId.Skill_HungeringBolt_Fire, muzzle, gameObject);
         SetMoveSpeedScale(1f);
         if (_armAim != null)
         {

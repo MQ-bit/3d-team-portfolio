@@ -18,8 +18,7 @@ MonoBehaviour:
   _cost: 2
   _choiceIndex: 1
   _displayName: "\uAFF0\uB6AB\uB294 \uCCAB\uBC1C"
-  _description: "\uCCAB \uD0C0\uACA9 \uD53C\uD574\uAC00 20% \uC99D\uAC00\uD55C\uB2E4
-    (48 \u2192 57.6). \uBD84\uC5F4 \uD53C\uD574\uC640 \uD69F\uC218\uB294 \uADF8\uB300\uB85C\uB2E4."
+  _description: "\uAD76\uC8FC\uB9B0 \uBCFC\uD2B8\uC758 \uCCAB \uD0C0\uACA9 \uD53C\uD574\uAC00 20% \uB298\uC5B4\uB09C\uB2E4."
   _modifiers:
   - Slot: 3
     Key: FirstHitDamage

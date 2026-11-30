@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using BoneBreaker;
+using BoneBreaker.Generation;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
@@ -116,8 +117,14 @@ public class ReactionTestOverlay : MonoBehaviour
             }
 
             leveling = body.AddComponent<PlayerLeveling>();
-            leveling.Init(experience, table, null);
+            leveling.Init(experience, table);
             Party.Register(new PartyMember(body, player.Class, true, player.Health, player.Status, leveling));
+        }
+
+        // 던전은 Run 프리팹에 경험치 바가 있다. 테스트 씬에는 없으니 레벨을 붙일 때 같이 만들어 화면에서 확인할 수 있게 한다
+        if (FindFirstObjectByType<ExpBarOverlay>() == null)
+        {
+            new GameObject(nameof(ExpBarOverlay)).AddComponent<ExpBarOverlay>();
         }
 
         if (!body.TryGetComponent(out HeroUpgrades upgrades))
@@ -228,6 +235,56 @@ public class ReactionTestOverlay : MonoBehaviour
             _slow = !_slow;
             Time.timeScale = _slow ? _slowScale : 1f;
         }
+
+#if UNITY_EDITOR
+        // UI 확인 키는 숫자 키에 차례로 단다 (이 씬에서 숫자 키는 비어 있다). 1 탈출 카운트다운, 2 남은 10초 직전으로, 3 습격 배너 다음 단계, 4 전체 지도, 5 [F] 상호작용 안내, 6 결과 화면(게임 오버), 7 결과 화면(탈출 성공), 8 브루트 더미(적 체력 바), 9 습격 적 한 마리 처치(진행 막대)
+        if (keyboard.digit3Key.wasPressedThisFrame)
+        {
+            StepTestRaid();
+        }
+
+        if (keyboard.digit1Key.wasPressedThisFrame)
+        {
+            StartTestHoldout();
+        }
+
+        if (keyboard.digit2Key.wasPressedThisFrame && _testHoldout != null && _testHoldout.IsHolding)
+        {
+            SetTestHoldoutRemaining(TestHoldoutLastSeconds);
+        }
+
+        if (keyboard.digit4Key.wasPressedThisFrame)
+        {
+            OpenTestFullMap();
+        }
+
+        if (keyboard.digit5Key.wasPressedThisFrame)
+        {
+            StepTestInteraction();
+        }
+
+        if (keyboard.digit6Key.wasPressedThisFrame)
+        {
+            ToggleTestResult(false);
+        }
+
+        if (keyboard.digit7Key.wasPressedThisFrame)
+        {
+            ToggleTestResult(true);
+        }
+
+        if (keyboard.digit8Key.wasPressedThisFrame)
+        {
+            ToggleTestDummy();
+        }
+
+        if (keyboard.digit9Key.wasPressedThisFrame)
+        {
+            KillTestRaidEnemy();
+        }
+
+        ReviveTestDummy();
+#endif
     }
 
     private void Hit(GameObject target)
@@ -630,13 +687,441 @@ public class ReactionTestOverlay : MonoBehaviour
                 leveling.AddExpToNextLevel();
             }
         }
+
+        // 경험치 줄 오른쪽 빈자리 (아래쪽은 다른 테스트 오버레이 글자와 겹친다)
+        DrawEscapeCountdownTest(y + 164f);
 #endif
         if (_characterBook != null && controlled != null
             && GUI.Button(new Rect(782f, y + 108f, 156f, 26f), "캐릭터 책 (Tab)"))
         {
             _characterBook.RequestOpen();
         }
+
+        // 체력 회복 연출(구슬 % 글자, 링 금빛) 확인용: 실제 Heal로 최대 체력의 20%를 채운다
+        const float testHealRatio = 0.2f;
+        if (controlled != null && controlled.TryGetComponent(out Health healTarget)
+            && GUI.Button(new Rect(946f, y + 108f, 110f, 26f), "체력 +20%"))
+        {
+            healTarget.Heal(healTarget.Max * testHealRatio);
+        }
     }
+
+#if UNITY_EDITOR
+    // 탈출 카운트다운 UI(EscapeHoldout) 확인용. 실제 카운트다운은 레버를 처음 당길 때 한 번만 시작하므로, 누를 때마다 새 확인용 오브젝트로 다시 띄운다
+    private EscapeHoldout _testHoldout;
+    private const float TestHoldoutLastSeconds = 11.5f;  // "남은 10초 직전으로": 마지막 10초에 가운데로 돌아오는 연출부터 열림까지 본다
+
+    private void DrawEscapeCountdownTest(float row)
+    {
+        if (GUI.Button(new Rect(800f, row, 170f, 26f), "1 탈출 카운트다운"))
+        {
+            StartTestHoldout();
+        }
+
+        if (_testHoldout != null && _testHoldout.IsHolding && GUI.Button(new Rect(978f, row, 150f, 26f), "2 남은 10초 직전"))
+        {
+            SetTestHoldoutRemaining(TestHoldoutLastSeconds);
+        }
+
+        string raidLabel = _testRaidWave < TestRaidWaves ? $"3 습격 배너 ({_testRaidWave + 1}/{TestRaidWaves})" : "3 습격 끝 (막대 숨김)";
+        if (GUI.Button(new Rect(1136f, row, 170f, 26f), raidLabel))
+        {
+            StepTestRaid();
+        }
+
+        if (GUI.Button(new Rect(1314f, row, 150f, 26f), "4 전체 지도 (M)"))
+        {
+            OpenTestFullMap();
+        }
+
+        string interactLabel = _testInteract == null ? "5 [F] 안내 (누르기)" : _testInteractHold ? "5 [F] 안내 끄기" : "5 [F] 안내 (길게)";
+        if (GUI.Button(new Rect(1472f, row, 170f, 26f), interactLabel))
+        {
+            StepTestInteraction();
+        }
+
+        if (GUI.Button(new Rect(1650f, row, 120f, 26f), _testResult != null ? "6·7 결과 닫기" : "6 게임 오버"))
+        {
+            ToggleTestResult(false);
+        }
+
+        if (_testResult == null && GUI.Button(new Rect(1778f, row, 120f, 26f), "7 탈출 성공"))
+        {
+            ToggleTestResult(true);
+        }
+
+        string killLabel = _testRaidWave == 0 ? "9 습격 시작 (처치로 채우기)" : $"9 습격 적 처치 ({_testRaidKills}/{TestRaidKillsPerWave})";
+        if (GUI.Button(new Rect(1136f, row + 32f, 220f, 26f), killLabel))
+        {
+            KillTestRaidEnemy();
+        }
+
+        if (GUI.Button(new Rect(1650f, row + 32f, 248f, 26f), _testDummy != null ? "8 브루트 더미 치우기" : "8 브루트 더미 (적 체력 바)"))
+        {
+            ToggleTestDummy();
+        }
+    }
+
+    // 적 체력 바(UI_TargetBar) 확인용 브루트 더미: 진짜 Brute 프리팹을 조종 캐릭터 앞에 세우고 AI·이동을 꺼서 가만히 맞게 한다.
+    // 쓰러지면 잠시 뒤 다시 살아나 피해 잔상·처치 조각 연출을 계속 볼 수 있다. 다시 누르면 치운다
+    private const float TestDummyDistance = 3.5f;
+    private const float TestDummyReviveSeconds = 1.4f;
+    private GameObject _testDummy;
+    private Health _testDummyHealth;
+    private float _testDummyDeadAt = -1f;
+
+    private void ToggleTestDummy()
+    {
+        if (_testDummy != null)
+        {
+            Destroy(_testDummy);
+            _testDummy = null;
+            _testDummyHealth = null;
+            return;
+        }
+
+        GameObject player = PartyControl.Controlled;
+        GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/03.Prefabs/Enemy/Brute.prefab");
+        if (player == null || prefab == null)
+        {
+            return;
+        }
+
+        Vector3 forward = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
+        Vector3 spawn = player.transform.position + forward * TestDummyDistance;
+        if (NavMesh.SamplePosition(spawn, out NavMeshHit hit, 2f, NavMesh.AllAreas))
+        {
+            spawn = hit.position;
+        }
+
+        _testDummy = Instantiate(prefab, spawn, Quaternion.LookRotation(-forward));
+        _testDummy.name = "BruteDummy (테스트)";
+        if (_testDummy.TryGetComponent(out BoneBreaker.Enemy.EnemyController enemy))
+        {
+            enemy.OnSpawned(spawn, 1f);
+            enemy.enabled = false;   // 생각·공격·이동을 멈춘다 (체력 바는 EnemyController의 종류만 읽는다)
+        }
+
+        if (_testDummy.TryGetComponent(out NavMeshAgent agent))
+        {
+            agent.enabled = false;
+        }
+
+        _testDummyHealth = _testDummy.GetComponentInChildren<Health>();
+        _testDummyDeadAt = -1f;
+        // shortcut: 등장(SpawnState) 동안은 피해를 0으로 막는데, AI를 꺼서 등장이 끝나지 않으므로 그 수정자만 뺀다 (에디터 시험 도구라 private 목록을 리플렉션으로 읽는다)
+        if (_testDummyHealth != null
+            && typeof(Health).GetField("_modifiers", PrivateField)?.GetValue(_testDummyHealth) is System.Collections.Generic.List<IDamageModifier> modifiers)
+        {
+            foreach (IDamageModifier modifier in modifiers.ToArray())
+            {
+                if (modifier is BoneBreaker.Enemy.SpawnState)
+                {
+                    _testDummyHealth.RemoveModifier(modifier);
+                }
+            }
+        }
+    }
+
+    private void ReviveTestDummy()
+    {
+        if (_testDummy == null || _testDummyHealth == null)
+        {
+            return;
+        }
+
+        if (_testDummyHealth.IsAlive)
+        {
+            _testDummyDeadAt = -1f;
+            return;
+        }
+
+        if (_testDummyDeadAt < 0f)
+        {
+            _testDummyDeadAt = Time.unscaledTime;
+            return;
+        }
+
+        if (Time.unscaledTime - _testDummyDeadAt >= TestDummyReviveSeconds)
+        {
+            _testDummy.SetActive(true);   // 죽을 때 꺼졌어도 다시 세운다
+            _testDummyHealth.Revive(1f);
+            _testDummyDeadAt = -1f;
+        }
+    }
+
+    // 결과 화면(ResultPanel) HUD 확인용: 판을 끝내지 않고 게임 오버·탈출 성공 판을 띄운다. 같은 키를 다시 누르거나 버튼을 누르면 닫는다.
+    // 기록 줄은 그럴듯한 시험 값으로 채운다 (실제 판 기록이 아니다)
+    private const int TestResultSortingOrder = 100;   // 결과 화면과 같은 정렬 (ResultScreen 프리팹)
+    private GameObject _testResult;
+
+    private void ToggleTestResult(bool cleared)
+    {
+        bool wasOpen = _testResult != null;
+        CloseTestResult();
+        if (wasOpen)
+        {
+            return;
+        }
+
+        Canvas canvas = UIKit.CreateCanvas("TestResultCanvas", null, TestResultSortingOrder, out CanvasGroup _);
+        _testResult = canvas.gameObject;
+        var panel = ResultPanel.Create(canvas.transform, CloseTestResult, CloseTestResult);
+        var summary = new RunSummary
+        {
+            Kills = 42,
+            PlayTime = "12:34",
+            Level = Party.HasPlayer && Party.Player.Leveling != null ? Party.Player.Leveling.Level : 5,
+            CompanionScore = 76,
+            CompanionRescues = 2,
+            CompanionDowns = 1,
+        };
+        panel.Show(cleared ? ResultScreen.ClearedTitle : ResultScreen.GameOverTitle, summary, cleared);
+        UIKit.EnsureEventSystem();
+    }
+
+    private void CloseTestResult()
+    {
+        if (_testResult != null)
+        {
+            Destroy(_testResult);
+            _testResult = null;
+        }
+    }
+
+    // [F] 상호작용 안내(UI_InteractionPrompt) 확인용: 조종 캐릭터 앞에 상호작용 대상을 둔다.
+    // 누를 때마다 한 번 누르기 → 길게 누르기(링 게이지) → 치우기 순서로 바뀐다
+    private const float TestInteractDistance = 1.2f;
+    private const float TestInteractHoldSeconds = 1.5f;
+    private InteractionTestTarget _testInteract;
+    private bool _testInteractHold;
+
+    private void StepTestInteraction()
+    {
+        if (_testInteract != null && _testInteractHold)
+        {
+            Destroy(_testInteract.gameObject);
+            _testInteract = null;
+            _testInteractHold = false;
+            return;
+        }
+
+        if (_testInteract != null)
+        {
+            _testInteractHold = true;
+            _testInteract.Setup("길게 눌러 열기", TestInteractHoldSeconds);
+            return;
+        }
+
+        GameObject controlled = PartyControl.Controlled;
+        if (controlled == null)
+        {
+            return;
+        }
+
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = "InteractionTestTarget (테스트)";
+        go.layer = GameLayers.Interactable;   // 상호작용 탐색은 Interactable 레이어만 본다
+        go.transform.localScale = new Vector3(0.6f, 1f, 0.6f);
+        Vector3 forward = controlled.transform.forward;
+        go.transform.position = controlled.transform.position + forward * TestInteractDistance + Vector3.up * 0.5f;
+        _testInteract = go.AddComponent<InteractionTestTarget>();
+        _testInteract.Setup("테스트 상호작용", 0f);
+    }
+
+    // 전체 지도(MinimapView) 확인용. 시험 씬에는 생성 맵이 없으니 ProceduralDungeon 프리팹의 규칙으로 맵 계획(타일 격자)만 만들어
+    // 지형은 짓지 않고 HUD 미니맵에 넘긴다. 시작 칸이 조종 캐릭터 발밑에 오게 놓고, 시작 쪽 일부를 다녀온 곳처럼 밝힌 뒤 연다. 이후 M으로도 열고 닫는다
+    private BoneBreaker.Generation.DungeonGenerator _testMapGenerator;
+
+    // shortcut: MinimapView·DungeonGenerator의 private 멤버를 리플렉션으로 채운다. 에디터 확인용이라 공개 API를 늘리지 않는다
+    private void OpenTestFullMap()
+    {
+        MinimapView minimap = FindFirstObjectByType<MinimapView>();
+        if (minimap == null || !Party.HasPlayer)
+        {
+            Debug.LogWarning("[ReactionTestOverlay] HUD 미니맵(MinimapView)이나 조종 캐릭터가 없어 전체 지도를 띄울 수 없습니다.", this);
+            return;
+        }
+
+        if (_testMapGenerator == null && !BuildTestMap(minimap))
+        {
+            return;
+        }
+
+        typeof(MinimapView).GetMethod("OpenFullMap", PrivateMethod)?.Invoke(minimap, null);
+    }
+
+    private const float TestVisitedRatio = 0.4f;  // 4번 지도 확인: 다녀온 것으로 칠 바닥 칸 비율 (테스트 도구 값)
+    private const System.Reflection.BindingFlags PrivateMethod = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+
+    private bool BuildTestMap(MinimapView minimap)
+    {
+        DungeonGenerator prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<BoneBreaker.Generation.DungeonGenerator>("Assets/03.Prefabs/Dungeon/ProceduralDungeon.prefab");
+        if (prefab == null)
+        {
+            Debug.LogWarning("[ReactionTestOverlay] ProceduralDungeon 프리팹을 찾지 못했습니다.", this);
+            return false;
+        }
+
+        System.Type type = typeof(BoneBreaker.Generation.DungeonGenerator);
+        // 꺼 둔 채로 둔다: Awake(자동 생성)가 돌지 않고, 지도는 계획과 Transform만 읽는다
+        var go = new GameObject("DungeonPlan (지도 테스트)");
+        go.SetActive(false);
+        go.AddComponent<DungeonLayout>();
+        DungeonGenerator generator = go.AddComponent<BoneBreaker.Generation.DungeonGenerator>();
+        type.GetField("_rules", PrivateField).SetValue(generator, type.GetField("_rules", PrivateField).GetValue(prefab));
+        type.GetField("_templates", PrivateField).SetValue(generator, type.GetField("_templates", PrivateField).GetValue(prefab));
+        BoneBreaker.Generation.MapPlan plan = generator.CreatePlan(Random.Range(1, 100000), out _, out _);
+        if (plan == null)
+        {
+            Destroy(go);
+            Debug.LogWarning("[ReactionTestOverlay] 맵 계획을 만들지 못했습니다.", this);
+            return false;
+        }
+
+        type.GetProperty("Plan").SetValue(generator, plan);
+
+        // 시작 칸(없으면 첫 바닥 칸) 가운데가 조종 캐릭터 위치가 되게 생성기를 놓는다
+        var start = new Vector2Int(-1, -1);
+        for (int x = 0; x < plan.TilesX; x++)
+        {
+            for (int y = 0; y < plan.TilesY; y++)
+            {
+                BoneBreaker.Generation.Tile t = plan.Tiles[x, y];
+                if (t.Prop == BoneBreaker.Generation.Prop.Start || (start.x < 0 && t.Walkable))
+                {
+                    start = new Vector2Int(x, y);
+                }
+            }
+        }
+
+        float tile = generator.Rules.TileSize;
+        go.transform.position = Party.Player.Object.transform.position - new Vector3((start.x + 0.5f) * tile, 0f, (start.y + 0.5f) * tile);
+
+        System.Type view = typeof(MinimapView);
+        view.GetField("_generator", PrivateField).SetValue(minimap, generator);
+        view.GetMethod("Build", PrivateMethod).Invoke(minimap, null);
+
+        // 이전에 다녀온 곳처럼 보이게, 시작 칸에서 걸어서 이어진 바닥 칸을 가까운 순서로 TestVisitedRatio만큼 밝힌다.
+        // 그 밖은 실제 게임처럼 카메라 화면에 들어오고 벽에 가리지 않은 곳만 밝혀진다
+        bool[,] revealed = (bool[,])view.GetField("_revealed", PrivateField).GetValue(minimap);
+        System.Reflection.MethodInfo drawTile = view.GetMethod("DrawTile", PrivateMethod);
+        int walkable = 0;
+        foreach (BoneBreaker.Generation.Tile t in plan.Tiles)
+        {
+            walkable += t.Walkable ? 1 : 0;
+        }
+
+        var queue = new Queue<Vector2Int>();
+        queue.Enqueue(start);
+        revealed[start.x, start.y] = true;
+        for (int left = Mathf.RoundToInt(walkable * TestVisitedRatio); queue.Count > 0 && left > 0; left--)
+        {
+            Vector2Int cell = queue.Dequeue();
+            drawTile.Invoke(minimap, new object[] { cell.x, cell.y });
+            foreach (BoneBreaker.Generation.Dir dir in BoneBreaker.Generation.Dirs.All)
+            {
+                Vector2Int next = cell + BoneBreaker.Generation.Dirs.Offset(dir);
+                if (plan.CanWalk(cell, dir) && plan.InTiles(next) && !revealed[next.x, next.y])
+                {
+                    revealed[next.x, next.y] = true;
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        // 큐에 남은(아직 그리지 않은) 칸은 다시 숨겨 둔다
+        foreach (Vector2Int cell in queue)
+        {
+            revealed[cell.x, cell.y] = false;
+        }
+
+        ((Texture2D)view.GetField("_texture", PrivateField).GetValue(minimap)).Apply(false);
+        _testMapGenerator = generator;
+        return true;
+    }
+
+    // 습격 배너 UI(RaidWaveBanner)만 띄운다 (적·방 없이). 누를 때마다 무리 1 → 2 → 마지막 습격 → 막대 다 차고 사라짐 → 처음부터
+    private const int TestRaidWaves = 3;
+    private int _testRaidWave;
+
+    private void StepTestRaid()
+    {
+        if (_testRaidWave < TestRaidWaves)
+        {
+            _testRaidWave++;
+            RaidWaveBanner.SetStatus(_testRaidWave - 1, TestRaidWaves);
+            RaidWaveBanner.Show(_testRaidWave, TestRaidWaves);
+            return;
+        }
+
+        RaidWaveBanner.SetStatus(TestRaidWaves, TestRaidWaves);
+        RaidWaveBanner.Hide();
+        _testRaidWave = 0;
+    }
+
+    // 습격 진행 막대 확인용: 누를 때마다 지금 무리의 적을 한 마리 잡은 것처럼 막대를 조금씩 채운다 (RaidRoom이 적을 셀 때와 같은 호출).
+    // 무리 하나를 다 잡으면 칸이 넘어가며 막대가 가운데로 불려 왔다 돌아가고, 다음 무리 알림이 뜬다. 마지막 무리까지 잡으면 끝
+    private const int TestRaidKillsPerWave = 5;
+    private int _testRaidKills;
+
+    private void KillTestRaidEnemy()
+    {
+        if (_testRaidWave == 0)
+        {
+            _testRaidKills = 0;
+            StepTestRaid();   // 무리 1 시작
+            return;
+        }
+
+        _testRaidKills++;
+        RaidWaveBanner.SetWaveProgress(_testRaidWave - 1, (float)_testRaidKills / TestRaidKillsPerWave, TestRaidWaves);
+        if (_testRaidKills < TestRaidKillsPerWave)
+        {
+            return;
+        }
+
+        _testRaidKills = 0;
+        RaidWaveBanner.SetStatus(_testRaidWave, TestRaidWaves);   // 무리를 막았다
+        if (_testRaidWave < TestRaidWaves)
+        {
+            _testRaidWave++;
+            RaidWaveBanner.Show(_testRaidWave, TestRaidWaves);
+            return;
+        }
+
+        RaidWaveBanner.Hide();
+        _testRaidWave = 0;
+    }
+
+    // shortcut: EscapeHoldout의 private 필드(_rules, _remaining)를 리플렉션으로 채운다. 에디터 확인용이라 공개 API를 늘리지 않는다
+    private const System.Reflection.BindingFlags PrivateField = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+
+    private void StartTestHoldout()
+    {
+        if (_testHoldout != null)
+        {
+            Destroy(_testHoldout.gameObject);
+        }
+
+        string[] found = UnityEditor.AssetDatabase.FindAssets("t:CombatRulesData");
+        CombatRulesData rules = found.Length > 0
+            ? UnityEditor.AssetDatabase.LoadAssetAtPath<CombatRulesData>(UnityEditor.AssetDatabase.GUIDToAssetPath(found[0]))
+            : null;
+        // Awake가 규칙 없음 오류를 내지 않게 꺼 둔 채로 규칙을 넣고 켠다
+        var go = new GameObject("EscapeHoldout (테스트)");
+        go.SetActive(false);
+        _testHoldout = go.AddComponent<EscapeHoldout>();
+        typeof(EscapeHoldout).GetField("_rules", PrivateField)?.SetValue(_testHoldout, rules);
+        go.SetActive(true);
+        _testHoldout.Begin();
+    }
+
+    private void SetTestHoldoutRemaining(float seconds)
+    {
+        typeof(EscapeHoldout).GetField("_remaining", PrivateField)?.SetValue(_testHoldout, seconds);
+    }
+#endif
 
     private static void DrawSkillHudTest(GameObject controlled, float y)
     {

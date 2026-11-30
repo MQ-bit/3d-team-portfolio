@@ -99,7 +99,8 @@ public class UI_Party : MonoBehaviour
                 : null;
             if (slot.Health != null)
             {
-                Image crest = UIKit.CreateImage("StoneCrest", area, BoneCounter.RingCrest, new Color(0.86f, 0.82f, 0.81f));
+                // 위아래 판만 둔다 (작은 링에서는 좌우 문양이 체력 띠를 가리고 복잡해 보인다). 색은 플레이어 구슬 판과 같은 흰색
+                Image crest = UIKit.CreateImage("StoneCrest", area, BoneCounter.RingPlaques, Color.white);
                 UIKit.Stretch(crest.rectTransform);
             }
 
@@ -280,9 +281,9 @@ public class UI_Party : MonoBehaviour
         textRect.anchorMax = Vector2.one;
         textRect.offsetMin = textRect.offsetMax = Vector2.zero;
         Text text = textObject.GetComponent<Text>();
-        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.font = UIKit.Font;
         text.fontSize = _reviveFontSize;
-        text.fontStyle = FontStyle.Bold;
+        text.fontStyle = UIKit.Style(FontStyle.Bold);
         text.alignment = TextAnchor.MiddleCenter;
         text.color = _reviveTextColor;
         text.raycastTarget = false;

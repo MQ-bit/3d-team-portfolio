@@ -559,6 +559,8 @@ public class WhirlwindSkill : ChannelSkillBehaviour
         // 베기가 시작되는 첫 틱에 화면을 살짝 흔들어 발도의 무게를 준다 (조작 중인 캐릭터가 아니면 CameraShake가 약하게 한다)
         if (tickIndex == 0)
         {
+            // 11/29 (송재현): 휘두르는 소리도 시전 시작이 아니라 실제로 베기 시작하는 이 순간에 낸다
+            SoundManager.Play(SoundId.Skill_Whirlwind_Spin, transform.position, gameObject);
             CameraShake.Play(ShakeKind.BerserkSlash, gameObject, transform.position, transform.forward);
         }
 

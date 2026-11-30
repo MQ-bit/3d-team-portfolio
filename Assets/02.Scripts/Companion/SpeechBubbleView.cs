@@ -34,9 +34,12 @@ namespace BoneBreaker
         private const float PopOvershoot = 1.08f;
         private const float FadeSeconds = 0.25f;
         private const float SliceScale = 2.2f;
+        private const float StoneFrameMultiplier = 26f;   // 돌 액자(9-slice 96) 두께 약 3.7 UI
+        private Sprite _stoneFrame;
         private static readonly Color Ivory = new Color(0.96f, 0.92f, 0.82f);
         private static readonly Color Muted = new Color(0.72f, 0.7f, 0.66f);
         private static readonly Color PanelColor = new Color(1f, 1f, 1f, 0.94f);
+        private static readonly Color PanelFallbackColor = new Color(0.09f, 0.08f, 0.08f, 0.94f);
 
         [SerializeField] private float _headHeight = 2.4f;
         [Tooltip("말풍선 바탕 (HUD_Panel_Dark, 9칸 자르기). 비우면 UI 테마의 판")]
@@ -79,7 +82,9 @@ namespace BoneBreaker
         private void Awake()
         {
             _panel = _panel != null ? _panel : UIKit.Theme.Panel;
-            _frame = _frame != null ? _frame : UIKit.Theme.Frame;
+            // 하단 HUD 스킬 칸과 같은 돌 액자를 얇게 두른다 (그림이 없으면 연결된 틀이나 테마 틀)
+            _stoneFrame = Resources.Load<Sprite>("HUD_PlateFrame");
+            _frame = _stoneFrame != null ? _stoneFrame : _frame != null ? _frame : UIKit.Theme.Frame;
             _circle = _circle != null ? _circle : UIKit.Theme.Circle;
             _tail = MakeTail();
             _canvas = UIKit.CreateCanvas("SpeechBubbleCanvas", transform, CanvasSortingOrder, out CanvasGroup group);
@@ -145,12 +150,12 @@ namespace BoneBreaker
             for (int i = 0; i < bubbles.Count; i++)
             {
                 SpeechBubbles.Bubble bubble = bubbles[i];
-                if (bubble.Anchor == null || now < bubble.ShowAt)
+                if ((bubble.Anchor == null && !bubble.Ended) || now < bubble.ShowAt)
                     continue;
 
                 Widget widget = _pool[_layout.Count];
                 Vector2 size = Fill(widget, bubble) * scale;
-                Vector3 screen = cam.WorldToScreenPoint(bubble.Anchor.position + Vector3.up * _headHeight);
+                Vector3 screen = cam.WorldToScreenPoint(bubble.Position + Vector3.up * _headHeight);
                 var placed = new Placed { Bubble = bubble, Size = size, Head = screen };
                 if (!PlaceOnScreen(ref placed, screen, scale))
                     continue;
@@ -348,9 +353,15 @@ namespace BoneBreaker
             // 꼬리는 판 뒤에 그려 이음매가 판에 덮이게 한다: 테두리색 꼬리 → 어두운 꼬리(조금 위) → 판 → 테두리
             widget.TailRim = CreateImage("TailRim", widget.Root, _tail, Color.white, new Vector2(TailWidth + 6f, TailHeight + 4f), false);
             widget.Tail = CreateImage("Tail", widget.Root, _tail, new Color(0.09f, 0.08f, 0.08f, 0.96f), new Vector2(TailWidth, TailHeight), false);
-            Image back = CreateImage("Panel", widget.Root, _panel, PanelColor, Vector2.zero, true);
+            // 판 그림이 없으면(테마를 아직 못 읽은 씬) 흰 사각형이 되지 않게 꼬리와 같은 어두운 색으로 칠한다
+            Image back = CreateImage("Panel", widget.Root, _panel, _panel != null ? PanelColor : PanelFallbackColor, Vector2.zero, true);
             UIKit.Stretch(back.rectTransform);
             widget.Frame = CreateImage("Frame", widget.Root, _frame, Color.white, Vector2.zero, true);
+            if (_frame == _stoneFrame && _stoneFrame != null)
+            {
+                widget.Frame.fillCenter = false;
+                widget.Frame.pixelsPerUnitMultiplier = StoneFrameMultiplier;
+            }
             UIKit.Stretch(widget.Frame.rectTransform, -2f);
             widget.Arrow = CreateImage("Arrow", widget.Root, _tail, Color.white, new Vector2(ArrowSize, ArrowSize * 0.7f), false);
 

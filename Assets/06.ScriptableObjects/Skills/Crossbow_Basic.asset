@@ -30,7 +30,7 @@ MonoBehaviour:
     - 1.7
   - Key: Range
     Values:
-    - 9
+    - 13.5
   - Key: MoveSpeedMul
     Values:
     - 0.9
@@ -39,5 +39,5 @@ MonoBehaviour:
     - 0.08
   - Key: ProjectileSpeed
     Values:
-    - 20
+    - 25
   _effectPrefab: {fileID: 0}

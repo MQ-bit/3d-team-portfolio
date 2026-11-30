@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 namespace BoneBreaker
 {
     /// <summary>
-    /// 테스트용 단축키. 에디터와 개발 빌드에서만 동작하고 정식 빌드에서는 스스로 지운다.
+    /// 테스트용 단축키. 에디터에서만 동작하고 빌드(개발 빌드 포함)에서는 스스로 지운다.
     /// 실제 조작 키와 겹치지 않게 F1~F5, F7~F9만 쓴다 (F6은 특성 디버그 패널).
     ///   F1 플레이어 주변 9~13m에 잡몹 5마리 (적 풀)
     ///   F2 파티 전원 회복 (쓰러졌으면 되살림)
@@ -42,7 +42,9 @@ namespace BoneBreaker
 
         private void Awake()
         {
-            if (!Debug.isDebugBuild)
+            // 11/29: 시연 빌드에서 실수로 눌리지 않게 개발 빌드(Development Build)에서도 막고 에디터에서만 쓴다.
+            // 빌드에서 급할 때는 비상 메뉴(EmergencyMenu, F12)를 쓴다
+            if (!Application.isEditor)
             {
                 Destroy(this);
             }
@@ -182,7 +184,7 @@ namespace BoneBreaker
         private const float CompanionSpread = 1.5f;
 
         // 다음 목표: 시작에서 가까운 갇힌 동료의 감옥 앞 → 아직 안 열린 막힌 벽 앞 → 탈출구 앞
-        private static void WarpToNextObjective()
+        internal static void WarpToNextObjective()
         {
             if (!Party.HasPlayer)
             {
@@ -205,7 +207,7 @@ namespace BoneBreaker
         }
 
         // 파티 전원을 target 근처 NavMesh 위로 옮긴다 (동료는 둘레에 흩어 세운다)
-        private static void WarpParty(Vector3 target, string label)
+        internal static void WarpParty(Vector3 target, string label)
         {
             if (!NavMesh.SamplePosition(target, out NavMeshHit hit, WarpSampleRadius, NavMesh.AllAreas))
             {
@@ -454,7 +456,7 @@ namespace BoneBreaker
             return false;
         }
 
-        private static void HealParty()
+        internal static void HealParty()
         {
             foreach (PartyMember member in Party.Members)
             {
@@ -472,7 +474,7 @@ namespace BoneBreaker
             }
         }
 
-        private static void KillAllThreats()
+        internal static void KillAllThreats()
         {
             foreach (ICompanionThreat threat in new List<ICompanionThreat>(CombatRegistry.Threats))
             {

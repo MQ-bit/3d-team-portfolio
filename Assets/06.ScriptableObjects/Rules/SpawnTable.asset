@@ -26,21 +26,22 @@ MonoBehaviour:
     MinionCount: 16
     Specials: 0100000002000000
   _escapeMinionCount: 25
+  _escapeSpecialRespawnSeconds: 20
   _maxSpecialAtOnce: 3
   _bruteRespawnSeconds: 20
   _rogueRespawnSeconds: 15
   _specialMinGapSeconds: 4
   _specialRules:
   - Type: 1
-    UnlockProgress: 0.2
+    UnlockProgress: 0.1
     MaxAtOnce: 1
     RespawnSeconds: 6
   - Type: 2
-    UnlockProgress: 0.4
+    UnlockProgress: 0.3
     MaxAtOnce: 1
     RespawnSeconds: 6
   - Type: 4
-    UnlockProgress: 0.6
+    UnlockProgress: 0.5
     MaxAtOnce: 1
     RespawnSeconds: 6
   _bomberUnlockProgress: 0.5

@@ -14,6 +14,9 @@ namespace BoneBreaker
     /// 정식 카메라 연출은 카메라 담당 작업에서 대체하므로 모듈화하지 않았다. CameraMove는 고치지 않는다.
     /// CameraMove가 LateUpdate에서 위치를 잡은 뒤에 조종 캐릭터에서 카메라 쪽으로 빼고, 다음 프레임 Update에서 되돌려 둔다.
     /// 그래서 CameraMove의 따라가기 보간은 빼기 전 위치를 기준으로 계산된다 (빼는 거리가 프레임마다 쌓이지 않는다).
+    /// 11/28 아래쪽 적 (송재현): 하단 HUD(스킬바·체력 구슬)에 가리는 화면 아래쪽에 가까운 적이 들어오면 잠시 카메라를 조금 더 빼서 넓게 보이고,
+    /// BottomEnemyAlert를 켜 하단 HUD를 반투명하게 한다(UI_BottomHudFade). 판정은 빼기 전 카메라 위치(Update)에서 해서,
+    /// 카메라가 빠지며 적이 화면 위로 올라가도 판정이 출렁이지 않는다. 마지막으로 본 뒤 _bottomHoldSeconds 동안 유지한다.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public class PartyCameraPullback : MonoBehaviour
@@ -46,8 +49,8 @@ namespace BoneBreaker
         [SerializeField] private float _enemySettleSeconds = 1.5f;
         [Tooltip("연출 값. 둘레에 적이 하나도 없으면 이만큼 다가간다 (m)")]
         [SerializeField] private float _calmCloser = 1.5f;
-        [Tooltip("연출 값. 최종 거리 최소 (m, 음수면 기본 자리보다 가까이)")]
-        [SerializeField] private float _minDistance = -1.5f;
+        [Tooltip("연출 값. 최종 거리 최소 (m, 음수면 기본 자리보다 가까이). 11/28 -1.5 → -0.5: 가장 가까울 때도 조금 더 넓게")]
+        [SerializeField] private float _minDistance = -0.5f;
         [Tooltip("연출 값. 최종 거리 최대 (m, 동료 + 적)")]
         [SerializeField] private float _overallMaxDistance = 10f;
 
@@ -57,6 +60,24 @@ namespace BoneBreaker
         [Tooltip("연출 값. 붙잡혔을 때 다가가는 데 걸리는 시간 (초). 풀릴 때는 _settleSeconds로 돌아온다")]
         [SerializeField] private float _grabbedSmoothTime = 0.25f;
 
+        [Header("아래쪽 적 (연출 값)")]
+        [Tooltip("연출 값. 조종 캐릭터에서 이 거리(m) 안의 적만 본다")]
+        [SerializeField] private float _bottomRadius = 14f;
+        [Tooltip("연출 값. 화면 아래에서 이 높이(화면 비율 0~1)보다 아래에 있으면 하단 HUD에 가린 것으로 본다 (화면 밖 아래도 포함)")]
+        [SerializeField] private float _bottomViewportY = 0.3f;
+        [Tooltip("연출 값. 아래쪽 적이 있으면 카메라를 이만큼(m) 더 뺀다")]
+        [SerializeField] private float _bottomExtraDistance = 1.8f;
+        [Tooltip("연출 값. 마지막으로 아래쪽 적을 본 뒤 이 시간(초) 동안 넓게 보기·HUD 반투명을 유지한다")]
+        [SerializeField] private float _bottomHoldSeconds = 1.5f;
+        [Tooltip("연출 값. 아래쪽 적 때문에 빼고 돌아오는 빠르기 (초)")]
+        [SerializeField] private float _bottomSettleSeconds = 0.4f;
+
+        /// <summary>화면 아래쪽(하단 HUD 자리)에 가까운 적이 있는지. 하단 HUD가 읽고 반투명해진다 (UI_BottomHudFade).</summary>
+        public static bool BottomEnemyAlert { get; private set; }
+
+        private Camera _camera;
+        private float _bottomUntil = float.NegativeInfinity;
+        private float _bottomTerm;
         private float _current;
         private GameObject _statusOwner;
         private IStatusReceiver _status;
@@ -68,6 +89,9 @@ namespace BoneBreaker
         private void Start()
         {
             _current = _baseDistance;
+            _camera = GetComponentInChildren<Camera>();
+            if (_camera == null)
+                _camera = Camera.main;
         }
 
         private void Update()
@@ -75,6 +99,10 @@ namespace BoneBreaker
             // 지난 프레임에 뺀 만큼 되돌려 CameraMove가 원래 위치에서 보간하게 한다
             transform.position -= _applied;
             _applied = Vector3.zero;
+            // 빼기 전 위치에서 아래쪽 적을 본다
+            if (EnemyAtBottom())
+                _bottomUntil = Time.time + _bottomHoldSeconds;
+            BottomEnemyAlert = Time.time < _bottomUntil;
         }
 
         private void LateUpdate()
@@ -82,7 +110,10 @@ namespace BoneBreaker
             bool grabbed = ControlledGrabbed();
             float target = grabbed ? -_grabbedCloser : TargetDistance();
             _current = Mathf.SmoothDamp(_current, target, ref _velocity, grabbed ? _grabbedSmoothTime : _settleSeconds);
-            _applied = AwayFromFocus() * _current;
+            // 아래쪽 적은 따로 빠르게 따라간다 (붙잡혔을 때는 다가가는 연출이 우선)
+            float bottom = BottomEnemyAlert && !grabbed ? _bottomExtraDistance : 0f;
+            _bottomTerm = Mathf.Lerp(_bottomTerm, bottom, 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.01f, _bottomSettleSeconds)));
+            _applied = AwayFromFocus() * (_current + _bottomTerm);
             transform.position += _applied;
         }
 
@@ -90,6 +121,46 @@ namespace BoneBreaker
         {
             transform.position -= _applied;
             _applied = Vector3.zero;
+            BottomEnemyAlert = false;
+            _bottomUntil = float.NegativeInfinity;
+        }
+
+        // 조종 캐릭터 가까이의 살아 있는 적 중 화면 아래쪽(하단 HUD 자리 또는 그 아래 화면 밖)에 있는 적이 있는지.
+        // 적은 EnemyPool 활성 목록을 직접 돈다 (물리 쿼리 없음)
+        private bool EnemyAtBottom()
+        {
+            GameObject controlled = PartyControl.Controlled;
+            if (_camera == null || controlled == null || !FindPool())
+                return false;
+
+            Vector3 center = controlled.transform.position;
+            float radiusSqr = _bottomRadius * _bottomRadius;
+            System.Collections.Generic.IReadOnlyList<BoneBreaker.Enemy.EnemyController> active = _pool.Active;
+            for (int i = 0; i < active.Count; i++)
+            {
+                BoneBreaker.Enemy.EnemyController enemy = active[i];
+                if (enemy == null || !enemy.Health.IsAlive)
+                    continue;
+
+                Vector3 position = enemy.transform.position;
+                Vector3 offset = position - center;
+                offset.y = 0f;
+                if (offset.sqrMagnitude > radiusSqr)
+                    continue;
+
+                Vector3 viewport = _camera.WorldToViewportPoint(position);
+                if (viewport.z > 0f && viewport.x > -0.1f && viewport.x < 1.1f && viewport.y < _bottomViewportY)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private bool FindPool()
+        {
+            if (_pool == null)
+                _pool = FindFirstObjectByType<BoneBreaker.Enemy.EnemyPool>();   // 없을 때만 찾는다 (판마다 한 번)
+            return _pool != null;
         }
 
         // 조종 캐릭터에서 카메라 쪽 방향. 이 선을 따라 움직이면 캐릭터가 화면에서 같은 자리에 머문다
@@ -153,12 +224,8 @@ namespace BoneBreaker
         // 둘레 적이 많을수록 더 뺀다 (가까울수록·특수 몬스터일수록 무겁게). 하나도 없으면 다가간다
         private float EnemyDistance(Vector3 center)
         {
-            if (_pool == null)
-            {
-                _pool = FindFirstObjectByType<BoneBreaker.Enemy.EnemyPool>();   // 없을 때만 찾는다 (판마다 한 번)
-                if (_pool == null)
-                    return 0f;
-            }
+            if (!FindPool())
+                return 0f;
 
             int count = 0;
             float weight = 0f;

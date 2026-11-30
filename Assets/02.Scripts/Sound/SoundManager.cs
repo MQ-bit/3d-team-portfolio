@@ -78,6 +78,8 @@ namespace BoneBreaker
         private float _musicBoost = 1f;
         private float _musicBoostTarget = 1f;
         private float _musicPreviousVolume;
+        // 11/29 (송재현): 곡을 떠날 때 어디까지 들었는지. resume으로 돌아오면 그 자리부터 잇는다 (광폭화 곡 → 원래 곡)
+        private static readonly Dictionary<AudioClip, float> MusicResumeTimes = new Dictionary<AudioClip, float>();
 
         // 배경음악 스피커는 씬이 바뀌어도 남겨 둔다. 다음 씬의 매니저가 이어받아, 같은 곡이면 끊기지 않고 다른 곡이면 교차 전환한다
         private static GameObject _sharedMusicHost;
@@ -192,12 +194,15 @@ namespace BoneBreaker
             }
         }
 
-        /// <summary>배경음악을 바꾼다. 같은 곡이면 키우는 양만 바꾼다. 곡이 비어 있으면 조용히 줄여 끈다.</summary>
-        public static void PlayMusic(string id, float fadeSeconds, float boostDecibels = 0f)
+        /// <summary>
+        /// 배경음악을 바꾼다. 같은 곡이면 키우는 양만 바꾼다. 곡이 비어 있으면 조용히 줄여 끈다.
+        /// resume이면 그 곡을 마지막으로 떠났던 자리부터 다시 튼다 (처음 트는 곡이면 처음부터).
+        /// </summary>
+        public static void PlayMusic(string id, float fadeSeconds, float boostDecibels = 0f, bool resume = false)
         {
             if (_instance != null)
             {
-                _instance.SwitchMusic(id, fadeSeconds, boostDecibels);
+                _instance.SwitchMusic(id, fadeSeconds, boostDecibels, resume);
             }
         }
 
@@ -873,7 +878,7 @@ namespace BoneBreaker
 
         // ── 배경음악 ──
 
-        private void SwitchMusic(string id, float fadeSeconds, float boostDecibels)
+        private void SwitchMusic(string id, float fadeSeconds, float boostDecibels, bool resume)
         {
             _musicBoostTarget = DecibelsToGain(boostDecibels);
             if (id == _musicId)
@@ -885,12 +890,22 @@ namespace BoneBreaker
             SoundCue cue = _library != null ? _library.Find(id, null) : null;
             AudioSource next = _musicCurrent == _musicA ? _musicB : _musicA;
             _musicPreviousVolume = _musicCurrent.volume;
+            if (_musicCurrent.clip != null && _musicCurrent.isPlaying)
+            {
+                MusicResumeTimes[_musicCurrent.clip] = _musicCurrent.time;
+            }
+
             next.Stop();
             if (cue != null && cue.HasClip)
             {
                 next.clip = PickClip(cue);
                 next.pitch = 1f;
                 next.volume = 0f;
+                if (resume && MusicResumeTimes.TryGetValue(next.clip, out float resumeTime) && resumeTime < next.clip.length)
+                {
+                    next.time = resumeTime;
+                }
+
                 next.Play();
             }
             else
@@ -924,10 +939,13 @@ namespace BoneBreaker
             float cueVolume = cue != null ? cue.Volume : 1f;
             AudioSource previous = _musicCurrent == _musicA ? _musicB : _musicA;
 
-            _musicCurrent.volume = cueVolume * gain * _musicBoost * weight;
+            // 11/29 (송재현): 같은 세기 교차(sin·cos)로 바꾸는 도중 소리가 푹 꺼지지 않게 한다
+            float fadeIn = Mathf.Sin(weight * Mathf.PI * 0.5f);
+            float fadeOut = Mathf.Cos(weight * Mathf.PI * 0.5f);
+            _musicCurrent.volume = cueVolume * gain * _musicBoost * fadeIn;
             if (previous.isPlaying)
             {
-                previous.volume = _musicPreviousVolume * (1f - weight);
+                previous.volume = _musicPreviousVolume * fadeOut;
                 if (weight >= 1f)
                 {
                     previous.Stop();

@@ -7,11 +7,12 @@ using UnityEngine.UI;
 /// 11/27 길잡이 안내 (송재현): 게임을 멈추지 않고 화면을 최대한 가리지 않게, 길잡이 빛 바로 옆에 글 한 줄만 띄운다.
 /// 판·테두리 없이 글자 뒤에 옅은 그림자만 깔고, 클릭을 막지 않는다. 할 일을 하거나 시간이 지나면 그 자리에서 작아지며 사라진다
 /// (11/27: 닫힐 때 빛을 잃은 글이 화면 오른쪽 자리로 미끄러지던 것을 멈춰 세움).
+/// 11/29 (송재현): 다른 창(캐릭터 책·증강 카드·전체 지도·일시정지 등)이 게임을 멈춘 동안에는 말풍선을 숨겼다가, 창이 닫히면 다시 보인다.
 /// 크기·시간 값은 모두 연출 파라미터다.
 /// </summary>
 public sealed class UI_TutorialCard
 {
-    private const int SortingOrder = 90;   // HUD(10)·특성 팝업(60)·캐릭터 책(70) 위, 결과 화면(100) 아래
+    private const int SortingOrder = 65;   // HUD(10)·특성 팝업(60) 위, 캐릭터 책(70)·증강 카드(80)·전체 지도(90) 아래 (11/29)
     private const float MaxWidth = 320f;   // 이보다 긴 글은 줄바꿈한다
     private const int TextSize = 18;
     private const float ShadeMargin = 18f; // 글자 뒤 그림자가 글보다 이만큼 넓다
@@ -34,6 +35,7 @@ public sealed class UI_TutorialCard
     private bool _hasPosition;
     private Vector2 _position;
     private bool _hidden = true;
+    private float _uncovered = 1f;   // 다른 창이 덮은 동안 0으로 줄어든다
 
     /// <summary>다 사라져 더 그릴 것이 없다 (투명도 0을 실제로 적용한 뒤에야 true가 된다).</summary>
     public bool IsClosed => _hidden;
@@ -127,7 +129,8 @@ public sealed class UI_TutorialCard
         }
 
         float now = Time.unscaledTime;
-        float alpha = Mathf.Clamp01((now - _openTime) / FadeInSeconds);
+        _uncovered = Mathf.MoveTowards(_uncovered, TimeControl.IsPaused ? 0f : 1f, Time.unscaledDeltaTime / FadeOutSeconds);
+        float alpha = Mathf.Clamp01((now - _openTime) / FadeInSeconds) * _uncovered;
         if (_closeTime >= 0f)
         {
             // 닫히는 중: 길잡이 빛이 사라져도 따라가지 않고 그 자리에서 작아지며 사라진다

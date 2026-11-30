@@ -24,7 +24,7 @@ namespace BoneBreaker
         private static readonly float[] SlotAngles = { 180f, 90f, 0f, 270f };   // 텍스처 기준 (위가 +y)
         private static readonly Vector2[] SlotDirections = { Vector2.left, Vector2.down, Vector2.right, Vector2.up };   // GUI 기준 (아래가 +y)
 
-        private static readonly Color BaseColor = new Color(0.07f, 0.08f, 0.11f, 0.82f);
+        private static readonly Color BaseColor = new Color(0.11f, 0.10f, 0.10f, 0.85f);   // HUD 칸 안쪽과 같은 따뜻한 어두운 돌색 (차가운 파랑에서 바꿈)
 
         private static Texture2D[] _wedgeFill;
         private static Texture2D[] _wedgeEdge;
@@ -41,6 +41,13 @@ namespace BoneBreaker
         public void Draw(Vector2 center, Vector2 mouse, PingType? hovered, float sinceShown)
         {
             EnsureAssets();
+
+            // 화면 높이 1080 기준으로 크기를 맞춘다 (다른 HUD처럼 해상도에 따라 같은 비율). 휠 가운데를 기준으로 키운다
+            Matrix4x4 previousMatrix = GUI.matrix;
+            float uiScale = Screen.height / 1080f;
+            GUI.matrix = Matrix4x4.TRS(center, Quaternion.identity, Vector3.one) * Matrix4x4.Scale(new Vector3(uiScale, uiScale, 1f))
+                * Matrix4x4.TRS(-center, Quaternion.identity, Vector3.one) * previousMatrix;
+            mouse = center + (mouse - center) / Mathf.Max(0.01f, uiScale);
 
             float t = Mathf.Clamp01(sinceShown / OpenSeconds);
             float scale = Mathf.Lerp(0.82f, 1f, t * t * (3f - 2f * t));
@@ -101,6 +108,7 @@ namespace BoneBreaker
             GUI.Label(labelRect, text, _label);
 
             GUI.color = previous;
+            GUI.matrix = previousMatrix;
         }
 
         private static Rect WheelRect(Vector2 center, float scale)
@@ -137,7 +145,7 @@ namespace BoneBreaker
         {
             if (_label == null)
             {
-                _label = new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+                _label = new GUIStyle(GUI.skin.label) { font = UIKit.Font, fontSize = 19, fontStyle = UIKit.Style(FontStyle.Bold), alignment = TextAnchor.MiddleCenter };
                 _label.normal.textColor = Color.white;
             }
 

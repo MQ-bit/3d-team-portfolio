@@ -16,6 +16,13 @@ public sealed class InteractionTestTarget : MonoBehaviour, IInteractable
     public int InteractionCount => _interactionCount;
     public GameObject LastUser => _lastUser;
 
+    /// <summary>테스트 씬에서 코드로 만들 때 문구와 길게 누르는 시간을 정한다 (ReactionTestOverlay 5번 키).</summary>
+    public void Setup(string prompt, float holdSeconds)
+    {
+        _prompt = prompt;
+        _holdSeconds = holdSeconds;
+    }
+
     public bool CanInteract(GameObject user) => isActiveAndEnabled && _available && user != null;
 
     public void Interact(GameObject user)

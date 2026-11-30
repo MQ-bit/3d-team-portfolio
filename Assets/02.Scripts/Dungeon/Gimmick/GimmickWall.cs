@@ -13,10 +13,15 @@ namespace BoneBreaker
     /// F 입력·홀드 판정은 PlayerInteraction이 한다. 이 컴포넌트는 IInteractable과 열림 연출만 갖는다.
     /// 상호작용 트리거는 Interactable 레이어, 길을 막는 충돌체는 Environment 레이어 자식으로 둔다.
     /// DungeonKit.GimmickWall에 넣으면 생성기가 BlockedWallSlot 자리에 놓는다.
+    /// 11/28 (송재현): F 안내는 멀리서도(WallInteractDepth) 뜨지만, 여는 것은 가까이(WallOpenDepth 상자 + 상호작용 거리)에서만 된다.
+    /// 멀면 안내 문구를 '가까이 가서 벽 열기'로 바꾸고 홀드 시간을 무한으로 둬서 게이지가 차지 않는다 (PlayerInteraction은 고치지 않는다).
+    /// 멀리서 F를 누른 채 걸어와도 도착하자마자 열리지 않게, 가까워진 뒤 홀드 시간만큼 지나야 연다.
     /// </summary>
     public sealed class GimmickWall : MonoBehaviour, IInteractable
     {
         private const string PromptText = "벽 열기";
+        private const string FarPromptText = "가까이 가서 벽 열기";
+        private const float NearHoldSlack = 0.1f;   // 가까워진 프레임과 홀드 시작 프레임이 어긋나는 만큼 (판정 여유값)
 
         [Tooltip("홀드 시간을 읽는다 (06.ScriptableObjects/Rules/CombatRules)")]
         [SerializeField] private CombatRulesData _rules;
@@ -36,9 +41,14 @@ namespace BoneBreaker
         private PlayerInteraction _interaction;
         private Vector3 _fillScale;
         private bool _opened;
+        private Vector3 _openBoxCenter;
+        private Vector3 _openBoxHalf;
+        private bool _wasNear;
+        private float _nearSince;
 
-        public string Prompt => PromptText;
-        public float HoldSeconds => _rules != null ? _rules.WallHoldSeconds : 0f;
+        public string Prompt => PlayerNear() ? PromptText : FarPromptText;
+        // 멀면 무한: 링 게이지가 차지 않고 홀드가 끝나지 않는다
+        public float HoldSeconds => !PlayerNear() ? float.PositiveInfinity : _rules != null ? _rules.WallHoldSeconds : 0f;
         public bool IsOpened => _opened;
 
         private float OpenSeconds => _data != null ? _data.WallOpenSeconds : 0f;
@@ -56,6 +66,19 @@ namespace BoneBreaker
                 _progressFill.gameObject.SetActive(false);
             }
 
+            BlockedWallSlot slot = GetComponentInParent<BlockedWallSlot>();
+            if (slot != null && slot.Width > 0f)
+            {
+                FitWidth(slot.Width);
+            }
+
+            // 여는 범위 상자는 넓히기 전 F 범위 상자(폭 맞춤 뒤)를 앞뒤 WallOpenDepth로 둔 것 (트리거 로컬 기준)
+            if (_interactTrigger is BoxCollider box)
+            {
+                _openBoxCenter = box.center;
+                _openBoxHalf = new Vector3(box.size.x, box.size.y, _data != null ? _data.WallOpenDepth : box.size.z) * 0.5f;
+            }
+
             // 11/27: 멀리서도 'F 벽 열기'가 뜨도록 F 범위 상자를 앞뒤로 넓힌다 (프리팹 3m → GimmickData 값)
             if (_data != null && _interactTrigger is BoxCollider trigger && _data.WallInteractDepth > 0f)
             {
@@ -63,12 +86,22 @@ namespace BoneBreaker
                 size.z = _data.WallInteractDepth;
                 trigger.size = size;
             }
+        }
 
-            BlockedWallSlot slot = GetComponentInParent<BlockedWallSlot>();
-            if (slot != null && slot.Width > 0f)
+        // 조종 캐릭터가 여는 범위 상자에서 상호작용 거리 안에 있는지
+        private bool PlayerNear()
+        {
+            if (_interactTrigger == null || _rules == null || !Party.HasPlayer || Party.Player.Object == null)
             {
-                FitWidth(slot.Width);
+                return true;
             }
+
+            Transform box = _interactTrigger.transform;
+            Vector3 local = box.InverseTransformPoint(Party.Player.Object.transform.position) - _openBoxCenter;
+            var clamped = Vector3.Max(-_openBoxHalf, Vector3.Min(_openBoxHalf, local));
+            Vector3 gap = box.TransformVector(local - clamped);
+            float range = _rules.InteractRange;
+            return gap.sqrMagnitude <= range * range;
         }
 
         // 창살을 열린 면 폭만큼 칸마다 이어 붙이고, 길 막기·F 범위 상자도 그 폭으로 넓힌다 (늘리지 않으니 창살 간격·굵기는 그대로)
@@ -126,7 +159,8 @@ namespace BoneBreaker
 
         public void Interact(GameObject user)
         {
-            if (!CanInteract(user))
+            // 멀리서 누른 채 다가왔으면, 가까워진 뒤 홀드 시간을 다 채워야 연다 (PlayerInteraction이 홀드를 끝냈어도)
+            if (!CanInteract(user) || !PlayerNear() || Time.time - _nearSince < HoldSeconds - NearHoldSlack)
             {
                 return;
             }
@@ -144,6 +178,13 @@ namespace BoneBreaker
 
         private void Update()
         {
+            bool near = !_opened && PlayerNear();
+            if (near && !_wasNear)
+            {
+                _nearSince = Time.time;
+            }
+
+            _wasNear = near;
             if (_opened || _progressFill == null)
             {
                 return;

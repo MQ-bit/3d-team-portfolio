@@ -247,6 +247,7 @@ MonoBehaviour:
     m_Bits: 768
   _rescueKickClip: {fileID: 4422042881024832256, guid: 5b85c322c06f9e7429d6c8d3930fef69, type: 3}
   _rescueKickImpact: 0.48
+  _rescueKickClipLarge: {fileID: 6960369840851830579, guid: 8a0b5b350221b2a49b12db915db2f166, type: 3}
   _rescueDustVfx: {fileID: 4487153771404372691, guid: 14c46ac51ebe54e4b90aaf70cac1e269, type: 3}
 --- !u!114 &8719334572889174297
 MonoBehaviour:

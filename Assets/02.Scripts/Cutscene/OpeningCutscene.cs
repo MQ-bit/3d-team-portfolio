@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>
 /// 오프닝 연출 (Opening 씬): 해골 경비병의 실수로 감방 창살이 열리는 장면. 감방 문은 게임 속 감옥과 같다 (11/25 통일):
 /// 바닥 고리와 사슬로 묶인 창살을 자물쇠가 채우고 있고, 열쇠에 맞아 자물쇠가 터지면 창살이 위로 올라간다. 장면 흐름은 Timeline(04.Art/Cutscene/Opening/Opening.playable)이 정하고,
-/// 재생·건너뛰기·다음 씬·카메라 진동은 CutscenePlayer가 맡는다. 이 컴포넌트는 Timeline으로 하기 어려운 것만 맡는다.
+/// 재생·배속·다음 씬·카메라 진동은 CutscenePlayer가 맡는다. 이 컴포넌트는 Timeline으로 하기 어려운 것만 맡는다.
 /// - 시작할 때 고른 직업(ClassSelection.Selected)의 캐릭터를 감방에 세운다 (직업 프리팹에서 외형만 남긴다).
 /// - Timeline 신호(Signal)를 받아 소음 연출을 낸다: 카메라 진동, 천장 먼지, 바깥 불빛 번쩍임, 횃불 흔들림, 효과음.
 /// 수치는 모두 연출 값이다.

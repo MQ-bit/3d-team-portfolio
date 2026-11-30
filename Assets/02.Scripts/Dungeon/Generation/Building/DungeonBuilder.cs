@@ -96,6 +96,8 @@ namespace BoneBreaker.Generation
             PlaceBraziers();
             // 통·상자·함정보다 먼저 놓는다: 제단 둘레(3×3칸)는 그쪽에서 비운다. 난수를 따로 써서 기존 시드의 배치를 바꾸지 않는다
             PlaceAltars();
+            // 제단 다음, 기둥·통·상자·함정보다 먼저: 상자 둘레는 그쪽에서 비운다. 난수를 따로 쓴다 (11/29)
+            PlaceChests();
             // 제단 다음, 통·상자·함정·습격 방보다 먼저: 기둥 칸은 그쪽에서 피한다. 난수를 따로 써서 기존 시드의 배치를 바꾸지 않는다
             PlaceHallPillars();
             // 화로 다음에 놓는다: 화로가 놓인 칸은 피한다. 난수를 따로 써서 기존 시드의 함정 배치는 바꾸지 않는다
@@ -1364,6 +1366,145 @@ namespace BoneBreaker.Generation
                 _propTiles.Add(pick);
                 Fadeable(PlacePillar(TileCenter(pick, _plan.Tiles[pick.x, pick.y].Level)));
             }
+        }
+
+        /// <summary>
+        /// 보물 상자를 놓는다 (11/29). 주 경로가 아닌 곁가지 끝 구역(막다른 곳)에만 놓는다 (곁가지가 모자라면 덜 놓는다).
+        /// 상자끼리는 MapRules.ChestSpacing 이상 떨어뜨린다. 구역 안에서는 들어온 쪽에서 가장 먼 안쪽 구석(벽에 붙은 칸)을 고르고,
+        /// 상자를 벽 쪽으로 붙여 방 안을 보게 놓는다. 그 칸과 둘레는 통·상자·함정이 들어오지 않게 비워 둔다.
+        /// </summary>
+        private void PlaceChests()
+        {
+            if (_kit.TreasureChest == null || _rules.ChestCount.y <= 0)
+            {
+                return;
+            }
+
+            var rng = new System.Random(_plan.Seed ^ ChestSeedSalt);
+            int want = rng.Next(Mathf.Max(0, _rules.ChestCount.x), _rules.ChestCount.y + 1);
+
+            // 곁가지 끝 구역과, 그 구역으로 들어오는 앞 구역
+            var deadEnds = new List<(Zone zone, Zone from)>();
+            foreach (List<Zone> chain in _plan.Branches)
+            {
+                if (chain.Count > 1)
+                {
+                    deadEnds.Add((chain[^1], chain[^2]));
+                }
+            }
+
+            Shuffle(deadEnds, rng);
+            var placed = new List<Vector3>();
+            float spacingSqr = _rules.ChestSpacing * _rules.ChestSpacing;
+            foreach ((Zone zone, Zone from) in deadEnds)
+            {
+                if (placed.Count >= want)
+                {
+                    break;
+                }
+
+                Vector2Int away = zone.Cell - from.Cell;   // 들어온 쪽에서 안쪽으로
+                if (!TryFindCornerTile(zone, away, out Vector2Int tile, out Vector3 wallSide))
+                {
+                    continue;
+                }
+
+                Vector3 center = TileCenter(tile, _plan.Tiles[tile.x, tile.y].Level);
+                if (IsNear(placed, center, spacingSqr))
+                {
+                    continue;
+                }
+
+                // 벽 쪽으로 붙이고(구석이면 두 벽 모두), 앞면(+Z)이 방 안(벽 반대쪽)을 보게 돌린다
+                Vector3 position = center + new Vector3(Mathf.Sign(wallSide.x) * (wallSide.x != 0f ? 1f : 0f), 0f,
+                    Mathf.Sign(wallSide.z) * (wallSide.z != 0f ? 1f : 0f)) * (T * 0.5f - ChestWallGap);
+                Vector3 facing = wallSide.sqrMagnitude > 0.01f ? -wallSide : new Vector3(-away.x, 0f, -away.y);
+                float yaw = Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg;
+                GameObject chest = Place(_kit.TreasureChest, "Chests", position, yaw);
+                if (chest == null)
+                {
+                    continue;
+                }
+
+                chest.AddComponent<TreasureChest>().Init(_kit.TreasureChestEmpty);
+                placed.Add(center);
+                for (int dx = -ChestClearReach; dx <= ChestClearReach; dx++)
+                {
+                    for (int dy = -ChestClearReach; dy <= ChestClearReach; dy++)
+                    {
+                        _propTiles.Add(tile + new Vector2Int(dx, dy));
+                    }
+                }
+            }
+        }
+
+        private const int ChestSeedSalt = 0x5C4E57;   // 상자 배치 난수를 다른 배치와 따로 쓰기 위한 값
+        private const int ChestClearReach = 1;
+        private const float ChestWallGap = 1.1f;      // 상자 가운데와 벽 사이 (상자 반 깊이 0.6m + 여유, 판정 여유값)
+
+        // 막다른 구역 안에서 들어온 쪽(away 반대)에서 가장 먼, 벽에 붙은 빈 바닥 칸. 벽이 많을수록(구석) 앞선다.
+        // wallSide: 그 칸에서 벽들이 있는 쪽을 더한 방향 (월드, 길이 무관). 마주 보는 두 벽(좁은 통로)은 서로 지운다
+        private bool TryFindCornerTile(Zone zone, Vector2Int away, out Vector2Int best, out Vector3 wallSide)
+        {
+            best = default;
+            wallSide = Vector3.zero;
+            Vector2Int origin = zone.Cell * _plan.ZoneTiles;
+            float bestScore = float.MinValue;
+            for (int x = 0; x < _plan.ZoneTiles; x++)
+            {
+                for (int y = 0; y < _plan.ZoneTiles; y++)
+                {
+                    Vector2Int tile = origin + new Vector2Int(x, y);
+                    if (!IsChestSpot(tile, out int walls, out Vector3 side) || walls == 0)
+                    {
+                        continue;
+                    }
+
+                    float depth = Vector2.Dot(new Vector2(x, y), away);
+                    float score = depth + walls * 2f;
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        best = tile;
+                        wallSide = side;
+                    }
+                }
+            }
+
+            return bestScore > float.MinValue;
+        }
+
+        // 빈 바닥이고(소품·화로·다른 배치 칸 아님) 적어도 한쪽으로는 걸어 나갈 수 있는 칸. 벽(못 걷는 면) 수와 그 방향도 돌려준다
+        private bool IsChestSpot(Vector2Int tile, out int walls, out Vector3 side)
+        {
+            walls = 0;
+            side = Vector3.zero;
+            if (!_plan.InTiles(tile) || _propTiles.Contains(tile))
+            {
+                return false;
+            }
+
+            Tile t = _plan.Tiles[tile.x, tile.y];
+            if (t.Kind != TileKind.Floor || t.Prop != Prop.None || IsNear(_braziers, TileCenter(tile, t.Level), T * T * 0.5625f))
+            {
+                return false;
+            }
+
+            int open = 0;
+            foreach (Dir dir in Dirs.All)
+            {
+                if (_plan.CanWalk(tile, dir))
+                {
+                    open++;
+                }
+                else
+                {
+                    walls++;
+                    side += dir.World();
+                }
+            }
+
+            return open > 0;
         }
 
         private bool TryFindAltarTile(List<Zone> hall, int reach, out Vector2Int best)

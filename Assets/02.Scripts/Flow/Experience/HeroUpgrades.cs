@@ -64,11 +64,33 @@ namespace BoneBreaker
             ClassType heroClass = member.Class;
             float previousHealth = Bonus(heroClass, HeroUpgrade.MaxHealth);
             float previousRecovery = Bonus(heroClass, HeroUpgrade.SkillRecovery);
+            float previousCapacity = Bonus(heroClass, HeroUpgrade.ResourceCapacity);
             _ranks[(heroClass, upgrade)] = Rank(heroClass, upgrade) + count;
 
             if (upgrade == HeroUpgrade.MaxHealth && hero.TryGetComponent(out Health health))
             {
-                health.SetMaxHp(health.Max + Bonus(heroClass, HeroUpgrade.MaxHealth) - previousHealth);
+                // 늘어난 최대 체력만큼 현재 체력도 실제로 회복한다 (SetMaxHp는 비율만 유지해 일부만 오른다)
+                float before = health.Current;
+                float added = Bonus(heroClass, HeroUpgrade.MaxHealth) - previousHealth;
+                health.SetMaxHp(health.Max + added);
+                health.Heal(before + added - health.Current);
+                RecoveryBurst.Play(hero.transform, RecoveryBurst.HealthColor, _data.RecoveryGlowMaterial);
+            }
+
+            // 11/28: 최대 자원도 늘어난 만큼 지금 자원을 채우고 직업색으로 회복 연출을 띄운다
+            if (upgrade == HeroUpgrade.ResourceCapacity)
+            {
+                float added = Bonus(heroClass, HeroUpgrade.ResourceCapacity) - previousCapacity;
+                if (hero.TryGetComponent(out MageOrbMana mana))
+                {
+                    mana.RestoreMana(added);
+                }
+                else if (hero.TryGetComponent(out ClassResource resource))
+                {
+                    resource.Restore(added);
+                }
+
+                RecoveryBurst.Play(hero.transform, ResourceColor(heroClass), _data.RecoveryGlowMaterial);
             }
 
             if (upgrade == HeroUpgrade.SkillRecovery && hero.TryGetComponent(out SkillCooldowns cooldowns))
@@ -80,5 +102,13 @@ namespace BoneBreaker
             Changed?.Invoke();
             return true;
         }
+
+        // 자원 회복 연출 색: 레벨업 카드·HUD 자원 구슬과 같은 직업색 (연출 값)
+        private static Color ResourceColor(ClassType heroClass) => heroClass switch
+        {
+            ClassType.Berserker => new Color(0.90f, 0.42f, 0.16f),
+            ClassType.Crossbow => new Color(0.26f, 0.72f, 0.62f),
+            _ => new Color(0.45f, 0.62f, 1f),
+        };
     }
 }

@@ -286,17 +286,12 @@ public class PlayerAim : MonoBehaviour, IInterruptible
         AimDirection = toAim.normalized;
         HasAimInput = true;
 
-        // 경사 각도: 커서가 경사면 위면 그 면과, 평평한 면(바닥·상자 윗면)이면 지금 서 있는 땅과 평행하게 겨눈다.
+        // 경사 각도: 커서가 경사면 위면 그 면과 평행하게, 평평한 면(바닥·상자 윗면)이거나 바닥을 못 찾았으면 수평으로 겨눈다.
         // 높이 차가 아니라 면의 기울기로 구하므로 커서가 가까워도 각도가 튀지 않고, 높은 상자 윗면은 오르막으로 치지 않는다.
-        Vector3 surface = hitGround && normal.y < FlatNormalY ? normal : FeetNormal();
+        // 11/28 (송재현): 평평한 곳을 겨눠도 발밑 땅(경사로·계단)의 기울기를 따라 평타가 위아래로 튀었다. 커서 자리 면만 본다.
+        Vector3 surface = hitGround && normal.y < FlatNormalY ? normal : Vector3.up;
         Vector3 along = Vector3.ProjectOnPlane(AimDirection, surface).normalized;
         AimPitch = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(along.y, -1f, 1f)) * Mathf.Rad2Deg, -MaxAimPitch, MaxAimPitch);
-    }
-
-    // 발 밑 땅의 법선. 땅이 없으면 위쪽(평지)으로 본다.
-    private Vector3 FeetNormal()
-    {
-        return TryGroundBelow(transform.position, out _, out Vector3 normal) ? normal : Vector3.up;
     }
 
     // 레이가 처음 닿는 걷는 면(법선이 위쪽에 가까운 면)을 찾는다. 자기 자신, 움직이는 물체, 피해를 받는 대상(적)은 건너뛴다.

@@ -41,8 +41,11 @@ namespace BoneBreaker
             new SpawnSegment { StartProgress = 0.7f, MinionCount = 18, Specials = new[] { EnemyType.Brute, EnemyType.Rogue } },
         };
 
-        [Tooltip("탈출 지점 버티기 동안의 잡몹 동시 수")]
+        [Tooltip("사용 안 함 (11/27: 탈출 버티기 동안은 진행 구간 목표 수를 몰려오기 강도 1로 유지). 탈출 지점 버티기 동안의 잡몹 동시 수")]
         [SerializeField] private int _escapeMinionCount = 25;
+        [Tooltip("탈출 버티기(레버) 동안 특수 몬스터가 처치된 뒤 같은 종류가 다시 나오기까지(초). 버티기 중에는 몰려오기 몫 없이 처치될 때마다 이 시간 뒤 다시 낸다 " +
+                 "(종류별·전체 동시 최대는 그대로). 가안 20 (11/27)")]
+        [SerializeField, Min(0f)] private float _escapeSpecialRespawnSeconds = 20f;
         [Tooltip("특수 몬스터(_specialRules에 있는 종류) 합계 동시 최대")]
         [SerializeField] private int _maxSpecialAtOnce = 3;
         [Tooltip("사용 안 함 (11/24): 특수 몬스터 규칙(_specialRules)의 RespawnSeconds로 옮김")]
@@ -146,6 +149,7 @@ namespace BoneBreaker
 
         public int SegmentCount => _segments.Length;
         public int EscapeMinionCount => _escapeMinionCount;
+        public float EscapeSpecialRespawnSeconds => _escapeSpecialRespawnSeconds;
         public int MaxSpecialAtOnce => _maxSpecialAtOnce;
         public float BruteRespawnSeconds => _bruteRespawnSeconds;
         public float RogueRespawnSeconds => _rogueRespawnSeconds;

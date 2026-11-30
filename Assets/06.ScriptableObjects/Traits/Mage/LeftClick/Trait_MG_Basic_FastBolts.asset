@@ -18,7 +18,7 @@ MonoBehaviour:
   _cost: 1
   _choiceIndex: -1
   _displayName: "\uBE60\uB978 \uB9C8\uB825\uD0C4"
-  _description: "\uB9C8\uB825\uD0C4\uC758 \uBE44\uD589 \uC18D\uB3C4\uAC00 30% \uBE68\uB77C\uC9C4\uB2E4."
+  _description: "\uB9C8\uB825\uD0C4\uC774 30% \uB354 \uBE68\uB9AC \uB0A0\uC544\uAC04\uB2E4."
   _modifiers:
   - Slot: 0
     Key: ProjectileSpeed

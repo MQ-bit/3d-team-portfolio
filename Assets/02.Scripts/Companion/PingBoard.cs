@@ -64,7 +64,7 @@ namespace BoneBreaker
     /// 같은 핑을 다시 찍으면 시간을 처음으로 되돌린다 (꾸준히 지시하는 것은 실력이다).
     /// 대신 롤처럼 연타를 막는다: 핑은 MaxCharges번 충전되어 있고 ChargeSeconds(실제 시간)마다 1번 다시 찬다.
     /// 수치는 CombatRulesData에서 읽는다. PingSystem이 켜질 때 Configure로 넘겨준다.
-    /// 다 쓰면 다시 찰 때까지 G를 눌러도 휠이 열리지 않는다 (휠 슬로우 남용도 함께 막힌다).
+    /// 다 쓰면 다시 찰 때까지 핑 키를 눌러도 휠이 열리지 않는다 (휠 슬로우 남용도 함께 막힌다).
     /// </summary>
     public static class PingBoard
     {
@@ -102,7 +102,7 @@ namespace BoneBreaker
         /// <summary>핑을 다 써서 찍을 수 없음. float = 다음 1번이 찰 때까지 남은 초.</summary>
         public static event Action<float> OutOfCharges;
 
-        /// <summary>찍을 수 있으면 true. 못 찍으면 OutOfCharges를 알린다 (G를 누르는 순간 PingSystem.CanIssue로 불린다).</summary>
+        /// <summary>찍을 수 있으면 true. 못 찍으면 OutOfCharges를 알린다 (핑 키를 누르는 순간 PingSystem.CanIssue로 불린다).</summary>
         public static bool CheckCharge()
         {
             if (_rules == null)
@@ -216,7 +216,29 @@ namespace BoneBreaker
             ActivePings.Add(ping);
             GameEvents.RaisePingIssued(ToInfo(ping));
             Issued?.Invoke(ping);
+
+            // 들을 동료가 없으면(구출 전·모두 쓰러짐) 혼잣말만 하고 바로 끝낸다.
+            // 남겨 두면 지속 시간 동안 바닥 표시가 남고, 그 사이 동료가 합류·부활하면 버프가 걸린다 (11/30)
+            if (!HasListener())
+            {
+                End(ping, false);
+            }
+
             return ping;
+        }
+
+        /// <summary>핑에 반응할 수 있는 동료(살아 있고 움직일 수 있는)가 한 명이라도 있는지.</summary>
+        public static bool HasListener()
+        {
+            foreach (CompanionBrain companion in CompanionBrain.All)
+            {
+                if (companion.IsAvailable)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public static void End(Ping ping, bool completed)

@@ -53,6 +53,8 @@ MonoBehaviour:
   SpikeTrapSpacing: 24
   AltarCount: 2
   AltarMinMainGap: 8
+  ChestCount: {x: 2, y: 3}
+  ChestSpacing: 30
   RaidRoomCount: 1
   RaidTriggerInset: 1
   RaidSpawnPoints: 10

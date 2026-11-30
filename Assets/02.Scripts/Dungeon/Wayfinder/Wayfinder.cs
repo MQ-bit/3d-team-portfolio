@@ -26,6 +26,11 @@ namespace BoneBreaker
     /// 그때 빛은 플레이어의 진행률까지 따라잡은 뒤 다시 앞장선다. 플레이어가 안내 끝보다 더 나아가면 거둔다.
     /// 11/26 빠뜨린 목표 우선 (송재현): 아직 안 구한 감옥이나 안 연 막힌 벽이 주 경로에서 플레이어가 가장 멀리 간 구역보다 앞(이미 지나친 쪽)에 있으면
     /// 빠뜨린 것으로 본다 (닫힌 벽 때문에 출구까지 남은 길은 믿을 수 없어 주 경로 순번으로 잰다). 그러면 진행률이 올라도 헤맴 시간을 계속 세고, 안내할 때 출구 쪽 대신 가장 가까운 빠뜨린 목표 앞까지 끝까지 데려간다.
+    /// 11/28 (송재현):
+    /// - 헤맴 판정을 널널하게: 최대 진행률이 조금 오르는 것으로는 헤맴 시간을 되돌리지 않는다. 마지막으로 되돌린 뒤 ProgressStepMeters만큼 쌓여야 진척으로 본다
+    ///   (LostSeconds 안에 그만큼 못 나아가면 안내한다). 안내 끝은 그대로 진짜 최대 진행률(_best) 기준.
+    /// - 습격(RaidRoom) 중·탈출구 버티기 중에는 길 안내를 하지 않는다 (떠 있던 안내는 거두고, 헤맴 시간도 세지 않는다). 상황 안내(요정 말풍선)는 그대로.
+    /// - 바닥에 파묻히지 않게: NavMesh 모서리는 꺾이는 곳에만 있어 언덕·계단 꼭대기를 직선으로 잇는 길이 바닥을 뚫었다. 길을 1m마다 나눠 NavMesh 높이로 올린다.
     /// </summary>
     public sealed class Wayfinder : MonoBehaviour
     {
@@ -57,11 +62,17 @@ namespace BoneBreaker
         private const float CatchUpSpeedMultiplier = 2.5f;
         // 감옥 앞 자리: 감옥 +X(창살 쪽)로 이만큼 (판정 여유값, DebugCheats와 같은 기준)
         private const float JailFrontMeters = 4f;
+        // 빛 길을 나누는 간격 (연출 값). 나눈 점마다 NavMesh 높이로 올려 바닥을 뚫지 않게 한다
+        private const float RouteStepMeters = 1f;
+        // 나눈 점이 NavMesh에서 수평으로 이만큼 안에 있을 때만 높이를 맞춘다 (판정 여유값, 옆 층으로 튀지 않게)
+        private const float RouteSnapFlatMeters = 0.5f;
 
         [SerializeField] private WayfinderData _data;
 
         private readonly List<Vector3> _route = new List<Vector3>();
         private readonly List<float> _routeDistances = new List<float>();
+        // 길이만큼 자른 경로 모서리 (바닥 높이). BuildRoute가 잘게 나누기 전에 쓴다
+        private readonly List<Vector3> _routeCorners = new List<Vector3>();
         // 막힌 벽과 그 앞(진행 반대쪽) NavMesh 자리. 길이 끊겼을 때 안내 목표로 쓴다
         private readonly List<IInteractable> _gates = new List<IInteractable>();
         private readonly List<Vector3> _gateFronts = new List<Vector3>();
@@ -85,7 +96,11 @@ namespace BoneBreaker
 
         // 헤맴 판정
         private float _best;
+        // 헤맴 시간을 마지막으로 되돌렸을 때의 최단 기록. 여기서 ProgressStepMeters만큼 더 줄어야 진척으로 본다
+        private float _progressAnchor;
         private float _lostTimer;
+        // 탈출구 버티기 중 (GimmickStarted/Ended EscapeHold)
+        private bool _holding;
         private float _checkTimer;
 
         // 안내 중
@@ -179,6 +194,37 @@ namespace BoneBreaker
             Current = this;
         }
 
+        private void OnEnable()
+        {
+            GameEvents.GimmickStarted += OnGimmickStarted;
+            GameEvents.GimmickEnded += OnGimmickEnded;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.GimmickStarted -= OnGimmickStarted;
+            GameEvents.GimmickEnded -= OnGimmickEnded;
+        }
+
+        private void OnGimmickStarted(GimmickKind kind)
+        {
+            if (kind == GimmickKind.EscapeHold)
+            {
+                _holding = true;
+            }
+        }
+
+        private void OnGimmickEnded(GimmickKind kind, bool completed)
+        {
+            if (kind == GimmickKind.EscapeHold)
+            {
+                _holding = false;
+            }
+        }
+
+        // 습격·탈출구 버티기 중에는 길 안내를 쉰다
+        private bool GuideBlocked => _holding || RaidRoom.AnyRunning;
+
         private void Start()
         {
             if (_data == null)
@@ -225,6 +271,8 @@ namespace BoneBreaker
         {
             HideGuideNow();
             _best = float.PositiveInfinity;
+            _progressAnchor = float.PositiveInfinity;
+            _holding = false;
             _lostTimer = 0f;
             _checkTimer = 0f;
             _hasGoal = false;
@@ -360,7 +408,17 @@ namespace BoneBreaker
             }
 
             Vector3 player = Party.Player.Object.transform.position;
-            if (_hasGoal)
+            if (GuideBlocked)
+            {
+                // 습격·버티기 중: 떠 있던 길 안내는 거두고 헤맴 시간을 세지 않는다 (끝나면 처음부터 다시 센다)
+                if (_guiding)
+                {
+                    Dismiss();
+                }
+
+                _lostTimer = 0f;
+            }
+            else if (_hasGoal)
             {
                 _checkTimer -= Time.deltaTime;
                 if (_checkTimer <= 0f)
@@ -471,9 +529,13 @@ namespace BoneBreaker
             // 빠뜨린 목표가 있으면 출구 쪽으로 나아가도 헤맴 시간을 0으로 돌리지 않는다 (그쪽 안내가 우선)
             _furthestMain = Mathf.Max(_furthestMain, MainIndexAt(player));
             bool missed = !_guiding && FindMissedObjective(player, out _);
-            if (remaining <= _best - _data.ProgressStepMeters || float.IsPositiveInfinity(_best))
+            // 최단 기록은 늘 갱신하고(안내 끝 기준), 헤맴 시간은 마지막으로 되돌린 뒤 ProgressStepMeters만큼 쌓였을 때만 되돌린다
+            // (최대 진행률이 조금씩만 오르면 잘 나아가지 못하는 것으로 보고 계속 센다)
+            bool first = float.IsPositiveInfinity(_best);
+            _best = Mathf.Min(_best, remaining);
+            if (first || _best <= _progressAnchor - _data.ProgressStepMeters)
             {
-                _best = remaining;
+                _progressAnchor = _best;
                 if (!missed)
                 {
                     _lostTimer = 0f;
@@ -685,11 +747,9 @@ namespace BoneBreaker
 
         private void BuildRoute(float length)
         {
-            _route.Clear();
-            _routeDistances.Clear();
-            Vector3 lift = Vector3.up * HoverHeight;
-            _route.Add(_corners[0] + lift);
-            _routeDistances.Add(0f);
+            // 경로 모서리를 length까지 자른다 (바닥 높이)
+            _routeCorners.Clear();
+            _routeCorners.Add(_corners[0]);
             float total = 0f;
             for (int i = 1; i < _cornerCount; i++)
             {
@@ -697,15 +757,49 @@ namespace BoneBreaker
                 if (total + segment >= length)
                 {
                     float t = segment > 0f ? (length - total) / segment : 0f;
-                    _route.Add(Vector3.Lerp(_corners[i - 1], _corners[i], t) + lift);
-                    _routeDistances.Add(length);
-                    return;
+                    _routeCorners.Add(Vector3.Lerp(_corners[i - 1], _corners[i], t));
+                    break;
                 }
 
                 total += segment;
-                _route.Add(_corners[i] + lift);
-                _routeDistances.Add(total);
+                _routeCorners.Add(_corners[i]);
             }
+
+            // 모서리는 꺾이는 곳에만 있어 언덕·계단 꼭대기를 직선으로 이으면 바닥을 뚫는다.
+            // RouteStepMeters마다 나눠 각 점을 그 자리 NavMesh 높이로 맞춘 뒤 HoverHeight만큼 띄운다
+            _route.Clear();
+            _routeDistances.Clear();
+            AddRoutePoint(_routeCorners[0]);
+            for (int i = 1; i < _routeCorners.Count; i++)
+            {
+                Vector3 from = _routeCorners[i - 1];
+                Vector3 to = _routeCorners[i];
+                int steps = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(from, to) / RouteStepMeters));
+                for (int step = 1; step <= steps; step++)
+                {
+                    var point = Vector3.Lerp(from, to, step / (float)steps);
+                    if (step < steps && NavMesh.SamplePosition(point, out NavMeshHit hit, NavSampleRadius, NavMesh.AllAreas))
+                    {
+                        Vector3 flat = hit.position - point;
+                        flat.y = 0f;
+                        if (flat.sqrMagnitude <= RouteSnapFlatMeters * RouteSnapFlatMeters)
+                        {
+                            point.y = hit.position.y;
+                        }
+                    }
+
+                    AddRoutePoint(point);
+                }
+            }
+        }
+
+        // 바닥 높이 점을 HoverHeight만큼 띄워 길에 붙인다
+        private void AddRoutePoint(Vector3 ground)
+        {
+            Vector3 point = ground + Vector3.up * HoverHeight;
+            int last = _route.Count - 1;
+            _routeDistances.Add(last >= 0 ? _routeDistances[last] + Vector3.Distance(_route[last], point) : 0f);
+            _route.Add(point);
         }
 
         private void MoveGuide(Vector3 player)

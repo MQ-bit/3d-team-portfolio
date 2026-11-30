@@ -50,6 +50,8 @@ public class LeapSlamSkill : SkillBehaviour
 
         yield return new WaitForSeconds(context.Value(SkillKeys.Windup));
 
+        // 11/29 (송재현): 뛰어오르는 소리는 선딜이 끝나 몸이 뜨는 순간에 낸다 (착지 소리는 Slam)
+        SoundManager.Play(SoundId.Skill_LeapSlam_Jump, transform.position, gameObject);
         float leapTime = context.Value(SkillKeys.LeapTime);
         float apex = Mathf.Clamp(context.Value(SkillKeys.LeapApexRatio), 0.05f, 0.95f);
         // PlayerMovement가 없는 몸이면 제자리에서 내려찍는다
@@ -153,6 +155,10 @@ public class LeapSlamSkill : SkillBehaviour
 
     private void Slam(in SkillCastContext context, Vector3 center)
     {
+        // 11/28 (송재현): 착지 소리 (큐는 있었지만 부르는 곳이 없었다)
+        // 11/29: 착지 소리는 우클릭 강타와 똑같이 낸다 (휘두름 + 강타 맞는 소리, StrikeHeavy와 같은 조합)
+        SoundManager.Play(SoundId.Player_HeavySwing, center, gameObject);
+        SoundManager.Play(SoundId.Player_HeavyHit, center, gameObject);
         float damage = context.Value(SkillKeys.Damage);
         float staggerTime = context.Value(SkillKeys.StaggerTime);
         float knockdownTime = context.Value(SkillKeys.KnockdownTime);

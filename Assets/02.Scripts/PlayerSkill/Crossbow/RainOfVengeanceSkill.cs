@@ -70,6 +70,9 @@ public class RainOfVengeanceSkill : SkillBehaviour
 
         yield return new WaitForSeconds(windup);
 
+        // 11/29 (송재현): 쏘는 순간 여러 발이 한꺼번에 나가는 소리, 떨어지는 동안 휘파람 소리, 줄마다 꽂히는 소리(RainDamage)
+        SoundManager.Play(SoundId.Skill_ArrowRain_Launch, transform.position, gameObject);
+        SoundManager.Play(SoundId.Skill_ArrowRain_Whistle, center, gameObject);
         int rows = Mathf.Max(1, Mathf.RoundToInt(context.Value(SkillKeys.Rows)));
         float fallDelay = context.Value(SkillKeys.FallDelay);
         float rowInterval = context.Value(SkillKeys.RowInterval);
@@ -124,6 +127,7 @@ public class RainOfVengeanceSkill : SkillBehaviour
         for (int row = 0; row < rows; row++)
         {
             Vector3 stripCenter = center + forward * (-halfLength + depth * (row + 0.5f)) + Vector3.up * BoxHalfHeight * 0.5f;
+            SoundManager.Play(SoundId.Skill_ArrowRain_Impact, stripCenter, context.Caster);
             SkillTargeting.FindEnemiesInBox(context.Caster, stripCenter, halfExtents, rotation, _targets);
             foreach (IDamageable target in _targets)
             {

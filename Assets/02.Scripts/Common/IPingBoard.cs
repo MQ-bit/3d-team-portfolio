@@ -25,7 +25,7 @@ namespace BoneBreaker
     }
 
     /// <summary>
-    /// 핑 시스템 (송재현, 동료 AI). G 핑 휠 입력이 Issue를 부르고, 대상 고르기·덮어쓰기·연타 제한·동료 반응은 이쪽이 맡는다.
+    /// 핑 시스템 (송재현, 동료 AI). 핑 휠 입력(PingInput)이 Issue를 부르고, 대상 고르기·덮어쓰기·연타 제한·동료 반응은 이쪽이 맡는다.
     /// 화면 표시는 GameEvents.PingIssued·PingRemoved·Spoke를 구독한다 (상세 기획서 4장, 구현 명세 11장).
     /// </summary>
     public interface IPingBoard

@@ -10,7 +10,7 @@ using UnityEngine;
 /// Keys에 적은 키를 누르면(해 보면) 닫히고, 키가 없는 안내는 읽을 시간이 지나면 저절로 사라진다. 문구는 길잡이가 말하는 말투로 쓴다.
 /// 본문은 그대로 띄운다 (11/27: 스킬 이름은 말하지 않고 키만 알려 준다).
 /// 문구는 짧게 핵심만 쓴다 (한두 줄).
-/// 한 번 본 안내는 PlayerPrefs(SeenKeyPrefix + Id)에 기록해 다음 판부터 다시 뜨지 않는다. 안내를 고쳐 다시 보여 주고 싶으면 Id를 바꾼다.
+/// 11/28 (송재현): 안내는 판마다 항상 나온다 (본 기록으로 건너뛰지 않는다). SeenKeyPrefix는 예전 기록을 지울 때(UI_Tutorial.ResetSeen)만 쓴다.
 /// 시간·거리 값은 모두 안내 연출 값이다 (게임플레이 수치 아님).
 /// </summary>
 [CreateAssetMenu(menuName = "BoneBreaker/Tutorial", fileName = "TutorialData")]
@@ -41,7 +41,7 @@ public class TutorialData : ScriptableObject
         public string[] Keys;
     }
 
-    [Tooltip("본 적 있는지 기억하는 PlayerPrefs 키 앞부분. 바꾸면 모든 안내가 다시 나온다")]
+    [Tooltip("예전 버전이 남긴 본 안내 기록(PlayerPrefs) 키 앞부분. 기록을 지울 때만 쓴다 (11/28부터 안내는 판마다 나온다)")]
     [SerializeField] private string _seenKeyPrefix = "Tutorial.Hint.";
     [Tooltip("안내 카드의 테두리·판·글자색. 비우면 지금 쓰는 공통 테마(UIKit.Theme)")]
     [SerializeField] private UIThemeData _theme;
@@ -88,23 +88,24 @@ public enum TutorialClass
 }
 
 /// <summary>안내가 뜨는 때. 판마다 처음 한 번만 본다 (이미 본 안내는 다시 뜨지 않는다).</summary>
+// 11/29: 에셋에 번호로 저장되므로 번호를 적어 둔다. 새 항목은 맨 뒤에 다음 번호로 넣는다 (중간에 넣으면 기존 안내의 트리거가 밀린다)
 public enum TutorialTrigger
 {
-    RunStart,           // 던전에 들어와 카메라가 자리를 잡았을 때
-    After,              // After에 적은 안내가 닫혔을 때 (안내를 차례로 잇는다)
-    CombatStart,        // 처음 근처에 적이 나타났을 때
-    PlayerHurt,         // 조종 중인 캐릭터가 처음 맞았을 때
-    HitsLanded,         // 조종 중인 캐릭터가 Count번 맞혔을 때
-    SkillAffordable,    // 처음 특성을 얻었을 때 = 레벨업 증강 카드를 처음 고른 뒤 (11/27, 이름은 에셋 호환으로 유지)
-    SkillUnlocked,      // Slot 칸이 열렸을 때
-    JailInRange,        // 감옥 앞에 서서 F 대상이 됐을 때
-    WallInRange,        // 막힌 벽 앞
-    AltarInRange,       // 회복 제단 앞
-    LeverInRange,       // 탈출구 레버 앞
-    CompanionJoined,    // 동료가 처음 합류했을 때
-    CompanionGrabbed,   // 동료가 적에게 붙잡혔을 때
-    CompanionDowned,    // 동료가 쓰러졌을 때
-    EscapeHoldStarted,  // 탈출구 버티기가 시작됐을 때
-    WayfinderGuide,     // 오래 헤매서 길잡이가 길 안내를 시작했을 때
-    BonesCollected,     // 처음 경험치를 얻었을 때 (11/26 뼈 재화 → 경험치, 이름은 에셋 호환으로 유지)
+    RunStart = 0,           // 던전에 들어와 카메라가 자리를 잡았을 때
+    After = 1,              // After에 적은 안내가 닫혔을 때 (안내를 차례로 잇는다)
+    CombatStart = 2,        // 처음 근처에 적이 나타났을 때
+    PlayerHurt = 3,         // 조종 중인 캐릭터가 처음 맞았을 때
+    HitsLanded = 4,         // 조종 중인 캐릭터가 Count번 맞혔을 때
+    SkillAffordable = 5,    // 처음 특성을 얻었을 때 = 레벨업 증강 카드를 처음 고른 뒤 (11/27, 이름은 에셋 호환으로 유지)
+    SkillUnlocked = 6,      // Slot 칸이 열렸을 때
+    JailInRange = 7,        // 감옥 앞에 서서 F 대상이 됐을 때
+    WallInRange = 8,        // 막힌 벽 앞
+    AltarInRange = 9,       // 회복 제단 앞
+    LeverInRange = 10,       // 탈출구 레버 앞
+    CompanionJoined = 11,    // 동료가 처음 합류했을 때
+    CompanionGrabbed = 12,   // 동료가 적에게 붙잡혔을 때
+    CompanionDowned = 13,    // 동료가 쓰러졌을 때
+    EscapeHoldStarted = 14,  // 탈출구 버티기가 시작됐을 때
+    WayfinderGuide = 15,     // 오래 헤매서 길잡이가 길 안내를 시작했을 때
+    BonesCollected = 16,     // 처음 경험치를 얻었을 때 (11/26 뼈 재화 → 경험치, 이름은 에셋 호환으로 유지)
 }

@@ -11,8 +11,8 @@ namespace BoneBreaker
     /// </summary>
     public class ResultScreen : MonoBehaviour
     {
-        private const string ClearedTitle = "탈출 성공";
-        private const string GameOverTitle = "게임 오버";
+        internal const string ClearedTitle = "ESCAPED";
+        internal const string GameOverTitle = "GAME OVER";
 
         [SerializeField] private GameFlow _flow;
         [Tooltip("화면 공통 스타일 (06.ScriptableObjects/UI/UITheme)")]
@@ -90,7 +90,7 @@ namespace BoneBreaker
             return true;
         }
 
-        // 결과 기록: 처치 · 도달 레벨 · 플레이 시간 · 구출한 동료. 연결된 기록만 채우고, 디버그 로그에도 같은 값을 남긴다 (JH40 완료 기준)
+        // 결과 기록: 처치 · 도달 레벨 · 플레이 시간 · 동료 점수(11/28, 구출한 동료 대신). 연결된 기록만 채우고, 디버그 로그에도 같은 값을 남긴다 (JH40 완료 기준)
         private RunSummary BuildSummary(RunState result)
         {
             RunSummary summary = RunSummary.Empty;
@@ -109,11 +109,17 @@ namespace BoneBreaker
                 summary.Level = Party.Player.Leveling.Level;
             }
 
-            DungeonLayout layout = FindFirstObjectByType<DungeonLayout>();   // 판이 끝날 때 한 번
-            summary.RescueTotal = layout != null ? layout.JailPoints.Count : 0;
-            summary.Rescued = Mathf.Clamp(Party.Members.Count - 1, 0, summary.RescueTotal);
+            // 동료 점수: 도적에게서 구한 횟수와 동료가 쓰러진 횟수로 매긴다 (CompanionScoreTracker, 판이 끝날 때 한 번 찾는다)
+            CompanionScoreTracker tracker = FindFirstObjectByType<CompanionScoreTracker>();
+            if (tracker != null && tracker.HadCompanions)
+            {
+                summary.CompanionRescues = tracker.Rescues;
+                summary.CompanionDowns = tracker.Downs;
+                summary.CompanionScore = tracker.Score;
+            }
 
-            Debug.Log($"[ResultScreen] {result}: 처치 {summary.Kills}, 시간 {summary.PlayTime}, 레벨 {summary.Level}, 구출 {summary.Rescued}/{summary.RescueTotal}", this);
+            Debug.Log($"[ResultScreen] {result}: 처치 {summary.Kills}, 시간 {summary.PlayTime}, 레벨 {summary.Level}, " +
+                      $"동료 점수 {summary.CompanionScore} (구출 {summary.CompanionRescues}, 쓰러짐 {summary.CompanionDowns})", this);
             return summary;
         }
     }

@@ -11,15 +11,12 @@ namespace BoneBreaker
     /// 11/26: 레벨에 따른 최대 체력·평타 피해 자동 성장은 뺐다. 성장은 능력치 강화(HeroUpgrades)·특성·스킬 해금으로 한다.
     /// 플레이어 프리팹을 고치지 않도록 PlayerSpawner가 만들 때 붙이고 Init한다.
     /// 스킬 포인트는 11/13 회의로 폐지되어 항상 0이다 (ILeveling 정리는 팀 요청 후).
+    /// 11/29 (송재현): 몸을 감싸던 레벨업 이펙트(VFX_Game_LevelUp)는 뺐다. 레벨업 연출은 LevelUpBurst(증강 카드 앞)가 맡는다.
     /// </summary>
     public sealed class PlayerLeveling : MonoBehaviour, ILeveling
     {
-        // 연출 값
-        private const float LevelUpVfxSeconds = 3f;
-
         private ExperienceData _data;
         private LevelTableData _table;
-        private GameObject _levelUpVfx;
 
         public int Level { get; private set; } = 1;
         /// <summary>지금 레벨 안에서 모은 경험치.</summary>
@@ -37,11 +34,10 @@ namespace BoneBreaker
 
         public event Action Changed;
 
-        public void Init(ExperienceData data, LevelTableData table, GameObject levelUpVfx)
+        public void Init(ExperienceData data, LevelTableData table)
         {
             _data = data;
             _table = table;
-            _levelUpVfx = levelUpVfx;
             if (_data == null)
             {
                 Debug.LogError($"[PlayerLeveling] {name}: ExperienceData가 없어 레벨이 오르지 않습니다.", this);
@@ -99,11 +95,6 @@ namespace BoneBreaker
         private void OnLeveledUp()
         {
             GameEvents.RaiseLevelChanged(Level);
-            if (_levelUpVfx != null)
-            {
-                GameObject vfx = Instantiate(_levelUpVfx, transform.position, Quaternion.identity, transform);
-                Destroy(vfx, LevelUpVfxSeconds);
-            }
 
             Debug.Log($"[PlayerLeveling] Lv. {Level} (특성 포인트 {TraitPoints})", this);
         }

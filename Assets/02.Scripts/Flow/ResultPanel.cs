@@ -6,7 +6,8 @@ namespace BoneBreaker
 {
     /// <summary>
     /// 결과 화면 공통 모양 (11/23). 게임 오버(던전 씬, ResultScreen)와 탈출 성공(엔딩 씬, EndingResultScreen)이 같은 판을 쓴다.
-    /// 어두운 막 위에 돌 테두리 판: 제목 · 한 줄 평 · 기록 네 칸(처치, 도달 레벨, 플레이 시간, 구출한 동료) · [다시 하기] [직업 선택].
+    /// 어두운 막 위에 돌 테두리 판: 제목 · 한 줄 평 · 기록 네 칸(처치, 도달 레벨, 플레이 시간, 동료 점수) · [다시 하기] [재선택] (11/29: 직업 선택 → 재선택).
+    /// 11/28: 구출한 동료 칸을 동료 점수(도움·동료 피격 비율로 매김)로 바꿨다. 점수 근거는 동료 점수 칸 이름 아래에 작게 적는다.
     /// 재료는 인게임 HUD와 같다 (테마의 HUD 톤: 돌 테두리·돌결 판·스킬 칸 테두리). 게임 오버 제목은 체력 구슬의 붉은색.
     /// 기록 칸은 차례로 떠오르며 숫자가 0부터 올라간다. 기록이 없는 칸은 "-"로 둔다.
     /// 모양은 UIKit 테마를 따르고, 실제 시간으로 움직인다 (시간이 멈춰 있어도 돈다). 값은 모두 연출 값이다.
@@ -19,18 +20,30 @@ namespace BoneBreaker
         private const float CountUpSeconds = 0.8f;
         private static readonly Vector2 PanelSize = new Vector2(1000f, 600f);
         private const float PanelScale = 1.3f;      // 화면에 띄우는 배율 (1300×780)
+        // 결말 글자 (판보다 먼저 혼자 뜬다. 연출 값)
+        private const float SplashSeconds = 1.8f;      // 결말 글자가 떠 있는 시간. 끝나면 판이 뜬다
+        private const float SplashStampSeconds = 0.25f;
+        private const float SplashFadeSeconds = 0.4f;
+        private const float SplashStartScale = 1.4f;
+        private static readonly Vector2 SplashSize = new Vector2(1100f, 330f);
+        private const float SplashRaise = 120f;         // 결말 글자(ESCAPED!·GAME OVER)를 화면 가운데보다 올리는 거리 (px)
+        private const float DividerBoneHeight = 24f;     // 부제 밑 뼈 구분선 굵기 (폭은 판의 60%)
         private static readonly Vector2 TileSize = new Vector2(190f, 110f);
-        private static readonly string[] TileLabels = { "처치", "도달 레벨", "플레이 시간", "구출한 동료" };
+        private static readonly string[] TileLabels = { "처치", "도달 레벨", "플레이 시간", "동료 점수" };
 
         private CanvasGroup _group;
         private Image _titleGlow;
         private Image _divider;
         private Text _title;
         private Text _subtitle;
+        private Text _scoreDetail;
         private readonly CanvasGroup[] _tiles = new CanvasGroup[TileCount];
         private readonly Text[] _values = new Text[TileCount];
         private RunSummary _summary;
         private float _shownAt = -1f;
+        private CanvasGroup _splashGroup;
+        private Image _splash;
+        private float _splashAt;
 
         /// <summary>parent 아래에 결과 판을 만든다 (처음엔 숨김). 버튼 동작은 부르는 쪽이 정한다.</summary>
         public static ResultPanel Create(Transform parent, UnityAction onRestart, UnityAction onClassSelect)
@@ -48,16 +61,28 @@ namespace BoneBreaker
             UIThemeData theme = UIKit.Theme;
             _summary = summary;
             _title.text = title;
-            // 탈출 성공은 금빛, 게임 오버는 체력 구슬의 붉은색. 제목 뒤 빛과 구분선도 같은 색
+            // 탈출 성공은 금빛, 게임 오버는 체력 구슬의 붉은색. 제목 뒤 빛도 같은 색
             Color tone = cleared ? theme.Accent : theme.HudRed;
             _title.color = tone;
             _titleGlow.color = new Color(tone.r, tone.g, tone.b, 0.22f);
-            _divider.color = new Color(tone.r, tone.g, tone.b, 0.5f);
+            // 뼈 구분선은 뼈색 그대로 둔다 (결과 색은 제목과 뒤 빛이 맡는다)
             _subtitle.text = Comment(summary, cleared);
+            // 동료 점수 근거를 칸 이름 아래에 작게 적는다
+            _scoreDetail.text = summary.CompanionScore >= 0
+                ? $"구출 {Mathf.Max(0, summary.CompanionRescues)}회 · 동료 쓰러짐 {Mathf.Max(0, summary.CompanionDowns)}회"
+                : string.Empty;
             UIKit.EnsureEventSystem();
             _group.gameObject.SetActive(true);
             _group.alpha = 0f;
-            _shownAt = Time.unscaledTime;
+            // 판보다 먼저 결말 글자(뼈 글자 그림)만 화면 가운데에 혼자 크게 띄운다. 그림이 없으면 판이 바로 뜬다
+            Sprite splash = Resources.Load<Sprite>(cleared ? "Word_EscapeSuccess_EN" : "Word_GameOver_EN");   // 영어 ESCAPED! / GAME OVER
+            _splash.sprite = splash;
+            // 결말 글자는 화면 가운데보다 위에 띄운다 (가운데면 낮아 보인다). ESCAPED!·GAME OVER 같은 높이
+            _splash.rectTransform.anchoredPosition = new Vector2(0f, SplashRaise);
+            _splashGroup.gameObject.SetActive(splash != null);
+            _splashGroup.alpha = 0f;
+            _splashAt = Time.unscaledTime;
+            _shownAt = Time.unscaledTime + (splash != null ? SplashSeconds : 0f);
             Refresh(0f);
         }
 
@@ -68,9 +93,30 @@ namespace BoneBreaker
                 return;
             }
 
+            AnimateSplash(Time.unscaledTime - _splashAt);
             float elapsed = Time.unscaledTime - _shownAt;
             _group.alpha = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, UIKit.Theme.PanelFadeSeconds));
-            Refresh(elapsed);
+            // 결말 글자가 떠 있는 동안은 보이지 않는 판의 버튼이 눌리지 않게
+            _group.blocksRaycasts = elapsed >= 0f;
+            Refresh(Mathf.Max(0f, elapsed));
+        }
+
+        // 크게 나타나 쿡 내려앉고, 잠시 머문 뒤 흐려진다 (그 뒤에 판이 뜬다)
+        private void AnimateSplash(float age)
+        {
+            if (!_splashGroup.gameObject.activeSelf)
+            {
+                return;
+            }
+
+            float stamp = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / SplashStampSeconds));
+            float fade = Mathf.Clamp01((age - (SplashSeconds - SplashFadeSeconds)) / SplashFadeSeconds);
+            _splashGroup.alpha = stamp * (1f - fade);
+            _splash.rectTransform.localScale = Vector3.one * Mathf.Lerp(SplashStartScale, 1f, stamp);
+            if (fade >= 1f)
+            {
+                _splashGroup.gameObject.SetActive(false);
+            }
         }
 
         // 칸이 차례로 떠오르고, 숫자는 0부터 올라간다
@@ -100,21 +146,26 @@ namespace BoneBreaker
                 case 2:
                     return string.IsNullOrEmpty(_summary.PlayTime) ? "-" : _summary.PlayTime;
                 default:
-                    return _summary.RescueTotal > 0 ? $"{Mathf.RoundToInt(_summary.Rescued * t)} / {_summary.RescueTotal}" : "-";
+                    return _summary.CompanionScore >= 0 ? $"{Mathf.RoundToInt(_summary.CompanionScore * t)}점" : "-";
             }
         }
 
         // 한 줄 평: 결과와 기록에 따라 고른다
         private static string Comment(RunSummary summary, bool cleared)
         {
+            string comment;
             if (cleared)
             {
-                return summary.RescueTotal > 0 && summary.Rescued >= summary.RescueTotal
-                    ? "모두 함께 던전을 빠져나왔다."
+                comment = summary.CompanionScore >= 70 ? "동료들과 손발을 맞춰 던전을 빠져나왔다."
+                    : summary.CompanionScore >= 0 ? "동료들과 함께 던전을 빠져나왔다."
                     : "살아서 던전을 빠져나왔다.";
             }
+            else
+            {
+                comment = summary.CompanionScore >= 0 ? "동료들과 함께 싸웠지만 쓰러졌다…" : "홀로 던전의 어둠에 쓰러졌다…";
+            }
 
-            return summary.Rescued > 0 ? "동료를 남겨 둔 채 쓰러졌다…" : "홀로 던전의 어둠에 쓰러졌다…";
+            return comment;
         }
 
         // 인게임 HUD와 같은 재료로 만든다: 미니맵의 돌 테두리 + 스킬바의 돌결 판,
@@ -130,6 +181,24 @@ namespace BoneBreaker
                 canvas.sortingOrder = SortingOrder;
                 UIKit.Stretch((RectTransform)canvas.transform);
             }
+
+            // 결말 글자용 캔버스: 판(_group)과 따로 두어 판이 숨어 있는 동안에도 보인다
+            Canvas splashCanvas = UIKit.CreateCanvas("ResultSplashCanvas", transform, SortingOrder + 1, out _splashGroup);
+            if (!splashCanvas.isRootCanvas)
+            {
+                splashCanvas.overrideSorting = true;
+                splashCanvas.sortingOrder = SortingOrder + 1;
+                UIKit.Stretch((RectTransform)splashCanvas.transform);
+            }
+
+            _splashGroup.blocksRaycasts = false;
+            _splashGroup.interactable = false;
+            Image splashShade = UIKit.CreateImage("Shade", _splashGroup.transform, UIKit.SoftGlow, new Color(0f, 0f, 0f, 0.6f));
+            UIKit.Place(splashShade.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, SplashSize * 1.4f);
+            _splash = UIKit.CreateImage("Word", _splashGroup.transform, null, Color.white);
+            _splash.preserveAspect = true;
+            UIKit.Place(_splash.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, SplashSize);
+            _splashGroup.gameObject.SetActive(false);
 
             Transform root = _group.transform;
 
@@ -148,7 +217,7 @@ namespace BoneBreaker
             _subtitle = UIKit.CreateText("Comment", box, string.Empty, theme.BodySize - 2, theme.SubText);
             UIKit.Place(_subtitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 128f), new Vector2(PanelSize.x - 60f, 44f));
 
-            _divider = UIKit.CreateDivider(box, PanelSize.x * 0.6f, 0.4f);
+            _divider = UIKit.CreateBoneDivider(box, DividerBoneHeight, PanelSize.x * 0.6f);   // 가는 색 줄 대신 타이틀 메뉴와 같은 뼈
             UIKit.Place(_divider.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 98f), _divider.rectTransform.sizeDelta);
 
             float gap = 26f;
@@ -161,7 +230,7 @@ namespace BoneBreaker
 
             float buttonGap = theme.ButtonSize2.x * 0.5f + 24f;
             UIKit.CreateButton("다시 하기", box, new Vector2(-buttonGap, -205f), onRestart);
-            UIKit.CreateButton("직업 선택", box, new Vector2(buttonGap, -205f), onClassSelect);
+            UIKit.CreateButton("재선택", box, new Vector2(buttonGap, -205f), onClassSelect);   // 11/29: 직업 선택 → 재선택
 
             _group.gameObject.SetActive(false);
         }
@@ -180,6 +249,13 @@ namespace BoneBreaker
 
             Text label = UIKit.CreateText("Label", tile.rectTransform, TileLabels[index], theme.BodySize - 6, theme.SubText);
             UIKit.Place(label.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -26f), new Vector2(TileSize.x + 20f, 34f));
+
+            // 마지막 칸(동료 점수)은 근거(도움·동료 피격)를 이름 밑에 한 줄 더 적는다
+            if (index == TileCount - 1)
+            {
+                _scoreDetail = UIKit.CreateText("Detail", tile.rectTransform, string.Empty, theme.SmallSize, theme.SubText);
+                UIKit.Place(_scoreDetail.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -54f), new Vector2(TileSize.x + 80f, 28f));
+            }
         }
     }
 }

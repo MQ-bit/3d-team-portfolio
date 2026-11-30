@@ -18,9 +18,7 @@ MonoBehaviour:
   _cost: 2
   _choiceIndex: 0
   _displayName: "\uC0DD\uBA85 \uD761\uC218"
-  _description: "\uC2E4\uC81C \uD53C\uD574 \uB300\uBE44 \uD68C\uBCF5\uB960 10% \u2192
-    13%, \uC2DC\uC804\uB2F9 \uD68C\uBCF5 \uC0C1\uD55C \uCD5C\uB300 \uCCB4\uB825\uC758
-    17% \u2192 20%."
+  _description: "\uBC1C\uB3C4 \uBCA0\uAE30\uB85C \uD68C\uBCF5\uD558\uB294 \uC591\uC774 \uB298\uC5B4\uB09C\uB2E4. \uC900 \uD53C\uD574\uC758 10% \u2192 13%, \uD55C \uBC88\uC5D0 \uCD5C\uB300 \uCCB4\uB825\uC758 17% \u2192 20%\uAE4C\uC9C0."
   _modifiers:
   - Slot: 4
     Key: LifestealRate

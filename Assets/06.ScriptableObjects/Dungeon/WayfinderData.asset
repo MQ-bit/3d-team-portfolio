@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: WayfinderData
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.WayfinderData
   _checkInterval: 1
-  _progressStepMeters: 4
+  _progressStepMeters: 15
   _lostSeconds: 40
   _guideBeyondMeters: 8
   _minGuideMeters: 6

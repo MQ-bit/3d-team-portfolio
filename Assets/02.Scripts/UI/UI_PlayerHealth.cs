@@ -13,14 +13,15 @@ public class UI_PlayerHealth : MonoBehaviour
     private const float RefreshInterval = 0.25f;
 
     // ---- 맞았을 때 연출 (게임플레이 수치 아님)
-    private const float GhostHoldSeconds = 0.35f;   // 줄어든 부분이 그대로 머무는 시간
-    private const float GhostSpeed = 0.5f;          // 그 뒤 따라 줄어드는 속도 (초당 비율)
     private const float HitFlashSeconds = 0.25f;    // 맞은 순간 테두리가 붉게 번쩍이는 시간
     private const float LowHealthRatio = 0.3f;      // 이 비율 아래면 테두리가 붉게 깜박인다
     private const float LowPulseSpeed = 5f;
     private static readonly Color GhostColor = new(1f, 0.72f, 0.55f, 0.9f);
     private static readonly Color HitRimColor = new(1f, 0.30f, 0.26f, 1f);
-    private static readonly Color RecoverySurfaceColor = new(0.86f, 0.14f, 0.19f);
+    private static readonly Color RecoverySurfaceColor = new(0.74f, 0.12f, 0.15f);   // 체력 액체 빨강에 맞춘 수면 색
+    // 구슬 % 글자 색: 경험치 바 레벨 글자(ExpBarOverlay)와 같은 뼈색·검은 윤곽. 11/28: 체력 구슬은 %를 띄우지 않고 자원 구슬만 쓴다
+    internal static readonly Color PercentColor = new(0.84f, 0.79f, 0.68f, 1f);
+    internal static readonly Color PercentOutlineColor = new(0f, 0f, 0f, 0.8f);
 
     [SerializeField] private UI_HealthGauge _gauge;
 
@@ -32,8 +33,8 @@ public class UI_PlayerHealth : MonoBehaviour
     private Image _rim;
     private Color _rimColor;
     private float _lastFill = -1f;
-    private float _ghostHoldUntil;
     private float _flashUntil;
+    private float _lastHealthRatio = -1f;
 
     private void Awake()
     {
@@ -50,9 +51,12 @@ public class UI_PlayerHealth : MonoBehaviour
             _ghost.color = GhostColor;
             _ghost.transform.SetAsFirstSibling();
             _refill = new UI_OrbRefill(_fill);
+            _refill.AddWaveLayer(_ghost);
             _gauge.SmoothRecovery = true;
         }
     }
+
+    private void OnDestroy() => _refill?.Dispose();
 
     private void OnEnable()
     {
@@ -73,6 +77,7 @@ public class UI_PlayerHealth : MonoBehaviour
             _current = controlled;
             _gauge.Bind(controlled.GetComponent<IHealth>());
             _lastFill = -1f;
+            _lastHealthRatio = -1f;   // 조종 캐릭터가 바뀐 비율 차이를 회복으로 보지 않게
             if (_refill != null)
             {
                 _refill.Reset();
@@ -91,22 +96,21 @@ public class UI_PlayerHealth : MonoBehaviour
 
         float now = Time.unscaledTime;
         float fill = _fill.fillAmount;
-        if (_lastFill >= 0f && fill < _lastFill - 0.002f)
+        // 피격·회복은 채움이 아니라 실제 체력으로 판단한다 (채움은 여러 프레임에 걸쳐 흘러내리므로 매 프레임 다시 걸린다)
+        IHealth target = _gauge.Health;
+        float healthRatio = target != null && !(target is Object dead && dead == null) && target.Max > 0f ? target.Current / target.Max : -1f;
+        if (_lastHealthRatio >= 0f && healthRatio >= 0f && healthRatio < _lastHealthRatio - 0.0005f)
         {
-            _ghostHoldUntil = now + GhostHoldSeconds;
             _flashUntil = now + HitFlashSeconds;
         }
 
+        // 11/28: 체력이 바뀔 때 %는 띄우지 않는다. 액체가 줄고 차는 연출(채움·수면)과 맞을 때 테두리 번쩍임만 남긴다
+        _lastHealthRatio = healthRatio;
+
+        // 잔상을 남기지 않는다 (자원 구슬과 같다): 남기면 수면 위에 밝은 층이 따로 떠 보인다. 액체가 부드럽게 내려가는 것으로 충분
+        _ghost.fillAmount = fill;
         _refill.Update(_lastFill >= 0f ? _lastFill : fill, RecoverySurfaceColor);
         _lastFill = fill;
-        if (_ghost.fillAmount < fill)
-        {
-            _ghost.fillAmount = fill;
-        }
-        else if (now >= _ghostHoldUntil)
-        {
-            _ghost.fillAmount = Mathf.MoveTowards(_ghost.fillAmount, fill, GhostSpeed * Time.unscaledDeltaTime);
-        }
 
         if (_rim != null)
         {

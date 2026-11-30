@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SFX_Skill_Orb_Explode
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
   _clips:
-  - {fileID: 8300000, guid: 97bc2606f0bb4815aa7621919b11d9dd, type: 3}
+  - {fileID: 8300000, guid: 1b38d32d68284a7686befebc40853a84, type: 3}
   _category: 1
   _priority: 2
   _volume: 1

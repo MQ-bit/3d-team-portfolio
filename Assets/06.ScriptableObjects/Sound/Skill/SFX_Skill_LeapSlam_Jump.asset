@@ -13,15 +13,15 @@ MonoBehaviour:
   m_Name: SFX_Skill_LeapSlam_Jump
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.SoundCue
   _clips:
-  - {fileID: 8300000, guid: 0b07374ec58f434cb04a3aca92fce566, type: 3}
+  - {fileID: 8300000, guid: 011cfb044f4e40a89fb0962b2895157d, type: 3}
   _category: 1
   _priority: 2
-  _volume: 0.6
+  _volume: 0.85
   _pitchVariation: 0.03
   _minInterval: 0.3
   _maxConcurrent: 1
   _is2D: 0
-  _maxDistance: 25
+  _maxDistance: 30
   _loop: 0
   _duck: 0
   _playerOnly: 0
