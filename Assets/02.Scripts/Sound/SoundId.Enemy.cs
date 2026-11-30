@@ -28,6 +28,7 @@ namespace BoneBreaker
         public const string Enemy_RescueKick = nameof(Enemy_RescueKick);                 // F 구출 발차기가 Rogue에 닿음
         public const string Enemy_GrabRelease = nameof(Enemy_GrabRelease);               // 붙잡기가 풀려 Rogue가 튕겨 나감
         public const string Enemy_WizardBoltImpact = nameof(Enemy_WizardBoltImpact);     // 마법탄이 벽·대상에 맞아 터짐
+        public const string Enemy_MinionChatter = nameof(Enemy_MinionChatter);   // 11/30 잡몹 불평 말풍선: 해골 턱 딱딱 + 투덜 (직접 만든 것)
         public const string Enemy_WizardPossess = nameof(Enemy_WizardPossess);           // 버프 혼령이 적에게 스며듦
         public const string World_Break = nameof(World_Break);
     }

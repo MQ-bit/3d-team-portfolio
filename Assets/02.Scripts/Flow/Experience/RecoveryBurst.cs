@@ -27,6 +27,9 @@ namespace BoneBreaker
                 return;
             }
 
+            // 11/30: 회복 소리 (제단 회복과 같은 소리)
+            SoundManager.Play(SoundId.Gimmick_Heal, target.position);
+
             var root = new GameObject("RecoveryBurst");
             root.transform.SetParent(target, false);
             Object.Destroy(root, Seconds + 0.6f);

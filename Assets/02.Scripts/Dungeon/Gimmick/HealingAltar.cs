@@ -16,6 +16,12 @@ namespace BoneBreaker
         // 연출 값
         private const string PromptText = "회복 제단 밝히기";
         private const float TickSeconds = 0.25f;
+        // 회복 반복음 (연출 값)
+        private const float HealQuietSeconds = 0.6f;     // 이만큼 회복이 없으면 끈다 (회복 틱 0.25초보다 넉넉히)
+        private const float HealFadeInSeconds = 0.6f;
+        private const float HealFadeOutSeconds = 0.8f;
+        private float _lastHealedAt = float.NegativeInfinity;
+        private SoundHandle _healLoop;
         private const float HeightTolerance = 1.5f;   // 같은 층으로 볼 높이 차 (판정 여유값)
         private const int RingSegments = 64;
         private const float RingHeight = 0.06f;
@@ -105,6 +111,8 @@ namespace BoneBreaker
                 _interactArea.enabled = false;
             }
 
+            // 11/30: 촛불이 차례로 붙으며 켜지는 소리
+            SoundManager.Play(SoundId.Gimmick_AltarOn, transform.position);
             StartCoroutine(Run());
         }
 
@@ -158,14 +166,18 @@ namespace BoneBreaker
                     if (HealParty(_data.AltarHealPerSecond * TickSeconds))
                     {
                         _flash = HealFlash;
+                        _lastHealedAt = Time.time;
                     }
                 }
+
+                UpdateHealSound();
 
                 t += Time.deltaTime;
                 yield return null;
             }
 
             HealingNow.Remove(this);
+            StopHealSound();
 
             // 촛불이 차례로 꺼지고 원이 흐려지며 사라진다
             for (float f = 0f; f < FadeSeconds; f += Time.deltaTime)
@@ -189,7 +201,35 @@ namespace BoneBreaker
             }
         }
 
-        private void OnDisable() => HealingNow.Remove(this);
+        private void OnDisable()
+        {
+            HealingNow.Remove(this);
+            StopHealSound();
+        }
+
+        // 11/30 소리: 원 안에서 실제로 체력이 차는 동안만 회복 기운이 은은하게 이어진다.
+        // 다 차거나 원을 나가 HealQuietSeconds 동안 회복이 없으면 서서히 사라진다 (연출 값)
+        private void UpdateHealSound()
+        {
+            bool healing = Time.time - _lastHealedAt < HealQuietSeconds;
+            if (healing && !_healLoop.IsValid)
+            {
+                _healLoop = SoundManager.PlayLoop(SoundId.Gimmick_HealLoop, gameObject, HealFadeInSeconds);
+            }
+            else if (!healing)
+            {
+                StopHealSound();
+            }
+        }
+
+        private void StopHealSound()
+        {
+            if (_healLoop.IsValid)
+            {
+                SoundManager.Stop(_healLoop, HealFadeOutSeconds);
+                _healLoop = default;
+            }
+        }
 
         // 원 안의 살아 있는 파티원을 회복한다. 누군가 실제로 회복됐으면 true
         private bool HealParty(float amount)

@@ -34,5 +34,16 @@ namespace BoneBreaker
         // 습격 방 알림 (RaidWaveBanner)
         public const string Gimmick_RaidWave = nameof(Gimmick_RaidWave);           // 무리 등장 뿔피리 (Freesound #392180)
         public const string Gimmick_RaidWaveClear = nameof(Gimmick_RaidWaveClear); // 무리 막음 종 (Kenney Impact impactBell_heavy_000)
+
+        // 동료 말풍선·궁극기 요청 (SoundEventBridge.OnSpoke, UltimateRequestPrompt). 직접 만든 소리
+        public const string UI_Speech = nameof(UI_Speech);             // 동료가 말할 때 웅얼 두 음절
+        public const string UI_SpeechAlert = nameof(UI_SpeechAlert);   // 급한 "도와줘!" — 같은 목소리로 빠르게 세 번
+        public const string UI_UltRequest = nameof(UI_UltRequest);     // 궁극기 요청: 차오름 → 밝은 종 두 번
+
+        // 맵 기믹 (HealingAltar·RecoveryBurst·JailSeal)
+        public const string Gimmick_AltarOn = nameof(Gimmick_AltarOn);     // 회복 제단 켜짐: 촛불이 차례로 붙음 (Freesound #370362) + 따뜻한 울림
+        public const string Gimmick_HealLoop = nameof(Gimmick_HealLoop);   // 제단 원 안에서 체력이 차는 동안 이어지는 회복 기운 (직접 만든 4초 반복)
+        public const string Gimmick_Heal = nameof(Gimmick_Heal);           // 증강 회복처럼 한 번 회복될 때 (같은 소리를 짧게)
+        public const string Gimmick_SealBreak = nameof(Gimmick_SealBreak); // 감옥 봉인이 깨질 때 (직접 만든 것 + Kenney 유리)
     }
 }
