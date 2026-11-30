@@ -544,6 +544,19 @@ public class UI_Tutorial : MonoBehaviour
         // 길잡이가 있으면 그 빛이 플레이어 곁에 나타나 안내를 말한다 (글 한 줄이 빛 옆에 뜬다. 제목·키 모양은 화면을 가려서 띄우지 않는다)
         Wayfinder.Current?.BeginNarration();
         _card.Show(BoldKeys(hint.Body));
+        SoundManager.Play(SoundId.UI_HintShow);
+    }
+
+    // 안내에 적힌 키를 눌러 해냈을 때 (시간이 지나 저절로 사라질 때는 소리를 내지 않는다, 11/30)
+    private void MarkActionDone()
+    {
+        if (_actionDone)
+        {
+            return;
+        }
+
+        _actionDone = true;
+        SoundManager.Play(SoundId.UI_HintDone);
     }
 
     // 11/29 (송재현): 안내 문장 속 조작 키(WASD·Space·Shift·좌클릭·Q 등 한 글자 키)를 강조한다.
@@ -576,7 +589,7 @@ public class UI_Tutorial : MonoBehaviour
         // 지도 안내(M): 지도가 열리면 게임이 멈춰 키 입력을 세지 못하므로, 지도가 열린 것을 해낸 것으로 본다 (11/29)
         if (!_actionDone && MinimapView.IsFullMapOpen && WaitsForKey(Key.M))
         {
-            _actionDone = true;
+            MarkActionDone();
         }
 
         // 다른 창이 게임을 멈춘 동안은 시간도 입력도 세지 않는다
@@ -588,7 +601,7 @@ public class UI_Tutorial : MonoBehaviour
         _shownSeconds += Time.unscaledDeltaTime;
         if (!_actionDone && AnyKeyPressed())
         {
-            _actionDone = true;
+            MarkActionDone();
         }
 
         // 해냈으면(키를 눌렀으면) 조금 읽을 시간을 준 뒤 닫는다

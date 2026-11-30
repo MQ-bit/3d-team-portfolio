@@ -158,12 +158,35 @@ public sealed class UI_InteractionPrompt : MonoBehaviour
         _completeFlash = Mathf.MoveTowards(_completeFlash, 0f, dt * 4f);
         _ringFill.color = Color.Lerp(RingFill, RingFull, _completeFlash);
         _lastProgress = progress;
+        PlayHoldTick(progress, interaction.transform.position);
 
         // 누르는 동안 키가 살짝 눌려 들어간다
         float pressed = progress > 0f ? 0.92f : 1f;
         float scale = Mathf.Lerp(PopScale, 1f, 1f - (1f - _alpha) * (1f - _alpha));
         _root.localScale = Vector3.one * scale;
         _key.localScale = Vector3.one * Mathf.MoveTowards(_key.localScale.x, pressed, dt * 3f);
+    }
+
+    // 11/30 소리: 길게 누르는 동안 게이지가 1/3 찰 때마다 삐걱, 갈수록 조금 높게 (누르는 시간이 대상마다 달라도 칸 수는 같다).
+    // 다 채운 순간은 감옥·레버·벽이 자기 소리를 낸다
+    private const int HoldTickCount = 3;
+    private int _holdStep = -1;
+
+    private void PlayHoldTick(float progress, Vector3 position)
+    {
+        if (progress <= 0f)
+        {
+            _holdStep = -1;
+            return;
+        }
+
+        int step = Mathf.Min(HoldTickCount - 1, Mathf.FloorToInt(progress * HoldTickCount));
+        if (step > _holdStep && progress < 0.999f)
+        {
+            _holdStep = step;
+            float pitch = 1f + 0.09f * step;
+            SoundManager.PlayTuned(SoundId.UI_HoldTick, position, null, pitch, 1f);
+        }
     }
 
     // ── 위치 ──

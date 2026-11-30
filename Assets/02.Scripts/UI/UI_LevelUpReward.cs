@@ -50,6 +50,8 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
         public Vector2 Position;
         public Option Option;
         public float Hover;   // 0~1, 마우스를 올리면 부드럽게 차오른다
+        public bool Sounded;  // 11/30 소리: 떠오르는 소리를 냈는지
+        public bool WasHovered;
     }
 
     // 연출 파라미터 (게임플레이 수치 아님)
@@ -610,6 +612,7 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
                 _picked = card;
                 _pickedAt = Time.unscaledTime;
                 _group.interactable = false;
+                SoundManager.Play(SoundId.UI_RewardPick);
             }
         };
     }
@@ -771,6 +774,19 @@ internal sealed class UI_LevelUpReward : MonoBehaviour
             float t = Mathf.Clamp01((age - i * StaggerSeconds) / EnterSeconds);
             float eased = Mathf.SmoothStep(0f, 1f, t);
             bool hovered = _group.interactable && card.Click.IsHovered;
+            // 카드가 한 장씩 떠오를 때, 마우스를 새로 올릴 때 소리 (11/30)
+            if (!card.Sounded && age >= i * StaggerSeconds)
+            {
+                card.Sounded = true;
+                SoundManager.Play(SoundId.UI_RewardOpen);
+            }
+
+            if (hovered && !card.WasHovered)
+            {
+                SoundManager.Play(SoundId.UI_RewardHover);
+            }
+
+            card.WasHovered = hovered;
             card.Hover = Mathf.MoveTowards(card.Hover, hovered ? 1f : 0f, Time.unscaledDeltaTime / HoverSeconds);
             // 등장: 아래에서 올라오며 조금 커지고, 위쪽 선이 가운데에서 양옆으로 펼쳐진다
             card.Group.alpha = eased * (anyHovered && !hovered ? OthersDimAlpha : 1f);

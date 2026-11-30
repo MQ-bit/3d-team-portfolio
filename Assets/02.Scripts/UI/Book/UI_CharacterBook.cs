@@ -287,6 +287,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         TimeControl.Set(this, 0f);
         _canvas.gameObject.SetActive(true);
         BuildPages();
+        SoundManager.Play(SoundId.UI_BookOpen);
     }
 
     private void Close()
@@ -302,6 +303,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
             _canvas.gameObject.SetActive(false);
         }
 
+        SoundManager.Play(SoundId.UI_BookClose);
         TimeControl.Release(this);
         _body = null;
     }
@@ -350,6 +352,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
             BuildPages();
         }
 
+        SoundManager.Play(SoundId.UI_BookPage);
         if (!_turn.TryTurn(forward, ShowNext))
         {
             ShowNext();

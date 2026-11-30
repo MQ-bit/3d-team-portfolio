@@ -333,6 +333,8 @@ namespace BoneBreaker
                 _sharedMusicB = CreateMusicSource("Music B");
                 _sharedUi = CreateMusicSource("UI (persistent)");
                 _sharedUi.loop = false;
+                // 11/30: 일시정지 메뉴가 AudioListener.pause로 모든 소리를 멈춰도 메뉴 소리(클릭·열고 닫기·설정 막대)는 들리게 한다
+                _sharedUi.ignoreListenerPause = true;
                 _sharedMusicCurrent = _sharedMusicA;
                 _sharedMusicId = null;
                 _sharedMusicBoost = 1f;
