@@ -40,6 +40,8 @@ namespace BoneBreaker
         Pull,
         /// <summary>바깥쪽으로 밀어냄 (충격파, 돌진).</summary>
         Push,
+        /// <summary>끌림 면역(PullImmune)까지 무시하는 끌어당김 (메이지 궁극기 블랙홀, 11/30 핫픽스).</summary>
+        ForcedPull,
     }
 
     /// <summary>끌어당김(심판의 폭풍)과 밀어내기(충격파).</summary>

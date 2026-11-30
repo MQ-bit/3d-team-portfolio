@@ -33,7 +33,7 @@ MonoBehaviour:
     - 8
   - Key: Windup
     Values:
-    - 0.5
+    - 0.25
   - Key: KnockbackDistance
     Values:
     - 7

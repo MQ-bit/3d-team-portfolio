@@ -145,7 +145,8 @@ public class GravityPull : MonoBehaviour
 
             float strength = 1f - Mathf.Clamp01(distance / _radius);
             float step = Mathf.Min(_maxSpeed * Mathf.Lerp(0.25f, 1f, strength) * seconds, distance - StopDistance);
-            displaceable.Displace(toCenter / distance, step, seconds, DisplaceKind.Pull);
+            // 궁극기라 끌림 면역인 특수 몬스터(브루트)도 끌어당긴다 (11/30 핫픽스)
+            displaceable.Displace(toCenter / distance, step, seconds, DisplaceKind.ForcedPull);
             _tugEnds[target] = now + seconds;
             if (_visual != null)
             {
