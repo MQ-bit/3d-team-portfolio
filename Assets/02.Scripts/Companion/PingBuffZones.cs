@@ -24,7 +24,6 @@ namespace BoneBreaker
         private const float RippleSeconds = 1.8f;      // 연출값: 물결 한 번의 길이
         private const float LineWidth = 0.05f;         // 연출값
         private const float MoveRippleRadius = 2.5f;   // 연출값: 이동 핑에 모이는 물결의 시작 반경
-        private const float WideZoneFade = 0.45f;      // 연출값: 위험 핑(12m)처럼 넓은 공간은 방 전체가 물들지 않게 더 옅게
 
         private sealed class Zone
         {
@@ -126,7 +125,7 @@ namespace BoneBreaker
             }
 
             Color color = PingNames.ColorOf(ping.Type);
-            float fade = Mathf.Lerp(0.4f, 1f, ping.Strength(now)) * (ping.Type == PingType.Avoid ? WideZoneFade : 1f);
+            float fade = Mathf.Lerp(0.4f, 1f, ping.Strength(now));
             Vector3 center = ping.Point;   // 찍은 땅 자리에 고정 (대상을 따라가지 않는다)
             center.y += GroundOffset;
 

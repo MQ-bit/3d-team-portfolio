@@ -25,7 +25,7 @@ MonoBehaviour:
   _pingSnapRadius: 1.5
   _pingMergeDistance: 2
   _pingConflictDistance: 3
-  _maxAreaPings: 2
+  _maxAreaPings: 1
   _pingSafeSeconds: 2
   _pingSafeRadius: 3
   _pingArriveDistance: 3

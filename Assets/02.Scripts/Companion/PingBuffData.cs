@@ -35,8 +35,9 @@ namespace BoneBreaker
         [Range(0f, 1f)] public float AvoidSpeedBonus = 0.1f;
         [Tooltip("가안. 움직이는 방향과 '핑에서 멀어지는 방향'의 차이가 이 각도(도) 안이면 반대쪽으로 움직이는 것으로 본다")]
         [Range(0f, 90f)] public float AvoidAngle = 60f;
-        [Tooltip("가안. 핑에서 이 거리(m) 안에 있을 때만 버프를 준다 (멀리서 아무 데나 걸어도 빨라지지 않게)")]
-        [Min(0f)] public float AvoidRange = 12f;
+        [Tooltip("가안. 핑에서 이 거리(m) 안에 있을 때만 버프를 준다 (멀리서 아무 데나 걸어도 빨라지지 않게). " +
+                 "바닥 표시도 이 크기다. 11/30 12 → 5 (다른 핑 크기에 맞춤)")]
+        [Min(0f)] public float AvoidRange = 5f;
 
         [Header("상태 효과 (수명·확인·발밑 고리 연출)")]
         [Tooltip("이동 핑 쪽으로 움직이는 동안 파티에게 건다")]
