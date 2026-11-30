@@ -12,10 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 50a19c10904a45738107012a5a1e3701, type: 3}
   m_Name: CompanionScore
   m_EditorClassIdentifier: Assembly-CSharp::BoneBreaker.CompanionScoreData
-  SampleInterval: 0.5
-  GuardRadius: 8
-  AbandonRadius: 18
-  DangerWindow: 3
-  DangerWeight: 4
+  HelpWindow: 4
   RescueBonus: 5
-  DownPenalty: 5
+  DownPenalty: 10
