@@ -35,6 +35,9 @@ namespace BoneBreaker
         private const float JailBreakDelay = Jail.UnlockSeconds - 0.06f;
         private const float CollapseSeconds = 0.45f;
         private const float ShardSeconds = 1.1f;
+        private const float StrikeSeconds = 0.3f;      // 맞은 뒤 흔들림·번쩍임이 가라앉는 시간
+        private const float StrikeShake = 0.05f;       // 세게(1) 맞았을 때 돌이 흔들리는 폭 (m)
+        private const float StreakSeconds = 0.12f;     // 빛줄기가 보이는 시간
 
         private static Material _stone;
         private static Material _rune;
@@ -59,6 +62,10 @@ namespace BoneBreaker
         private bool _released;
         private float _releasedAt;
         private float _seed;
+        private float _strikeAt = -10f;
+        private float _strikeStrength;
+        private LineRenderer _streak;
+        private float _streakAt = -10f;
 
         /// <summary>감옥 문 앞에 봉인석과 결계를 단다 (Jail.Awake가 부른다). 이미 있으면 그대로 둔다.</summary>
         public static void Attach(Jail jail, Transform bars)
@@ -110,6 +117,28 @@ namespace BoneBreaker
             JailSeal seal = go.AddComponent<JailSeal>();
             seal.Build(scale, bars);
             return seal;
+        }
+
+        /// <summary>수정 자리 (월드). 부수는 동작이 이곳을 겨눈다.</summary>
+        public Vector3 CrystalPosition => _crystal != null ? _crystal.position : transform.position;
+
+        /// <summary>
+        /// 봉인석을 한 번 때렸다 (11/30, 플레이어가 부수는 동작 중에 부른다). 돌이 흔들리고 수정·문양이 번쩍인다.
+        /// from이 있으면 그 자리에서 수정까지 빛줄기를 잠깐 긋는다 (화살·마법). 아직 깨지지 않았을 때만.
+        /// </summary>
+        public void Strike(float strength, Vector3? from = null)
+        {
+            if (_released)
+            {
+                return;
+            }
+
+            _strikeAt = Time.unscaledTime;
+            _strikeStrength = Mathf.Clamp01(strength);
+            if (from.HasValue)
+            {
+                ShowStreak(from.Value);
+            }
         }
 
         /// <summary>달아오르기 시작해 delay초 뒤에 풀린다 (이미 시작했으면 무시).</summary>
@@ -166,12 +195,63 @@ namespace BoneBreaker
             // 평소: 수정이 천천히 돌며 오르내리고, 문양·결계가 숨 쉬듯 빛난다. 풀리기 직전: 봉인석이 떨리고 깜빡이며 달아오른다
             float pulse = 0.75f + 0.25f * Mathf.Sin(now * 1.5f + _seed);
             float flicker = heat > 0f ? 0.65f + 0.35f * Mathf.Sin(now * 48f) : 1f;
+            float strike = _strikeStrength * StrikeFadeAt(now);   // 맞은 직후 흔들림·번쩍임 (Strike)
+            float hot = Mathf.Max(heat * heat, strike * 0.8f);
             _crystal.localPosition = new Vector3(0f, CrystalHeight + Mathf.Sin(now * 1.2f + _seed) * 0.05f, 0f);
             _crystal.localRotation = Quaternion.Euler(0f, now * (40f + heat * 400f), 0f) * Quaternion.Euler(45f, 0f, 45f);
-            _stoneBody.localPosition = _stoneRest + new Vector3(Mathf.Sin(now * 87f), 0f, Mathf.Sin(now * 113f)) * (0.015f * heat);
-            Paint(_runes, Color.Lerp(RuneIdle * pulse, RuneHot, heat * heat) * flicker);
-            Paint(_barrierRenderer, Color.Lerp(BarrierIdle * (0.8f + 0.2f * pulse), new Color(0.9f, 0.7f, 1f, 0.9f), heat) * flicker);
-            _glow.intensity = Mathf.Lerp(IdleLight * pulse, 5f, heat) * flicker;
+            _stoneBody.localPosition = _stoneRest + new Vector3(Mathf.Sin(now * 87f), 0f, Mathf.Sin(now * 113f)) * (0.015f * heat + StrikeShake * strike);
+            Paint(_runes, Color.Lerp(RuneIdle * pulse, RuneHot, hot) * flicker);
+            Paint(_barrierRenderer, Color.Lerp(BarrierIdle * (0.8f + 0.2f * pulse), new Color(0.9f, 0.7f, 1f, 0.9f), Mathf.Max(heat, strike * 0.6f)) * flicker);
+            _glow.intensity = Mathf.Lerp(IdleLight * pulse, 5f, Mathf.Max(heat, strike)) * flicker;
+            UpdateStreak(now);
+        }
+
+        private float StrikeFadeAt(float now)
+        {
+            return Mathf.Clamp01(1f - (now - _strikeAt) / StrikeSeconds);
+        }
+
+        // 화살·마법이 수정에 꽂히는 빛줄기 (선 하나, 처음 쓸 때 만든다)
+        private void ShowStreak(Vector3 from)
+        {
+            if (_streak == null)
+            {
+                var go = new GameObject("StrikeStreak");
+                go.transform.SetParent(transform, false);
+                _streak = go.AddComponent<LineRenderer>();
+                _streak.sharedMaterial = _mote;
+                _streak.positionCount = 2;
+                _streak.useWorldSpace = true;
+                _streak.numCapVertices = 2;
+                _streak.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _streak.receiveShadows = false;
+            }
+
+            _streak.SetPosition(0, from);
+            _streak.SetPosition(1, _crystal.position);
+            _streak.enabled = true;
+            _streakAt = Time.unscaledTime;
+        }
+
+        private void UpdateStreak(float now)
+        {
+            if (_streak == null || !_streak.enabled)
+            {
+                return;
+            }
+
+            float fade = 1f - (now - _streakAt) / StreakSeconds;
+            if (fade <= 0f)
+            {
+                _streak.enabled = false;
+                return;
+            }
+
+            var color = new Color(0.85f, 0.65f, 1f, fade);
+            _streak.startColor = color * new Color(1f, 1f, 1f, 0.3f);
+            _streak.endColor = color;
+            _streak.startWidth = 0.04f * fade;
+            _streak.endWidth = 0.12f * fade;
         }
 
         // 봉인이 풀리는 순간: 수정이 깨지고 빛이 번쩍인다
@@ -179,6 +259,11 @@ namespace BoneBreaker
         {
             _released = true;
             _releasedAt = Time.unscaledTime;
+            if (_streak != null)
+            {
+                _streak.enabled = false;
+            }
+
             _stoneBody.localPosition = _stoneRest;
             _burst.Play();
             _crystal.gameObject.SetActive(false);

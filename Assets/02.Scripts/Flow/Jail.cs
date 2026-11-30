@@ -109,8 +109,22 @@ namespace BoneBreaker
                 _interactArea.enabled = false;
             }
 
-            Unlocking?.Invoke(this);
-            StartCoroutine(OpenAfterUnlock());
+            // 11/30: 바로 깨지지 않고 플레이어가 직업에 맞는 동작으로 봉인석을 부순다 (그동안 다른 행동은 못 한다).
+            // 타격 순간 봉인석이 바로 깨지고 창살이 열린다
+            var seal = JailSeal.Of(this);
+            if (seal == null)
+            {
+                Unlocking?.Invoke(this);
+                StartCoroutine(OpenAfterUnlock(UnlockSeconds));
+                return;
+            }
+
+            StartCoroutine(SealBreakAction.Play(user, seal, () =>
+            {
+                seal.Break(0f);
+                Unlocking?.Invoke(this);   // 봉인은 이미 깨지는 중이라 다시 달아오르지 않는다
+                StartCoroutine(OpenAfterUnlock(0f));
+            }));
         }
 
         /// <summary>
@@ -130,13 +144,17 @@ namespace BoneBreaker
             }
 
             Unlocking?.Invoke(this);
-            StartCoroutine(OpenAfterUnlock());
+            StartCoroutine(OpenAfterUnlock(UnlockSeconds));
         }
 
         // 봉인석이 깨지는 순간 창살이 열리고 동료가 합류한다. 봉인석 연출과 맞추려고 실제 시간으로 기다린다
-        private IEnumerator OpenAfterUnlock()
+        private IEnumerator OpenAfterUnlock(float wait)
         {
-            yield return new WaitForSecondsRealtime(UnlockSeconds);
+            if (wait > 0f)
+            {
+                yield return new WaitForSecondsRealtime(wait);
+            }
+
             // 막힌 벽과 같은 연출로 창살만 위로 올린다. 지나갈 만큼 올라가면 길을 연다 (GateBars)
             // 감옥 벽은 안의 동료를 가리면 반투명해져서, 벽 꼭대기에서 자르면 벽 속으로 올라간 창살이 비쳐 보인다 (11/27).
             // 문 구멍 위쪽 선(창살 꼭대기)에서 잘라 창살이 문 위로 빨려 들어가 사라지게 한다
