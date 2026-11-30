@@ -1,6 +1,5 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
@@ -10,7 +9,7 @@ namespace BoneBreaker
     /// 던전 시작 연출 (11/29 송재현). 판이 시작되면 먼저 탈출구를 높이서 비춘 뒤, 카메라가 내려오며 플레이어 자리로 날아와 평소 카메라로 넘긴다.
     /// 카메라 스크립트(CameraRig의 CameraMove·PartyCameraPullback)는 고치지 않는다: 그 스크립트들은 매 프레임 자기 위치에서 따라가므로,
     /// CameraShaker처럼 화면을 그리는 동안에만 카메라를 연출 자리로 옮기고 다 그리면 되돌린다 (평소 따라가기는 그대로 돈다).
-    /// 연출 동안은 플레이어 조작을 막고, 아무 키·클릭으로 건너뛸 수 있다 (다시 하기를 자주 할 때).
+    /// 연출 동안은 플레이어 조작을 막고, 건너뛸 수 없다 (11/30).
     /// GameFlow가 있는 씬이 열리면 스스로 하나 만든다. 맵에 탈출구(DungeonLayout.EscapePoint)가 없으면 아무것도 하지 않는다.
     /// </summary>
     public sealed class DungeonIntroCamera : MonoBehaviour
@@ -21,7 +20,6 @@ namespace BoneBreaker
         private const float TravelSeconds = 2.6f;     // 탈출구에서 플레이어까지 날아오는 시간
         private const float HighViewScale = 1.6f;     // 탈출구는 평소 카메라 거리의 이 배수만큼 떨어져 높이서 비춘다
         private const float ArcHeight = 6f;           // 날아오는 동안 위로 볼록하게 지나가는 높이 (m)
-        private const float SkipBlendSeconds = 0.35f; // 건너뛰면 이 시간 동안 평소 자리로 빠르게 넘어간다
 
         private Camera _camera;
         private Transform _player;
@@ -109,20 +107,13 @@ namespace BoneBreaker
             _progress = 0f;
             _overriding = true;
 
-            // 탈출구를 잠깐 보여 준 뒤 날아온다. 아무 키·클릭이면 빠르게 넘어간다
+            // 탈출구를 잠깐 보여 준 뒤 날아온다 (건너뛰기 없음)
             float holdUntil = Time.unscaledTime + HoldSeconds;
-            float duration = TravelSeconds;
             while (_progress < 1f)
             {
-                if (SkipPressed() && duration > SkipBlendSeconds)
-                {
-                    holdUntil = 0f;
-                    duration = SkipBlendSeconds;
-                }
-
                 if (Time.unscaledTime >= holdUntil)
                 {
-                    _progress = Mathf.Min(1f, _progress + Time.unscaledDeltaTime / duration);
+                    _progress = Mathf.Min(1f, _progress + Time.unscaledDeltaTime / TravelSeconds);
                 }
 
                 yield return null;
@@ -180,14 +171,6 @@ namespace BoneBreaker
             }
 
             _shifted = false;
-        }
-
-        private static bool SkipPressed()
-        {
-            Keyboard keyboard = Keyboard.current;
-            Mouse mouse = Mouse.current;
-            return (keyboard != null && keyboard.anyKey.wasPressedThisFrame)
-                || (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame));
         }
     }
 }
