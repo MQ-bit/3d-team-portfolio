@@ -450,6 +450,7 @@ namespace BoneBreaker.Enemy
             {
                 DisplaceKind.Pull => _data.PullImmune,
                 DisplaceKind.Push => _data.KnockbackImmune,
+                DisplaceKind.ForcedPull => false,   // 메이지 궁극기: 특수 몬스터도 끌려온다 (11/30 핫픽스)
                 _ => _data.PullImmune || _data.KnockbackImmune,
             };
         }
@@ -466,6 +467,7 @@ namespace BoneBreaker.Enemy
             bool forward = kind switch
             {
                 DisplaceKind.Pull => true,
+                DisplaceKind.ForcedPull => true,
                 DisplaceKind.Push => false,
                 _ => Vector3.Dot(direction, transform.forward) >= 0f,
             };

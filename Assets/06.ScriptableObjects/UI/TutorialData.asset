@@ -15,12 +15,12 @@ MonoBehaviour:
   _seenKeyPrefix: Tutorial.Hint.
   _theme: {fileID: 11400000, guid: 33877e62a195b8344b2c902a62da258d, type: 2}
   _startDelay: 1.2
-  _gapSeconds: 4
+  _gapSeconds: 1.5
   _minShowSeconds: 1.5
   _readSeconds: 2.5
   _readSecondsPerChar: 0.07
   _maxReadSeconds: 6
-  _actionWaitSeconds: 12
+  _actionWaitSeconds: 8
   _combatRadius: 12
   _hints:
   - Id: Berserker.Intro
