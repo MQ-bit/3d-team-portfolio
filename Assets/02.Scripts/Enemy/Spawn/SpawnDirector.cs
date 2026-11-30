@@ -185,6 +185,9 @@ namespace BoneBreaker.Enemy
             // 일시정지(레벨업·튜토리얼 창, timeScale 0) 중에는 정해 둔 보충분도 내지 않는다
             if (Time.deltaTime <= 0f)
                 return;
+            // 던전 시작 카메라 연출(탈출구 → 플레이어) 동안은 적을 내지 않는다 (11/30 송재현)
+            if (DungeonIntroCamera.IsPlaying)
+                return;
 
             TickRhythm(Time.deltaTime, table);
             TickOffscreenCleanup(Time.deltaTime, table);
