@@ -305,7 +305,7 @@ public sealed class UI_GrabEscapePrompt : MonoBehaviour
         NewImage("Inset", _keyFrame.transform, new Vector2(KeyWidth - 4f, KeyHeight - 4f), null, new Color(0.035f, 0.029f, 0.032f));
         Text keyText = NewText("Space", _key, new Vector2(KeyWidth, KeyHeight), font, KeyFontSize);
         keyText.text = "Space";
-        keyText.fontStyle = FontStyle.Bold;
+        keyText.fontStyle = UIKit.Style(FontStyle.Bold);
         keyText.color = theme.Text;
 
         RectTransform bar = NewRect("Bar", _root, new Vector2(BarWidth, BarHeight));
@@ -334,23 +334,13 @@ public sealed class UI_GrabEscapePrompt : MonoBehaviour
         _nextStyleSearch = Time.unscaledTime + 1f;
         UI_SkillBar bar = FindFirstObjectByType<UI_SkillBar>();
         if (bar == null) return;
-        // 하단 HUD의 석재 프레임을 그대로 쓰고, 모서리 두께는 작은 키 크기에 맞춘다.
-        Canvas canvas = bar.GetComponentInParent<Canvas>();
-        if (canvas != null)
-        {
-            foreach (Image source in canvas.GetComponentsInChildren<Image>(true))
-            {
-                if (source.sprite == null || source.sprite.name != "HUD_Frame_Stone") continue;
-                ApplyHudFrame(source, 3f);
-                return;
-            }
-        }
+        // 스킬 칸과 같은 돌 액자 테두리를 같은 두께로 쓴다 (11/29: HUD에서 HUD_Frame_Stone 틀이 빠졌다)
         foreach (UI_SkillSlot slot in bar.GetComponentsInChildren<UI_SkillSlot>())
         {
             if (slot.Slot == SkillSlot.Passive) continue;
             Transform border = slot.transform.Find("Border");
             if (border == null || !border.TryGetComponent(out Image source) || source.sprite == null) continue;
-            ApplyHudFrame(source, 1f);
+            ApplyHudFrame(source, source.pixelsPerUnitMultiplier);
             break;
         }
     }
@@ -362,6 +352,7 @@ public sealed class UI_GrabEscapePrompt : MonoBehaviour
         _keyFrame.material = source.material;
         _keyFrame.type = Image.Type.Sliced;
         _keyFrame.pixelsPerUnitMultiplier = density;
+        _keyFrame.fillCenter = source.fillCenter;   // 칸 테두리는 속이 비어 있다. 키 안쪽은 아래 Recess가 어둡게 채운다
         _frameColor = source.color;
         _keyFrame.transform.Find("Inset").gameObject.SetActive(false);
     }

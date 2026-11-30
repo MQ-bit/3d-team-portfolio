@@ -30,6 +30,7 @@ namespace BoneBreaker
         }
 
         [SerializeField] private ClassPrefabs _classPrefabs;
+        internal ClassPrefabs ClassPrefabs => _classPrefabs;   // 직업 설명 판이 메이지 패시브(비전 구체) 데이터를 읽는다
         [SerializeField] private Slot[] _slots = Array.Empty<Slot>();
         [SerializeField] private Camera _camera;
         [Tooltip("감옥을 고를 때 마우스 광선이 맞히는 레이어 (감옥 InteractArea = Interactable)")]

@@ -81,6 +81,7 @@ namespace BoneBreaker
         private void OnDisable()
         {
             CombatRegistry.Unregister(this);
+            CompanionBrain.Forget(this);   // 풀로 돌아가 다시 나오면 동료가 또 알려 준다
         }
     }
 }

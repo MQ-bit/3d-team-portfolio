@@ -1,6 +1,5 @@
 // HUD 구슬 액체: Image(Simple)를 _Level 높이까지만 그리고, 윗선을 물결 모양으로 일렁이게 한다.
 // Image의 Filled(세로) 방식은 윗선이 반듯한 가로선이라 이 셰이더로 대신 자른다. 값은 UI_OrbRefill이 매 프레임 넣는다.
-// 수면은 원근 없는 2D 물결선이고, 액체 무늬가 천천히 소용돌이친다 (디아블로 구슬 참고).
 // 액체 질감(얼룩·입자)은 원래 쓰던 UI/HUD Frame Grayscale의 _LiquidDetail과 같은 계산이다 (HUD_OrbLiquidDetail 재질).
 // 나머지(스텐실·클립·미리 곱한 알파)는 그 셰이더와 같다.
 Shader "BoneBreaker/UI/OrbLiquid"
@@ -16,6 +15,7 @@ Shader "BoneBreaker/UI/OrbLiquid"
         _LiquidDetail ("Liquid Detail", Range(0, 1)) = 1
         _LiquidPatternScale ("Liquid Pattern Scale", Vector) = (1, 1, 0, 0)
         _Swirl ("Liquid Swirl Speed (rad/s)", Float) = 0.12
+        _SurfaceSize ("Surface Half Size (uv)", Vector) = (0, 0, 0, 0)
         _SurfaceColor ("Surface Color", Color) = (1, 1, 1, 0)
         _SurfaceGlow ("Surface Front Glow", Float) = 0
 
@@ -97,8 +97,12 @@ Shader "BoneBreaker/UI/OrbLiquid"
             float _LiquidDetail;
             float4 _LiquidPatternScale;
             float _Swirl;
+            float4 _SurfaceSize;
             fixed4 _SurfaceColor;
             float _SurfaceGlow;
+            // 구슬 명암 (연출 값): 빛 방향(위·살짝 왼쪽·앞), 빛이 안 닿는 쪽 밝기 배율
+            static const float3 OrbLight = float3(-0.3, 0.6, 0.75);
+            static const float OrbShadow = 0.5;
 
             // 액체 질감 노이즈 (UI/HUD Frame Grayscale와 같다)
             float Grain(float2 coordinate)
@@ -133,49 +137,68 @@ Shader "BoneBreaker/UI/OrbLiquid"
             {
                 half4 color = (tex2D(_MainTex, IN.texcoord) + _TextureSampleAdd) * IN.color;
 
-                // 액체 질감: 얼룩(세 겹)과 미세 입자로 밝기를 흔든다.
-                // 큰 얼룩 두 겹은 구슬 중심을 축으로 서로 반대로 천천히 돌아 액체가 소용돌이치는 것처럼 보인다 (디아블로 구슬 참고)
-                [branch]
-                if (_LiquidDetail > 0)
+                // 카툰 명암: 그림에 구워진 빛 대신 셰이더가 구 모양으로 다시 칠한다. 빛은 HUD 다른 부분처럼 위(살짝 왼쪽)에서 온다.
+                // 부드럽게 넘어가는 명암 + 가장자리 어둠 + 아래 반사광. 흰 반사점은 두지 않고, 빛 받는 쪽만 은은하게 밝힌다
                 {
+                    half3 baseColor = (tex2D(_MainTex, float2(0.5, 0.5)) + _TextureSampleAdd).rgb * IN.color.rgb;
+                    float2 q = IN.texcoord * 2.0 - 1.0;
+                    float3 normal = float3(q, sqrt(saturate(1.0 - dot(q, q))));
+                    float lambert = dot(normal, normalize(OrbLight));
+                    float lit = lerp(OrbShadow, 1.0, smoothstep(-0.15, 0.75, lambert));
+                    lit *= lerp(1.0, 0.7, pow(1.0 - normal.z, 2.0));
+                    half3 body = baseColor * lit;
+                    float bounce = smoothstep(0.35, 0.9, 1.0 - normal.z) * saturate(-q.y * 1.4);
+                    body += baseColor * bounce * 0.45;
+                    // 액체 질감 (원래 얼룩 노이즈를 카툰풍으로): 큰 얼룩만 남기고 잔 입자는 빼고, 밝기를 세 톤으로 끊되 경계는 부드럽게
+                    // 얼룩 두 겹이 구슬 가운데를 축으로 서로 반대로 천천히 돌아 액체가 소용돌이친다 (11/29 송재현 소용돌이)
                     float2 local = (IN.texcoord - 0.5) * _LiquidPatternScale.xy;
-                    float2 uv = local + 0.5;
                     float swirlSin, swirlCos;
                     sincos(_Time.y * _Swirl, swirlSin, swirlCos);
                     float2 uvA = float2(local.x * swirlCos - local.y * swirlSin, local.x * swirlSin + local.y * swirlCos) + 0.5;
                     float2 uvB = float2(local.x * swirlCos + local.y * swirlSin * 0.7, -local.x * swirlSin * 0.7 + local.y * swirlCos) + 0.5;
-                    float mottle = Mottle(uvA * 18.0) * 0.62 + Mottle(uvB * 47.0) * 0.28 + Mottle(uv * 110.0) * 0.10;
-                    float grain = Grain(floor(uv * 215.0));
-                    float density = lerp(0.58, 1.14, mottle) + (grain - 0.5) * 0.12;
-                    color.rgb *= lerp(1.0, density, _LiquidDetail);
+                    float mottle = Mottle(uvA * 14.0) * 0.7 + Mottle(uvB * 34.0) * 0.3;
+                    float blot = smoothstep(0.38, 0.46, mottle) * 0.5 + smoothstep(0.58, 0.66, mottle) * 0.5;
+                    body *= lerp(1.0, lerp(0.86, 1.08, blot), _LiquidDetail);
+                    // 반사: 원래 그림(구슬 텍스처)에 그려진 하이라이트를 그대로 쓴다. 그림에서 가운데 색보다 밝은 부분만 더한다
+                    color.rgb = body + max(color.rgb - baseColor, 0.0);
                 }
 
-                // 두 사인파를 겹친 물결. 가득 찼거나 비었을 때는 물결을 없앤다.
-                // 수면은 2D 평면 구슬답게 원근 없이 가로 물결선 하나로만 그린다 (디아블로 구슬 참고)
+                // 두 사인파를 겹친 물결. 가득 찼거나 비었을 때는 물결을 없앤다
                 float x = IN.texcoord.x;
                 float ends = saturate(min(_Level, 1.0 - _Level) / 0.05);
                 float wave = (sin(x * _Freq + _Phase) * 0.6 + sin(x * _Freq * 2.3 - _Phase * 1.3) * 0.4) * _Amp * ends;
-                float edge = _Level + wave;
-                // 윗선의 실제 기울기로 부드럽게 한다 (세로만 보면 물결 비탈이 계단처럼 깨진다)
-                float aa = clamp(fwidth(edge - IN.texcoord.y), 0.0005, 0.01);
+                // 원근 타원 수면: 구 안의 수면을 비스듬히 본 모양이라 구슬 윤곽 안쪽에 딱 붙는다 (중심 보정 _SurfaceSize.z는 C#이 계산).
+                // 물결은 가운데가 크고 벽 쪽으로 줄어 출렁여도 벽 밖으로 나가 잘리지 않는다. 액체는 타원 뒤 가장자리까지 차오른다
+                float halfHeight = _SurfaceSize.y;
+                float xn = (x - 0.5) / max(_SurfaceSize.x, 0.0001);
+                float span = sqrt(saturate(1.0 - xn * xn));
+                float center = _Level + _SurfaceSize.z + wave * span;
+                float edge = center + halfHeight * span;
+                // 윗선의 실제 기울기로 부드럽게 한다 (세로만 보면 타원 양끝처럼 가파른 곳이 계단처럼 깨진다). 양끝에서 너무 번지지 않게 상한을 둔다
+                float aa = clamp(fwidth(edge - IN.texcoord.y), 0.0005, 0.02);
                 color.a *= saturate((edge - IN.texcoord.y) / aa + 0.5);
 
-                // 몸통 부피감: 구슬 가장자리와 아래쪽은 어둡게, 왼쪽 위는 은은하게 밝게
-                float2 p = IN.texcoord * 2.0 - 1.0;
-                float shade = lerp(1.0, 0.62, smoothstep(0.25, 1.0, dot(p, p))) * lerp(0.82, 1.0, IN.texcoord.y);
-                float2 toLight = p - float2(-0.4, 0.25);
-                shade += exp(-dot(toLight, toLight) * 3.0) * 0.12;
-                color.rgb *= shade;
+                // 수면 윗면: 질감 위에 빛을 더한다(단색으로 덮지 않는다). 앞 가장자리에서 빨리 차올라 경계가 드러난다.
+                // 앞 가장자리 바로 아래에는 그늘을 깔아 윗면과 옆면이 꺾이는 대비를 준다
+                float t = (IN.texcoord.y - center) / max(halfHeight * span, 0.0001);   // 앞 -1 ~ 뒤 +1
+                float face = smoothstep(-1.0, -0.8, t) * step(0.0001, halfHeight * span);
+                float frontY = center - halfHeight * span;
+                // 그늘은 수면 타원 폭 안에서만 깔고 양끝으로 부드럽게 사라진다 (타원 밖에 가로 그림자가 남지 않게)
+                float footprint = saturate(span * 4.0) * step(0.0001, halfHeight);
+                float underFront = exp(-max(frontY - IN.texcoord.y, 0.0) / 0.022) * step(IN.texcoord.y, frontY) * footprint;
+                color.rgb *= 1.0 - underFront * 0.28 * _SurfaceColor.a;
+                float3 surfaceLight = lerp(_SurfaceColor.rgb, 1.0, 0.15);
+                color.rgb += surfaceLight * face * (0.11 + 0.14 * saturate(t * 0.5 + 0.5)) * _SurfaceColor.a;
 
-                // 수면: 물결선을 따라 가는 밝은 선과, 그 아래로 짧게 번지는 빛 띠 (판처럼 칠하지 않고 질감 위에 빛만 더한다).
-                // 물결 마루(볼록한 곳)일수록 더 반짝이고, 출렁이는 동안 더 밝다
+                // 수면 테두리 선: 둘 다 물결과 같은 곡선이고 움직일 때 더 밝다.
+                // 뒤 가장자리는 밝게, 물결 마루(볼록한 곳)일수록 더 반짝인다. 앞 가장자리는 가늘게, 물결 따라 밝기가 달라져 칠한 띠처럼 보이지 않는다
                 float waveN = wave / max(_Amp * ends, 0.00001);   // -1 ~ 1
                 float crest = saturate(waveN * 0.5 + 0.5);
                 float depth = max(edge - IN.texcoord.y, 0.0);
-                float3 surfaceLight = lerp(_SurfaceColor.rgb, 1.0, 0.2);
-                float surfaceLine = saturate(1.0 - depth / 0.010) * lerp(0.7, 1.4, crest * crest) * (0.9 * _SurfaceColor.a + _SurfaceGlow);
-                float surfaceBand = exp(-depth / 0.045) * (0.16 * _SurfaceColor.a + _SurfaceGlow * 0.25);
-                color.rgb = saturate(color.rgb + surfaceLight * (surfaceLine + surfaceBand));
+                float backLine = saturate(1.0 - depth / 0.010) * lerp(0.7, 1.4, crest * crest);
+                float frontLine = saturate(1.0 - abs(IN.texcoord.y - frontY) / 0.008) * sqrt(span) * step(0.0001, halfHeight) * lerp(0.6, 1.15, crest);
+                float lineLight = backLine * (0.9 * _SurfaceColor.a + _SurfaceGlow) + frontLine * (0.7 * _SurfaceColor.a + _SurfaceGlow * 0.8);
+                color.rgb = saturate(color.rgb + surfaceLight * lineLight);
 
                 #ifdef UNITY_UI_CLIP_RECT
                 color.a *= UnityGet2DClipping(IN.worldPosition.xy, _ClipRect);

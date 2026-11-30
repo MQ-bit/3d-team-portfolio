@@ -63,8 +63,8 @@ public static class SkillPreviewCapture
         _class = type;
         _slot = slot;
 
-        var settings = ScriptableObject.CreateInstance<RecorderControllerSettings>();
-        var movie = ScriptableObject.CreateInstance<MovieRecorderSettings>();
+        RecorderControllerSettings settings = ScriptableObject.CreateInstance<RecorderControllerSettings>();
+        MovieRecorderSettings movie = ScriptableObject.CreateInstance<MovieRecorderSettings>();
         movie.name = "SkillPreview";
         movie.Enabled = true;
         movie.EncoderSettings = new CoreEncoderSettings
@@ -123,7 +123,7 @@ public static class SkillPreviewCapture
 
             Pending.RemoveAt(i);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
-            var clip = AssetDatabase.LoadAssetAtPath<VideoClip>(path);
+            VideoClip clip = AssetDatabase.LoadAssetAtPath<VideoClip>(path);
             SkillPreviewData data = Data;
             if (clip == null || data == null)
             {

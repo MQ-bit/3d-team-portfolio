@@ -18,7 +18,7 @@ namespace BoneBreaker
         [SerializeField] private Color _backColor = new Color(0.03f, 0.027f, 0.025f, 0.92f);
         [SerializeField] private Color _fillColor = new Color(0.74f, 0.68f, 0.55f, 1f);
         [SerializeField] private Color _textColor = new Color(0.84f, 0.79f, 0.68f, 1f);
-        [Tooltip("비우면 Unity 기본 폰트(LegacyRuntime)")]
+        [Tooltip("비우면 테마 글꼴(UIKit.Font)")]
         [SerializeField] private Font _font;
         [SerializeField] private int _fontSize = 22;
         [Tooltip("HUD(10) 위, 결과 화면(100) 아래")]
@@ -36,15 +36,15 @@ namespace BoneBreaker
 
         // 아래는 HUD에 맞춘 꾸밈 값이다 (연출 값)
         private const int TickCount = 10;              // 눈금 칸 수
-        private const float FrameMultiplier = 16f;     // 책 금속 틀(9-slice 80) 두께 배율: 80 ÷ 16 = 5px
-        private const float FramePadding = 5f;
+        private const float FrameMultiplier = 26f;     // 카드 돌 테두리(9-slice 96) 두께 배율: 96 ÷ 26 ≈ 3.7px (얇게)
+        private const float FramePadding = 4f;
         private const float GlowSize = 22f;
         private const float LevelFlashSeconds = 0.7f;
         private const string WidestLevelText = "Lv. 99";   // 레벨 글자 칸 너비 기준 (왼쪽 정렬로 "Lv" 자리를 고정)
         private const float LabelWidthPadding = 4f;        // 외곽선 두께만큼 여유
         private const float LabelGapAboveBar = FramePadding + 1f;   // 바 테두리(FramePadding) 위로 띄운다
         // 틀은 밝은 청동 대신 HUD 돌 판에 맞춘 어두운 회청동
-        private static readonly Color FrameTint = new Color(0.52f, 0.50f, 0.47f, 1f);
+        private static readonly Color FrameTint = Color.white;
 
         /// <summary>경험치 바 영역 (튜토리얼 테두리용).</summary>
         public RectTransform BarRect { get; private set; }
@@ -161,8 +161,8 @@ namespace BoneBreaker
             _glow.sizeDelta = new Vector2(GlowSize, GlowSize);
             _glow.anchoredPosition = Vector2.zero;
 
-            // HUD·책과 같은 밝은 청동 금속 틀 (그림이 없으면 틀 없이 둔다)
-            Sprite frameSprite = Resources.Load<Sprite>("UIBookFrame");
+            // 미니맵·타이틀 메뉴와 같은 카드 돌 테두리에서 모서리 뼈를 뺀 그림 ([F] 키와 같다). 그림이 없으면 틀 없이 둔다
+            Sprite frameSprite = Resources.Load<Sprite>("HUD_KeyFrame");
             if (frameSprite != null)
             {
                 _frame = CreateImage("Frame", canvasObject.transform, FrameTint);
@@ -186,9 +186,9 @@ namespace BoneBreaker
             textRect.anchoredPosition = new Vector2(0f, LabelGapAboveBar);
             textRect.sizeDelta = new Vector2(120f, _fontSize * 1.5f);
             _label = textObject.GetComponent<Text>();
-            _label.font = _font != null ? _font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _label.font = _font != null ? _font : UIKit.Font;
             _label.fontSize = _fontSize;
-            _label.fontStyle = FontStyle.Bold;
+            _label.fontStyle = UIKit.Style(FontStyle.Bold);
             // 11/29 (송재현): 왼쪽 정렬. 글자 칸 너비를 가장 긴 레벨("Lv. 99")에 맞춰 두어, 레벨이 두 자리가 되어도 "Lv" 자리가 움직이지 않는다
             _label.alignment = TextAnchor.MiddleLeft;
             _label.color = _textColor;

@@ -64,7 +64,7 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     private const int CooldownFontSize = 26;
     private const int KeyFontSize = 15;
     // 칸(76×76) 아래 끝에서 키 이름(글자·마우스 그림) 가운데까지의 거리
-    private const float KeyRowCenterBelow = 14f;
+    private const float KeyRowCenterBelow = 22f;   // 판에 새긴 가로 홈 아래 돌 띠 가운데 (홈과 위아래 간격을 칸 쪽과 맞춘다)
     private const float MouseIconSize = 22f;
     private static readonly Color UltimateKeyColor = new(1f, 0.84f, 0.42f, 1f);
     private static readonly Color LockedIconColor = new(0.38f, 0.38f, 0.42f, 1f);
@@ -81,7 +81,7 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     private const float PipSide = 5f;          // 중첩 점(마름모) 한 변
     private const float PipEdgeOffset = 5f;    // 마름모 아래 두 변에서 점까지 (바깥쪽으로)
     private const string PassiveLabelText = "Passive";   // 다른 칸의 키 이름(Space·Q·E·R)처럼 영어
-    private const float LabelRowBelow = 52f;   // 칸 가운데에서 "패시브" 글자 줄 가운데까지 (다른 칸의 키 이름 줄과 같은 높이)
+    private const float LabelRowBelow = 60f;   // 칸 가운데에서 "패시브" 글자 줄 가운데까지 (다른 칸의 키 이름 줄과 같은 높이)
     private const float ProcFlashSeconds = 0.6f;
     private const float RiseStacksPerSecond = 14f;   // 중첩이 쌓일 때 보이는 값이 따라가는 속도 (빠르게)
     private const float DrainSeconds = 3.5f;           // 중첩이 사라질 때 가득 찬 상태에서 비는 데 걸리는 시간 (서서히)
@@ -206,29 +206,14 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         if (_cooldownText != null)
         {
             _cooldownText.fontSize = CooldownFontSize;
-            _cooldownText.fontStyle = FontStyle.Bold;
+            _cooldownText.fontStyle = UIKit.Style(FontStyle.Bold);
         }
     }
 
     // 테마는 다른 화면이 Awake에서 넣으므로 Start에서 꾸민다
+    // 칸 테두리는 프리팹에 넣어 둔 석상 부조풍 돌 액자(HUD_PlateFrame)를 그대로 쓴다
     private void Start()
     {
-        if (transform.Find("Border") is RectTransform borderRect
-            && borderRect.TryGetComponent(out Image border))
-        {
-            Sprite frame = Resources.Load<Sprite>("UILevelUpCard");
-            if (frame != null)
-            {
-                border.sprite = frame;
-                border.material = null;
-                border.type = Image.Type.Sliced;
-                border.fillCenter = false;
-                border.pixelsPerUnitMultiplier = _slot == SkillSlot.Passive ? 17f : 14f;
-                border.color = _slot == SkillSlot.R ? Color.white : new Color(0.92f, 0.92f, 0.92f);
-            }
-        }
-
-
         BuildReadyGlow();
         BuildKeyCap();
         BuildChargeBadge();
@@ -490,7 +475,7 @@ public class UI_SkillSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         // 패시브는 가운데 마름모 칸이라 이름 글자는 여기 대신 셀에 따로 둔다 (BuildLabel)
         key.text = mouse || _slot == SkillSlot.Passive ? string.Empty : KeyLabel(_slot, key.text);
         key.fontSize = KeyFontSize;
-        key.fontStyle = FontStyle.Bold;
+        key.fontStyle = UIKit.Style(FontStyle.Bold);
         key.color = theme.Text;
 
         var keyRect = (RectTransform)keyTransform;

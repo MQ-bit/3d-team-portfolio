@@ -12,6 +12,7 @@ namespace BoneBreaker
         private static readonly Vector2 HealthRingCenter = new Vector2(-450f, HudRingSize * 0.5f);
         private static Sprite _ringInlaySprite;
         private static Sprite _ringCrestSprite;
+        private static Sprite _ringPlaquesSprite;
 
         [SerializeField] private bool _showHud = true;
         [SerializeField] private UIThemeData _theme;
@@ -68,6 +69,10 @@ namespace BoneBreaker
 
         internal static Sprite RingCrest => _ringCrestSprite ??= UI_StarShine.DrawSprite(256, RingCrestPixel);
 
+        /// <summary>위쪽 판 하나만 있는 문양 (작은 링용: 동료 초상화, [F] 길게 누르기). 좌우·아래 문양은 작은 링에서 복잡해 보인다.</summary>
+        internal static Sprite RingPlaques => _ringPlaquesSprite ??= UI_StarShine.DrawSprite(256,
+            (x, y) => y > 0f && y >= Mathf.Abs(x) ? RingCrestPixel(x, y) : Color.clear);
+
         private static void PlaceRingDetail(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, bool resource)
         {
             UI_HealthRing.Build(parent, anchor, position, size, RingInlay, resource);
@@ -81,15 +86,9 @@ namespace BoneBreaker
             // 기존 리벳 위치까지 덮되 양쪽 테두리 선은 살린다.
             float radius = Mathf.Sqrt(x * x + y * y);
             float band = Mathf.Clamp01(Mathf.Min(radius - 0.864f, 0.965f - radius) * 200f);
-            float shade = Mathf.Lerp(0.55f, 1f, (y + 1f) * 0.5f);
-            // 두들겨 편 철판 결: 큰 얼룩과 잔 알갱이, 띠를 따라 도는 솔질 자국
-            float angle = Mathf.Atan2(y, x);
-            float hammered = Mathf.PerlinNoise(31f + x * 9f, 17f + y * 9f) * 0.6f
-                + Mathf.PerlinNoise(53f + x * 34f, 71f + y * 34f) * 0.4f;
-            float grain = Mathf.PerlinNoise(11f + x * 120f, 5f + y * 120f);
-            float brushed = Mathf.PerlinNoise(angle * 38f + 4f, radius * 6f);
-            float texture = 0.98f + (hammered - 0.5f) * 0.55f + (grain - 0.5f) * 0.28f + (brushed - 0.5f) * 0.2f;
-            return new Color(shade * texture, shade * texture, shade * texture, band);
+            // 카툰: 철판 결 노이즈 없이 위는 밝고 아래는 한 단 어두운 두 톤 띠
+            float shade = Mathf.Lerp(0.72f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.05f, 0.05f, y)));
+            return new Color(shade, shade, shade, band);
         }
 
         private static Color RingCrestPixel(float x, float y)
@@ -116,10 +115,7 @@ namespace BoneBreaker
                 * (1f - Mathf.SmoothStep(0.048f, 0.13f, angle));
             float shade = Mathf.Lerp(Mathf.Lerp(face, light, bevel), 0.15f, groove * 0.7f);
 
-            // 문양 면: 깎아 낸 돌 결과 알갱이, 가로로 새긴 세 줄 홈, 가운데 박힌 쇠못
-            float chiseled = Mathf.PerlinNoise(7f + x * 22f, 13f + y * 22f) * 0.65f
-                + Mathf.PerlinNoise(41f + x * 70f, 3f + y * 70f) * 0.35f;
-            float grain = Mathf.PerlinNoise(19f + x * 120f, 29f + y * 120f);
+            // 문양 면: 가로로 새긴 세 줄 홈, 가운데 박힌 쇠못 (카툰 톤이라 돌 결 노이즈는 넣지 않는다)
             float tangent = Mathf.Min(absX, absY);
             float ribs = 0f;
             for (int i = 1; i <= 3; i++)
@@ -131,10 +127,9 @@ namespace BoneBreaker
             float stud = Mathf.Clamp01((0.021f - Mathf.Sqrt(tangent * tangent + radial * radial)) * 180f);
             float studLight = Mathf.Clamp01(0.5f + (0.021f - Mathf.Sqrt(
                 (tangent + 0.006f) * (tangent + 0.006f) + (radial - 0.006f) * (radial - 0.006f))) * 40f);
-            shade *= 0.86f + (chiseled - 0.5f) * 0.5f + (grain - 0.5f) * 0.26f;
             shade = Mathf.Lerp(shade, shade * 0.45f, ribs);
             shade = Mathf.Lerp(shade, Mathf.Lerp(0.30f, 0.78f, studLight), stud);
-            return new Color(shade, shade, shade, opacity);
+            return new Color(Toon(shade), Toon(shade), Toon(shade), opacity);
         }
 
         // 링 위·아래를 덮는 판. 구슬(반높이 82)이 링 띠(반지름 91.45)보다 작아서, 구슬 액체선이 닿지 않는
@@ -157,10 +152,6 @@ namespace BoneBreaker
             float panelEdge = Mathf.Min((0.43f - angle) * radius, 0.034f - Mathf.Abs(radial));
             float panel = Mathf.Clamp01(panelEdge * 180f);
             float panelRim = Mathf.Clamp01(1f - Mathf.Abs(panelEdge - 0.004f) * 260f);
-            float chiseled = Mathf.PerlinNoise(7f + x * 22f, 13f + y * 22f) * 0.65f
-                + Mathf.PerlinNoise(41f + x * 70f, 3f + y * 70f) * 0.35f;
-            float grain = Mathf.PerlinNoise(19f + x * 120f, 29f + y * 120f);
-            shade *= 0.86f + (chiseled - 0.5f) * 0.5f + (grain - 0.5f) * 0.26f;
             shade = Mathf.Lerp(shade, shade * 0.55f, panel);
             shade += panelRim * 0.16f * (1f - bevel);
 
@@ -176,7 +167,10 @@ namespace BoneBreaker
             float studLight = Mathf.Clamp01(0.5f + (0.026f - Mathf.Sqrt(
                 (x + 0.008f) * (x + 0.008f) + (radial - 0.008f) * (radial - 0.008f))) * 40f);
             shade = Mathf.Lerp(shade, Mathf.Lerp(0.30f, 0.78f, studLight), stud);
-            return new Color(shade, shade, shade, opacity);
+            return new Color(Toon(shade), Toon(shade), Toon(shade), opacity);
         }
+
+        // 어두운 철판 명암(0.1~0.6)을 스킬 판·레벨업 카드와 같은 회색 돌 범위로 옮긴다 (명암 순서는 그대로)
+        private static float Toon(float shade) => Mathf.Lerp(0.44f, 0.71f, Mathf.InverseLerp(0.1f, 0.6f, shade));   // 레벨업 뼈 카드 돌 밝기 범위 (113~180)
     }
 }

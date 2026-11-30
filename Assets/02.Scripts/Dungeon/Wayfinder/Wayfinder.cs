@@ -777,7 +777,7 @@ namespace BoneBreaker
                 int steps = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(from, to) / RouteStepMeters));
                 for (int step = 1; step <= steps; step++)
                 {
-                    Vector3 point = Vector3.Lerp(from, to, step / (float)steps);
+                    var point = Vector3.Lerp(from, to, step / (float)steps);
                     if (step < steps && NavMesh.SamplePosition(point, out NavMeshHit hit, NavSampleRadius, NavMesh.AllAreas))
                     {
                         Vector3 flat = hit.position - point;

@@ -22,9 +22,36 @@ namespace BoneBreaker
     {
         // 전체 지도 연출 값: 캔버스 정렬(HUD 위·결과 화면 아래), 지도가 차지할 최대 크기(기준 해상도 px), 판 여백, 아이콘 배율
         private const int FullMapSortingOrder = 90;
-        private static readonly Vector2 FullMapMaxSize = new Vector2(1500f, 820f);
-        private const float FullMapPadding = 36f;
+        private static readonly Vector2 FullMapMaxSize = new Vector2(1400f, 540f);   // 세로 두루마리: 제목 밑에서 시작해 아래 HUD(경험치 바·스킬 칸) 위에서 끝나는 높이
+        // 종이 테두리(스프라이트 9칸 경계 100px) 안쪽에 지도가 들어오게 하는 여백
+        private const float FullMapCenterY = 30f;   // 양피지 가운데 높이 (화면 가운데 기준): 아래 HUD를 피해 조금 올린다
+        private const float FullMapHintGap = 24f;   // 양피지 아래 끝에서 닫기 안내 가운데까지
+        private const float FullMapPadding = 90f;
         private const float FullMapIconScale = 1.3f;
+        // 전체 지도를 가로로 늘리는 배율 (세로로 긴 맵이 좁게 보이지 않게, 연출 값)
+        private const float FullMapStretchX = 1.5f;
+
+        // 펼치기 연출 값 (실제 시간 기준, 멈춘 동안 돈다): 막이 깔리고 → 종이가 가운데에서 좌우로 펴지고 → 잉크가 왼쪽부터 번지고 → 제목이 콕 찍힌다.
+        // 닫을 때는 종이가 다시 가운데로 말리며 사라진다
+        private const float FullMapFadeSeconds = 0.12f;
+        private const float FullMapUnrollSeconds = 0.75f;   // 양피지가 위에서 아래로 풀리는 시간 (천천히, 튕김 없이)
+        private const float FullMapInkDelay = 0.35f;        // 종이가 반쯤 내려왔을 때부터 잉크가 위에서 번진다
+        private const float FullMapInkSeconds = 0.6f;
+        private const float FullMapTitleDelay = 0.26f;
+        private const float FullMapTitleSeconds = 0.18f;
+        private const float FullMapCloseSeconds = 0.16f;
+        private const float FullMapRolledWidth = 0.04f;   // 말려 있을 때 종이 높이 비율 (위아래 두루마리 축이 위쪽에 모인다)
+        private const float RollerWidth = 34f;            // 두루마리 축 굵기 (px)
+        private const float FullMapTitleBoneHeight = 22f; // "지도" 제목 밑 뼈 구분선 굵기
+        private const float FullMapTitleBoneOffset = 2f;  // 제목 칸 아래 끝 기준 뼈 높이 (글자 바로 밑에 붙게. 칸 아래쪽은 글자 없는 여백)
+        private const float FullMapTitleBoneExtra = 70f;  // 뼈 길이 = 제목 글자 폭 + 이만큼 (양쪽 35씩)
+        private const float ParchmentCurlHeight = 22f;    // 펴지는 동안 아래 끝에 보이는 말린 양피지 굵기
+        private const float RollerShadowHeight = 26f;     // 축이 종이에 드리우는 그늘 폭 (px)
+        private static readonly Vector2 RollerKnobSize = new Vector2(28f, 52f);   // 축 끝 청동 손잡이 (축 길이 방향, 굵기 방향)
+        private const float RollerOverhang = 26f;         // 축이 종이 좌우로 튀어나온 길이 (끝에 청동 마개)
+        // 종이 위 지도를 갈색 잉크처럼 물들인다 (미니맵은 그대로)
+        private static readonly Color FullMapInk = new Color(0.62f, 0.46f, 0.32f, 1f);
+        private static readonly Color FullMapShadow = new Color(0f, 0f, 0f, 0.6f);
 
         // 텍스처 둘레에 비워 두는 타일 수. 보기 영역이 맵 밖으로 나가면 텍스처 가장자리 픽셀이 늘어나 보이므로(Clamp),
         // 가장자리를 항상 투명하게 둬서 맵이 없는 곳이 칠해지지 않게 한다
@@ -76,6 +103,14 @@ namespace BoneBreaker
         private readonly IconSet _full = new IconSet();
         private GameObject _fullMap;
         private bool _fullOpen;
+        private CanvasGroup _fullGroup;
+        private RectTransform _fullSheet;
+        private float _fullPageHeight;
+        private Image _fullCurl;
+        private RectMask2D _fullInk;
+        private RectTransform _fullTitle;
+        private float _fullSheetY;
+        private float _fullAnimAt;
         private readonly List<GimmickWall> _gates = new List<GimmickWall>();
         private DungeonGenerator _generator;
         private MapPlan _plan;
@@ -85,6 +120,7 @@ namespace BoneBreaker
         private float _tileSize;
         private int _maxLevel;
         private Sprite _circle;
+        private Camera _camera;
         private Sprite _arrow;
 
         private void Start()
@@ -155,6 +191,11 @@ namespace BoneBreaker
         {
             UIPointerBlock.Exit(this);
             CloseFullMap();
+            if (_fullMap != null)
+            {
+                // 꺼지면 Update가 돌지 않으니 닫는 연출 없이 바로 숨긴다
+                _fullMap.SetActive(false);
+            }
         }
 
         private void OnDestroy()
@@ -254,12 +295,13 @@ namespace BoneBreaker
 
         private void Update()
         {
+            AnimateFullMap();
             Keyboard keyboard = Keyboard.current;
-            bool mPressed = keyboard != null && keyboard.mKey.wasPressedThisFrame;
+            bool mapKey = keyboard != null && keyboard.mKey.wasPressedThisFrame;
             if (!_fullOpen)
             {
-                // 11/29 (송재현): M키로도 전체 지도를 연다 (다른 창이 게임을 멈춘 동안에는 OpenFullMap이 무시한다)
-                if (mPressed)
+                // M으로 연다 (다른 창이 시간을 멈춘 동안에는 OpenFullMap이 막는다)
+                if (mapKey)
                 {
                     OpenFullMap();
                 }
@@ -267,8 +309,8 @@ namespace BoneBreaker
                 return;
             }
 
-            // 결과 화면 등 다른 곳이 시간을 멈춘 채 남지 않게, 조종 영웅이 사라지면 닫는다. M키를 다시 눌러도 닫는다
-            if ((keyboard != null && keyboard.escapeKey.wasPressedThisFrame) || mPressed || !Party.HasPlayer || Party.Player.Object == null)
+            // 결과 화면 등 다른 곳이 시간을 멈춘 채 남지 않게, 조종 영웅이 사라지면 닫는다
+            if (mapKey || (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) || !Party.HasPlayer || Party.Player.Object == null)
             {
                 CloseFullMap();
             }
@@ -306,6 +348,8 @@ namespace BoneBreaker
             _fullOpen = true;
             IsFullMapOpen = true;
             _fullMap.SetActive(true);
+            _fullAnimAt = Time.unscaledTime;
+            AnimateFullMap();
             TimeControl.Set(this, 0f);
             DrawIcons(Party.Player.Object.transform, _full);
         }
@@ -317,17 +361,135 @@ namespace BoneBreaker
                 return;
             }
 
+            // 시간은 바로 돌려주고, 종이가 말리는 연출이 끝나면 AnimateFullMap이 숨긴다
             _fullOpen = false;
-            IsFullMapOpen = false;
-            if (_fullMap != null)
-            {
-                _fullMap.SetActive(false);
-            }
-
+            _fullAnimAt = Time.unscaledTime;
+            IsFullMapOpen = false;   // 시간은 바로 돌려주고, 종이가 말리는 연출은 AnimateFullMap이 마저 한다
             TimeControl.Release(this);
         }
 
-        // 어두운 막 + 돌 판 + 맵 전체(같은 텍스처) + 아이콘 칸 + 제목·닫기 안내. 맵 비율에 맞춰 판 크기를 정한다
+        private void AnimateFullMap()
+        {
+            if (_fullMap == null || !_fullMap.activeSelf)
+            {
+                return;
+            }
+
+            float t = Time.unscaledTime - _fullAnimAt;
+            if (!_fullOpen)
+            {
+                float c = Mathf.Clamp01(t / FullMapCloseSeconds);
+                float e = c * c;
+                _fullGroup.alpha = 1f - e;
+                SetSheetHeight(Mathf.Lerp(1f, FullMapRolledWidth, e));
+                _fullCurl.color = WithCurlAlpha(e);
+                _fullSheet.localScale = new Vector3(1f, Mathf.Lerp(1f, 0.94f, e), 1f);
+                if (c >= 1f)
+                {
+                    _fullMap.SetActive(false);
+                }
+
+                return;
+            }
+
+            _fullGroup.alpha = Mathf.Clamp01(t / FullMapFadeSeconds);
+
+            float u = Mathf.Clamp01(t / FullMapUnrollSeconds);
+            // 양피지: 위 막대는 제자리, 종이가 위에서 아래로 부드럽게 풀려 내려온다 (기울기·튕김·옆 이동 없이: 옆에서 튀어나오는 느낌을 뺀다).
+            // 처음은 빠르고 끝에서 천천히 멈춘다. 아래 끝 말린 부분은 다 펴질수록 사라진다
+            float unroll = 1f - Mathf.Pow(1f - u, 3f);
+            SetSheetHeight(Mathf.Lerp(FullMapRolledWidth, 1f, unroll));
+            _fullCurl.color = WithCurlAlpha(1f - Mathf.SmoothStep(0.6f, 1f, u));
+            _fullSheet.localScale = Vector3.one;
+            _fullSheet.localRotation = Quaternion.identity;
+            _fullSheet.anchoredPosition = new Vector2(0f, _fullSheetY);
+
+            // 잉크 번짐: 아래를 가린 높이를 줄여 위부터 드러낸다 (종이가 펴지는 방향과 같게)
+            float ink = Mathf.Clamp01((t - FullMapInkDelay) / FullMapInkSeconds);
+            ink = 1f - (1f - ink) * (1f - ink);
+            _fullInk.padding = new Vector4(0f, _fullInk.rectTransform.rect.height * (1f - ink), 0f, 0f);
+
+            float title = Mathf.Clamp01((t - FullMapTitleDelay) / FullMapTitleSeconds);
+            _fullTitle.localScale = Vector3.one * (title <= 0f ? 0f : Mathf.LerpUnclamped(1.5f, 1f, EaseOutBack(title)));
+        }
+
+        private static Sprite _paperAge;
+        private static Sprite _roller;
+        private static Sprite _rollerCap;
+        private static Sprite _rollerShade;
+
+        // 종이 결(잔 얼룩) + 가장자리 그늘. 종이 위에 얹는 반투명 갈색
+        private static Sprite PaperAgeSprite => _paperAge ??= UI_StarShine.DrawSprite(256, (x, y) =>
+        {
+            float edge = Mathf.Max(Mathf.Abs(x), Mathf.Abs(y));
+            float vignette = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1f, edge)) * 0.32f;
+            float blotch = Mathf.PerlinNoise(x * 3.1f + 7f, y * 3.1f + 3f) * 0.10f;
+            float fiber = Mathf.PerlinNoise(x * 41f + 1f, y * 41f + 5f) * 0.06f;
+            return new Color(0.42f, 0.28f, 0.14f, vignette + blotch + fiber);
+        });
+
+        // 짙은 나무 축 (세로로 그리고 눕혀 쓴다): 굵기 방향(x)으로 둥근 명암 + 길이 방향(y)으로 흐르는 나뭇결 + 어두운 외곽선
+        private static Sprite RollerSprite => _roller ??= UI_StarShine.DrawSprite(128, (x, y) =>
+        {
+            float round = Mathf.Sqrt(Mathf.Max(0f, 1f - x * x));
+            float grain = Mathf.PerlinNoise(x * 9f + 2f, y * 1.6f) * 0.5f + Mathf.PerlinNoise(x * 23f + 7f, y * 4f) * 0.25f;
+            float light = 0.30f + 0.62f * round + Mathf.Clamp01(1f - Mathf.Abs(x + 0.42f) * 6f) * 0.22f;   // 위쪽 한 줄 반사
+            float wood = light * (0.82f + grain * 0.36f);
+            float rim = Mathf.Clamp01((Mathf.Abs(x) - 0.82f) * 8f);   // 가장자리 짙은 선 (카툰 외곽)
+            var c = new Color(0.46f * wood, 0.28f * wood, 0.15f * wood);
+            c = Color.Lerp(c, new Color(0.12f, 0.07f, 0.04f), rim);
+            c.a = Mathf.Clamp01((1f - Mathf.Abs(x)) * 40f);
+            return c;
+        });
+
+        // 축 끝 청동 손잡이: 책 청동 틀과 같은 색. 둥근 알 모양 + 짙은 테 + 반사
+        private static Sprite RollerCapSprite => _rollerCap ??= UI_StarShine.DrawSprite(64, (x, y) =>
+        {
+            float r = Mathf.Sqrt(x * x + y * y);   // 칸 크기(굵기 52 × 길이 28)대로 늘어난 타원
+            float round = Mathf.Sqrt(Mathf.Max(0f, 1f - x * x));
+            float light = 0.42f + 0.50f * round + Mathf.Clamp01(1f - Mathf.Abs(x + 0.4f) * 5f) * 0.25f;
+            float rim = Mathf.Clamp01((r - 0.80f) * 10f);
+            var c = Color.Lerp(new Color(0.80f * light, 0.60f * light, 0.30f * light), new Color(0.24f, 0.15f, 0.06f), rim);
+            c.a = Mathf.Clamp01((1f - r) * 30f);
+            return c;
+        });
+
+        // 축 바로 옆 종이에 지는 그늘: 위(축 쪽)가 짙고 아래로 사라진다
+        private static Sprite RollerShadeSprite => _rollerShade ??= UI_StarShine.DrawSprite(32, (x, y) =>
+        {
+            float k = Mathf.InverseLerp(-1f, 1f, y);
+            return new Color(0.18f, 0.10f, 0.04f, k * k * 0.55f);
+        });
+
+        private static Sprite _parchmentCurl;
+
+        // 말린 양피지 끝 (가로로 긴 원통): 종이색에 위아래로 둥근 명암, 아래쪽 짙은 테
+        private static Sprite ParchmentCurlSprite => _parchmentCurl ??= UI_StarShine.DrawSprite(64, (x, y) =>
+        {
+            float round = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
+            float light = 0.62f + 0.38f * round + Mathf.Clamp01(1f - Mathf.Abs(y - 0.35f) * 5f) * 0.12f;
+            var paper = new Color(0.91f * light, 0.82f * light, 0.64f * light);
+            paper = Color.Lerp(paper, new Color(0.45f, 0.32f, 0.18f), Mathf.Clamp01((-y - 0.7f) * 4f));
+            float ends = Mathf.Clamp01((1f - Mathf.Abs(x)) * 40f);
+            paper.a = Mathf.Clamp01((1f - Mathf.Abs(y)) * 20f) * ends;
+            return paper;
+        });
+
+        private static Color WithCurlAlpha(float alpha) => new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
+
+        private void SetSheetHeight(float ratio)
+        {
+            _fullSheet.sizeDelta = new Vector2(_fullSheet.sizeDelta.x, Mathf.Max(RollerWidth, _fullPageHeight * ratio));
+        }
+
+        private static float EaseOutBack(float x)
+        {
+            const float c1 = 1.70158f;
+            const float c3 = c1 + 1f;
+            return 1f + c3 * Mathf.Pow(x - 1f, 3f) + c1 * Mathf.Pow(x - 1f, 2f);
+        }
+
+        // 어두운 막 + 낱장 종이 + 맵 전체(같은 텍스처) + 아이콘 칸 + 제목·닫기 안내. 맵 비율에 맞춰 판 크기를 정한다
         private void BuildFullMap()
         {
             UIThemeData theme = UIKit.Theme;
@@ -354,7 +516,7 @@ namespace BoneBreaker
             close.transition = Selectable.Transition.None;
             close.onClick.AddListener(CloseFullMap);
 
-            float aspect = (float)_texture.width / _texture.height;
+            float aspect = (float)_texture.width / _texture.height * FullMapStretchX;
             Vector2 mapSize = FullMapMaxSize;
             if (mapSize.x / mapSize.y > aspect)
             {
@@ -365,23 +527,101 @@ namespace BoneBreaker
                 mapSize.y = mapSize.x / aspect;
             }
 
-            RectTransform box = UIKit.CreateFramedPanel("Frame", root, new Vector2(0f, -20f), mapSize + Vector2.one * FullMapPadding * 2f).rectTransform;
+            // 펼치기 연출로 움직이는 판: 그림자 → 낱장 종이 → 잉크(지도·아이콘) 순으로 깐다
+            Vector2 pageSize = mapSize + Vector2.one * FullMapPadding * 2f;
+            _fullPageHeight = pageSize.y;
+            _fullSheetY = FullMapCenterY;
+            _fullSheet = new GameObject("Sheet", typeof(RectTransform)).GetComponent<RectTransform>();
+            _fullSheet.SetParent(root, false);
+            // 판은 윗변 기준: 높이가 줄어도 위 축 자리는 그대로다
+            _fullSheetY += pageSize.y * 0.5f;
+            UIKit.Place(_fullSheet, new Vector2(0.5f, 0.5f), new Vector2(0f, _fullSheetY), pageSize);
+            _fullSheet.pivot = new Vector2(0.5f, 1f);
+            _fullSheet.anchoredPosition = new Vector2(0f, _fullSheetY);
+
+            Image shadow = UIKit.CreateImage("Shadow", _fullSheet, UIKit.SoftGlow, FullMapShadow);
+            // 그림자는 펴진 폭을 따라간다 (판에 붙여 늘린다)
+            UIKit.Stretch(shadow.rectTransform);
+            shadow.rectTransform.offsetMin = new Vector2(-pageSize.x * 0.125f + 14f, -pageSize.y * 0.125f - 22f);
+            shadow.rectTransform.offsetMax = new Vector2(pageSize.x * 0.125f + 14f, pageSize.y * 0.125f - 22f);
+
+            // 펴진 높이만큼만 보이게 자르는 칸. 종이는 늘 다 편 크기로 위에 붙여 두고, 이 칸(=판)의 높이가 변한다
+            RectTransform clip = new GameObject("Unrolled", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
+            clip.SetParent(_fullSheet, false);
+            UIKit.Stretch(clip);
+
+            // 캐릭터 책의 왼쪽 쪽을 좌우 대칭으로 만든 낱장 종이. 가로로 늘려도 테두리가 안 퍼지게 9칸으로 쓴다
+            Image page = UIKit.CreateImage("Page", clip, Resources.Load<Sprite>("UIMapPage"), Color.white);
+            page.type = Image.Type.Sliced;
+            UIKit.Place(page.rectTransform, new Vector2(0.5f, 1f), Vector2.zero, pageSize);
+            page.rectTransform.pivot = new Vector2(0.5f, 1f);
+            page.rectTransform.anchoredPosition = Vector2.zero;
+            // 책 종이처럼: 고운 종이 결 + 가장자리로 갈수록 바랜 갈색 그늘
+            Image grain = UIKit.CreateImage("PaperGrain", page.rectTransform, PaperAgeSprite, Color.white);
+            grain.raycastTarget = false;
+            UIKit.Stretch(grain.rectTransform);
+
+            _fullInk = new GameObject("Ink", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectMask2D>();
+            _fullInk.transform.SetParent(page.rectTransform, false);
+            UIKit.Place(_fullInk.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, mapSize);
+
+            // 위 축 그늘: 펴진 칸 위 끝(=축 자리)에 붙어 종이 위로 진다
+            {
+                Image shade = UIKit.CreateImage("RollerShadeTop", clip, RollerShadeSprite, Color.white);
+                shade.raycastTarget = false;
+                RectTransform rect = shade.rectTransform;
+                rect.anchorMin = new Vector2(0f, 1f);
+                rect.anchorMax = Vector2.one;
+                rect.pivot = new Vector2(0.5f, 1f);
+                rect.sizeDelta = new Vector2(0f, RollerShadowHeight);
+                rect.anchoredPosition = Vector2.zero;
+            }
 
             RawImage map = new GameObject("Map", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
-            map.transform.SetParent(box, false);
+            map.transform.SetParent(_fullInk.transform, false);
             map.texture = _texture;
             map.uvRect = new Rect(0f, 0f, 1f, 1f);
+            map.color = FullMapInk;
             map.raycastTarget = false;
-            UIKit.Place(map.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, mapSize);
+            UIKit.Stretch(map.rectTransform);
 
-            var layer = new GameObject("Icons", typeof(RectTransform)).GetComponent<RectTransform>();
-            layer.SetParent(box, false);
-            UIKit.Place(layer, new Vector2(0.5f, 0.5f), Vector2.zero, mapSize);
+            RectTransform layer = new GameObject("Icons", typeof(RectTransform)).GetComponent<RectTransform>();
+            layer.SetParent(_fullInk.transform, false);
+            UIKit.Stretch(layer);
+
+            // 펴지는 동안 종이 아래 끝에 남아 있는 말린 양피지 (다 펴지면 사라진다). 종이가 위에서 아래로 풀려 내려오는 느낌
+            _fullCurl = UIKit.CreateImage("Curl", _fullSheet, ParchmentCurlSprite, Color.white);
+            _fullCurl.raycastTarget = false;
+            UIKit.Place(_fullCurl.rectTransform, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(pageSize.x - 6f, ParchmentCurlHeight));
+
+            // 위 축 하나만 단다 (양피지를 거는 막대). 끝에 청동 마개.
+            // 축 그림은 세로로 그려 두었으니 -90도 돌려 눕힌다 (밝은 면이 위로 온다)
+            {
+                const float side = 1f;
+                Image roller = UIKit.CreateImage("RollerTop", _fullSheet, RollerSprite, Color.white);
+                roller.raycastTarget = false;
+                UIKit.Place(roller.rectTransform, new Vector2(0.5f, side), Vector2.zero, new Vector2(RollerWidth, pageSize.x + RollerOverhang * 2f));
+                roller.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -90f);
+                foreach (float end in new[] { 0f, 1f })
+                {
+                    Image cap = UIKit.CreateImage("Cap", roller.rectTransform, RollerCapSprite, Color.white);
+                    cap.raycastTarget = false;
+                    // 손잡이는 축 끝에서 반쯤 밖으로 나온다 (축 그림이 세로라 크기도 세로 기준: 굵기, 길이)
+                    UIKit.Place(cap.rectTransform, new Vector2(0.5f, end), new Vector2(0f, (end > 0.5f ? 1f : -1f) * RollerKnobSize.x * 0.3f),
+                        new Vector2(RollerKnobSize.y, RollerKnobSize.x));
+                }
+            }
 
             Text title = UIKit.CreateTitle("Title", root, "지도", theme.HeadingSize);
             UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(600f, 70f));
-            Text hint = UIKit.CreateText("Hint", root, "클릭 또는 Esc로 닫기", theme.SmallSize, theme.SubText);
-            UIKit.Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(600f, 36f));
+            _fullTitle = title.rectTransform;
+            // 제목 밑 뼈 구분선: 제목 아래 끝(-85)과 두루마리 위 축 사이. 제목과 같이 콕 찍히게 제목의 자식으로 둔다
+            Image titleBone = UIKit.CreateBoneDivider(title.rectTransform, FullMapTitleBoneHeight, title.preferredWidth + FullMapTitleBoneExtra);
+            UIKit.Place(titleBone.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, FullMapTitleBoneOffset), titleBone.rectTransform.sizeDelta);
+            _fullGroup = group;
+            Text hint = UIKit.CreateText("Hint", root, "M, 클릭 또는 Esc로 닫기", theme.SmallSize, theme.SubText);
+            // 닫기 안내는 양피지 바로 밑 (화면 맨 아래에 두면 스킬 칸 위에 겹친다)
+            UIKit.Place(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, FullMapCenterY - pageSize.y * 0.5f - FullMapHintGap), new Vector2(600f, 36f));
 
             _full.Image = map;
             _full.Layer = layer;
@@ -390,16 +630,43 @@ namespace BoneBreaker
             _fullMap.SetActive(false);
         }
 
-        // 플레이어 주변 반경 안에서 실제로 보이는 타일만 밝히고, 새로 밝힌 타일만 텍스처에 그린다.
-        // 11/26: 예전에는 반경 안이면 벽 너머도 밝혔다. 이제 플레이어 칸에서 그 칸까지 직선이 벽(열리지 않은 칸 경계)·막힌 칸에
+        // 카메라 화면에 들어온 칸 중 플레이어에서 실제로 보이는 칸만 밝히고, 새로 밝힌 칸만 텍스처에 그린다. 한 번 밝힌 칸은 계속 보인다.
+        // 11/26: 벽 너머는 밝히지 않는다. 플레이어 칸에서 그 칸까지 직선이 벽(열리지 않은 칸 경계)·막힌 칸에
         // 가로막히지 않아야 밝힌다 (HasSight). 높낮이·통·상자·창살은 시야를 가리지 않는다
+        // 11/28: 반경 대신 카메라 화면 기준으로 바꿨다. 카메라가 없으면 예전처럼 반경(RevealRadiusMeters)을 쓴다
         private void Reveal(Vector3 local)
         {
+            if (_camera == null)
+            {
+                _camera = Camera.main;
+            }
+
+            // 후보 칸 범위: 화면 네 귀퉁이가 플레이어 높이의 바닥면에 닿는 곳을 감싼 상자 (카메라가 없으면 반경 상자)
             float radius = _data.RevealRadiusMeters;
-            int minX = Mathf.Max(0, Mathf.FloorToInt((local.x - radius) / _tileSize));
-            int maxX = Mathf.Min(_plan.TilesX - 1, Mathf.FloorToInt((local.x + radius) / _tileSize));
-            int minY = Mathf.Max(0, Mathf.FloorToInt((local.z - radius) / _tileSize));
-            int maxY = Mathf.Min(_plan.TilesY - 1, Mathf.FloorToInt((local.z + radius) / _tileSize));
+            var min = new Vector2(local.x - radius, local.z - radius);
+            var max = new Vector2(local.x + radius, local.z + radius);
+            Transform map = _generator.transform;
+            Vector3 world = map.TransformPoint(local);
+            if (_camera != null)
+            {
+                var ground = new Plane(map.up, world);
+                min = new Vector2(float.MaxValue, float.MaxValue);
+                max = new Vector2(float.MinValue, float.MinValue);
+                foreach (Vector2 corner in ViewCorners)
+                {
+                    Ray ray = _camera.ViewportPointToRay(corner);
+                    // 수평선 위를 보는 귀퉁이는 바닥에 닿지 않으니 반경만큼만 본다
+                    Vector3 hit = ground.Raycast(ray, out float enter) ? ray.GetPoint(enter) : world + Vector3.ProjectOnPlane(ray.direction, map.up).normalized * radius;
+                    Vector3 p = map.InverseTransformPoint(hit);
+                    min = Vector2.Min(min, new Vector2(p.x, p.z));
+                    max = Vector2.Max(max, new Vector2(p.x, p.z));
+                }
+            }
+
+            int minX = Mathf.Max(0, Mathf.FloorToInt(min.x / _tileSize));
+            int maxX = Mathf.Min(_plan.TilesX - 1, Mathf.FloorToInt(max.x / _tileSize));
+            int minY = Mathf.Max(0, Mathf.FloorToInt(min.y / _tileSize));
+            int maxY = Mathf.Min(_plan.TilesY - 1, Mathf.FloorToInt(max.y / _tileSize));
             bool changed = false;
             for (int x = minX; x <= maxX; x++)
             {
@@ -410,9 +677,7 @@ namespace BoneBreaker
                         continue;
                     }
 
-                    float dx = (x + 0.5f) * _tileSize - local.x;
-                    float dz = (y + 0.5f) * _tileSize - local.z;
-                    if (dx * dx + dz * dz > radius * radius || !HasSight(local, new Vector2Int(x, y)))
+                    if (!InView(new Vector3((x + 0.5f) * _tileSize, local.y, (y + 0.5f) * _tileSize), local, radius) || !HasSight(local, new Vector2Int(x, y)))
                     {
                         continue;
                     }
@@ -427,6 +692,22 @@ namespace BoneBreaker
             {
                 _texture.Apply(false);
             }
+        }
+
+        private static readonly Vector2[] ViewCorners = { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f) };
+
+        // 칸 가운데(생성기 기준, 플레이어 높이)가 카메라 화면 안인지. 카메라가 없으면 플레이어에서 반경 안인지
+        private bool InView(Vector3 center, Vector3 local, float radius)
+        {
+            if (_camera == null)
+            {
+                float dx = center.x - local.x;
+                float dz = center.z - local.z;
+                return dx * dx + dz * dz <= radius * radius;
+            }
+
+            Vector3 v = _camera.WorldToViewportPoint(_generator.transform.TransformPoint(center));
+            return v.z > 0f && v.x >= 0f && v.x <= 1f && v.y >= 0f && v.y <= 1f;
         }
 
         // 플레이어 위치(생성기 기준)에서 target 칸 가운데까지 격자를 따라가며 칸 경계를 넘을 때마다 열린 경계인지 본다
@@ -628,7 +909,7 @@ namespace BoneBreaker
                 icon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(n.y, n.x) * Mathf.Rad2Deg - 90f);
             }
 
-            Vector2 position = new Vector2(n.x * rect.width, n.y * rect.height);
+            var position = new Vector2(n.x * rect.width, n.y * rect.height);
             icon.rectTransform.anchoredPosition = position;
 
             // 글자는 전체 지도에만 (미니맵 칸은 작아서 가린다)

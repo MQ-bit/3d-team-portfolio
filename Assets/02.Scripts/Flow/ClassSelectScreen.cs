@@ -39,9 +39,12 @@ namespace BoneBreaker
         private const float CardStagger = 0.12f;       // 카드가 하나씩 나타나는 간격
         private const float SelectHoldSeconds = 0.45f; // 고른 카드를 보여 준 뒤 넘어가기까지
         private const int EmberCount = 26;
-        private const float InfoWidth = 1420f;        // 가리킨 직업 설명 판
-        private const float InfoHeight = 250f;
+        private const float InfoWidth = 1180f;        // 가리킨 직업 설명 판 (감옥 바닥을 가리지 않게 낮고 좁게)
+        private const float InfoHeight = 220f;
         private const float InfoLeftWidth = 380f;
+        private const float InfoBottom = 10f;         // 화면 아래 끝에서 판까지
+        private const float InfoBoneThickness = 26f;  // 설명·스킬 사이 세로 뼈 굵기 (타이틀 메뉴 구분선과 같은 굵기)
+        private const float InfoBoneInset = 42f;      // 세로 뼈 위아래 끝을 판 테두리 안쪽으로 들이는 양
         // 색·글자 크기·마우스 반응은 UITheme(UIKit.Theme)에서 읽는다
 
         [Tooltip("선택 후 불러올 던전 씬 이름 (Build Settings에 들어 있어야 한다)")]
@@ -72,6 +75,11 @@ namespace BoneBreaker
         private Text _infoPosition;
         private Text _infoFeature;
         private ClassSkillPreview _infoSkills;
+        private const float TitleBoneHeight = 26f;   // 제목 밑 뼈 구분선 굵기 (타이틀 메뉴 구분선과 같은 크기)
+        private const float TitleBoneExtra = 120f;   // 뼈 구분선이 제목 글자 폭보다 긴 길이 (양쪽 60씩)
+        private static readonly Vector2 ConfirmSize = new Vector2(660f, 280f);
+        private static readonly Vector2 ConfirmPosition = new Vector2(0f, 110f);   // 아래 설명 판과 띄운다
+        private static readonly Vector2 ConfirmButtonSize = new Vector2(220f, 64f);   // 확인 창 버튼 (테두리에 닿지 않게 테마 버튼보다 작게)
         private float _infoTarget;
         // 재확인 중인 직업과 확인 판
         private ClassType? _pending;
@@ -142,7 +150,13 @@ namespace BoneBreaker
                 BuildConfirm((RectTransform)transform);
 
             _confirmText.text = $"{DisplayName(classType)}로 결정할까요?";
-            _confirm.SetActive(true);
+            SetConfirm(true);
+        }
+
+        private void SetConfirm(bool on)
+        {
+            if (_confirm != null)
+                _confirm.SetActive(on);
         }
 
         private void Confirm()
@@ -151,8 +165,7 @@ namespace BoneBreaker
                 return;
 
             ClassType classType = _pending.Value;
-            if (_confirm != null)
-                _confirm.SetActive(false);
+            SetConfirm(false);
 
             _selected = true;
             ClassSelection.Select(classType);
@@ -255,7 +268,8 @@ namespace BoneBreaker
             Text title = UIKit.CreateTitle("Title", root, "직업 선택");
             UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -105f), new Vector2(1200f, 90f));
 
-            Image divider = UIKit.CreateDivider(root, 420f);
+            // 타이틀 메뉴와 같은 뼈 구분선. 제목 글자보다 조금 길게
+            Image divider = UIKit.CreateBoneDivider(root, TitleBoneHeight, title.preferredWidth + TitleBoneExtra);
             UIKit.Place(divider.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -152f), divider.rectTransform.sizeDelta);
 
             Text notice = UIKit.CreateText("Notice", root, "고른 직업으로 시작하고, 나머지 두 직업은 던전의 감옥에서 구출할 동료가 됩니다.", theme.BodySize - 4, theme.SubText);
@@ -279,7 +293,8 @@ namespace BoneBreaker
             Text title = UIKit.CreateTitle("Title", root, "누구의 감옥을 청소할까?");
             UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -80f), new Vector2(1200f, 90f));
 
-            Image divider = UIKit.CreateDivider(root, 420f);
+            // 타이틀 메뉴와 같은 뼈 구분선. 제목 글자보다 조금 길게
+            Image divider = UIKit.CreateBoneDivider(root, TitleBoneHeight, title.preferredWidth + TitleBoneExtra);
             UIKit.Place(divider.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -127f), divider.rectTransform.sizeDelta);
 
             Text notice = UIKit.CreateText("Notice", root, "오래된 봉인은 손길 한 번에도 무너질 수 있다.", theme.BodySize - 4, theme.SubText);
@@ -288,7 +303,7 @@ namespace BoneBreaker
             Image frame = UIKit.CreateFramedPanel("Info", root, Vector2.zero, new Vector2(InfoWidth, InfoHeight));
             frame.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             frame.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            frame.rectTransform.anchoredPosition = new Vector2(0f, 40f + InfoHeight * 0.5f);
+            frame.rectTransform.anchoredPosition = new Vector2(0f, InfoBottom + InfoHeight * 0.5f);
             _info = frame.gameObject.AddComponent<CanvasGroup>();
             _info.alpha = 0f;
             _info.blocksRaycasts = false;   // 보일 때만 마우스를 받는다 (ShowInfo)
@@ -298,19 +313,22 @@ namespace BoneBreaker
             // 왼쪽: 이름·포지션·특징
             float leftX = -InfoWidth * 0.5f + 40f + InfoLeftWidth * 0.5f;
             _infoName = UIKit.CreateText("Name", box, string.Empty, theme.HeadingSize, theme.Accent, FontStyle.Bold);
-            UIKit.Place(_infoName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, 66f), new Vector2(InfoLeftWidth, 64f));
-            _infoPosition = UIKit.CreateText("Position", box, string.Empty, theme.BodySize - 4, theme.Text);
-            UIKit.Place(_infoPosition.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, 16f), new Vector2(InfoLeftWidth, 36f));
-            _infoFeature = UIKit.CreateText("Feature", box, string.Empty, theme.SmallSize - 2, theme.SubText);
+            // 이름 → 포지션·난이도 → 특징을 판 안쪽 높이에 고르게 (글자를 키워 빈 곳이 남지 않게)
+            UIKit.Place(_infoName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, 48f), new Vector2(InfoLeftWidth, 60f));
+            _infoPosition = UIKit.CreateText("Position", box, string.Empty, theme.BodySize, theme.Text);
+            UIKit.Place(_infoPosition.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, 2f), new Vector2(InfoLeftWidth, 40f));
+            _infoFeature = UIKit.CreateText("Feature", box, string.Empty, theme.SmallSize, theme.SubText);
             _infoFeature.horizontalOverflow = HorizontalWrapMode.Wrap;
             _infoFeature.alignment = TextAnchor.UpperCenter;
-            UIKit.Place(_infoFeature.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, -60f), new Vector2(InfoLeftWidth, 100f));
+            UIKit.Place(_infoFeature.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(leftX, -50f), new Vector2(InfoLeftWidth, 60f));
 
             // 오른쪽: 스킬 아이콘 일곱 칸 (마우스를 올리면 영상·설명)
             float rightWidth = InfoWidth - InfoLeftWidth - 120f;
             float rightX = InfoWidth * 0.5f - 40f - rightWidth * 0.5f;
-            Image line = UIKit.CreateImage("Divider", box, null, new Color(theme.SubText.r, theme.SubText.g, theme.SubText.b, 0.35f));
-            UIKit.Place(line.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(rightX - rightWidth * 0.5f - 20f, 0f), new Vector2(2f, InfoHeight - 60f));
+            // 설명과 스킬 사이: 세로로 세운 뼈 (타이틀 메뉴와 같은 뼈 구분선, 가로로 만들어 90도 돌린다)
+            Image bone = UIKit.CreateBoneDivider(box, InfoBoneThickness, InfoHeight - InfoBoneInset * 2f);
+            UIKit.Place(bone.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(rightX - rightWidth * 0.5f - 20f, 0f), bone.rectTransform.sizeDelta);
+            bone.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 90f);
             var rowGo = new GameObject("Skills", typeof(RectTransform));
             var row = (RectTransform)rowGo.transform;
             row.SetParent(box, false);
@@ -345,6 +363,13 @@ namespace BoneBreaker
                 _infoPosition.text = PositionLine(info);
                 _infoFeature.text = info.Feature;
                 _infoSkills.Show(info.Class);
+                if (info.Class == ClassType.Mage)
+                {
+                    // 메이지 패시브(비전 구체) 이름은 직업 데이터가 아니라 메이지 프리팹의 MageOrbMana에 있다 (인게임 스킬바와 같은 이름)
+                    GameObject mage = _stage != null && _stage.ClassPrefabs != null ? _stage.ClassPrefabs.Get(ClassType.Mage) : null;
+                    MageOrbMana orbs = mage != null ? mage.GetComponentInChildren<MageOrbMana>(true) : null;
+                    _infoSkills.SetName(SkillSlot.Passive, orbs != null && orbs.PassiveDisplay != null ? orbs.PassiveDisplay.DisplayName : null);
+                }
                 return;
             }
         }
@@ -373,31 +398,32 @@ namespace BoneBreaker
         private void CancelConfirm()
         {
             _pending = null;
-            if (_confirm != null)
-                _confirm.SetActive(false);
+            SetConfirm(false);
+            ShowInfo(null);
         }
 
         // 화면 가운데 확인 판: 질문 한 줄 + [시작] [다시 고르기]
         private void BuildConfirm(RectTransform root)
         {
-            Image dim = UIKit.CreateImage("ConfirmDim", root, null, new Color(0f, 0f, 0f, 0.45f));
+            Image dim = UIKit.CreateImage("ConfirmDim", root, null, new Color(0f, 0f, 0f, 0.55f));
             UIKit.Stretch(dim.rectTransform);
             _confirm = dim.gameObject;
 
-            Image frame = UIKit.CreateFramedPanel("ConfirmPanel", dim.rectTransform, Vector2.zero, new Vector2(760f, 260f));
+            Image frame = UIKit.CreateFramedPanel("ConfirmPanel", dim.rectTransform, ConfirmPosition, ConfirmSize);
             RectTransform box = frame.rectTransform;
             _confirmText = UIKit.CreateText("Question", box, string.Empty, 40, UIKit.Theme.Accent, FontStyle.Bold);
-            UIKit.Place(_confirmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(700f, 60f));
-            UIKit.CreateButton("확인", box, new Vector2(-150f, -55f), Confirm);
-            UIKit.CreateButton("취소", box, new Vector2(150f, -55f), CancelConfirm);
+            // 테두리(약 50) 안쪽 칸 가운데에 질문·버튼 묶음을 위아래 대칭으로 놓는다
+            UIKit.Place(_confirmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 42f), new Vector2(560f, 56f));
+            ((RectTransform)UIKit.CreateButton("결정", box, new Vector2(-122f, -44f), Confirm).transform).sizeDelta = ConfirmButtonSize;
+            ((RectTransform)UIKit.CreateButton("좀 더 볼래", box, new Vector2(122f, -44f), CancelConfirm).transform).sizeDelta = ConfirmButtonSize;
             _confirm.SetActive(false);
         }
 
         private void BuildCard(RectTransform root, ClassCardInfo info, Vector2 position, int index)
         {
             UIThemeData theme = UIKit.Theme;
-            // 마우스를 올리면 카드 뒤가 빛난다 (ClassCardHover가 투명도를 바꾼다)
-            Image glow = UIKit.CreateImage("Glow_" + info.Class, root, UIKit.SoftGlow, new Color(theme.HudRed.r, theme.HudRed.g, theme.HudRed.b, 0f));
+            // 마우스를 올리면 카드 뒤가 금색(공용 버튼 호버와 같은 Accent)으로 빛난다 (ClassCardHover가 투명도를 바꾼다)
+            Image glow = UIKit.CreateImage("Glow_" + info.Class, root, UIKit.SoftGlow, new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0f));
             UIKit.Place(glow.rectTransform, new Vector2(0.5f, 0.5f), position, new Vector2(CardWidth * 1.5f, CardHeight * 1.3f));
 
             // 카드 그림을 따로 넣지 않았으면 HUD 스킬 칸과 같은 테두리·어두운 바탕을 쓴다
@@ -415,7 +441,7 @@ namespace BoneBreaker
             ClassType classType = info.Class;
             button.onClick.AddListener(() => Select(classType));
             ClassCardHover view = frame.gameObject.AddComponent<ClassCardHover>();
-            view.Setup(frame, glow, theme.StoneTint, theme.HudRed, theme.HoverScale, 0.15f + index * CardStagger);
+            view.Setup(frame, glow, theme.StoneTint, theme.Accent, theme.HoverScale, 0.15f + index * CardStagger);
             _views.Add((classType, view));
 
             RectTransform card = frame.rectTransform;

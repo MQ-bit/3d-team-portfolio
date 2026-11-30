@@ -54,7 +54,7 @@ namespace BoneBreaker
             {
                 if (_material == null)
                 {
-                    Shader shader = Shader.Find("Sprites/Default");
+                    var shader = Shader.Find("Sprites/Default");
                     _material = new Material(shader) { name = "LevelUpBurst", mainTexture = UIKit.SoftGlow.texture };
                 }
 
@@ -88,7 +88,7 @@ namespace BoneBreaker
 
         private LineRenderer CreateLine(string objectName, int points, bool loop)
         {
-            var line = new GameObject(objectName).AddComponent<LineRenderer>();
+            LineRenderer line = new GameObject(objectName).AddComponent<LineRenderer>();
             line.transform.SetParent(transform, false);
             line.useWorldSpace = false;
             line.loop = loop;
@@ -110,14 +110,14 @@ namespace BoneBreaker
         // 발밑 바닥 광채: 부드러운 원이 퍼지며 사라진다
         private void CreateGlow()
         {
-            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Destroy(quad.GetComponent<Collider>());
             quad.name = "GroundGlow";
             _glow = quad.transform;
             _glow.SetParent(transform, false);
             _glow.localPosition = Vector3.up * 0.05f;
             _glow.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            var renderer = quad.GetComponent<MeshRenderer>();
+            MeshRenderer renderer = quad.GetComponent<MeshRenderer>();
             _glowMaterial = new Material(SharedMaterial);
             renderer.sharedMaterial = _glowMaterial;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

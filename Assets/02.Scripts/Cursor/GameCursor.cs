@@ -34,11 +34,12 @@ namespace BoneBreaker
         private const int TextureSize = 64;
         private const float CursorSize = 40f;
         private const float MenuCursorSize = 34f;
-        private static readonly Vector2 MenuTip = new(-0.73f, 0.82f);
+        // 화살표: 위를 향한 좌우 대칭 화살(날개 ±0.58, 꼬리 폭 0.28)을 28도 왼쪽으로 기울여 가운데에 맞춘 점들
+        private static readonly Vector2 MenuTip = new(-0.538f, 0.854f);
         private static readonly Vector2[] MenuOutline =
         {
-            MenuTip, new(0.56f, 0.02f), new(0.04f, -0.10f), new(0.32f, -0.64f),
-            new(0.06f, -0.77f), new(-0.23f, -0.17f), new(-0.61f, -0.47f)
+            MenuTip, new(0.538f, 0.067f), new(0.088f, -0.025f), new(0.459f, -0.723f),
+            new(0.212f, -0.854f), new(-0.159f, -0.156f), new(-0.486f, -0.478f)
         };
         private const float MarkerSize = 34f;
         private const float KillMarkerSize = 52f;

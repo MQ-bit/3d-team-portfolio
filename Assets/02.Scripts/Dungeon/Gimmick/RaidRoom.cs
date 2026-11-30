@@ -287,6 +287,7 @@ namespace BoneBreaker
 
                 HideRings();
                 SpawnWave(last);
+                int spawned = Mathf.Max(1, CountAlive());   // 진행 막대를 잡은 만큼 조금씩 채우는 기준 (UI)
 
                 // 이번 무리가 거의 다 잡히거나(마지막 무리는 전부) 시간이 다 되면 다음 무리
                 float waited = 0f;
@@ -300,6 +301,9 @@ namespace BoneBreaker
                     }
 
                     KillStrays();
+                    // 이번 무리에서 잡은 만큼 진행 막대를 조금씩 채운다 (다음 무리로 넘어가는 수까지 잡으면 거의 한 칸)
+                    float caught = spawned > leave ? (float)(spawned - CountAlive()) / (spawned - leave) : 1f;
+                    RaidWaveBanner.SetWaveProgress(wave, caught, waves);
                     waited += Time.deltaTime;
                     yield return null;
                 }

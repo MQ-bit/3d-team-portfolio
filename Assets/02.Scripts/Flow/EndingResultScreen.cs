@@ -9,7 +9,7 @@ namespace BoneBreaker
     /// </summary>
     public class EndingResultScreen : MonoBehaviour
     {
-        private const string ClearedTitle = "탈출 성공";
+        private const string ClearedTitle = "ESCAPED";
 
         [SerializeField] private CutscenePlayer _player;
         [Tooltip("후일담 자막. 있으면 컷신 뒤 후일담까지 본 다음에 결과 화면을 띄운다")]

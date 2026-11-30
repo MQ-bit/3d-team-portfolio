@@ -410,7 +410,7 @@ public static class SkillPreviewAutoRecorder
             forward = Vector3.forward;
         }
 
-        Vector3 right = Vector3.Cross(Vector3.up, forward);
+        var right = Vector3.Cross(Vector3.up, forward);
         Vector3[] offsets = { Vector3.zero, right * 1.6f, -right * 1.6f, forward * 1.5f };
         foreach (Vector3 offset in offsets)
         {

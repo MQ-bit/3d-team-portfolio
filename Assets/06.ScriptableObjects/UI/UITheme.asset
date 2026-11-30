@@ -16,7 +16,7 @@ MonoBehaviour:
   Panel: {fileID: 21300000, guid: 940e7ce9da13a08459832f67eabb81de, type: 3}
   Ring: {fileID: 21300000, guid: 457764742beb7a344a0a0578ff9aa5ed, type: 3}
   Circle: {fileID: 21300000, guid: d34bfb8deadc08c478aa8d8e2b417bf0, type: 3}
-  Font: {fileID: 0}
+  Font: {fileID: 12800000, guid: 38c1bdab73da79e438e4a1b76c62161c, type: 3}
   Text: {r: 0.93, g: 0.9, b: 0.82, a: 1}
   SubText: {r: 0.68, g: 0.65, b: 0.6, a: 1}
   Accent: {r: 1, g: 0.82, b: 0.45, a: 1}
