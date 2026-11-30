@@ -57,6 +57,30 @@ namespace BoneBreaker
         private GameObject _berserkOwner;
         private BerserkSkill _berserkSkill;
 
+        // 11/30: 타이틀·직업 선택·엔딩처럼 화면마다 정해진 곡. 비어 있으면 탐색·전투 곡을 고른다
+        private static string _sceneMusic;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _sceneMusic = null;
+        }
+
+        /// <summary>이 화면이 떠 있는 동안 틀 곡을 정한다. 화면이 사라질 때 ClearSceneMusic으로 푼다.</summary>
+        public static void SetSceneMusic(string id)
+        {
+            _sceneMusic = id;
+        }
+
+        /// <summary>SetSceneMusic으로 정한 곡을 푼다. 다른 화면이 그새 다른 곡을 정했으면 그대로 둔다.</summary>
+        public static void ClearSceneMusic(string id)
+        {
+            if (_sceneMusic == id)
+            {
+                _sceneMusic = null;
+            }
+        }
+
         private void OnEnable()
         {
             CombatEvents.AnyHitLanded += OnAnyHit;
@@ -67,6 +91,8 @@ namespace BoneBreaker
             GameEvents.CommandIssued += OnCommandIssued;
             GameEvents.GimmickStarted += OnGimmickStarted;
             GameEvents.GimmickEnded += OnGimmickEnded;
+            GameEvents.Escaped += OnEscaped;
+            GameEvents.Spoke += OnSpoke;
             PingBoard.Issued += OnPingIssued;
         }
 
@@ -80,6 +106,8 @@ namespace BoneBreaker
             GameEvents.CommandIssued -= OnCommandIssued;
             GameEvents.GimmickStarted -= OnGimmickStarted;
             GameEvents.GimmickEnded -= OnGimmickEnded;
+            GameEvents.Escaped -= OnEscaped;
+            GameEvents.Spoke -= OnSpoke;
             PingBoard.Issued -= OnPingIssued;
 
             foreach (MemberHooks hooks in _members.Values)
@@ -463,6 +491,32 @@ namespace BoneBreaker
             SoundManager.Play(SoundId.Player_Death);
         }
 
+        // 말풍선이 뜰 때 (11/30). 동료 대사·눈치·궁극기 요청 말은 웅얼, 급한 "도와줘!"(Alert)는 다급한 웅얼, 잡몹 불평은 해골 투덜.
+        // 플레이어가 핑으로 내린 지시(Player)는 핑 소리가 이미 맡는다
+        private static void OnSpoke(GameObject speaker, SpeechKind kind, string text)
+        {
+            if (speaker == null || kind == SpeechKind.Player)
+            {
+                return;
+            }
+
+            Vector3 position = speaker.transform.position;
+            // 말이 늦게 떠서(지연 말풍선) 그새 죽어 꺼진 잡몹이어도 잡몹으로 본다
+            if (speaker.GetComponentInParent<EnemyController>(true) != null)
+            {
+                SoundManager.Play(SoundId.Enemy_MinionChatter, position);
+                return;
+            }
+
+            SoundManager.Play(kind == SpeechKind.Alert ? SoundId.UI_SpeechAlert : SoundId.UI_Speech, position);
+        }
+
+        // 탈출 성공 순간 (11/30). 곧바로 엔딩 씬으로 넘어가므로 씬이 바뀌어도 끝까지 나는 스피커로 낸다
+        private static void OnEscaped()
+        {
+            SoundManager.PlayPersistentUI(SoundId.Gimmick_Escape);
+        }
+
         private static void OnLevelChanged(int level)
         {
             SoundManager.Play(SoundId.UI_LevelUp);
@@ -547,6 +601,12 @@ namespace BoneBreaker
             SoundSettings settings = SoundManager.Settings;
             if (settings == null)
             {
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(_sceneMusic) && SoundManager.HasSound(_sceneMusic))
+            {
+                SoundManager.PlayMusic(_sceneMusic, settings.CombatCrossfadeSeconds);
                 return;
             }
 

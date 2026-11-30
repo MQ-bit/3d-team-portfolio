@@ -125,6 +125,8 @@ namespace BoneBreaker
             banner._sub.color = tone;
             banner._shade.color = new Color(ShadeColor.r, ShadeColor.g, ShadeColor.b, banner._final ? FinalShadeAlpha : ShadeColor.a);
             banner._shownAt = Time.unscaledTime;
+            // 11/30: 무리가 올 때마다 전쟁 뿔피리. 마지막 무리는 조금 낮게
+            SoundManager.PlayTuned(SoundId.Gimmick_RaidWave, Vector3.zero, null, banner._final ? 0.92f : 1f, 1f);
         }
 
         // 습격을 다 막았을 때: 금빛 "RAID OVER!" 뼈 글자 (Resources/Word_RaidOver_EN, 없으면 "습격 돌파!")를 무리 알림과 같은 연출로 띄운다
@@ -188,6 +190,8 @@ namespace BoneBreaker
             banner._barFillImage.color = WaveColor(Mathf.Min(cleared + 1, total), total);
             if (target > banner._targetFill && cleared > 0)
             {
+                // 11/30: 무리를 막을 때마다 무거운 종. 마지막 무리까지 막으면 낮고 길게 (뒤이어 문 열림 소리)
+                SoundManager.PlayTuned(SoundId.Gimmick_RaidWaveClear, Vector3.zero, null, cleared >= total ? 0.85f : 1f, 1f);
                 if (cleared >= total)
                 {
                     ShowOver(banner);   // 마지막 무리까지 막았다: 가운데에 "RAID OVER!"만, 막대는 미니맵 밑에서 다 차고 그대로 흐려진다

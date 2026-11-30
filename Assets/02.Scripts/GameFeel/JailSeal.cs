@@ -266,6 +266,8 @@ namespace BoneBreaker
 
             _stoneBody.localPosition = _stoneRest;
             _burst.Play();
+            // 11/30: 결계가 깨지는 소리 (창살 소리와 함께)
+            SoundManager.Play(SoundId.Gimmick_SealBreak, transform.position);
             _crystal.gameObject.SetActive(false);
             foreach (Transform shard in _shards)
             {

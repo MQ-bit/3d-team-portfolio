@@ -34,6 +34,8 @@ namespace BoneBreaker
             public Transform Follow;
             public bool HasFollow;
             public float AutoStopAt = -1f;
+            public float FadeInSeconds;     // 11/30: 0이면 바로 제 크기
+            public float StopFadeSeconds;   // 11/30: 0이면 설정의 StopFadeSeconds
         }
 
         private sealed class DuckInstance
@@ -129,6 +131,51 @@ namespace BoneBreaker
             }
 
             return _instance.PlayInternal(id, follow.transform.position, caster, 1f, 1f, 0f, follow.transform);
+        }
+
+        /// <summary>follow를 따라가는 반복음을 fadeInSeconds 동안 서서히 키우며 튼다 (11/30, 회복 제단처럼 은은하게 이어지는 소리).</summary>
+        public static SoundHandle PlayLoop(string id, GameObject follow, float fadeInSeconds)
+        {
+            SoundHandle handle = PlayLoop(id, follow);
+            Voice voice = _instance != null ? _instance.FindVoice(handle) : null;
+            if (voice != null && fadeInSeconds > 0f)
+            {
+                voice.FadeInSeconds = fadeInSeconds;
+                voice.Source.volume = 0f;
+            }
+
+            return handle;
+        }
+
+        /// <summary>fadeSeconds 동안 서서히 줄이며 끈다 (11/30).</summary>
+        public static void Stop(SoundHandle handle, float fadeSeconds)
+        {
+            Voice voice = _instance != null ? _instance.FindVoice(handle) : null;
+            if (voice == null)
+            {
+                return;
+            }
+
+            voice.StopFadeSeconds = fadeSeconds;
+            _instance.BeginStop(voice);
+        }
+
+        private Voice FindVoice(SoundHandle handle)
+        {
+            if (!handle.IsValid)
+            {
+                return null;
+            }
+
+            foreach (Voice voice in _voices)
+            {
+                if (voice.Active && voice.HandleId == handle.Id)
+                {
+                    return voice;
+                }
+            }
+
+            return null;
         }
 
         public static void Stop(SoundHandle handle)
@@ -333,6 +380,8 @@ namespace BoneBreaker
                 _sharedMusicB = CreateMusicSource("Music B");
                 _sharedUi = CreateMusicSource("UI (persistent)");
                 _sharedUi.loop = false;
+                // 11/30: 일시정지 메뉴가 AudioListener.pause로 모든 소리를 멈춰도 메뉴 소리(클릭·열고 닫기·설정 막대)는 들리게 한다
+                _sharedUi.ignoreListenerPause = true;
                 _sharedMusicCurrent = _sharedMusicA;
                 _sharedMusicId = null;
                 _sharedMusicBoost = 1f;
@@ -497,6 +546,8 @@ namespace BoneBreaker
             voice.Follow = follow;
             voice.HasFollow = follow != null;
             voice.AutoStopAt = -1f;
+            voice.FadeInSeconds = 0f;
+            voice.StopFadeSeconds = 0f;
             source.volume = ComputeVolume(voice, 1f);
 
             if (delay > 0f)
@@ -748,10 +799,12 @@ namespace BoneBreaker
                     BeginStop(voice);
                 }
 
-                float fade = 1f;
+                // 11/30: 서서히 켜지는 반복음 (PlayLoop의 fadeInSeconds)
+                float fade = voice.FadeInSeconds > 0f ? Mathf.Clamp01((now - voice.StartedAt) / voice.FadeInSeconds) : 1f;
                 if (voice.Stopping)
                 {
-                    fade = 1f - (now - voice.StopStartedAt) / Mathf.Max(0.0001f, _settings.StopFadeSeconds);
+                    float stopFade = voice.StopFadeSeconds > 0f ? voice.StopFadeSeconds : _settings.StopFadeSeconds;
+                    fade *= 1f - (now - voice.StopStartedAt) / Mathf.Max(0.0001f, stopFade);
                     if (fade <= 0f)
                     {
                         Release(voice);

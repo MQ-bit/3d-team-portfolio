@@ -47,6 +47,8 @@ namespace BoneBreaker
             }
 
             _instance.Add(target, classType, key, seconds);
+            // 11/30: 지금 숫자 키로 궁극기를 지시하라는 신호
+            SoundManager.Play(SoundId.UI_UltRequest);
         }
 
         private void Awake()

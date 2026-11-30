@@ -55,6 +55,8 @@ namespace BoneBreaker
             _sfx.SetValueWithoutNotify(GameSettings.SfxVolume);
             _musicValue.text = Percent(GameSettings.MusicVolume);
             _sfxValue.text = Percent(GameSettings.SfxVolume);
+            _musicStep = Mathf.RoundToInt(GameSettings.MusicVolume * 20f);
+            _sfxStep = Mathf.RoundToInt(GameSettings.SfxVolume * 20f);
             _group.gameObject.SetActive(true);
         }
 
@@ -76,12 +78,30 @@ namespace BoneBreaker
         {
             GameSettings.MusicVolume = value;
             _musicValue.text = Percent(value);
+            Tick(ref _musicStep, value);
         }
 
         private void OnSfxChanged(float value)
         {
             GameSettings.SfxVolume = value;
             _sfxValue.text = Percent(value);
+            // 효과음 막대는 바뀐 크기로 눈금 소리가 나서 미리 듣기가 된다
+            Tick(ref _sfxStep, value);
+        }
+
+        // 11/30: 막대가 5% 눈금을 넘을 때마다 딸깍. 일시정지 중에도 들리게 멈춤을 무시하는 UI 스피커로 낸다
+        private int _musicStep = -1;
+        private int _sfxStep = -1;
+
+        private static void Tick(ref int lastStep, float value)
+        {
+            int step = Mathf.RoundToInt(value * 20f);
+            if (step != lastStep && lastStep >= 0)
+            {
+                SoundManager.PlayPersistentUI(SoundId.UI_SliderTick);
+            }
+
+            lastStep = step;
         }
 
         private static string Percent(float value)

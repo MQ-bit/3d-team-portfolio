@@ -88,7 +88,10 @@ namespace BoneBreaker.Enemy
         private void Finish(bool arrived)
         {
             if (arrived)
+            {
                 _target.Haste.ShowPossession(_vfx);
+                SoundManager.Play(SoundId.Enemy_WizardPossess, _target.transform.position);
+            }
             _vfx = null;
             _target = null;
             SetSkullVisible(false);

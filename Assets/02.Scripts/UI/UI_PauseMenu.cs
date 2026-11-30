@@ -139,6 +139,8 @@ namespace BoneBreaker
             _group.gameObject.SetActive(true);
             TimeControl.Set(this, 0f);
             AudioListener.pause = true;   // 배경음악까지 모든 소리를 멈춘다
+            // 11/30: 메뉴 소리는 멈춤을 무시하는 UI 스피커로 낸다 (버튼 클릭음·설정 막대도 같은 스피커)
+            SoundManager.PlayPersistentUI(SoundId.UI_PauseOpen);
         }
 
         public void Close()
@@ -150,6 +152,11 @@ namespace BoneBreaker
 
             if (_group != null)
             {
+                if (_group.gameObject.activeSelf && !_leaving)
+                {
+                    SoundManager.PlayPersistentUI(SoundId.UI_PauseClose);
+                }
+
                 _group.gameObject.SetActive(false);
             }
 

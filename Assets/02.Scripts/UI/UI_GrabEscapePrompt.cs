@@ -178,10 +178,15 @@ public sealed class UI_GrabEscapePrompt : MonoBehaviour
 
         _key.localScale = Vector3.one * PressScale;
         _flash = 1f;
+        // 누를 때마다 뼈가 덜그럭, 게이지가 찰수록 음이 올라간다 (11/30, 연출 값)
+        float progress = required > 0 ? Mathf.Clamp01((float)count / required) : 0f;
+        Vector3 at = _controlled != null ? _controlled.transform.position : Vector3.zero;
+        SoundManager.PlayTuned(SoundId.UI_MashPress, at, null, Mathf.Lerp(0.92f, 1.3f, progress), 1f);
     }
 
     private void OnEscaped()
     {
+        SoundManager.Play(SoundId.UI_MashEscape);
         _escaped = true;
         _escapedUntil = Time.unscaledTime + 0.22f;
         _shownProgress = 1f;

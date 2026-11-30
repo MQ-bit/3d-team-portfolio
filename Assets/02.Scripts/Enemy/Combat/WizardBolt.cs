@@ -144,6 +144,8 @@ namespace BoneBreaker.Enemy
 
         private void Finish(bool hit)
         {
+            if (hit)
+                SoundManager.Play(SoundId.Enemy_WizardBoltImpact, transform.position);
             if (hit && _impactVfx != null)
                 PlayImpact();
             _attacker = null;

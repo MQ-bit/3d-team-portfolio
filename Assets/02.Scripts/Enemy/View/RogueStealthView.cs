@@ -73,9 +73,14 @@ namespace BoneBreaker.Enemy
         /// <summary>숨을지 정한다. 바뀌면 _cloakSeconds·_revealSeconds 동안 전환한다.</summary>
         public void SetCloaked(bool cloaked)
         {
+            bool changed = cloaked != _wantCloak;
             _wantCloak = cloaked;
             if (!_snapNext)
+            {
+                if (changed)
+                    SoundManager.Play(cloaked ? SoundId.Enemy_RogueStealth : SoundId.Enemy_RogueReveal, transform.position);
                 return;
+            }
 
             _snapNext = false;
             _cloak = cloaked ? 1f : 0f;

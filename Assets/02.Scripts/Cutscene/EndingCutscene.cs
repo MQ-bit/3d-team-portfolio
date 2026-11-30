@@ -58,6 +58,8 @@ public sealed class EndingCutscene : MonoBehaviour
         }
 
         BuildParticles();
+        // 엔딩 씬 곡 (11/30). 컷신·후일담·결과 화면까지 이어진다
+        SoundEventBridge.SetSceneMusic(SoundId.BGM_Ending);
     }
 
     private void Start()
@@ -71,6 +73,7 @@ public sealed class EndingCutscene : MonoBehaviour
 
     private void OnDestroy()
     {
+        SoundEventBridge.ClearSceneMusic(SoundId.BGM_Ending);
         foreach (Object owned in _owned)
         {
             Destroy(owned);

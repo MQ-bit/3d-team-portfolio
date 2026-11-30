@@ -167,6 +167,7 @@ namespace BoneBreaker
 
             BuildCaptionCanvas();
             WrapCamera();
+            SoundEventBridge.SetSceneMusic(SoundId.BGM_ClassSelect);
         }
 
         private void Start()
@@ -183,6 +184,7 @@ namespace BoneBreaker
 
         private void OnDestroy()
         {
+            SoundEventBridge.ClearSceneMusic(SoundId.BGM_ClassSelect);
             StopGuard();
         }
 

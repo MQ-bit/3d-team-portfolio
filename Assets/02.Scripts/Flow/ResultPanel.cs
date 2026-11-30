@@ -43,6 +43,9 @@ namespace BoneBreaker
         private Text _scoreDetail;
         private readonly CanvasGroup[] _tiles = new CanvasGroup[TileCount];
         private readonly Text[] _values = new Text[TileCount];
+        // 11/30 소리: 칸마다 떠오를 때 한 번, 숫자가 바뀔 때마다 짧게
+        private readonly bool[] _tileSounded = new bool[TileCount];
+        private readonly string[] _lastValues = new string[TileCount];
         private RunSummary _summary;
         private float _shownAt = -1f;
         private CanvasGroup _splashGroup;
@@ -94,6 +97,13 @@ namespace BoneBreaker
             _closedAt = -1f;
             _shownAt = Time.unscaledTime + (splash != null ? SplashHoldSeconds : 0f);
             SoundManager.Play(cleared ? SoundId.UI_ResultStamp : SoundId.UI_GameOver);
+            // 11/30 기록 칸 소리: 칸마다 떠오를 때 한 번, 숫자가 바뀔 때마다 (PlayTileSound)
+            for (int i = 0; i < TileCount; i++)
+            {
+                _tileSounded[i] = false;
+                _lastValues[i] = null;
+            }
+
             Refresh(0f);
         }
 
@@ -165,8 +175,32 @@ namespace BoneBreaker
 
                 float count = Mathf.Clamp01((elapsed - start) / CountUpSeconds);
                 count = 1f - (1f - count) * (1f - count);
-                _values[i].text = ValueText(i, count);
+                string value = ValueText(i, count);
+                _values[i].text = value;
+                PlayTileSound(i, appear, value);
             }
+        }
+
+        // 칸이 떠오르기 시작하면 한 번 쿵, 그 뒤 숫자가 바뀔 때마다 딸깍 (너무 잦으면 큐의 최소 간격이 거른다)
+        private void PlayTileSound(int index, float appear, string value)
+        {
+            if (appear <= 0f)
+            {
+                _lastValues[index] = value;
+                return;
+            }
+
+            if (!_tileSounded[index])
+            {
+                _tileSounded[index] = true;
+                SoundManager.Play(SoundId.UI_ResultSlot);
+            }
+            else if (value != _lastValues[index])
+            {
+                SoundManager.Play(SoundId.UI_ResultTick);
+            }
+
+            _lastValues[index] = value;
         }
 
         private string ValueText(int index, float t)

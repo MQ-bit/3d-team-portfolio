@@ -137,6 +137,12 @@ namespace BoneBreaker
             UIKit.EnsureEventSystem();
             Build();
             _startedAt = Time.unscaledTime;
+            SoundEventBridge.SetSceneMusic(SoundId.BGM_Title);
+        }
+
+        private void OnDestroy()
+        {
+            SoundEventBridge.ClearSceneMusic(SoundId.BGM_Title);
         }
 
         private void Update()
@@ -167,6 +173,8 @@ namespace BoneBreaker
 
                     if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame)
                     {
+                        // 마우스 클릭은 SoundEventBridge가 클릭음을 낸다. 키보드로 고를 때도 같은 소리를 낸다
+                        SoundManager.PlayPersistentUI(SoundId.UI_Click);
                         _items[_selected].Action();
                     }
                 }
@@ -185,6 +193,10 @@ namespace BoneBreaker
 
             _selected = index;
             _items[index].PoppedAt = Time.unscaledTime;
+            if (Age >= IntroEnd)
+            {
+                SoundManager.Play(SoundId.UI_MenuHover);
+            }
         }
 
         private void StartGame()
@@ -195,6 +207,8 @@ namespace BoneBreaker
             }
 
             _leaving = true;
+            // 페이드 뒤 씬이 바뀌어도 끝까지 들리게 씬과 상관없는 스피커로 낸다
+            SoundManager.PlayPersistentUI(SoundId.UI_MenuConfirm);
             ClassSelectStory.ReplayIntro();   // 11/29: 타이틀에서 시작하면 직업 선택 도입 이야기를 다시 보여 준다
             SceneFader.Load(_classSelectSceneName);
         }

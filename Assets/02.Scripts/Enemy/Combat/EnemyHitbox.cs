@@ -29,7 +29,7 @@ namespace BoneBreaker.Enemy
 
         /// <summary>
         /// 한 번에 끝나는 부채꼴 공격 (기본 공격). AttackId를 새로 만들고 중복 제거 목록도 안에서 관리한다.
-        /// origin에서 forward 기준 angle도, range m 부채꼴 안의 대상에게 피해를 준다. 받아들여진 대상 수를 돌려준다.
+        /// origin에서 forward 기준 angle도, range m 부채꼴 안의 대상에게 피해를 준다. 실제로 피해를 입은 대상 수를 돌려준다(회피·무적은 빼고).
         /// </summary>
         /// bonusTarget(그 오브젝트나 자식)에게만 피해에 bonusMultiplier를 곱한다: 넘어진 대상·등 뒤처럼 노린 대상 한 명 기준 배율이
         /// 부채꼴 안의 다른 파티원에게 번지지 않게 한다 (11/27).
@@ -98,8 +98,12 @@ namespace BoneBreaker.Enemy
                 float amount = bonusTarget != null && target is Component component && component.transform.IsChildOf(bonusTarget.transform)
                     ? damage * bonusMultiplier
                     : damage;
-                if (TryHitOnce(attacker, target, hitPoint, amount, kind, attackId, alreadyHit))
+                // 회피(무적)로 피해가 0이면 맞은 것으로 세지 않는다 (Rogue 등 뒤 베기 연출·소리가 회피에 나지 않게)
+                if (TryHitOnce(attacker, target, hitPoint, amount, kind, attackId, alreadyHit, out DamageResult result)
+                    && result.FinalAmount > 0f)
+                {
                     hits++;
+                }
             }
 
             return hits;

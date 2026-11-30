@@ -309,6 +309,7 @@ namespace BoneBreaker.Enemy
 
             if (reason == ReleaseReason.MashedFree)
             {
+                SoundManager.Play(SoundId.Enemy_GrabRelease, _controller.transform.position);
                 _behaviour.RecoverState.PrepareReleased(victimPosition);
                 _controller.ChangeState(_behaviour.RecoverState);
                 return;

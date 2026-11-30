@@ -122,6 +122,8 @@ namespace BoneBreaker.Enemy
             {
                 _nextGlint = 0f;
                 _glintRemaining = _glintMaxSeconds;
+                // 반짝임은 반복되지만 소리는 경고가 새로 시작될 때 한 번만
+                SoundManager.Play(SoundId.Enemy_RogueBackstabGlint, transform.position);
             }
         }
 
@@ -154,6 +156,7 @@ namespace BoneBreaker.Enemy
         {
             _glintRemaining = 0f;
             PauseMotion();
+            SoundManager.Play(SoundId.Enemy_RogueBackstab, targetPosition);
             if (_slashPrefab == null)
                 return;
 
