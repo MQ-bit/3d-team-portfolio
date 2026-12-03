@@ -146,7 +146,7 @@ public class UI_TargetBar : MonoBehaviour
         }
 
         // 11/26 송재현: 잡몹(미니언·폭탄병)은 체력 바를 띄우지 않는다. 특수 몬스터(브루트·로그·마법사)만
-        if (enemy.Type == EnemyType.Minion || enemy.Type == EnemyType.Bomber)
+        if (!enemy.Type.IsSpecial())
         {
             return;
         }

@@ -43,7 +43,7 @@ public class BonusVsSpecialTrait : TraitBehaviour
             if (SkillDamage.IsDealingBonus || report.Info.Slot != _trait._slot || report.Result.IsKilled
                 || report.Target is not Component component
                 || component.GetComponentInParent<EnemyController>() is not EnemyController enemy
-                || enemy.Type == EnemyType.Minion)
+                || !enemy.Type.IsSpecial())
             {
                 return;
             }

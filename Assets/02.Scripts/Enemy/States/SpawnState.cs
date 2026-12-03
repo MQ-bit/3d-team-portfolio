@@ -25,14 +25,9 @@ namespace BoneBreaker.Enemy
             _controller.Motor.Stop();
             _controller.Health.AddModifier(this);
             _controller.Anim.PlaySpawn(_duration);
-            SoundManager.Play(IsSpecial(_controller.Type) ? SoundId.Enemy_SpecialSpawn : SoundId.Enemy_Spawn,
+            // 특수 몬스터는 나온 걸 알아채도록 묵직한 등장음
+            SoundManager.Play(_controller.Type.IsSpecial() ? SoundId.Enemy_SpecialSpawn : SoundId.Enemy_Spawn,
                               _controller.transform.position);
-        }
-
-        // 특수 몬스터는 나온 걸 알아채도록 묵직한 등장음 (폭탄병은 잡몹 취급)
-        private static bool IsSpecial(EnemyType type)
-        {
-            return type == EnemyType.Brute || type == EnemyType.Rogue || type == EnemyType.Wizard;
         }
 
         public void Tick(float deltaTime)

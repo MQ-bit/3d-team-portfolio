@@ -8,7 +8,7 @@ namespace BoneBreaker
     /// EnemyThreatBridge가 실행 중에 적에게 붙인다 (적 코드·프리팹은 고치지 않는다).
     /// 적 오브젝트에 붙는 컴포넌트라서 핑도 충돌체에서 이 대상을 찾는다 (공격 핑 → 그 적을 같이 친다).
     /// 풀이 적을 꺼내면 켜지고(등록) 돌려받으면 꺼진다(해제).
-    /// 특수 스킬 경고(DangerZone)와 붙잡기 대상은 적 쪽에 알려 주는 자리가 생기면 채운다. 지금은 없음.
+    /// 특수 스킬 경고(DangerZone)는 적 쪽에 알려 주는 자리가 생기면 채운다. 지금은 없음.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(EnemyController))]
@@ -59,9 +59,10 @@ namespace BoneBreaker
         public bool IsPingAlive => Health != null && Health.IsAlive;
         public Transform PingTransform => transform;
         public IHealth Health => Enemy.Health;
-        public bool IsSpecial => Enemy.Type != EnemyType.Minion;
+        public bool IsSpecial => Enemy.Type.IsSpecial();
         public GameObject CurrentTarget => Enemy.HasTarget ? Enemy.Target.Object : null;
-        public GameObject GrabbedTarget => null;
+        // 붙잡기는 Rogue만 한다. 다른 적은 RogueBehaviour가 없어 null
+        public GameObject GrabbedTarget => TryGetComponent(out RogueBehaviour rogue) ? rogue.GrabbedTarget : null;
 
         /// <summary>기본 공격 기준 초당 피해. 동료가 목적지 위험도를 셀 때 쓴다 (특수 몬스터는 위험도에서 3배로 센다).</summary>
         public float DamagePerSecond

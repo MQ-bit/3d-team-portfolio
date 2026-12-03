@@ -646,7 +646,7 @@ namespace BoneBreaker.Enemy
             float hpScale = table.GetHpMultiplier(table.GetSegmentIndex(Progress));
             EnemyController enemy = _pool.Spawn(type, point, facePlayer, hpScale);
             // 특수 몬스터를 냈으면 습격이 끝난 직후 평소 특수 몬스터가 곧장 겹쳐 나오지 않게 간격을 다시 센다
-            if (enemy != null && type != EnemyType.Minion && type != EnemyType.Bomber)
+            if (enemy != null && type.IsSpecial())
                 _lastSpecialSpawnTime = Time.time;
             return enemy;
         }

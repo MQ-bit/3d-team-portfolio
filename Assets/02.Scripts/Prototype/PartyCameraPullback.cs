@@ -244,7 +244,7 @@ namespace BoneBreaker
                     continue;
 
                 count++;
-                bool special = enemy.Type != EnemyType.Minion && enemy.Type != EnemyType.Bomber;
+                bool special = enemy.Type.IsSpecial();
                 float near = 1f - 0.5f * Mathf.Sqrt(sqr) / Mathf.Max(0.01f, _enemyRadius);
                 weight += (special ? _specialWeight : _minionWeight) * near;
             }

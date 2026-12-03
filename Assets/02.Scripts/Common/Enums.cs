@@ -33,6 +33,15 @@ namespace BoneBreaker
         Wizard = 4
     }
 
+    public static class EnemyTypes
+    {
+        /// <summary>특수 몬스터인가. 잡몹(미니언·폭탄병)이 아닌 적. 등장음·체력 바·동료 AI·특성이 모두 이 기준을 쓴다.</summary>
+        public static bool IsSpecial(this EnemyType type)
+        {
+            return type != EnemyType.Minion && type != EnemyType.Bomber;
+        }
+    }
+
     /// <summary>좌클릭, 우클릭, Space, Q, E, R, 패시브. None = 적 공격이나 직업 공통 수치처럼 슬롯이 없는 경우.</summary>
     public enum SkillSlot
     {

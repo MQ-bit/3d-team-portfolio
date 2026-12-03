@@ -238,7 +238,7 @@ namespace BoneBreaker.Enemy
         private bool IsBuffTarget(EnemyController ally)
         {
             // 잡몹(미니언·폭탄병)만 받는다. 등장 연출 중인 적은 아직 싸우지 않으니 버프가 낭비된다
-            bool isFodder = ally.Type == EnemyType.Minion || ally.Type == EnemyType.Bomber;
+            bool isFodder = !ally.Type.IsSpecial();
             if (!isFodder || !ally.Health.IsAlive || ally.CurrentState == ally.SpawnState)
             {
                 return false;
