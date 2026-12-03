@@ -48,8 +48,7 @@ public class UI_ResourceOrb : MonoBehaviour
     private float _lastFill = -1f;
     private float _nextRefreshTime;
     private GameObject _current;
-    private ClassResource _resource;
-    private MageOrbMana _mana;
+    private IClassResource _resource;
     private Text _percent;
     private float _percentShownAt = -100f;
 
@@ -178,13 +177,12 @@ public class UI_ResourceOrb : MonoBehaviour
 
     private float ReadRatio()
     {
-        return _mana != null ? _mana.ManaRatio : _resource != null ? _resource.Ratio : 1f;
+        return _resource is Object alive && alive ? _resource.Ratio : 1f;
     }
 
     private void ApplyClass(GameObject player)
     {
-        player.TryGetComponent(out _resource);
-        player.TryGetComponent(out _mana);
+        _resource = player.GetComponent<IClassResource>();
         Sprite liquid = _berserkerLiquid;
         _liquidTint = BerserkerLiquidTint;
         Color back = BerserkerBack;

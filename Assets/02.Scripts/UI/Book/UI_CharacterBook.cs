@@ -477,9 +477,9 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
         GameObject hero = page.Member.Object;
         MageOrbMana mana = page.OrbMana;
-        ClassResource resource = hero != null ? hero.GetComponent<ClassResource>() : null;
-        string resourceName = mana != null ? "마나" : resource != null ? resource.DisplayName : "자원";
-        bool hasResource = mana != null || resource != null;
+        IClassResource resource = hero != null ? hero.GetComponent<IClassResource>() : null;
+        string resourceName = resource != null ? resource.DisplayName : "자원";
+        bool hasResource = resource != null;
         float bonesRowTop = hasResource ? 638f : 584f;   // 레벨·특성 포인트 줄
 
         const float panelBottom = 680f;
@@ -490,9 +490,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         VitalBar(root, "체력", hp, maxHp, 526f, portraitW, new Color(0.72f, 0.20f, 0.18f));
         if (hasResource)
         {
-            float resourceMax = mana != null ? mana.MaxMana : resource.Max;
-            float resourceCurrent = mana != null ? mana.ManaRatio * resourceMax : resource.Current;
-            VitalBar(root, resourceName, resourceCurrent, resourceMax, 580f, portraitW, UI_ResourceOrb.GetRingColor(classType));
+            VitalBar(root, resourceName, resource.Current, resource.Max, 580f, portraitW, UI_ResourceOrb.GetRingColor(classType));
         }
 
         // 11/26: 보유 뼈 대신 파티 레벨과 특성 포인트
@@ -570,10 +568,10 @@ public sealed class UI_CharacterBook : MonoBehaviour
         StatRow(root, upgrades, heroClass, HeroUpgrade.SkillRecovery, mana != null ? "구체 충전 가속" : "스킬 가속",
             recoveryReduction, "0.##%", colX, statFirstRow + statRowStep * 2f, colW, reserveRank);
         StatRow(root, upgrades, heroClass, HeroUpgrade.ResourceRecovery, $"{resourceName} 회복",
-            mana != null ? mana.ManaRegenPerSecond : resource != null ? resource.RegenPerSecond : null,
+            resource != null ? resource.RegenPerSecond : null,
             "0.##'/초'", colX, statFirstRow + statRowStep * 3f, colW, reserveRank);
         StatRow(root, upgrades, heroClass, HeroUpgrade.ResourceCapacity, $"최대 {resourceName}",
-            mana != null ? mana.MaxMana : resource != null ? resource.Max : null, "0.##", colX, statFirstRow + statRowStep * 4f, colW, reserveRank);
+            resource != null ? resource.Max : null, "0.##", colX, statFirstRow + statRowStep * 4f, colW, reserveRank);
     }
 
     private void VitalBar(RectTransform root, string label, float current, float maximum, float y, float width, Color fill)

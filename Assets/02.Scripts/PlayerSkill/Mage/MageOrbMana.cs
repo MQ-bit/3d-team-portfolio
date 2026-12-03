@@ -11,7 +11,7 @@ using UnityEngine;
 /// 마법을 풀어 낼 때(ConsumeReserved) 사라진다. 풀어 내기 전에 끊기면(준비 중 피격 등) 돌려받는다(RefundReserved).
 /// 수치는 _data(Mage_ArcaneOrbs)에서 읽는다.
 /// </summary>
-public class MageOrbMana : MonoBehaviour, ISkillResource
+public class MageOrbMana : MonoBehaviour, ISkillResource, IClassResource
 {
     [Tooltip("MaxOrbs·OrbRechargeSeconds를 읽을 구슬 데이터 (Mage_ArcaneOrbs)")]
     [SerializeField] private SkillData _data;
@@ -68,6 +68,13 @@ public class MageOrbMana : MonoBehaviour, ISkillResource
 
     public float MaxMana => Mathf.Max(1f, Get(SkillKeys.MaxMana, 100f) + UpgradeBonus(HeroUpgrade.ResourceCapacity));
     public float ManaRatio => _mana / MaxMana;
+
+    // IClassResource: 화면은 마나를 다른 직업의 자원과 같은 값으로 읽는다 (Max는 구슬 개수라 이름이 겹쳐 명시적으로 구현한다)
+    string IClassResource.DisplayName => "마나";
+    float IClassResource.Current => _mana;
+    float IClassResource.Max => MaxMana;
+    float IClassResource.Ratio => ManaRatio;
+    float IClassResource.RegenPerSecond => ManaRegenPerSecond;
     internal float ManaRegenPerSecond => Mathf.Max(0.01f, Get(SkillKeys.ManaRegenPerSecond, 5f) + UpgradeBonus(HeroUpgrade.ResourceRecovery));
     private int OrbCapacity => Max - _reserved.Count;
 
