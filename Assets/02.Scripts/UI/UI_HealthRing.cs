@@ -275,16 +275,8 @@ public class UI_HealthRing : MonoBehaviour
     private void FindOrb()
     {
         UI_PlayerHealth orb = FindFirstObjectByType<UI_PlayerHealth>();
-        Transform area = orb != null ? orb.transform.Find("FillArea") : null;
-        if (area == null)
-        {
-            return;
-        }
-
-        Transform fill = area.Find("Fill");
-        Transform ghost = area.Find("Ghost");
-        _orbFill = fill != null ? fill.GetComponent<Image>() : null;
-        _orbGhost = ghost != null ? ghost.GetComponent<Image>() : null;
+        _orbFill = orb != null ? orb.Fill : null;
+        _orbGhost = orb != null ? orb.Ghost : null;
     }
 
     private void FindResourceOrb()

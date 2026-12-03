@@ -183,24 +183,23 @@ public class UI_ResourceOrb : MonoBehaviour
     private void ApplyClass(GameObject player)
     {
         _resource = player.GetComponent<IClassResource>();
-        Sprite liquid = _berserkerLiquid;
-        _liquidTint = BerserkerLiquidTint;
-        Color back = BerserkerBack;
-        ClassType classType = ClassType.Berserker;
-        if (player.TryGetComponent(out RogueHatred _))
+        // 직업은 붙어 있는 컴포넌트 종류가 아니라 직업 데이터(ClassStatsData)에서 읽는다
+        ClassType classType = player.TryGetComponent(out PlayerMovement movement) && movement.ClassStats != null
+            ? movement.ClassStats.ClassType
+            : ClassType.Berserker;
+        Sprite liquid = classType switch
         {
-            liquid = _rogueLiquid;
-            _liquidTint = Color.white;
-            back = RogueBack;
-            classType = ClassType.Crossbow;
-        }
-        else if (player.TryGetComponent(out MageOrbMana _))
+            ClassType.Crossbow => _rogueLiquid,
+            ClassType.Mage => _mageLiquid,
+            _ => _berserkerLiquid,
+        };
+        Color back = classType switch
         {
-            liquid = _mageLiquid;
-            _liquidTint = Color.white;
-            back = MageBack;
-            classType = ClassType.Mage;
-        }
+            ClassType.Crossbow => RogueBack,
+            ClassType.Mage => MageBack,
+            _ => BerserkerBack,
+        };
+        _liquidTint = classType == ClassType.Berserker ? BerserkerLiquidTint : Color.white;
 
         RingColor = GetRingColor(classType);
         // 광전사 링 색은 액체(주황)보다 훨씬 어두워서 수면은 액체색에 맞춘 값을 쓴다

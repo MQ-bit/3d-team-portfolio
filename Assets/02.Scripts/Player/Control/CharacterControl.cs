@@ -25,17 +25,7 @@ namespace BoneBreaker
         private PlayerGrabEscape _grabEscape;   // 붙잡힘에서 풀려난 뒤 탈출 모션 중에는 행동을 막는다 (11/25)
         private PlayerAnimator _animator;   // 없으면(테스트 더미 등) 일어나는 모션·경직 검사를 건너뛴다
 
-        // 경직 중에 누른 행동 하나를 기억했다가 경직이 끝나는 프레임에 내보낸다(눌렀는데 씹힌 느낌이 없게). 여러 개를 눌렀으면 마지막 것만 남긴다
-        private enum Buffered
-        {
-            None,
-            Heavy,
-            SkillQ,
-            SkillE,
-            SkillR,
-        }
-
-        private Buffered _buffered;
+        private readonly StaggerInputBuffer _staggerBuffer = new StaggerInputBuffer();   // 경직 중 입력 막기·기억
 
         /// <summary>켜져 있는 모든 조종 대상. 조종 전환이 씬을 뒤지지 않고 나머지를 AI로 돌릴 때 쓴다.</summary>
         public static IReadOnlyList<CharacterControl> All => Registered;
@@ -84,42 +74,8 @@ namespace BoneBreaker
             if (!dead)
                 Restrain(ref intent);
             else
-                _buffered = Buffered.None;
+                _staggerBuffer.Clear();
             Intent = intent;
-        }
-
-        // 맞은 뒤의 짧은 경직 동안: 평타·강공격·Q·E·R을 막고 마지막으로 누른 행동을 기억한다. 강한 피격이면 이동도 멈춘다.
-        // 경직이 끝나는 프레임에 기억한 행동을 내보낸다. Space 회피와 조준은 막지 않는다(회피를 누르면 기억한 행동은 버린다).
-        private void ApplyStagger(ref ControlIntent intent)
-        {
-            PlayerReaction.StaggerKind stagger = _animator != null ? _animator.Stagger : PlayerReaction.StaggerKind.None;
-            if (stagger == PlayerReaction.StaggerKind.None)
-            {
-                switch (_buffered)
-                {
-                    case Buffered.Heavy: intent.HeavyPressed = true; break;
-                    case Buffered.SkillQ: intent.SkillQPressed = true; break;
-                    case Buffered.SkillE: intent.SkillEPressed = true; break;
-                    case Buffered.SkillR: intent.SkillRPressed = true; break;
-                }
-
-                _buffered = Buffered.None;
-                return;
-            }
-
-            if (intent.HeavyPressed) _buffered = Buffered.Heavy;
-            if (intent.SkillQPressed) _buffered = Buffered.SkillQ;
-            if (intent.SkillEPressed) _buffered = Buffered.SkillE;
-            if (intent.SkillRPressed) _buffered = Buffered.SkillR;
-            if (intent.DodgePressed) _buffered = Buffered.None;
-
-            intent.BasicHeld = false;
-            intent.HeavyPressed = false;
-            intent.SkillQPressed = false;
-            intent.SkillEPressed = false;
-            intent.SkillRPressed = false;
-            if (stagger == PlayerReaction.StaggerKind.Strong)
-                intent.Move = default;
         }
 
         // 넘어짐·붙잡힘·구출 발차기·붙잡힘 탈출 모션 중에는 행동 입력을 비운다. 조준(AimPoint·AimRay)은 그대로 둔다.
@@ -138,11 +94,11 @@ namespace BoneBreaker
             bool gettingUp = _animator != null && _animator.IsGettingUp;
             if (!grabbed && !kicking && !gettingUp && !(_status != null && _status.Has(StatusType.Knockdown)))
             {
-                ApplyStagger(ref intent);
+                _staggerBuffer.Apply(ref intent, _animator != null ? _animator.Stagger : PlayerReaction.StaggerKind.None);
                 return;
             }
 
-            _buffered = Buffered.None;   // 넘어짐·붙잡힘이 우선이다: 기억해 둔 행동은 버린다
+            _staggerBuffer.Clear();   // 넘어짐·붙잡힘이 우선이다: 기억해 둔 행동은 버린다
             bool keepDodge = grabbed && intent.DodgePressed;
             intent.Move = default;
             intent.BasicHeld = false;
@@ -165,7 +121,7 @@ namespace BoneBreaker
                 interruptible.CancelActions();
 
             _mode = mode;
-            _buffered = Buffered.None;
+            _staggerBuffer.Clear();
             Intent = default;
             ApplyLayer();
             ActiveSource?.Begin();

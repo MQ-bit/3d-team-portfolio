@@ -36,6 +36,10 @@ public class UI_PlayerHealth : MonoBehaviour
     private float _flashUntil;
     private float _lastHealthRatio = -1f;
 
+    /// <summary>구슬의 채움·잔상 이미지. 링(UI_HealthRing)이 같은 값을 읽어 구슬과 같은 높이를 그린다.</summary>
+    public Image Fill => _fill;
+    public Image Ghost => _ghost;
+
     private void Awake()
     {
         Transform fillArea = transform.Find("FillArea");

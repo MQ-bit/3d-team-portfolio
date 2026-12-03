@@ -26,7 +26,7 @@ namespace BoneBreaker
     /// 각 주인 코드(동료, 적 DeadState)가 Died를 받아 올린다.
     /// </summary>
     [DisallowMultipleComponent]
-    public class Health : MonoBehaviour, IHealth
+    public class Health : MonoBehaviour, IHealth, IDamageGate
     {
         [SerializeField] private Team _team = Team.Enemy;
         [SerializeField] private TargetKind _kind = TargetKind.Character;

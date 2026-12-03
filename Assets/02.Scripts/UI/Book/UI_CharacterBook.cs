@@ -3,6 +3,7 @@ using BoneBreaker;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using static BookText;
 
 /// <summary>
 /// 캐릭터 창(책): Tab으로 연다. 펼침면 하나가 파티 영웅 한 명이다.
@@ -45,21 +46,11 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
     private static readonly Color Gunmetal = new(0.66f, 0.72f, 0.78f);
     private static readonly Color SelectGold = new(0.95f, 0.76f, 0.36f);   // 켜진 특성·마름모·수치 강조 ([F] 링 게이지와 같은 금색)
-    private static readonly Color NumberInk = new(0.45f, 0.24f, 0.03f);
     private static readonly Color PaperInk = new(0.075f, 0.060f, 0.050f);
     private static readonly Color PaperSubText = new(0.095f, 0.073f, 0.056f);
     private static readonly Color DarkFill = new(0.12f, 0.095f, 0.075f);
     private static readonly Color CardFill = new(0.19f, 0.15f, 0.115f);
     private static readonly Color CardHover = new(0.27f, 0.21f, 0.16f);
-
-    private sealed class UI_PageData
-    {
-        public PartyMember Member;
-        public ClassStatsData Stats;
-        public TraitBook Book;
-        public SkillBook Skills;
-        public MageOrbMana OrbMana;
-    }
 
     private sealed class UI_ClickItem
     {
@@ -236,21 +227,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
     }
 
     /// <summary>스킬 칸 한두 줄 설명 (HUD 스킬 칸 마우스 설명이 쓴다). 패시브는 짧은 문장으로 따로 적는다. 없으면 null.</summary>
-    internal static string Summary(ClassType classType, SkillSlot slot)
-    {
-        if (slot != SkillSlot.Passive)
-        {
-            return SkillSummary(classType, slot);
-        }
-
-        return classType switch
-        {
-            ClassType.Berserker => "기본·강공격을 맞힐수록 투지가 쌓여 기본 공격이 강해진다.",
-            ClassType.Crossbow => "기본 사격을 맞힐수록 증오가 쌓여 피해와 이동 속도가 오른다.",
-            ClassType.Mage => "Q·E·R은 마법 구슬과 마나를 쓴다. 구슬은 시간이 지나면 다시 생긴다.",
-            _ => null,
-        };
-    }
+    internal static string Summary(ClassType classType, SkillSlot slot) => BookText.Summary(classType, slot);
 
     private void Open()
     {
@@ -323,10 +300,10 @@ public sealed class UI_CharacterBook : MonoBehaviour
         _members.Sort((a, b) => a.Class.CompareTo(b.Class));
     }
 
-    private UI_PageData GetPage(int index)
+    private BookPageData GetPage(int index)
     {
         PartyMember member = _members[index];
-        var page = new UI_PageData { Member = member };
+        var page = new BookPageData { Member = member };
         GameObject body = member.Object;
         page.Stats = body.TryGetComponent(out PlayerMovement movement) ? movement.ClassStats : null;
         body.TryGetComponent(out page.Book);
@@ -383,7 +360,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         Clear(_leftContent);
         Clear(_rightContent);
         _items.Clear();
-        UI_PageData page = GetPage(_index);
+        BookPageData page = GetPage(_index);
         BuildLeft(page);
         BuildRight(page);
         UpdateNavigation();
@@ -398,7 +375,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
     // ---------------------------------------------------------------- 왼쪽 페이지
 
-    private void BuildLeft(UI_PageData page)
+    private void BuildLeft(BookPageData page)
     {
         RectTransform root = _leftContent;
         ClassType classType = page.Member.Class;
@@ -630,7 +607,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
     // ---------------------------------------------------------------- 오른쪽 페이지
 
-    private void BuildRight(UI_PageData page)
+    private void BuildRight(BookPageData page)
     {
         RectTransform root = _rightContent;
         float width = PageWidth;
@@ -723,7 +700,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
     // 이 칸의 특성 목록. 배운 특성(여러 개 가능, 모두 켜짐)은 이름·효과를 보여 주고,
     // 아직 안 배운 특성은 "? ? ?"로 가린다 (스킬이 잠겨 있어도 가려진 목록을 보여 준다)
-    private void BuildTraitList(RectTransform root, UI_PageData page, SkillSlot slot, bool locked, float width)
+    private void BuildTraitList(RectTransform root, BookPageData page, SkillSlot slot, bool locked, float width)
     {
         var traits = new List<TraitData>();
         if (page.Book != null)
@@ -757,12 +734,6 @@ public sealed class UI_CharacterBook : MonoBehaviour
                 BuildHiddenTraitRow(root, traits[i], y, width, locked);
             }
         }
-    }
-
-    // 양피지 위 강조 글자색. 지금은 직업 구분 없이 황금색 하나 (직업색으로 돌아갈 수 있게 인자는 남겨 둔다)
-    private static Color ClassInk(ClassType classType)
-    {
-        return NumberInk;   // 수치 글씨: 밝은 금색은 종이 위에서 안 읽혀서 짙은 호박색으로 (직업 구분 없이)
     }
 
     // 중심 (cx, cy)에 놓는 작은 마름모 보석: 어두운 테두리 위에 색을 얹는다
@@ -875,7 +846,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         });
     }
 
-    private void BuildSlot(RectTransform root, UI_PageData page, SkillSlot slot, float x, float y, float size)
+    private void BuildSlot(RectTransform root, BookPageData page, SkillSlot slot, float x, float y, float size)
     {
         bool selected = slot == _selected;
         bool locked = page.Skills != null && !page.Skills.IsUnlocked(slot);
@@ -928,39 +899,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         _items.Add(new UI_ClickItem { Click = click, Image = image, BaseColor = fill, HoverColor = CardHover });
     }
 
-    private static string TraitChange(TraitData trait)
-    {
-        foreach (StatModifier modifier in trait.Modifiers)
-        {
-            string label = modifier.Key switch
-            {
-                SkillKeys.Damage or SkillKeys.FirstHitDamage => "피해",
-                SkillKeys.Radius => "범위",
-                SkillKeys.Range => "사거리",
-                SkillKeys.ProjectileSpeed => "투사체 속도",
-                SkillKeys.Windup => "준비 시간",
-                SkillKeys.ManaCost => "마나 소모",
-                "Cooldown" => "재사용 대기",
-                "Charges" => "충전 횟수",
-                _ => null,
-            };
-            if (label == null)
-            {
-                continue;
-            }
-
-            return modifier.Op switch
-            {
-                ModOp.Add => $"{label} {modifier.Value:+0.##;-0.##;0}",
-                ModOp.Mul => $"{label} {(modifier.Value - 1f) * 100f:+0.##;-0.##;0}%",
-                _ => $"{label} {modifier.Value:0.##}",
-            };
-        }
-
-        return string.Empty;
-    }
-
-    private static TraitData ActiveTrait(UI_PageData page, SkillSlot slot)
+    private static TraitData ActiveTrait(BookPageData page, SkillSlot slot)
     {
         if (page.Book != null)
         {
@@ -976,7 +915,7 @@ public sealed class UI_CharacterBook : MonoBehaviour
         return null;
     }
 
-    private static SkillSlot DefaultSlot(UI_PageData page)
+    private static SkillSlot DefaultSlot(BookPageData page)
     {
         foreach (SkillSlot slot in SlotOrder)
         {
@@ -988,220 +927,6 @@ public sealed class UI_CharacterBook : MonoBehaviour
 
         return SkillSlot.Basic;
     }
-    private static string SkillName(UI_PageData page, SkillSlot slot)
-    {
-        return UI_SkillBar.GetName(page.Stats, slot, page.OrbMana) ?? SlotKey(slot);
-    }
-
-    private static string SlotKey(SkillSlot slot)
-    {
-        return slot == SkillSlot.Passive ? "Passive" : UI_SkillSlot.KeyName(slot) ?? slot.ToString();
-    }
-
-    // 스킬이 하는 일 한두 줄 (11/26 기획서 「플레이어 상세 기획서 — 스킬 변경 반영판」 기준). 조작 안내(TutorialData)와 같은 말투로 쓰되,
-    // 안내가 옛 스킬 설명이라 다른 곳(광전사 E, 메이지 Q)은 기획서를 따랐다. 이름과 수치는 SkillData에서 읽으므로 여기에는 쓰지 않는다.
-    // 스킬 설명이 데이터(SkillData)로 들어가면 이 표를 지운다
-    private static string SkillSummary(ClassType classType, SkillSlot slot)
-    {
-        return (classType, slot) switch
-        {
-            (ClassType.Berserker, SkillSlot.Basic) => "도끼를 X자로 세 번 이어서 벤다.",
-            (ClassType.Berserker, SkillSlot.Heavy) => "제자리에서 내려찍고 충격파를 일으킨다.",
-            (ClassType.Berserker, SkillSlot.Dodge) => "앞으로 크게 도약하며 피한다. 직후 Q·E를 이어 쓸 수 있다.",
-            (ClassType.Berserker, SkillSlot.Q) => "뛰어올라 내려찍는다.",
-            (ClassType.Berserker, SkillSlot.E) => "빠르게 한 번 크게 베고, 준 피해의 일부를 회복한다.",
-            (ClassType.Berserker, SkillSlot.R) => "거대해져 강해진다. 끝나면 잠시 탈진한다.",
-            (ClassType.Crossbow, SkillSlot.Basic) => "움직이면서 석궁을 연달아 쏜다.",
-            (ClassType.Crossbow, SkillSlot.Heavy) => "앞쪽으로 화살을 부채꼴로 쏟아낸다.",
-            (ClassType.Crossbow, SkillSlot.Dodge) => "멀리 도약해 피한다. 직후 첫 평타가 강해진다.",
-            (ClassType.Crossbow, SkillSlot.Q) => "유도 볼트가 주변 적에게 튕겨 나간다.",
-            (ClassType.Crossbow, SkillSlot.E) => "앞쪽에 화살비를 내린다.",
-            (ClassType.Crossbow, SkillSlot.R) => "시간을 늦추고 사방으로 난사한다. 그동안 무적이다.",
-            (ClassType.Mage, SkillSlot.Basic) => "세 발이 한 점으로 모여 적을 관통한다.",
-            (ClassType.Mage, SkillSlot.Heavy) => "중력장을 만들어 안의 적을 느리게 한다.",
-            (ClassType.Mage, SkillSlot.Dodge) => "짧은 거리를 순간이동한다.",
-            (ClassType.Mage, SkillSlot.Q) => "구슬이 공중에 멈춰 적을 중독시킨다. 중독된 적을 E·R로 맞히면 폭발한다.",
-            (ClassType.Mage, SkillSlot.E) => "폭풍이 터지며 적을 날려 보낸다.",
-            (ClassType.Mage, SkillSlot.R) => "적을 빨아들이는 구체. 멀리 갈수록 강하다.",
-            _ => null,
-        };
-    }
-
-    private static string SkillDetails(UI_PageData page, SkillSlot slot)
-    {
-        if (slot == SkillSlot.Passive)
-        {
-            return PassiveEffect(page);
-        }
-
-        SkillData skill = page.Stats != null ? page.Stats.GetSkill(slot) : null;
-        if (skill == null)
-        {
-            return "스킬 정보 없음";
-        }
-
-        int rank = Mathf.Max(1, page.Skills != null ? page.Skills.GetRank(slot) : 1);
-        var details = new List<string>();
-        if (page.Member.Object != null && page.Member.Object.TryGetComponent(out SkillCooldowns cooldowns))
-        {
-            float cost = cooldowns.GetResourceCost(slot);
-            if (cost > 0f)
-            {
-                details.Add($"{cooldowns.ResourceName} {cost:0.##}");
-            }
-
-            int orbCost = cooldowns.GetOrbCost(slot);
-            if (orbCost > 0)
-            {
-                details.Add($"마법 구슬 {orbCost}개");
-            }
-        }
-
-        // 레벨업 보상으로 올린 스킬 랭크와 그 피해 배율
-        if (page.Skills != null && (slot == SkillSlot.Q || slot == SkillSlot.E || slot == SkillSlot.R))
-        {
-            details.Add($"Lv. {rank}");
-            if (rank > 1)
-            {
-                details.Add($"피해 {page.Skills.GetDamageMultiplier(slot) - 1f:+0.#%}");
-            }
-        }
-
-        if (skill.Has(SkillKeys.Damage))
-        {
-            details.Add($"기본 피해 {skill.Get(SkillKeys.Damage, rank):0.##}");
-        }
-        else if (skill.Has(SkillKeys.TickDamage))
-        {
-            details.Add($"타격당 기본 피해 {skill.Get(SkillKeys.TickDamage, rank):0.##}");
-        }
-        else if (skill.Has(SkillKeys.MinDamage) && skill.Has(SkillKeys.MaxDamage))
-        {
-            details.Add($"기본 피해 {skill.Get(SkillKeys.MinDamage, rank):0.##}–{skill.Get(SkillKeys.MaxDamage, rank):0.##}");
-        }
-        else if (skill.Has(SkillKeys.FirstHitDamage))
-        {
-            details.Add($"첫 타격 기본 피해 {skill.Get(SkillKeys.FirstHitDamage, rank):0.##}");
-        }
-
-        if (skill.Has(SkillKeys.Duration))
-        {
-            details.Add($"지속 {skill.Get(SkillKeys.Duration, rank):0.##}초");
-        }
-
-        if (skill.Has(SkillKeys.Radius))
-        {
-            details.Add($"반경 {skill.Get(SkillKeys.Radius, rank):0.##}m");
-        }
-        else if (skill.Has(SkillKeys.Range))
-        {
-            details.Add($"사거리 {skill.Get(SkillKeys.Range, rank):0.##}m");
-        }
-
-        return details.Count > 0 ? string.Join("  ·  ", details) : $"입력 {SlotKey(slot)}";
-    }
-
-    // 왼쪽 패시브 칸의 "항목 · 값" 줄 (PassiveEffect와 같은 수치, 최대 4줄)
-    private static (string Label, string Value)[] PassiveRows(UI_PageData page)
-    {
-        MageOrbMana orbMana = page.OrbMana;
-        if (orbMana != null)
-        {
-            return new[]
-            {
-                ("마법 구슬", $"최대 {orbMana.Max}개"),
-                ("구슬 회복", $"{orbMana.RechargeSeconds:0.##}초마다 1개"),
-                ("마나", $"{orbMana.MaxMana:0} · 초당 {orbMana.ManaRegenPerSecond:0.##}"),
-                ("Q·E·R 비용", "구슬 + 마나"),
-            };
-        }
-
-        PassiveData passive = page.Stats != null ? page.Stats.Passive : null;
-        if (passive == null)
-        {
-            return new[] { ("패시브 정보", "없음") };
-        }
-
-        return page.Member.Class switch
-        {
-            ClassType.Berserker => new[]
-            {
-                ("중첩 (기본·강공격 적중)", $"최대 {passive.Get("MaxStacks"):0}"),
-                ("중첩당 기본 피해", $"+{passive.Get("DamageBonusPerStack"):0.##%}"),
-                ("최대 중첩 강공격 범위", $"+{passive.Get("HeavyRangeBonusAtMax"):0.##%}"),
-                ("미적중 시 초기화", $"{passive.Get("ResetSeconds"):0.##}초"),
-            },
-            ClassType.Crossbow => new[]
-            {
-                ("중첩 (기본 사격 적중)", $"최대 {passive.Get("MaxStacks"):0}"),
-                ("중첩당 기본 피해", $"+{passive.Get("DamageBonusPerStack"):0.##%}"),
-                ("중첩당 이동 속도", $"+{passive.Get("MoveBonusPerStack"):0.##%}"),
-                ("미적중 시 초기화", $"{passive.Get("ResetSeconds"):0.##}초"),
-            },
-            _ => new[] { ("패시브 정보", "없음") },
-        };
-    }
-
-    private static string PassiveEffect(UI_PageData page)
-    {
-        MageOrbMana orbMana = page.OrbMana;
-        if (orbMana != null)
-        {
-            return $"마법 구슬을 최대 {orbMana.Max}개 보유하고 {orbMana.RechargeSeconds:0.##}초마다 1개씩 회복한다.\n" +
-                $"마나는 최대 {orbMana.MaxMana:0}, 초당 {orbMana.ManaRegenPerSecond:0.##} 회복한다. Q·E·R은 구슬과 마나를 쓴다.";
-        }
-
-        PassiveData passive = page.Stats != null ? page.Stats.Passive : null;
-        if (passive == null)
-        {
-            return "패시브 정보 없음";
-        }
-
-        return page.Member.Class switch
-        {
-            ClassType.Berserker => $"기본·강공격 적중 시 투지 획득 (최대 {passive.Get("MaxStacks"):0}중첩)\n" +
-                $"중첩당 기본 공격 피해 +{passive.Get("DamageBonusPerStack"):0.##%}, 최대 시 강공격 범위 +{passive.Get("HeavyRangeBonusAtMax"):0.##%}\n" +
-                $"{passive.Get("ResetSeconds"):0.##}초간 적중하지 않으면 초기화",
-            ClassType.Crossbow => $"기본 사격 적중 시 증오 획득 (최대 {passive.Get("MaxStacks"):0}중첩)\n" +
-                $"중첩당 기본 공격 피해 +{passive.Get("DamageBonusPerStack"):0.##%}, 이동 속도 +{passive.Get("MoveBonusPerStack"):0.##%}\n" +
-                $"{passive.Get("ResetSeconds"):0.##}초간 증오를 얻지 못하면 초기화",
-            _ => string.Empty,
-        };
-    }
-
-    private static string ClassName(ClassType classType)
-    {
-        return classType switch
-        {
-            ClassType.Berserker => "Berserker",
-            ClassType.Crossbow => "Ranger",
-            ClassType.Mage => "Mage",
-            _ => classType.ToString(),
-        };
-    }
-
-    private static string ClassSubtitle(ClassType classType)
-    {
-        return classType switch
-        {
-            ClassType.Berserker => "근접 딜러",
-            ClassType.Crossbow => "원거리 딜러",
-            ClassType.Mage => "원거리 광역 딜러",
-            _ => string.Empty,
-        };
-    }
-
-    private static Color ClassColor(ClassType classType)
-    {
-        return classType switch
-        {
-            ClassType.Berserker => new Color(0.84f, 0.36f, 0.30f),   // 핏빛 빨강을 양피지에 맞게 누른 색
-            ClassType.Crossbow => new Color(0.48f, 0.78f, 0.69f),
-            ClassType.Mage => new Color(0.70f, 0.58f, 0.87f),
-            _ => Color.gray,
-        };
-    }
-
     // ---------------------------------------------------------------- 애니메이션
 
     private void AnimateItems()

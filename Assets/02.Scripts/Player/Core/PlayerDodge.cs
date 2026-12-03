@@ -26,7 +26,8 @@ public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
     private PlayerAim _aim;
     private PlayerAnimator _animator;
     private CharacterControl _control;
-    private Health _health;
+    private IDamageGate _health;   // 무적·피해 수정자만 쓴다 (체력 값은 읽지 않는다)
+    private DodgeStyle _style;
     private ICombatEvents _combat;
     private SkillCastContext? _leapCast;
     private ITraitRunner _traits;       // 없으면 특성이 바꾼 수치 없이 데이터 값을 쓴다
@@ -80,7 +81,8 @@ public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
         _aim = GetComponent<PlayerAim>();
         _animator = GetComponent<PlayerAnimator>();
         _control = GetComponent<CharacterControl>();
-        _health = GetComponent<Health>();
+        _health = GetComponent<IDamageGate>();
+        _style = _teleport ? new TeleportStyle(this) : new LeapStyle(this);
         _combat = GetComponent<ICombatEvents>();
         TryGetComponent(out _traits);
         TryGetComponent(out _cooldowns);
@@ -146,15 +148,12 @@ public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
             return;
         }
 
-        // 도약은 회피 모션이 있어야 한다 (FullBody 레이어가 없는 컨트롤러는 회피하지 않는다). 순간이동은 모션이 필요 없다
-        if (!_teleport && !_animator.HasDodgeMotion)
+        if (!_style.CanStart)
             return;
 
         Vector3 direction = _movement.HasMoveInput ? _movement.MoveDirection : -_aim.AttackDirection;
         Vector3 from = transform.position;
-        float distance = _teleport
-            ? (_movement.IsLeaping ? 0f : _movement.Teleport(direction, _dodge.Get("Distance", 1)))
-            : _movement.Leap(direction, _dodge.Get("Distance", 1), _dodge.Get("Duration", 1));
+        float distance = _style.Move(direction);
         if (distance <= 0f)
             return;
 
@@ -170,20 +169,72 @@ public sealed class PlayerDodge : MonoBehaviour, IDamageModifier
         _invulnerableTo = Time.time + _dodge.Get("InvincibleEnd", 1);
         ApplyTimedInvulnerability();   // 구간이 바로 시작하면(순간이동) 다음 Update를 기다리지 않는다
 
-        if (_teleport)
+        _style.Finish(from, direction);
+    }
+
+    // 이동 방식: 회피 규칙(위 TryDodge)은 같고, 몸을 옮기는 방법과 옮긴 뒤의 연출만 다르다. 프리팹의 _teleport로 하나를 고른다
+    private abstract class DodgeStyle
+    {
+        protected readonly PlayerDodge _owner;
+
+        protected DodgeStyle(PlayerDodge owner)
         {
-            FinishTeleport(from);
+            _owner = owner;
         }
-        else
+
+        public abstract bool CanStart { get; }
+
+        /// <summary>몸을 옮기고 실제로 이동한 거리를 돌려준다. 막혀서 못 갔으면 0.</summary>
+        public abstract float Move(Vector3 direction);
+
+        public abstract void Finish(Vector3 from, Vector3 direction);
+    }
+
+    // 광전사·쌍석궁: 도약하고 회피 모션을 재생한다
+    private sealed class LeapStyle : DodgeStyle
+    {
+        public LeapStyle(PlayerDodge owner) : base(owner)
         {
-            _animator.PlayDodge(direction);
-            SoundManager.Play(SoundId.Player_Dodge, transform.position, gameObject);   // 메이지 순간이동은 SoundEventBridge가 Teleported로 낸다
-            if (_combat != null)
+        }
+
+        // 회피 모션이 있어야 한다 (FullBody 레이어가 없는 컨트롤러는 회피하지 않는다)
+        public override bool CanStart => _owner._animator.HasDodgeMotion;
+
+        public override float Move(Vector3 direction)
+        {
+            return _owner._movement.Leap(direction, _owner._dodge.Get("Distance", 1), _owner._dodge.Get("Duration", 1));
+        }
+
+        public override void Finish(Vector3 from, Vector3 direction)
+        {
+            _owner._animator.PlayDodge(direction);
+            SoundManager.Play(SoundId.Player_Dodge, _owner.transform.position, _owner.gameObject);   // 메이지 순간이동은 SoundEventBridge가 Teleported로 낸다
+            if (_owner._combat != null)
             {
-                _leapCast = new SkillCastContext(gameObject, SkillSlot.Dodge, _dodge, _aim.AimPoint, 1,
-                    AttackIds.Next(), 1f, _traits?.Stats ?? StatSnapshot.Empty,
-                    _traits?.GetActiveTraits(SkillSlot.Dodge) ?? System.Array.Empty<TraitData>());
+                _owner._leapCast = new SkillCastContext(_owner.gameObject, SkillSlot.Dodge, _owner._dodge, _owner._aim.AimPoint, 1,
+                    AttackIds.Next(), 1f, _owner._traits?.Stats ?? StatSnapshot.Empty,
+                    _owner._traits?.GetActiveTraits(SkillSlot.Dodge) ?? System.Array.Empty<TraitData>());
             }
+        }
+    }
+
+    // 마법사: 즉시 순간이동한다. 모션은 없고 연출은 Teleported 이벤트를 받는 쪽이 맡는다
+    private sealed class TeleportStyle : DodgeStyle
+    {
+        public TeleportStyle(PlayerDodge owner) : base(owner)
+        {
+        }
+
+        public override bool CanStart => true;
+
+        public override float Move(Vector3 direction)
+        {
+            return _owner._movement.IsLeaping ? 0f : _owner._movement.Teleport(direction, _owner._dodge.Get("Distance", 1));
+        }
+
+        public override void Finish(Vector3 from, Vector3 direction)
+        {
+            _owner.FinishTeleport(from);
         }
     }
 
